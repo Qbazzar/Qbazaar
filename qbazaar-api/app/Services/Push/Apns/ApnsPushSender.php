@@ -53,7 +53,9 @@ class ApnsPushSender
     public function send(Collection $tokens, PushMessage $message): PushOutcome
     {
         // Rows saved before registration enforced hex are never put in a URL: dead, pruned, no retry.
-        [$valid, $invalid] = $tokens->partition(fn (DeviceToken $token): bool => preg_match(self::TOKEN_PATTERN, $token->token) === 1);
+        $isHex = fn (DeviceToken $token): bool => preg_match(self::TOKEN_PATTERN, $token->token) === 1;
+        $valid = $tokens->filter($isHex);
+        $invalid = $tokens->reject($isHex);
         $outcome = new PushOutcome(deadTokenIds: array_values($invalid->map(fn (DeviceToken $token): string => $token->id)->all()), sent: $invalid->count());
 
         if ($valid->isEmpty()) {
