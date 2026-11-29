@@ -15,6 +15,7 @@ import { isAxiosError } from 'axios';
 import type { SavedAddress } from './commerce-types';
 import type {
   AccountProfile,
+  AccountProof,
   AccountSummary,
   BlockedUser,
   BusinessProfile,
@@ -101,6 +102,17 @@ export async function updateAccountProfile(
   }
 }
 
+// ── Step-up proof ──────────────────────────────────────────────────────────
+
+/**
+ * The proof as the endpoint names it: only one of the two keys is ever sent,
+ * because the API refuses a request that carries both.
+ */
+function proofBody(proof: AccountProof, passwordKey: 'password' | 'current_password'): Record<string, string> {
+  if (proof.reauth_code !== undefined) return { reauth_code: proof.reauth_code };
+  return { [passwordKey]: proof.password };
+}
+
 // ── Password ───────────────────────────────────────────────────────────────
 export async function changePassword(
   payload: ChangePasswordRequest,
@@ -110,7 +122,7 @@ export async function changePassword(
     // `confirmed` rule — the form models it as `new_password`, so map it here.
     // Sending `new_password` left `password` empty and the change always 422-ed.
     await api.put('/api/v1/account/password', {
-      current_password: payload.current_password,
+      ...proofBody(payload.proof, 'current_password'),
       password: payload.new_password,
       password_confirmation: payload.password_confirmation,
     });
@@ -229,7 +241,9 @@ export async function requestAccountDeletion(
   payload: DeleteAccountRequest,
 ): Promise<void> {
   try {
-    await api.delete('/api/v1/account/delete-request', { data: payload });
+    await api.delete('/api/v1/account/delete-request', {
+      data: { ...proofBody(payload.proof, 'password'), reason: payload.reason ?? null },
+    });
   } catch (err) {
     throw toApiClientError(err);
   }

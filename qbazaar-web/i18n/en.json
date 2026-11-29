@@ -349,6 +349,7 @@
       "submit": "Update password",
       "submitting": "Updating…",
       "success": "Password updated. Your other devices were signed out.",
+      "set_success": "Password set. Your other devices were signed out.",
       "activity_label": "Your Activity",
       "activity_value": {
         "one": "You currently have {count} ad published online.",
@@ -498,7 +499,7 @@
       "USER_001": "User not found",
       "USER_004": "The current password is incorrect",
       "USER_005": "The password is incorrect",
-      "ACCOUNT_001": "The security code is wrong or has expired",
+      "ACCOUNT_001": "The security code is wrong or has expired. Check it, or ask for a new one.",
       "ACCOUNT_002": "This link was already used or has expired",
       "ACCOUNT_003": "You still owe {amount} {currency} in commission. Settle it before deleting your account.",
       "ACCOUNT_004": "You have an order in progress. Finish or cancel it before deleting your account.",
@@ -607,6 +608,16 @@
         "back": "Back to Account Settings"
       },
       "phone_placeholder": "+974 (157) XXXX XXXX"
+    },
+    "proof": {
+      "code_label": "Security Code",
+      "code_hint": "We'll email a 6-digit security code to {email}.",
+      "send_code": "Email me a code",
+      "use_code": "Email me a code instead",
+      "use_password": "Use my password instead",
+      "code_required": "Ask for the security code, then enter it here.",
+      "cooldown": "We sent you a code a moment ago. Check your email, or wait a little before asking for a new one.",
+      "code_kept": "Your security code still works: try again with it once this is sorted out."
     },
     "email_messages": {
       "subtitle": "Manage your email notifications and preferences",
