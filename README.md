@@ -13,7 +13,7 @@
 
 Swagger UI (`/docs`) is switched off in production; run the API locally or read [the OpenAPI spec](qbazaar-contracts/openapi/v1.yaml).
 
-**Status (2026-11-29):** production still runs commit `ae58e2e` (nothing new deployed) (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). It includes the web accessibility and RTL audit (#295) and #296: an emailed code for password change and account deletion, `has_password`, and idempotent chat sends.
+**Status (2026-11-29):** production still runs commit `ae58e2e` (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). Nothing new was deployed since. It includes the web accessibility and RTL audit (#295) and #296: an emailed code for password change and account deletion, `has_password`, and idempotent chat sends.
 
 Live now:
 
