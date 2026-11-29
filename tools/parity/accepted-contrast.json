@@ -1,0 +1,26 @@
+{
+  "about": [
+    "The colour pairs whose WCAG contrast failures 'Web · Lighthouse + axe' accepts, under the owner's rule of 2026-10-08: the web keeps the exact design colours and never darkens them for contrast.",
+    "Each pair is text on background as axe measures it (lowercase #rrggbb), was found on CI (Actions run 46301601611) and is listed with the tokens and the place the web draws it. A pair counts only while both colours are in qbazaar-web/styles/design-tokens.css.",
+    "A contrast failure of any other pair blocks, even when both colours are design tokens: a token on a background the design does not pair it with is a bug. Add a pair here only after checking that the design draws it."
+  ],
+  "pairs": [
+    { "fg": "#ffffff", "bg": "#f38057", "tokens": "qb-on-brand on qb-brand", "where": "the orange buttons and badges: Post Ad, Sign Up, search submit, price badges" },
+    { "fg": "#f38057", "bg": "#ffffff", "tokens": "qb-brand on qb-surface", "where": "orange links, prices and text buttons on white (Reset All, the ad price)" },
+    { "fg": "#f38057", "bg": "#f9f9f9", "tokens": "qb-brand on qb-page", "where": "the home hero title accent (Near) and orange links on the page background" },
+    { "fg": "#f38057", "bg": "#fff0ea", "tokens": "qb-brand on qb-brand-soft", "where": "the seller initials avatar and the selected options (the design's orange soft fill)" },
+    { "fg": "#9e9e9e", "bg": "#ffffff", "tokens": "qb-ink-subtle on qb-surface", "where": "ad counts and meta text on white cards" },
+    { "fg": "#9e9e9e", "bg": "#f9f9f9", "tokens": "qb-ink-subtle on qb-page", "where": "section subtitles on the page background (Explore top items in your area)" },
+    { "fg": "#757575", "bg": "#f9f9f9", "tokens": "qb-ink-muted on qb-page", "where": "the home hero tagline (Buy and sell locally …)" },
+    { "fg": "#9e9696", "bg": "#ffffff", "tokens": "qb-ink-faint on qb-surface", "where": "ad descriptions and the offer / wanted tab counts on white" },
+    { "fg": "#9e9696", "bg": "#f5f5f5", "tokens": "qb-ink-faint on qb-fill", "where": "the spec chips of listing cards (year, mileage, condition, gearbox)" },
+    { "fg": "#a4adba", "bg": "#f9f9f9", "tokens": "qb-breadcrumb on qb-page", "where": "the breadcrumbs" },
+    { "fg": "#bdbdbd", "bg": "#ffffff", "tokens": "qb-icon-faint on qb-surface", "where": "the hero search field labels (Choose Category, Distance) and the empty search text" },
+    { "fg": "#bfbfbf", "bg": "#ffffff", "tokens": "qb-placeholder on qb-surface", "where": "select and input placeholders of the filters" },
+    { "fg": "#aaaaaa", "bg": "#ffffff", "tokens": "qb-ink-caption on qb-surface", "where": "the menu drawer's MENU caption" },
+    { "fg": "#a19f9f", "bg": "#ffffff", "tokens": "qb-auth-muted on qb-surface", "where": "the login intro text and the 'or continue with' divider" },
+    { "fg": "#e64646", "bg": "#ffffff", "tokens": "qb-danger on qb-surface", "where": "form field errors (login with empty fields)" },
+    { "fg": "#e64646", "bg": "#ffebeb", "tokens": "qb-danger on qb-danger-soft", "where": "the red company card and danger badges (the design's company colours)" },
+    { "fg": "#1bad07", "bg": "#e8ffec", "tokens": "qb-success on qb-success-soft", "where": "the green company card and success badges (the design's company colours)" }
+  ]
+}

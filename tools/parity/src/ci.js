@@ -1,24 +1,64 @@
 // Verdicts and job summaries for .github/workflows/web-quality.yml: the parity gate legs, and the Lighthouse + axe job
 // (FE-16.17, FE-16.7). Pure functions over the reports the gate, `npm run a11y` and `npm run lighthouse` write.
+// A baseline (baseline.json) lists the residuals known on main while those tasks are open: they are reported with
+// their numbers but do not fail a check, while anything new or worse does. Without a baseline every check is strict.
 const { NEEDS_LOGIN } = require('./config');
 const { CATEGORIES } = require('./findings');
 
 const BLOCKING_IMPACTS = ['critical', 'serious'];
 const MIN_MOBILE_PERFORMANCE = 90;
 const TABLE_ROWS = 30;
+const SEVERITY_RANK = { low: 1, medium: 2, high: 3 };
 
 const cell = (value) => String(value ?? '—').replaceAll('|', '\\|').replace(/\s+/g, ' ').trim();
 const table = (headers, rows) => [headers, headers.map(() => '---'), ...rows].map((cells) => `| ${cells.map(cell).join(' | ')} |`).join('\n');
+const bulletList = (lines) => lines.slice(0, TABLE_ROWS * 2).map((line) => `- ${cell(line)}`).join('\n');
+
+// ---------------------------------------------------------------------------------------------- baseline
+
+/**
+ * baseline.json in the shape the verdicts use: the parity findings, and the quality floors and axe rules, each section
+ * with the run it was measured by. null or {} is an empty baseline, so every check is strict.
+ */
+function readBaseline(json) {
+  const data = json || {};
+  return {
+    parityMeasuredOn: data.parity?.measuredOn || null,
+    findings: data.parity?.findings || {},
+    qualityMeasuredOn: data.quality?.measuredOn || null,
+    floors: data.quality?.floors || {},
+    axe: data.quality?.axe || [],
+  };
+}
+
+function measuredOnText(measuredOn) {
+  if (!measuredOn || !measuredOn.run) return 'an earlier run';
+  return `Actions run [${measuredOn.run}](https://github.com/Qbazzar/Qbazaar/actions/runs/${measuredOn.run}) on head \`${String(measuredOn.head).slice(0, 8)}\``;
+}
+
+/** A finding the baseline knows at the same or a higher severity. A finding that got worse counts as new. */
+const isKnownFinding = (finding, known) => Boolean(known) && (SEVERITY_RANK[finding.severity] || 0) <= (SEVERITY_RANK[known.severity] || 0);
+
+/** Splits findings into known (in the baseline) and new, and lists the baseline ids this run did not find. */
+function splitFindings(findings, known) {
+  const seen = new Set(findings.map((finding) => finding.id));
+  return {
+    known: findings.filter((finding) => isKnownFinding(finding, known[finding.id])),
+    fresh: findings.filter((finding) => !isKnownFinding(finding, known[finding.id])),
+    gone: Object.keys(known).filter((id) => !seen.has(id)),
+  };
+}
 
 // ---------------------------------------------------------------------------------------------- parity gate
 
-/** One leg's numbers: findings by severity, and whether its signed-in pages were left out for want of the demo login. */
-function legRow({ id, report }) {
+/** One leg's numbers: findings by severity, new ones, and the signed-in pages left out for want of the demo login. */
+function legRow({ id, report }, known) {
   if (!report) return { id, broken: true };
   const bySeverity = report.totals?.bySeverity || {};
   return {
     id,
     findings: report.findings.length,
+    fresh: splitFindings(report.findings, known).fresh.length,
     high: bySeverity.high || 0,
     medium: bySeverity.medium || 0,
     low: bySeverity.low || 0,
@@ -56,25 +96,54 @@ function signedInLine(rows, demoAccount) {
     + '`QB_DEMO_EMAIL` and `QB_DEMO_PASSWORD` are not set, so the gate ran the public pages only; they run once both secrets exist.';
 }
 
+function gateBaselineLines(split, known) {
+  const total = Object.keys(known.findings).length;
+  if (!total) return [];
+  return [
+    `Baseline: \`tools/parity/baseline.json\` holds the ${total} findings of ${measuredOnText(known.parityMeasuredOn)} (FE-16.17 is open). `
+      + 'They are reported here and do not fail the check; a finding outside it, or one at a higher severity, does.',
+    ...(split.gone.length ? ['', `**${split.gone.length} baseline findings were not found in this run**: once they stay fixed, drop them with \`npm run baseline\` (tools/parity/README.md, CI).`] : []),
+    '',
+  ];
+}
+
+function newFindingsLines(fresh) {
+  if (!fresh.length) return [];
+  return [
+    '### New findings (they fail the check)',
+    '',
+    table(
+      ['page', 'locale', 'width', 'component', 'property', 'severity', 'reference', 'target', 'id'],
+      fresh.slice(0, TABLE_ROWS).map((f) => [f.page, f.locale, f.viewport, f.component, f.property || f.note, f.severity, f.ref, f.target, f.id]),
+    ),
+    fresh.length > TABLE_ROWS ? `\n… and ${fresh.length - TABLE_ROWS} more in the \`parity-report\` artifact.` : '',
+    '',
+  ];
+}
+
 /**
  * The parity verdict over every leg. `legs` is [{ id, report }] (report null when the leg wrote none); the gate
- * passes only when every leg wrote a report and no report holds a finding.
+ * passes only when every leg wrote a report and no report holds a finding the baseline does not know.
  */
-function judgeGate(legs, { demoAccount = false } = {}) {
-  const rows = legs.map(legRow);
+function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
+  const known = readBaseline(baseline);
+  const rows = legs.map((leg) => legRow(leg, known.findings));
   const reports = legs.map((leg) => leg.report).filter(Boolean);
   const findings = reports.flatMap((report) => report.findings);
+  const split = splitFindings(findings, known.findings);
   const broken = rows.filter((row) => row.broken).map((row) => row.id);
   const pages = findingsByPage(findings);
   const markdown = [
     '## Web · Parity gate',
     '',
-    `**${findings.length} findings**${broken.length ? ` · **no report from ${broken.join(', ')}** (the run broke)` : ''} · reference https://qbazzar.github.io/Qbazaar-front/`,
+    `**${findings.length} findings: ${split.fresh.length} new, ${split.known.length} known in the baseline**${broken.length ? ` · **no report from ${broken.join(', ')}** (the run broke)` : ''} · reference https://qbazzar.github.io/Qbazaar-front/`,
     '',
-    table(['leg', 'findings', 'high', 'medium', 'low', 'skipped'], rows.map((r) => (r.broken ? [r.id, 'no report', '', '', '', ''] : [r.id, r.findings, r.high, r.medium, r.low, r.skipped]))),
+    ...gateBaselineLines(split, known),
+    table(['leg', 'findings', 'new', 'high', 'medium', 'low', 'skipped'], rows.map((r) => (r.broken ? [r.id, 'no report', '', '', '', '', ''] : [r.id, r.findings, r.fresh, r.high, r.medium, r.low, r.skipped]))),
     '',
     signedInLine(rows, demoAccount),
     '',
+    ...newFindingsLines(split.fresh),
     pages.length ? '### Findings by page' : '',
     pages.length ? table(['page', 'locale', ...CATEGORIES, 'total'], pages.slice(0, TABLE_ROWS).map((p) => [p.page, p.locale, ...CATEGORIES.map((c) => p[c]), p.total])) : '',
     '',
@@ -84,7 +153,7 @@ function judgeGate(legs, { demoAccount = false } = {}) {
     '',
     'The full reports (report.json, report.md, diff PNGs) are in the `parity-report` artifact.',
   ].join('\n');
-  return { passed: !findings.length && !broken.length, findings: findings.length, broken, markdown };
+  return { passed: !split.fresh.length && !broken.length, findings: findings.length, fresh: split.fresh.length, known: split.known.length, gone: split.gone, broken, markdown };
 }
 
 // ------------------------------------------------------------------------------------------------- axe
@@ -95,50 +164,87 @@ function designPalette(css) {
   return new Set((String(css).match(/#[0-9a-f]{3}(?:[0-9a-f]{3})?\b/gi) || []).map((hex) => expand(hex.toLowerCase())));
 }
 
-const isDesignPair = (palette, node) => palette.has(String(node.fg).toLowerCase()) && palette.has(String(node.bg).toLowerCase());
+const pairKey = (fg, bg) => `${String(fg).toLowerCase()} on ${String(bg).toLowerCase()}`;
 
 /**
- * Serious and critical axe violations of one run, without the contrast failures between two design colours: the owner
- * keeps the exact design colours (never darkened for contrast, 2026-10-08), so those are counted as accepted. A contrast
- * failure with any colour outside the design palette still blocks.
+ * The contrast pairs the owner's exact-colours rule covers (accepted-contrast.json), keyed "fg on bg". A listed pair
+ * counts only while both of its colours are still design tokens.
  */
-function blockingViolations(run, palette) {
+function acceptedContrastPairs(json, palette) {
+  const pairs = (json && json.pairs) || [];
+  return new Map(pairs
+    .filter((pair) => palette.has(String(pair.fg).toLowerCase()) && palette.has(String(pair.bg).toLowerCase()))
+    .map((pair) => [pairKey(pair.fg, pair.bg), pair]));
+}
+
+/** A serious axe rule the baseline lists for this page (and width, when it names one), with no more nodes than it recorded. */
+const isKnownViolation = (run, violation, knownAxe) => knownAxe.some((known) => known.page === run.page && known.rule === violation.id
+  && (known.viewport == null || known.viewport === run.viewport) && violation.nodeCount <= known.nodes);
+
+/**
+ * Serious and critical axe violations of one run. A contrast failure of a documented pair is accepted: the owner keeps
+ * the exact design colours (never darkened for contrast, 2026-10-08). Any other pair blocks, and so does every other
+ * serious rule the baseline does not list.
+ */
+function blockingViolations(run, acceptedPairs, knownAxe = []) {
   const blocking = [];
-  let acceptedContrast = 0;
+  const known = [];
+  const accepted = {};
   for (const violation of run.violations || []) {
     if (!BLOCKING_IMPACTS.includes(violation.impact)) continue;
     if (violation.id !== 'color-contrast') {
-      blocking.push({ rule: violation.id, impact: violation.impact, nodes: violation.nodeCount, example: violation.nodes[0]?.target });
+      const entry = { rule: violation.id, impact: violation.impact, nodes: violation.nodeCount, example: violation.nodes[0]?.target };
+      (isKnownViolation(run, violation, knownAxe) ? known : blocking).push(entry);
       continue;
     }
-    const outside = (violation.contrast || []).filter((node) => !isDesignPair(palette, node));
-    acceptedContrast += violation.nodeCount - outside.length;
-    if (outside.length) blocking.push({ rule: 'color-contrast', impact: violation.impact, nodes: outside.length, example: outside.map((n) => `${n.fg} on ${n.bg}`).slice(0, 3).join(', ') });
+    const outside = [];
+    for (const node of violation.contrast || []) {
+      const key = pairKey(node.fg, node.bg);
+      if (acceptedPairs.has(key)) accepted[key] = (accepted[key] || 0) + 1;
+      else outside.push(key);
+    }
+    if (outside.length) blocking.push({ rule: 'color-contrast', impact: violation.impact, nodes: outside.length, example: [...new Set(outside)].slice(0, 3).join(', ') });
   }
-  return { blocking, acceptedContrast };
+  return { blocking, known, accepted, acceptedContrast: Object.values(accepted).reduce((sum, count) => sum + count, 0) };
 }
 
-function judgeAxe(runs, palette) {
+function judgeAxe(runs, acceptedPairs, knownAxe = []) {
   const rows = runs.map((run) => {
-    if (run.error) return { ...run, notAudited: true, blocking: [], acceptedContrast: 0 };
-    return { ...run, ...blockingViolations(run, palette) };
+    if (run.error) return { ...run, notAudited: true, blocking: [], known: [], accepted: {}, acceptedContrast: 0 };
+    return { ...run, ...blockingViolations(run, acceptedPairs, knownAxe) };
   });
+  const describe = (r, v) => `axe: ${r.page} ${r.locale} @${r.viewport} ${v.impact} ${v.rule} on ${v.nodes} nodes (${v.example || 'no target'})`;
   const failures = [
     ...rows.filter((r) => r.notAudited).map((r) => `axe: ${r.page} ${r.locale} @${r.viewport} not audited (${r.error})`),
-    ...rows.flatMap((r) => r.blocking.map((b) => `axe: ${r.page} ${r.locale} @${r.viewport} ${b.impact} ${b.rule} on ${b.nodes} nodes (${b.example || 'no target'})`)),
+    ...rows.flatMap((r) => r.blocking.map((b) => describe(r, b))),
     ...rows.flatMap((r) => (r.issues || []).map((issue) => `document: ${r.page} ${r.locale} @${r.viewport} ${issue}`)),
   ];
-  return { rows, failures };
+  return { rows, failures, known: rows.flatMap((r) => r.known.map((k) => describe(r, k))) };
 }
 
 // ------------------------------------------------------------------------------------------------- Lighthouse
 
-function judgeLighthouse(cells, minPerformance = MIN_MOBILE_PERFORMANCE) {
+/**
+ * Mobile performance must reach the bar on every page and locale. A page the baseline gives a floor passes under the
+ * bar while it stays at or above the floor (known, FE-16.18 open); under the floor, or not measured, it fails.
+ */
+function judgeLighthouse(cells, minPerformance = MIN_MOBILE_PERFORMANCE, floors = {}) {
   const mobile = cells.filter((c) => c.form === 'mobile');
-  const failures = mobile
-    .filter((c) => !c.result || c.result.performance == null || c.result.performance < minPerformance)
-    .map((c) => `lighthouse: ${c.page} ${c.locale} mobile performance ${c.result ? c.result.performance : `not measured (${c.error})`} < ${minPerformance}`);
-  return { cells: mobile, failures };
+  const failures = [];
+  const known = [];
+  for (const c of mobile) {
+    const score = c.result ? c.result.performance : null;
+    if (score != null && score >= minPerformance) continue;
+    const floor = floors[c.page];
+    const line = `lighthouse: ${c.page} ${c.locale} mobile performance ${score ?? `not measured (${c.error || 'no score'})`} < ${minPerformance}`;
+    if (score != null && floor != null && score >= floor) known.push(`${line}, at or above its baseline floor ${floor}`);
+    else failures.push(score != null && floor != null ? `${line} and under its baseline floor ${floor}` : line);
+  }
+  const cleared = Object.keys(floors).filter((page) => {
+    const scored = mobile.filter((c) => c.page === page);
+    return scored.length > 0 && scored.every((c) => c.result?.performance >= minPerformance);
+  });
+  return { cells: mobile, failures, known, cleared };
 }
 
 const seconds = (ms) => (ms == null ? '—' : (ms / 1000).toFixed(2));
@@ -154,21 +260,54 @@ function lighthouseTable(cells) {
 
 function axeTable(rows) {
   return table(
-    ['page', 'locale', 'width', 'serious + critical', 'contrast between design colours (accepted)', 'document checks'],
-    rows.map((r) => [r.page, r.locale, r.viewport, r.notAudited ? `not audited: ${r.error}` : r.blocking.reduce((sum, b) => sum + b.nodes, 0), r.acceptedContrast, (r.issues || []).join('; ') || 'ok']),
+    ['page', 'locale', 'width', 'serious + critical (blocking)', 'known (baseline)', 'accepted contrast nodes', 'document checks'],
+    rows.map((r) => [
+      r.page, r.locale, r.viewport,
+      r.notAudited ? `not audited: ${r.error}` : r.blocking.reduce((sum, b) => sum + b.nodes, 0),
+      r.known.reduce((sum, k) => sum + k.nodes, 0),
+      r.acceptedContrast,
+      (r.issues || []).join('; ') || 'ok',
+    ]),
   );
 }
 
-/** The FE-16.7 verdict: mobile performance at or above the bar on every page and locale, and no blocking axe node. */
-function judgeQuality({ lighthouse, a11y, palette, minPerformance = MIN_MOBILE_PERFORMANCE }) {
-  const lh = judgeLighthouse(lighthouse.cells, minPerformance);
-  const axe = judgeAxe(a11y.runs, palette);
+/** Every documented pair with the nodes this run found it on, so the accepted pairs are listed, not only counted. */
+function acceptedPairsTable(rows, acceptedPairs) {
+  const nodes = {};
+  for (const row of rows) for (const [key, count] of Object.entries(row.accepted)) nodes[key] = (nodes[key] || 0) + count;
+  return table(
+    ['pair (text on background)', 'tokens', 'where the web draws it', 'nodes in this run'],
+    [...acceptedPairs.entries()].map(([key, pair]) => [key, pair.tokens, pair.where, nodes[key] || 0]),
+  );
+}
+
+function qualityBaselineLines(known, lh, minPerformance) {
+  const floors = Object.entries(known.floors).map(([page, floor]) => `${page} ${floor}`).join(', ');
+  if (!floors && !known.axe.length) return [];
+  return [
+    `Baseline: \`tools/parity/baseline.json\`, measured by ${measuredOnText(known.qualityMeasuredOn)} (FE-16.18 and FE-16.7 are open). `
+      + `A page under ${minPerformance} passes only at or above its floor (${floors || 'none'}); an axe rule it lists passes only on its page and width with no more nodes. Everything else is judged as above.`,
+    ...(lh.cleared.length ? ['', `**${lh.cleared.join(', ')} reached ${minPerformance} in every locale**: remove the floor from the baseline.`] : []),
+    '',
+  ];
+}
+
+/**
+ * The FE-16.7 verdict: mobile performance at or above the bar (or its baseline floor) on every page and locale, and no
+ * serious or critical axe node outside the documented contrast pairs and the baseline.
+ */
+function judgeQuality({ lighthouse, a11y, acceptedPairs, baseline = null, minPerformance = MIN_MOBILE_PERFORMANCE }) {
+  const known = readBaseline(baseline);
+  const lh = judgeLighthouse(lighthouse.cells, minPerformance, known.floors);
+  const axe = judgeAxe(a11y.runs, acceptedPairs, known.axe);
   const failures = [...lh.failures, ...axe.failures];
+  const residuals = [...lh.known, ...axe.known];
   const markdown = [
     '## Web · Lighthouse + axe',
     '',
-    `**${failures.length ? `${failures.length} failures` : 'passed'}** · Lighthouse mobile (simulated throttling, median of the runs) must reach ${minPerformance}; axe must show no serious or critical node.`,
+    `**${failures.length ? `${failures.length} failures` : 'passed'}**${residuals.length ? ` · ${residuals.length} known residuals (baseline)` : ''} · Lighthouse mobile (simulated throttling, median of the runs) must reach ${minPerformance}; axe must show no serious or critical node.`,
     '',
+    ...qualityBaselineLines(known, lh, minPerformance),
     '### Lighthouse, mobile',
     '',
     lighthouseTable(lh.cells),
@@ -177,14 +316,32 @@ function judgeQuality({ lighthouse, a11y, palette, minPerformance = MIN_MOBILE_P
     '',
     axeTable(axe.rows),
     '',
-    'Contrast failures between two colours of `qbazaar-web/styles/design-tokens.css` are accepted: the owner keeps the exact design colours (never darkened for contrast). Any other colour pair blocks.',
+    '### Accepted contrast pairs (owner rule: the exact design colours are kept, never darkened)',
+    '',
+    'Only the pairs listed in `tools/parity/accepted-contrast.json` are accepted, each while both colours are design tokens; any other pair blocks.',
+    '',
+    acceptedPairsTable(axe.rows, acceptedPairs),
     '',
     failures.length ? '### Failures' : '',
-    failures.length ? failures.slice(0, TABLE_ROWS * 2).map((f) => `- ${cell(f)}`).join('\n') : '',
+    failures.length ? bulletList(failures) : '',
+    '',
+    residuals.length ? '### Known residuals (baseline: reported, not failing)' : '',
+    residuals.length ? bulletList(residuals) : '',
     '',
     'The reports (a11y.md/json, lighthouse.md/json and each Lighthouse run) are in the `quality-report` artifact.',
   ].join('\n');
-  return { passed: !failures.length, failures, markdown };
+  return { passed: !failures.length, failures, known: residuals, markdown };
 }
 
-module.exports = { judgeGate, designPalette, blockingViolations, judgeAxe, judgeLighthouse, judgeQuality, MIN_MOBILE_PERFORMANCE };
+module.exports = {
+  readBaseline,
+  splitFindings,
+  judgeGate,
+  designPalette,
+  acceptedContrastPairs,
+  blockingViolations,
+  judgeAxe,
+  judgeLighthouse,
+  judgeQuality,
+  MIN_MOBILE_PERFORMANCE,
+};

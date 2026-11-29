@@ -8,7 +8,8 @@
     "gate": "node src/cli.js",
     "test": "node --test test/*.test.js",
     "a11y": "node src/a11y/cli.js",
-    "lighthouse": "node src/a11y/lighthouse.js"
+    "lighthouse": "node src/a11y/lighthouse.js",
+    "baseline": "node scripts/baseline.js"
   },
   "engines": { "node": ">=20" },
   "dependencies": {

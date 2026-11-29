@@ -3,6 +3,8 @@ name: Web quality
 # The measurements behind FE-16.17 (design parity), FE-16.18 and FE-16.7 (Lighthouse, axe), taken on a clean runner
 # against a local production build of the pull request. The build reads the production API (GET only): the parity
 # gate answers the API's CORS for localhost, and Lighthouse runs Chrome without web security for the same reason.
+# While those tasks are open, tools/parity/baseline.json lists the residuals measured on this code: the summaries
+# report them with their numbers, and a check fails only on what is new or worse. Without --baseline it is strict.
 on:
   pull_request:
     paths:
@@ -104,10 +106,10 @@ jobs:
           pattern: parity-*
           path: parity-legs
 
-      - name: Judge the gate
+      - name: Judge the gate (no finding outside the baseline)
         env:
           DEMO_ACCOUNT: ${{ secrets.QB_DEMO_EMAIL != '' && secrets.QB_DEMO_PASSWORD != '' }}
-        run: node tools/parity/scripts/ci-gate.js parity-legs parity-report --legs en-1440,en-744,en-390,ar >> "$GITHUB_STEP_SUMMARY"
+        run: node tools/parity/scripts/ci-gate.js parity-legs parity-report --legs en-1440,en-744,en-390,ar --baseline tools/parity/baseline.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the merged report
         if: always()
@@ -143,6 +145,15 @@ jobs:
         working-directory: tools/parity
         run: npm run a11y -- --target "$TARGET" --pages "$AUDIT_PAGES" --skip-rtl --out "$QUALITY_OUT"
 
+      # The pinned Lighthouse, installed once for the 30 runs below instead of going through npx for each of them.
+      - name: Install Lighthouse
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        working-directory: tools/parity
+        run: |
+          spec=$(node -p "require('./src/a11y/lighthouse').LIGHTHOUSE")
+          npm install --prefix "$RUNNER_TEMP/lighthouse" --no-save --no-audit --no-fund "$spec"
+          echo "LIGHTHOUSE_CLI=$RUNNER_TEMP/lighthouse/node_modules/.bin/lighthouse" >> "$GITHUB_ENV"
+
       # Lighthouse's default config is the mobile preset (Moto G Power, slow 4G, 4x CPU, simulated throttling);
       # three runs per page and locale, the median run is kept.
       - name: Lighthouse (mobile, 3 runs, median)
@@ -150,9 +161,11 @@ jobs:
         working-directory: tools/parity
         run: npm run lighthouse -- --target "$TARGET" --pages "$AUDIT_PAGES" --forms mobile --runs 3 --out "$QUALITY_OUT"
 
-      - name: Judge (mobile performance >= 90, no serious or critical axe node)
+      - name: Judge (mobile performance >= 90 or its baseline floor, no serious or critical axe node outside the baseline)
         if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
-        run: node tools/parity/scripts/ci-quality.js "$QUALITY_OUT" qbazaar-web/styles/design-tokens.css --min 90 >> "$GITHUB_STEP_SUMMARY"
+        run: >-
+          node tools/parity/scripts/ci-quality.js "$QUALITY_OUT" qbazaar-web/styles/design-tokens.css --min 90
+          --contrast tools/parity/accepted-contrast.json --baseline tools/parity/baseline.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the reports
         if: always()

@@ -271,13 +271,16 @@ npm run lighthouse -- --target http://localhost:3000      # Lighthouse mobile + 
 ```
 
 - **Pages**: home, category, search, product, seller, companies, login, account and post-ad (`src/a11y/pages.js`), plus
-  opened states axe cannot reach otherwise: the phone menu, the phone filter sheet and the login form's errors.
+  opened states axe cannot reach otherwise: the phone menu, the phone filter sheet and the login form's errors. A state that
+  clicks sends no write: the login errors come from submitting the empty form (checked in the browser), and every request to the
+  API that is not a GET is aborted.
 - **axe** runs the WCAG 2.0/2.1 A and AA rules, WCAG 2.2 AA (target size) and the best practices; the report counts nodes per
   impact, groups the rules, and lists every failing colour pair separately (colours are reported, never changed by a fix).
 - **Document checks**: `lang` and `dir` follow the locale, one `main`, one visible `h1`, no skipped heading level.
 - **Signed-in pages** use the demo account when `QB_DEMO_EMAIL`/`QB_DEMO_PASSWORD` are set. Without them a stand-in session
   lives in the browser only (`src/a11y/session-stub.js`): a fixture profile, real public data, and no write leaves the browser.
-- **Lighthouse** is not a dependency: it runs through npx at a pinned version. It cannot sign in, so it covers the public pages.
+- **Lighthouse** is not a dependency: it runs through npx at a pinned version, or from `LIGHTHOUSE_CLI` when that names a binary
+  of the same version installed once (CI does). It cannot sign in, so it covers the public pages.
   Chrome's throw-away profile goes to the OS temp folder; point `TMP`/`TEMP` elsewhere when that folder is shared.
 - Output: `a11y.md`/`a11y.json` and `lighthouse.md`/`lighthouse.json` (plus each run's JSON) under `--out` (default `out/<time>`).
 
@@ -290,11 +293,21 @@ harness lets it read the production API.
 | job | what it runs | fails when |
 |---|---|---|
 | `Web · Parity gate · en 1440` / `en 744` / `en 390` / `ar RTL` | the gate against `--reference https://qbazzar.github.io/Qbazaar-front/`, one leg per English width plus `--locale ar` at all three; the 1440 leg also runs `npm test` | the run breaks (exit 2) |
-| `Web · Parity gate` | `scripts/ci-gate.js`: merges the legs per locale (`parity-report` artifact) and writes the job summary | any finding, or a leg without a report |
-| `Web · Lighthouse + axe` | `npm run a11y` (`--skip-rtl`: the Arabic leg checks RTL) and `npm run lighthouse -- --forms mobile --runs 3` on home, category, search, product and login; `scripts/ci-quality.js` writes the scores into the job summary (`quality-report` artifact) | mobile performance under 90 on any page or locale (the median run), a serious or critical axe node, a document check, or a page that was not audited |
+| `Web · Parity gate` | `scripts/ci-gate.js`: merges the legs per locale (`parity-report` artifact) and writes the job summary | a finding the baseline does not list (or lists at a lower severity), or a leg without a report |
+| `Web · Lighthouse + axe` | `npm run a11y` (`--skip-rtl`: the Arabic leg checks RTL) and `npm run lighthouse -- --forms mobile --runs 3` on home, category, search, product and login; `scripts/ci-quality.js` writes the scores into the job summary (`quality-report` artifact) | mobile performance under 90 on any page or locale (the median run) and under the page's baseline floor, a serious or critical axe node the baseline does not list, a contrast pair not in `accepted-contrast.json`, a document check, or a page that was not audited |
 
 - **Signed-in pages** run only when the repository secrets `QB_DEMO_EMAIL` and `QB_DEMO_PASSWORD` both exist; otherwise the gate lists them
   under "Skipped" and the job summary says so. The values are never printed.
-- **Colour contrast** between two colours declared in `qbazaar-web/styles/design-tokens.css` is accepted (the owner keeps the exact design
-  colours, never darkened). A contrast failure with any other colour blocks like every other serious rule.
+- **Baseline** (`baseline.json`): the residuals measured on the code of #300 while FE-16.17, FE-16.18 and FE-16.7 are open. The
+  summaries list them with their numbers; only what is new or worse fails. Parity findings are listed by their stable id with their
+  severity; a Lighthouse page under 90 gets a floor (the lowest median of two CI runs minus 3 points of run-to-run spread); axe rules
+  are listed per page and width with their node count. Drop an entry when its task fixes it: the summaries name the baseline findings
+  a run no longer found and the pages that reached 90. After a fix, or once the demo-account secrets bring the signed-in pages in,
+  refresh the parity findings from the run's `parity-report` artifact with
+  `npm run baseline -- --run <run id> --head <sha> <parity-report dir>`. Delete the file and the `--baseline` flags of the workflow
+  to make both checks strict.
+- **Colour contrast**: only the pairs listed in `accepted-contrast.json` (text on background, with the tokens and where the web draws
+  them) are accepted, each while both colours are in `qbazaar-web/styles/design-tokens.css` (the owner keeps the exact design colours,
+  never darkened). The job summary lists every accepted pair with its node count. Any other pair blocks, even one of two design
+  tokens, like every other serious rule.
 - Read a run's reports with `gh run download <run-id> --repo Qbazzar/Qbazaar`.
