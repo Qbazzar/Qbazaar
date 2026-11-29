@@ -186,7 +186,7 @@ async function sweepElement(env, ctx, element) {
     return;
   }
   await comparer.compare({ name, refSel: '[data-pgf]', tgtSel: '[data-pgf]', states: ctx.states, icons: true, mask: [], note });
-  const writes = element.kind === 'toggle/switch' && !env.config.localTarget;
+  const writes = element.kind === 'toggle/switch' && !env.config.writesAllowed;
   if (STATE_CHANGING.has(element.kind) && !writes) await compareAfterClick(ctx, name, note);
 }
 

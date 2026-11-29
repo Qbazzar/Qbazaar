@@ -22,10 +22,10 @@ const referenceOnly = () => pagesFile.referenceOnly;
 
 /**
  * Why a page is not opened on this target: its route writes through the API on open (pages.json `writes`, the code
- * step that sends a one-time code), which only a local target may do. Null when the page can be opened.
+ * step that sends a one-time code), which only a local web and API may do. Null when the page can be opened.
  */
 function writeSkipReason(pageDef, config) {
-  return pageDef.writes && !config.localTarget ? `skipped: ${pageDef.writes}, runs only against a local target` : null;
+  return pageDef.writes && !config.writesAllowed ? `skipped: ${pageDef.writes}, runs only against a local web and API` : null;
 }
 
 /**

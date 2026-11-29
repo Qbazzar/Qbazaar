@@ -16,7 +16,7 @@ const { runSweep } = require('./sweep');
 const { loadScenarios } = require('../scenarios');
 
 function scenarioSkipReason(env, scenario) {
-  if (scenario.writes && !env.config.localTarget) return 'skipped: writes data, runs only against a local target';
+  if (scenario.writes && !env.config.writesAllowed) return 'skipped: writes data, runs only against a local web and API';
   if (scenario.login && !env.storageState) return NEEDS_LOGIN;
   return null;
 }

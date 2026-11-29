@@ -52,6 +52,8 @@ Chrome is launched with `channel: 'chrome'`. Pages load with `waitUntil: 'load'`
 When the target is `localhost`, requests to `https://api.qbazaar.qa` are proxied through Playwright and
 answered with CORS headers, so a local build can read the live API.
 Scenarios marked `writes: true` (they would post, offer or order) run only against a local target and are listed under "Skipped" otherwise.
+A local target here means a local web **and** a local API (`--api http://localhost:8000`): a local build that reads the production
+API (the CI runs) never opens a page, scenario, flow or toggle that writes (`config.writesAllowed`).
 
 ### Auth steps that need a local run
 
