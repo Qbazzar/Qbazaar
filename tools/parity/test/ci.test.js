@@ -73,3 +73,10 @@ test('the quality verdict joins Lighthouse, axe and the document checks', () => 
   assert.equal(failed.passed, false);
   assert.equal(failed.failures.length, 2);
 });
+
+test('a merged report lists every width its legs covered', () => {
+  const { merge } = require('../scripts/merge-reports');
+  const leg = (viewports) => ({ meta: { locale: 'en', viewports }, findings: [], skipped: [], accepted: [], referenceOnly: [], compared: [], coverage: [] });
+  assert.deepEqual(merge([leg([1440]), leg([744]), leg([390])]).meta.viewports, [1440, 744, 390]);
+  assert.equal(merge([leg([1440]), leg([390])]).meta.runs, 2);
+});

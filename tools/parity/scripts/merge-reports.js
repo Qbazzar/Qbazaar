@@ -43,7 +43,9 @@ function merge(runs) {
     compared.push(...(run.compared || []));
   }
   const last = runs[runs.length - 1];
-  return { meta: { ...last.meta, runs: runs.length }, findings: [...findings.values()], accepted: mergeAccepted(runs), skipped: [...skipped.values()], referenceOnly: last.referenceOnly, compared, coverage: mergeCoverage(runs) };
+  // Chunks may each cover one width (the CI legs), so the merged run lists every width any chunk covered.
+  const viewports = [...new Set(runs.flatMap((r) => r.meta.viewports || []))].sort((a, b) => b - a);
+  return { meta: { ...last.meta, viewports, runs: runs.length }, findings: [...findings.values()], accepted: mergeAccepted(runs), skipped: [...skipped.values()], referenceOnly: last.referenceOnly, compared, coverage: mergeCoverage(runs) };
 }
 
 /** Merges run directories into outDir (report.json, report.md, diffs/); returns the merged totals. */
