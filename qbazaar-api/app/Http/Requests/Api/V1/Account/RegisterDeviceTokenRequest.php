@@ -34,7 +34,7 @@ class RegisterDeviceTokenRequest extends FormRequest
             'token' => [
                 'required', 'string', 'max:512',
                 // An APNs device token is hex; anything else would only bounce off APNs.
-                Rule::when($this->input('platform') === DevicePlatform::IOS->value, ['regex:/^[0-9a-fA-F]{64,200}$/']),
+                Rule::when($this->input('platform') === DevicePlatform::IOS->value, ['regex:' . ApnsPushSender::TOKEN_PATTERN]),
             ],
             'platform' => ['sometimes', Rule::in(DevicePlatform::values())],
         ];

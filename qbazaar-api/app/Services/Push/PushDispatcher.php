@@ -101,13 +101,17 @@ class PushDispatcher
         }
 
         try {
-            return $send();
+            $outcome = $send();
         } catch (Throwable $e) {
-            // Class only: a provider message can echo a token or a credential.
-            Log::warning('push.send_failed', ['provider' => $provider, 'user_id' => $userId, 'exception' => $e::class]);
-
-            return new PushOutcome(retryTokenIds: array_values($devices->map(fn (DeviceToken $device): string => $device->id)->all()), sent: $devices->count());
+            $outcome = PushFailure::outcome($devices, $e);
         }
+
+        if ($outcome->failureClasses !== []) {
+            // Classes only: a provider message can echo a token or a credential.
+            Log::warning('push.send_failed', ['provider' => $provider, 'user_id' => $userId, 'exceptions' => array_values(array_unique($outcome->failureClasses))]);
+        }
+
+        return $outcome;
     }
 
     /**

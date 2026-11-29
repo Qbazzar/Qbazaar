@@ -6,6 +6,7 @@ namespace App\Services\Push\Apns;
 
 use App\Models\DeviceToken;
 use App\Services\Push\PushConfiguration;
+use App\Services\Push\PushFailure;
 use App\Services\Push\PushMessage;
 use App\Services\Push\PushOutcome;
 use Illuminate\Http\Client\Pool;
@@ -13,6 +14,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * iOS pushes straight to APNs over HTTP/2 with token-based auth: FCM cannot
@@ -23,6 +25,9 @@ use Illuminate\Support\Facades\Log;
  */
 class ApnsPushSender
 {
+    /** What an APNs device token looks like; registration enforces the same rule. */
+    public const string TOKEN_PATTERN = '/^[0-9a-fA-F]{64,200}$/';
+
     private const string PRODUCTION_HOST = 'https://api.push.apple.com';
 
     private const string SANDBOX_HOST = 'https://api.sandbox.push.apple.com';
@@ -47,10 +52,27 @@ class ApnsPushSender
      */
     public function send(Collection $tokens, PushMessage $message): PushOutcome
     {
-        if ($tokens->isEmpty()) {
-            return new PushOutcome;
+        // Rows saved before registration enforced hex are never put in a URL: dead, pruned, no retry.
+        [$valid, $invalid] = $tokens->partition(fn (DeviceToken $token): bool => preg_match(self::TOKEN_PATTERN, $token->token) === 1);
+        $outcome = new PushOutcome(deadTokenIds: array_values($invalid->map(fn (DeviceToken $token): string => $token->id)->all()), sent: $invalid->count());
+
+        if ($valid->isEmpty()) {
+            return $outcome;
         }
 
+        try {
+            return $outcome->merge($this->push($valid->values(), $message));
+        } catch (Throwable $e) {
+            // A bad signing key or missing credentials: nothing was sent, nothing to retry.
+            return $outcome->merge(PushFailure::outcome($valid, $e));
+        }
+    }
+
+    /**
+     * @param Collection<int, DeviceToken> $tokens
+     */
+    private function push(Collection $tokens, PushMessage $message): PushOutcome
+    {
         $url = $this->host() . '/3/device/';
         $headers = $this->headers($message);
         $body = (string) json_encode($this->payload($message), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

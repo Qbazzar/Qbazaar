@@ -473,3 +473,77 @@ it('builds the APNs payload with the same custom keys Android gets as data', fun
         ->toBe(array_diff_key(chatPush()->appData(), ['body' => true]))
         ->and($payload['body'])->toBe(chatPush()->appData());
 });
+
+// ─── Partial failures and misconfiguration ─────────────────────────────
+
+it('never puts a legacy iOS token that is not hex in an APNs URL, prunes it once and does not retry', function (): void {
+    configurePushApns();
+    Queue::fake();
+    Http::fake();
+    $legacy = DeviceToken::factory()->create(['user_id' => $this->seller->id, 'platform' => 'ios', 'token' => 'legacy/../v3/device?x=1']);
+    $healthy = DeviceToken::factory()->create(['user_id' => $this->seller->id, 'platform' => 'ios', 'token' => iosToken()]);
+    Http::fake(['api.push.apple.com/*' => Http::response('', 200)]);
+
+    app(PushDispatcher::class)->sendToUser($this->seller->id, chatPush());
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/3/device/' . $healthy->token));
+    Queue::assertNothingPushed();
+    expect(DeviceToken::query()->pluck('id')->all())->toBe([$healthy->id]);
+});
+
+it('retries only the failed FCM chunk, never the chunk that already went out', function (): void {
+    configurePushFcm();
+    Queue::fake();
+    DeviceToken::factory()->count(501)->create(['user_id' => $this->seller->id, 'platform' => 'android']);
+
+    $sent = new ArrayObject;
+    $messaging = Mockery::mock(Messaging::class);
+    $messaging->shouldReceive('sendMulticast')->andReturnUsing(function (CloudMessage $message, array $tokens) use ($sent): MulticastSendReport {
+        $sent[] = $tokens;
+        if (count($sent) === 2) {
+            throw new ServerUnavailable('Service unavailable');
+        }
+
+        return MulticastSendReport::withItems(array_map(fn (string $token): SendReport => SendReport::success(MessageTarget::with(MessageTarget::TOKEN, $token), ['name' => 'projects/qbazaar/messages/1']), $tokens));
+    });
+    app()->instance(Messaging::class, $messaging);
+
+    app(PushDispatcher::class)->sendToUser($this->seller->id, chatPush());
+
+    $failedToken = $sent[1][0];
+    Queue::assertPushed(RetryPushDeliveryJob::class, fn (RetryPushDeliveryJob $job): bool => count($job->deviceTokenIds) === 1
+        && $job->deviceTokenIds === [DeviceToken::query()->where('token', $failedToken)->value('id')]);
+    expect($sent[0])->toHaveCount(500)->and($sent[1])->toHaveCount(1);
+});
+
+it('logs a broken APNs signing key once and queues no retry', function (): void {
+    config()->set('services.apns', ['key_id' => 'KEY1234567', 'team_id' => 'TEAM123456', 'private_key' => 'not-a-real-key-material', 'topic' => 'com.qbazaar.app', 'environment' => 'production']);
+    Queue::fake();
+    Log::spy();
+    Http::fake();
+    DeviceToken::factory()->create(['user_id' => $this->seller->id, 'platform' => 'ios', 'token' => iosToken()]);
+    DeviceToken::factory()->create(['user_id' => $this->seller->id, 'platform' => 'ios', 'token' => iosToken()]);
+
+    app(PushDispatcher::class)->sendToUser($this->seller->id, chatPush());
+
+    Queue::assertNothingPushed();
+    Http::assertNothingSent();
+    Log::shouldHaveReceived('warning')->with('push.send_failed', Mockery::on(fn (array $context): bool => $context['provider'] === 'apns' && ! str_contains(json_encode($context), 'not-a-real-key-material')))->once();
+    expect(DeviceToken::query()->count())->toBe(2);
+});
+
+it('logs broken FCM credentials once and queues no retry', function (): void {
+    configurePushFcm();
+    Queue::fake();
+    Log::spy();
+    DeviceToken::factory()->count(2)->create(['user_id' => $this->seller->id, 'platform' => 'android']);
+    $messaging = Mockery::mock(Messaging::class);
+    $messaging->shouldReceive('sendMulticast')->once()->andThrow(new RuntimeException('Invalid service account'));
+    app()->instance(Messaging::class, $messaging);
+
+    app(PushDispatcher::class)->sendToUser($this->seller->id, chatPush());
+
+    Queue::assertNothingPushed();
+    Log::shouldHaveReceived('warning')->with('push.send_failed', Mockery::on(fn (array $context): bool => $context['provider'] === 'fcm' && $context['exceptions'] === [RuntimeException::class]))->once();
+});

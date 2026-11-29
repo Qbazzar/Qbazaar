@@ -20,6 +20,7 @@ use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Firebase\Messaging\MessageTarget;
 use Kreait\Firebase\Messaging\MulticastSendReport;
 use Kreait\Firebase\Messaging\Notification;
+use Throwable;
 
 /**
  * Web and Android pushes over FCM HTTP v1 (kreait).
@@ -51,8 +52,12 @@ class FcmPushSender
             return $outcome;
         }
 
-        // Resolved here, never earlier: building the client without credentials throws.
-        $messaging = $this->container->make(Messaging::class);
+        try {
+            // Resolved here, never earlier: building the client without credentials throws.
+            $messaging = $this->container->make(Messaging::class);
+        } catch (Throwable $e) {
+            return PushFailure::outcome($tokens, $e);
+        }
 
         foreach ($tokens->groupBy(fn (DeviceToken $token): string => $token->platform->value) as $platform => $group) {
             $cloudMessage = $platform === DevicePlatform::ANDROID->value
@@ -60,12 +65,34 @@ class FcmPushSender
                 : $this->webMessage($message);
 
             foreach ($group->chunk(self::TOKENS_PER_REQUEST) as $chunk) {
-                $report = $messaging->sendMulticast($cloudMessage, array_values($chunk->map(fn (DeviceToken $token): string => $token->token)->all()));
-                $outcome = $outcome->merge($this->outcomeOf($report, $chunk));
+                $chunkOutcome = $this->sendChunk($messaging, $cloudMessage, $chunk);
+                $outcome = $outcome->merge($chunkOutcome);
+
+                // The same credentials fail every later chunk too.
+                if ($chunkOutcome->failureClasses !== []) {
+                    return $outcome;
+                }
             }
         }
 
         return $outcome;
+    }
+
+    /**
+     * A failed chunk only affects its own devices: chunks that already went
+     * out stay delivered and are never retried.
+     *
+     * @param Collection<int, DeviceToken> $chunk
+     */
+    private function sendChunk(Messaging $messaging, CloudMessage $cloudMessage, Collection $chunk): PushOutcome
+    {
+        try {
+            $report = $messaging->sendMulticast($cloudMessage, array_values($chunk->map(fn (DeviceToken $token): string => $token->token)->all()));
+        } catch (Throwable $e) {
+            return PushFailure::outcome($chunk, $e);
+        }
+
+        return $this->outcomeOf($report, $chunk);
     }
 
     public function webMessage(PushMessage $message): CloudMessage
