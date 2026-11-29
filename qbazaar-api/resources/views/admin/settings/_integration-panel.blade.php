@@ -22,22 +22,25 @@
     @endif
 </x-admin.card>
 
-@if ($group === \App\Enums\IntegrationGroup::EMAIL || $group === \App\Enums\IntegrationGroup::SMS)
-    @php($isEmail = $group === \App\Enums\IntegrationGroup::EMAIL)
+@if (in_array($group, [\App\Enums\IntegrationGroup::EMAIL, \App\Enums\IntegrationGroup::SMS, \App\Enums\IntegrationGroup::PUSH], true))
     @php($me = auth()->user())
     @php($canSms = $me->phone_verified && $me->phone !== '')
+    @php($pushDevices = $group === \App\Enums\IntegrationGroup::PUSH ? $me->deviceTokens()->withLiveSession()->count() : 0)
     <x-admin.card class="mt-4">
         <p class="mb-3 text-xs text-ink-500">{{ __('admin.integrations.save_first') }}</p>
         <div class="flex flex-wrap items-center gap-3">
-            @if ($isEmail)
+            @if ($group === \App\Enums\IntegrationGroup::EMAIL)
                 <x-admin.button variant="secondary" form="test-email-form">{{ __('admin.integrations.test_email_button') }}</x-admin.button>
                 <span class="text-sm text-ink-700">{{ __('admin.integrations.test_email_to', ['to' => $me->email]) }}</span>
-            @else
+            @elseif ($group === \App\Enums\IntegrationGroup::SMS)
                 <x-admin.button variant="secondary" form="test-sms-form" :disabled="! $canSms">{{ __('admin.integrations.test_sms_button') }}</x-admin.button>
                 <span class="text-sm text-ink-700" dir="auto">{{ $canSms ? __('admin.integrations.test_sms_to', ['to' => '••••' . mb_substr($me->phone, -4)]) : __('admin.integrations.test_sms_no_phone') }}</span>
+            @else
+                <x-admin.button variant="secondary" form="test-push-form" :disabled="$pushDevices === 0">{{ __('admin.integrations.test_push_button') }}</x-admin.button>
+                <span class="text-sm text-ink-700">{{ $pushDevices > 0 ? __('admin.integrations.test_push_to', ['count' => $pushDevices]) : __('admin.integrations.test_push_no_devices') }}</span>
             @endif
         </div>
-        @php($testError = $errors->first($isEmail ? 'test_email' : 'test_phone'))
+        @php($testError = $errors->first($group === \App\Enums\IntegrationGroup::EMAIL ? 'test_email' : ($group === \App\Enums\IntegrationGroup::SMS ? 'test_phone' : 'test_push')))
         @if ($testError !== '')
             <p class="mt-2 text-xs font-semibold text-red-700">{{ $testError }}</p>
         @endif

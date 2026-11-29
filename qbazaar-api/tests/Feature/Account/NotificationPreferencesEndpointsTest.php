@@ -10,13 +10,13 @@ use App\Models\User;
 use App\Notifications\Ads\AdApprovedNotification;
 use App\Notifications\Ads\AdPriceDroppedNotification;
 use App\Notifications\Ads\NewAdFromFollowedSellerNotification;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Messaging\NewMessagePushNotification;
 use App\Notifications\Search\SavedSearchMatchNotification;
 use App\Notifications\SystemAnnouncementNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
-use NotificationChannels\Fcm\FcmChannel;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
@@ -115,7 +115,7 @@ it('drops push when the topic push switch is off', function (): void {
 
     $notification = new SystemAnnouncementNotification('Title', 'Body');
 
-    expect($notification->via($this->user))->toBe(['mail', 'database', FcmChannel::class]);
+    expect($notification->via($this->user))->toBe(['mail', 'database', PushChannel::class]);
 
     $this->user->forceFill([
         'notification_preferences' => NotificationPreferences::defaults()->with(push: ['newsletters' => false]),
@@ -130,7 +130,7 @@ it('skips the device-token lookup for a chat push the user muted', function (): 
 
     $notification = new NewMessagePushNotification(new Message, User::factory()->make());
 
-    expect($notification->via($this->user))->toBe([FcmChannel::class]);
+    expect($notification->via($this->user))->toBe([PushChannel::class]);
 
     $this->user->forceFill([
         'notification_preferences' => NotificationPreferences::defaults()->with(push: ['user_messages' => false]),
@@ -155,7 +155,7 @@ it('keeps ad alerts in the inbox but drops their push when watched-ad alerts are
     ];
 
     foreach ($notifications as $notification) {
-        expect($notification->via($this->user))->toBe(['database', FcmChannel::class]);
+        expect($notification->via($this->user))->toBe(['database', PushChannel::class]);
     }
 
     $this->user->forceFill([

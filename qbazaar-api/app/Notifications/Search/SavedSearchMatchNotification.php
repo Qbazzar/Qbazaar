@@ -7,8 +7,8 @@ namespace App\Notifications\Search;
 use App\Models\Ad;
 use App\Models\User;
 use App\Notifications\Ads\AdAlertNotification;
+use App\Notifications\Channels\PushChannel;
 use App\Services\Search\SavedSearchPushBatcher;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * "A new ad matches your saved search" — sent to a saved-search owner when a
@@ -38,13 +38,13 @@ class SavedSearchMatchNotification extends AdAlertNotification
     {
         $channels = parent::via($notifiable);
 
-        if (! $notifiable instanceof User || ! in_array(FcmChannel::class, $channels, true)) {
+        if (! $notifiable instanceof User || ! in_array(PushChannel::class, $channels, true)) {
             return $channels;
         }
 
         return app(SavedSearchPushBatcher::class)->pushNow($notifiable->id)
             ? $channels
-            : array_values(array_diff($channels, [FcmChannel::class]));
+            : array_values(array_diff($channels, [PushChannel::class]));
     }
 
     protected function category(): string

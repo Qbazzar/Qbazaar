@@ -7,10 +7,10 @@ namespace App\Notifications\Search;
 use App\Enums\Language;
 use App\Enums\NotificationTopic;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\RespectsNotificationPreferences;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * "N more ads match your saved searches" — push only, because each match
@@ -18,9 +18,15 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class SavedSearchDigestNotification extends Notification
 {
-    use RespectsNotificationPreferences, SendsFcmPush;
+    use RespectsNotificationPreferences, SendsPush;
 
     public function __construct(public readonly int $matches) {}
+
+    /** A newer count supersedes the older one on the device. */
+    protected function pushCollapseKey(): string
+    {
+        return 'search-digest';
+    }
 
     protected function topic(): NotificationTopic
     {
@@ -32,8 +38,8 @@ class SavedSearchDigestNotification extends Notification
      */
     public function via(mixed $notifiable): array
     {
-        return $this->withoutMutedChannels($notifiable, [FcmChannel::class]) !== [] && $this->fcmEnabledFor($notifiable)
-            ? [FcmChannel::class]
+        return $this->withoutMutedChannels($notifiable, [PushChannel::class]) !== [] && $this->pushEnabledFor($notifiable)
+            ? [PushChannel::class]
             : [];
     }
 

@@ -7,7 +7,7 @@ namespace App\Notifications\Concerns;
 use App\Enums\NotificationPreferenceChannel;
 use App\Enums\NotificationTopic;
 use App\Models\User;
-use NotificationChannels\Fcm\FcmChannel;
+use App\Notifications\Channels\PushChannel;
 
 /**
  * Drops the mail and push channels the recipient muted for this
@@ -33,7 +33,7 @@ trait RespectsNotificationPreferences
             $channels,
             fn (string $channel): bool => match ($channel) {
                 'mail' => $preferences->allows($this->topic(), NotificationPreferenceChannel::EMAIL),
-                FcmChannel::class => $preferences->allows($this->topic(), NotificationPreferenceChannel::PUSH),
+                PushChannel::class => $preferences->allows($this->topic(), NotificationPreferenceChannel::PUSH),
                 default => true,
             },
         ));

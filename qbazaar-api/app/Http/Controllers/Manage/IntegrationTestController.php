@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Manage\SendIntegrationTestRequest;
 use App\Models\User;
 use App\Services\Settings\IntegrationTester;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -47,10 +48,36 @@ class IntegrationTestController extends Controller
         );
     }
 
+    public function push(SendIntegrationTestRequest $request, IntegrationTester $tester): RedirectResponse
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+
+        if (! $admin->deviceTokens()->withLiveSession()->exists()) {
+            return $this->failure('push', 'test_push', __('admin.integrations.test_push_no_devices'));
+        }
+
+        $delivered = 0;
+
+        return $this->attempt(
+            function () use ($tester, $admin, &$delivered): void {
+                $delivered = $tester->sendPush($admin);
+            },
+            'push',
+            'test_push',
+            // By reference: an arrow function would capture the count before the send.
+            function () use (&$delivered): string {
+                return __('admin.integrations.test_push_sent', ['count' => $delivered]);
+            },
+        );
+    }
+
     /**
      * Failures log the exception class only: provider messages can echo credentials.
+     *
+     * @param string|(Closure(): string) $success a closure when the message depends on the send
      */
-    private function attempt(callable $send, string $tab, string $errorKey, string $success): RedirectResponse
+    private function attempt(callable $send, string $tab, string $errorKey, string|Closure $success): RedirectResponse
     {
         try {
             $send();
@@ -60,7 +87,7 @@ class IntegrationTestController extends Controller
             return $this->failure($tab, $errorKey, __('admin.integrations.test_failed'));
         }
 
-        return redirect()->to($this->settingsUrl($tab))->with('status', $success);
+        return redirect()->to($this->settingsUrl($tab))->with('status', $success instanceof Closure ? $success() : $success);
     }
 
     private function failure(string $tab, string $errorKey, string $message): RedirectResponse

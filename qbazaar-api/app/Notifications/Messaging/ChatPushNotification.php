@@ -6,10 +6,10 @@ namespace App\Notifications\Messaging;
 
 use App\Enums\Language;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\RespectsNotificationPreferences;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Push-only notification about chat activity.
@@ -21,17 +21,17 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 abstract class ChatPushNotification extends Notification
 {
-    use RespectsNotificationPreferences, SendsFcmPush;
+    use RespectsNotificationPreferences, SendsPush;
 
     /**
      * @return array<int, string>
      */
     public function via(mixed $notifiable): array
     {
-        // The preference check is free; fcmEnabledFor() may cost a query.
-        $channels = $this->withoutMutedChannels($notifiable, [FcmChannel::class]);
+        // The preference check is free; pushEnabledFor() may cost a query.
+        $channels = $this->withoutMutedChannels($notifiable, [PushChannel::class]);
 
-        return $channels !== [] && $this->fcmEnabledFor($notifiable) ? $channels : [];
+        return $channels !== [] && $this->pushEnabledFor($notifiable) ? $channels : [];
     }
 
     protected function conversationUrl(string $conversationId): string

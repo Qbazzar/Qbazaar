@@ -80,7 +80,7 @@ class BroadcastDelivery
         $recipients = User::query()
             ->whereKey($userIds)
             ->where('status', UserStatus::ACTIVE->value)
-            ->with('deviceTokens:id,user_id')
+            ->with('deviceTokens:id,user_id,platform')
             ->get()
             ->filter(fn (User $user): bool => Cache::add($this->claimKey($broadcast, $user), true, Carbon::now()->addDays(self::CLAIM_DAYS)))
             ->values();

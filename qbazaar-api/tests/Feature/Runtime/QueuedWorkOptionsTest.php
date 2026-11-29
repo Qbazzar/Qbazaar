@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\QueueName;
+use App\Services\Push\PushMessage;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -81,6 +82,7 @@ function newJobWithPlaceholderArguments(ReflectionClass $reflection): object
             'string' => '01HZZZZZZZZZZZZZZZZZZZZZZZ',
             'array' => [],
             'int' => 0,
+            PushMessage::class => new PushMessage('Title', 'Body', 'system.test', 'https://qbazaar.qa'),
             default => throw new LogicException("Teach the test to build {$reflection->getName()}."),
         },
         $reflection->getConstructor()?->getParameters() ?? [],

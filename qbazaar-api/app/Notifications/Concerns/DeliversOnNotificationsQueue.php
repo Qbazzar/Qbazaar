@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Notifications\Concerns;
 
 use App\Enums\QueueName;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Channels\TwilioSmsChannel;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Sends every channel of a queued notification from the notifications
@@ -28,7 +28,7 @@ trait DeliversOnNotificationsQueue
     public function viaQueues(): array
     {
         return array_fill_keys(
-            ['mail', 'database', 'broadcast', FcmChannel::class, TwilioSmsChannel::class],
+            ['mail', 'database', 'broadcast', PushChannel::class, TwilioSmsChannel::class],
             QueueName::NOTIFICATIONS->value,
         );
     }
