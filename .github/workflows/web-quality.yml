@@ -1,0 +1,164 @@
+name: Web quality
+
+# The measurements behind FE-16.17 (design parity), FE-16.18 and FE-16.7 (Lighthouse, axe), taken on a clean runner
+# against a local production build of the pull request. The build reads the production API (GET only): the parity
+# gate answers the API's CORS for localhost, and Lighthouse runs Chrome without web security for the same reason.
+on:
+  pull_request:
+    paths:
+      - 'qbazaar-web/**'
+      - 'tools/parity/**'
+      - '.github/workflows/web-quality.yml'
+      - '.github/actions/web-serve/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REFERENCE: https://qbazzar.github.io/Qbazaar-front/
+  TARGET: http://localhost:3000
+
+jobs:
+  # One leg per English width plus the Arabic RTL check, so the long page audits run side by side. Each leg builds
+  # the web once. A leg fails only when its run breaks; findings are judged once, by the "Web · Parity gate" job.
+  parity-leg:
+    name: Web · Parity gate · ${{ matrix.leg.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        leg:
+          - { id: en-1440, name: en 1440, locale: en, viewports: '1440' }
+          - { id: en-744, name: en 744, locale: en, viewports: '744' }
+          - { id: en-390, name: en 390, locale: en, viewports: '390' }
+          - { id: ar, name: ar RTL 1440/744/390, locale: ar, viewports: '1440,744,390' }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and serve the web
+        uses: ./.github/actions/web-serve
+
+      - name: Gate unit tests
+        if: matrix.leg.id == 'en-1440'
+        working-directory: tools/parity
+        run: npm test
+
+      # Signed-in pages need the demo account. Without both secrets the gate lists them under "Skipped".
+      - name: Run the parity gate
+        working-directory: tools/parity
+        env:
+          QB_DEMO_EMAIL: ${{ secrets.QB_DEMO_EMAIL }}
+          QB_DEMO_PASSWORD: ${{ secrets.QB_DEMO_PASSWORD }}
+          LEG_LOCALE: ${{ matrix.leg.locale }}
+          LEG_VIEWPORTS: ${{ matrix.leg.viewports }}
+          LEG_OUT: ${{ github.workspace }}/parity-out/parity-${{ matrix.leg.id }}
+        run: |
+          if [ -n "$QB_DEMO_EMAIL" ] && [ -n "$QB_DEMO_PASSWORD" ]; then demo="with the demo account"; else demo="without the demo account (secrets not set): signed-in pages are skipped"; fi
+          echo "Running the gate $demo"
+          set +e
+          npm run gate -- --target "$TARGET" --reference "$REFERENCE" --locale "$LEG_LOCALE" --viewports "$LEG_VIEWPORTS" --out "$LEG_OUT"
+          code=$?
+          set -e
+          echo "### Parity gate leg ${{ matrix.leg.name }}: exit $code (0 clean, 1 findings, 2 the run broke), $demo" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -le 1 ]
+
+      - name: Upload the leg report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-${{ matrix.leg.id }}
+          path: parity-out/parity-${{ matrix.leg.id }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  parity:
+    name: Web · Parity gate
+    needs: parity-leg
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/parity
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Each artifact lands in parity-legs/<artifact name>; a leg that uploaded nothing is reported as broken.
+      - name: Download the leg reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: parity-*
+          path: parity-legs
+
+      - name: Judge the gate
+        env:
+          DEMO_ACCOUNT: ${{ secrets.QB_DEMO_EMAIL != '' && secrets.QB_DEMO_PASSWORD != '' }}
+        run: node tools/parity/scripts/ci-gate.js parity-legs parity-report --legs en-1440,en-744,en-390,ar >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the merged report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-report
+          path: parity-report
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30
+
+  quality:
+    name: Web · Lighthouse + axe
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      # The FE-16.7 pages: home, a category, search results, an ad and login (tools/parity/src/a11y/pages.js).
+      AUDIT_PAGES: home,category,search,product,login
+      QUALITY_OUT: ${{ github.workspace }}/quality-out
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and serve the web
+        id: serve
+        uses: ./.github/actions/web-serve
+
+      # axe on the pages and their opened states (phone menu, filter sheet, login errors), ar and en, 390 and 1440.
+      # The RTL mirroring check is the parity gate's Arabic leg.
+      - name: axe
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        working-directory: tools/parity
+        run: npm run a11y -- --target "$TARGET" --pages "$AUDIT_PAGES" --skip-rtl --out "$QUALITY_OUT"
+
+      # Lighthouse's default config is the mobile preset (Moto G Power, slow 4G, 4x CPU, simulated throttling);
+      # three runs per page and locale, the median run is kept.
+      - name: Lighthouse (mobile, 3 runs, median)
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        working-directory: tools/parity
+        run: npm run lighthouse -- --target "$TARGET" --pages "$AUDIT_PAGES" --forms mobile --runs 3 --out "$QUALITY_OUT"
+
+      - name: Judge (mobile performance >= 90, no serious or critical axe node)
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        run: node tools/parity/scripts/ci-quality.js "$QUALITY_OUT" qbazaar-web/styles/design-tokens.css --min 90 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-report
+          path: quality-out
+          if-no-files-found: warn
+          retention-days: 30

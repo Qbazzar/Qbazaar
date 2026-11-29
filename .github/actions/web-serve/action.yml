@@ -1,0 +1,71 @@
+name: Build and serve the web
+description: >-
+  Installs qbazaar-web and tools/parity once (npm cache), builds the web once and serves it with next start on
+  http://localhost:3000. The build reads the production API; the gate's CORS harness lets the local build use it.
+
+runs:
+  using: composite
+  steps:
+    # Same toolchain as web-ci.yml and the production server: Node 20 with npm 11 (npm 10 rejects the lockfile).
+    - name: Set up Node 20
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: npm
+        cache-dependency-path: |
+          qbazaar-web/package-lock.json
+          tools/parity/package-lock.json
+
+    - name: Use npm 11
+      shell: bash
+      run: npm install -g npm@11 --no-audit --no-fund && npm --version
+
+    # Keyed before the install, so the hash covers the sources and not node_modules.
+    - name: Restore the Next.js build cache
+      uses: actions/cache@v4
+      with:
+        path: qbazaar-web/.next/cache
+        key: next-${{ runner.os }}-${{ hashFiles('qbazaar-web/package-lock.json') }}-${{ hashFiles('qbazaar-web/app/**', 'qbazaar-web/components/**', 'qbazaar-web/lib/**', 'qbazaar-web/hooks/**', 'qbazaar-web/store/**', 'qbazaar-web/styles/**', 'qbazaar-web/i18n/**') }}
+        restore-keys: |
+          next-${{ runner.os }}-${{ hashFiles('qbazaar-web/package-lock.json') }}-
+
+    - name: Install the web
+      shell: bash
+      working-directory: qbazaar-web
+      run: npm ci --no-audit --no-fund
+
+    - name: Build the web
+      shell: bash
+      working-directory: qbazaar-web
+      run: npm run build
+      env:
+        NEXT_TELEMETRY_DISABLED: '1'
+        # Production origins (deploy/web.env.production.template), as in web-ci.yml.
+        NEXT_PUBLIC_API_URL: https://api.qbazaar.qa
+        NEXT_PUBLIC_APP_URL: https://qbazaar.qa
+
+    # The gate drives the runner's Google Chrome (channel 'chrome'), so Playwright downloads no browser.
+    - name: Install the gate
+      shell: bash
+      working-directory: tools/parity
+      run: npm ci --no-audit --no-fund
+      env:
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+    - name: Serve the web on localhost:3000
+      shell: bash
+      working-directory: qbazaar-web
+      run: |
+        nohup npm run start -- --port 3000 > "$RUNNER_TEMP/next-start.log" 2>&1 &
+        for attempt in $(seq 1 60); do
+          if curl -sf -o /dev/null http://localhost:3000/login; then
+            echo "next start answers after ${attempt} tries"
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "next start did not answer within two minutes"
+        cat "$RUNNER_TEMP/next-start.log"
+        exit 1
+      env:
+        NEXT_TELEMETRY_DISABLED: '1'

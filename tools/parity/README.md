@@ -278,5 +278,18 @@ npm run lighthouse -- --target http://localhost:3000      # Lighthouse mobile + 
 
 ## CI
 
-CI can run the gate against the GitHub Pages reference (`--reference https://qbazzar.github.io/Qbazaar-front/`) and a built `next start` target
-(localhost, so the CORS harness applies). No CI job is added yet.
+`.github/workflows/web-quality.yml` runs on pull requests that touch `qbazaar-web/**` or `tools/parity/**` (and on demand). Every job builds
+the web once (`.github/actions/web-serve`: npm cache, Next.js build cache) and serves it with `next start` on `localhost:3000`, so the CORS
+harness lets it read the production API.
+
+| job | what it runs | fails when |
+|---|---|---|
+| `Web · Parity gate · en 1440` / `en 744` / `en 390` / `ar RTL` | the gate against `--reference https://qbazzar.github.io/Qbazaar-front/`, one leg per English width plus `--locale ar` at all three; the 1440 leg also runs `npm test` | the run breaks (exit 2) |
+| `Web · Parity gate` | `scripts/ci-gate.js`: merges the legs per locale (`parity-report` artifact) and writes the job summary | any finding, or a leg without a report |
+| `Web · Lighthouse + axe` | `npm run a11y` (`--skip-rtl`: the Arabic leg checks RTL) and `npm run lighthouse -- --forms mobile --runs 3` on home, category, search, product and login; `scripts/ci-quality.js` writes the scores into the job summary (`quality-report` artifact) | mobile performance under 90 on any page or locale (the median run), a serious or critical axe node, a document check, or a page that was not audited |
+
+- **Signed-in pages** run only when the repository secrets `QB_DEMO_EMAIL` and `QB_DEMO_PASSWORD` both exist; otherwise the gate lists them
+  under "Skipped" and the job summary says so. The values are never printed.
+- **Colour contrast** between two colours declared in `qbazaar-web/styles/design-tokens.css` is accepted (the owner keeps the exact design
+  colours, never darkened). A contrast failure with any other colour blocks like every other serious rule.
+- Read a run's reports with `gh run download <run-id> --repo Qbazzar/Qbazaar`.

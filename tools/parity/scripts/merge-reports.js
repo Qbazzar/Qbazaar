@@ -46,11 +46,21 @@ function merge(runs) {
   return { meta: { ...last.meta, runs: runs.length }, findings: [...findings.values()], accepted: mergeAccepted(runs), skipped: [...skipped.values()], referenceOnly: last.referenceOnly, compared, coverage: mergeCoverage(runs) };
 }
 
-const [outDir, ...runDirs] = process.argv.slice(2);
-if (!outDir || !runDirs.length) throw new Error('usage: node scripts/merge-reports.js <out dir> <run dir> [...]');
-const totals = writeReports(path.resolve(outDir), merge(runDirs.map(readRun)));
-runDirs.forEach((dir) => {
-  const diffs = path.join(dir, 'diffs');
-  if (fs.existsSync(diffs)) fs.cpSync(diffs, path.join(path.resolve(outDir), 'diffs'), { recursive: true });
-});
-console.log(`${totals.findings} findings merged from ${runDirs.length} runs`);
+/** Merges run directories into outDir (report.json, report.md, diffs/); returns the merged totals. */
+function mergeRuns(outDir, runDirs) {
+  const totals = writeReports(path.resolve(outDir), merge(runDirs.map(readRun)));
+  runDirs.forEach((dir) => {
+    const diffs = path.join(dir, 'diffs');
+    if (fs.existsSync(diffs)) fs.cpSync(diffs, path.join(path.resolve(outDir), 'diffs'), { recursive: true });
+  });
+  return totals;
+}
+
+if (require.main === module) {
+  const [outDir, ...runDirs] = process.argv.slice(2);
+  if (!outDir || !runDirs.length) throw new Error('usage: node scripts/merge-reports.js <out dir> <run dir> [...]');
+  const totals = mergeRuns(outDir, runDirs);
+  console.log(`${totals.findings} findings merged from ${runDirs.length} runs`);
+}
+
+module.exports = { merge, mergeRuns, readRun };
