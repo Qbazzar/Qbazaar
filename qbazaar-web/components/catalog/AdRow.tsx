@@ -54,8 +54,16 @@ export function AdRow({ ads, label, desktop, desktopLimit = ads.length, leading 
             <CatalogAdCard ad={ad} layout="tile" eager={leading && index < EAGER_CARDS} priority={leading && index === 0} />
           ) : (
             // The row becomes a column of list cards on desktop (655:55973); CSS shows one of the two.
+            // The LCP hints go to the phone and tablet tile only: hinting both copies would fetch every leading photo
+            // twice at high priority.
             <>
-              <CatalogAdCard ad={ad} layout="tile" className="qb-desktop:hidden" />
+              <CatalogAdCard
+                ad={ad}
+                layout="tile"
+                className="qb-desktop:hidden"
+                eager={leading && index < EAGER_CARDS}
+                priority={leading && index === 0}
+              />
               <CatalogAdCard ad={ad} layout="row" className="hidden qb-desktop:flex" />
             </>
           )}
