@@ -171,6 +171,12 @@ export interface AccountSummary {
  */
 export interface AccountProfile extends User {
   bio: string | null;
+  /**
+   * False for accounts made with an emailed or texted code: they confirm a
+   * password change or a deletion with the code of `POST /account/reauth-code`.
+   * Optional because a user object from a sign-in answer leaves it out.
+   */
+  has_password?: boolean;
 }
 
 export interface UpdateProfileRequest {
@@ -179,8 +185,17 @@ export interface UpdateProfileRequest {
   bio?: string | null;
 }
 
+/**
+ * How the user proves it is them before a password change or a deletion:
+ * exactly one of their password or the emailed step-up code. The API refuses
+ * both together, and a password from an account that has none.
+ */
+export type AccountProof =
+  | { password: string; reauth_code?: never }
+  | { reauth_code: string; password?: never };
+
 export interface ChangePasswordRequest {
-  current_password: string;
+  proof: AccountProof;
   new_password: string;
   password_confirmation: string;
 }
@@ -378,7 +393,7 @@ export interface DeactivateAccountRequest {
 }
 
 export interface DeleteAccountRequest {
-  password: string;
+  proof: AccountProof;
   reason?: string | null;
 }
 

@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getAccountProfile, listAddresses } from '@/lib/api/account';
+import { accountKeys } from '@/lib/queries/account';
 import { t } from '@/lib/i18n/messages';
 
 import { AccountDialog } from './AccountDialog';
@@ -19,7 +20,7 @@ import { PanelState } from './PanelState';
 import { ProfileForm } from './ProfileForm';
 import { SettingsList, SettingsPanel, SettingsRow, settingsActionClass } from './SettingsPanel';
 
-export const PROFILE_QUERY_KEY = ['account', 'profile'] as const;
+export const PROFILE_QUERY_KEY = accountKeys.profile();
 
 export function ProfileSettingsPanel() {
   const queryClient = useQueryClient();
