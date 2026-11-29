@@ -75,7 +75,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 bg-qb-surface font-qb text-qb-ink shadow-qb-raised">
       <div className={cn(siteFrame, 'flex h-[88px] items-center justify-between gap-4')}>
         <Link href="/" aria-label={t('brand.name', 'QBazaar')} className={cn('shrink-0', focusRing)}>
-          <SiteLogo width={139} height={52} eager className="block" />
+          <SiteLogo width={139} height={52} eager className="block h-[52px] w-auto" />
         </Link>
 
         {/* Arabic labels are wider, so the gaps shrink sooner and the bar keeps its gutter at 761 px. */}
