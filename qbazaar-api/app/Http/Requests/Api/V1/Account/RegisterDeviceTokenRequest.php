@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\V1\Account;
 
 use App\Enums\DevicePlatform;
+use App\Services\Push\Apns\ApnsPushSender;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
