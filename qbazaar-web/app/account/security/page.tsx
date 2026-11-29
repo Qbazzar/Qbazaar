@@ -15,7 +15,7 @@ import { SettingsList, SettingsPanel, SettingsRow, settingsActionClass } from '@
 import { maskPhone } from '@/components/account/format';
 import { useAuth } from '@/hooks/useAuth';
 import { PHONE_VERIFICATION_PATH } from '@/lib/auth/phone-gate';
-import { useAccountSummaryQuery } from '@/lib/queries/account';
+import { useAccountProfileQuery, useAccountSummaryQuery } from '@/lib/queries/account';
 import { t } from '@/lib/i18n/messages';
 import { tPlural } from '@/lib/i18n/plural';
 
@@ -24,6 +24,8 @@ type Dialog = 'phone' | 'email' | 'password';
 export default function AccountSecurityPage() {
   const { user } = useAuth();
   const { data: summary } = useAccountSummaryQuery();
+  // Loaded with the page, so the password dialog knows at once whether to ask for the password or a code.
+  const { data: profile } = useAccountProfileQuery();
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   if (!user) return null;
@@ -106,7 +108,11 @@ export default function AccountSecurityPage() {
         onOpenChange={closeDialog}
         title={t('account.security.edit_password')}
       >
-        <PasswordChangeForm onDone={() => setDialog(null)} onCancel={() => setDialog(null)} />
+        <PasswordChangeForm
+          hasPassword={profile?.has_password}
+          onDone={() => setDialog(null)}
+          onCancel={() => setDialog(null)}
+        />
       </AccountDialog>
     </SettingsPanel>
   );

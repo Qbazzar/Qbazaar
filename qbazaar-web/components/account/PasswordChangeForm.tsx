@@ -4,12 +4,16 @@
  * PasswordChangeForm — `PUT /account/password`.
  *
  * The "Change Password" dialog of account.html: current, new and confirm.
+ * The current password is the proof the API asks for; an account made with
+ * an emailed or texted code has none, so it confirms with the emailed code
+ * instead and sets its first password here (AccountProofField).
  * On success: success toast + reset form fields, and the caller closes the
  * dialog. The API signs the other devices out, which the toast says.
  */
+import { useMemo, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { showDesignToast } from '@/components/design-system/design-toast';
@@ -25,46 +29,67 @@ import {
 } from '@/lib/validation/account';
 import { changePassword } from '@/lib/api/account';
 import { ApiClientError } from '@/lib/api/auth';
-import { AuthErrorCode, UserErrorCode } from '@/lib/api/types';
+import { AuthErrorCode, UserErrorCode, type AccountProfile, type AccountProof } from '@/lib/api/types';
+import { accountKeys } from '@/lib/queries/account';
 import { AccountDialogActions, accountCancelClass, accountInputClass, accountSaveClass } from './AccountDialog';
+import { AccountProofField, useAccountProof, type AccountProofState } from './AccountProofField';
 
 export interface PasswordChangeFormProps {
+  /** The profile's `has_password`; undefined until it arrives. */
+  hasPassword?: boolean;
   /** Called after a successful change, e.g. to close the dialog. */
   onDone?: () => void;
   onCancel?: () => void;
 }
 
-export function PasswordChangeForm({ onDone, onCancel }: PasswordChangeFormProps) {
+const EMPTY_VALUES: ChangePasswordInput = {
+  current_password: '',
+  new_password: '',
+  password_confirmation: '',
+};
+
+export function PasswordChangeForm({ hasPassword, onDone, onCancel }: PasswordChangeFormProps) {
+  const queryClient = useQueryClient();
+  const proof = useAccountProof(hasPassword);
+  // react-hook-form reads the latest resolver on every validation, so a switch of proof applies at once.
+  const resolver = useMemo(() => zodResolver(changePasswordSchema(proof.method)), [proof.method]);
   const form = useForm<ChangePasswordInput>({
-    resolver: zodResolver(changePasswordSchema),
+    resolver,
     mode: 'onBlur',
-    defaultValues: {
-      current_password: '',
-      new_password: '',
-      password_confirmation: '',
-    },
+    defaultValues: EMPTY_VALUES,
   });
 
   const mutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
-      showDesignToast(t('account.security.success'));
-      form.reset({
-        current_password: '',
-        new_password: '',
-        password_confirmation: '',
-      });
+      // The account has a password from now on, so the next change asks for it.
+      queryClient.setQueryData<AccountProfile>(accountKeys.profile(), (profile) =>
+        profile ? { ...profile, has_password: true } : profile,
+      );
+      showDesignToast(t(hasPassword === false ? 'account.security.set_success' : 'account.security.success'));
+      form.reset(EMPTY_VALUES);
       onDone?.();
     },
   });
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    try {
-      await mutation.mutateAsync(values);
-    } catch (err) {
-      handleSubmitError(err, form);
-    }
-  });
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    // Checked before the other fields so a missing code shows together with their errors.
+    const codeProof = proof.method === 'code' ? proof.codeProof() : null;
+    void form.handleSubmit(async (values) => {
+      const accountProof: AccountProof | null =
+        proof.method === 'password' ? { password: values.current_password } : codeProof;
+      if (!accountProof) return;
+      try {
+        await mutation.mutateAsync({
+          proof: accountProof,
+          new_password: values.new_password,
+          password_confirmation: values.password_confirmation,
+        });
+      } catch (err) {
+        handleSubmitError(err, form, proof);
+      }
+    })(event);
+  };
 
   const errors = form.formState.errors;
   const submitting = form.formState.isSubmitting || mutation.isPending;
@@ -87,7 +112,11 @@ export function PasswordChangeForm({ onDone, onCancel }: PasswordChangeFormProps
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[18px] text-start">
-      {passwordField('current_password', 'account.security.current_password_label', 'current-password')}
+      <AccountProofField
+        proof={proof}
+        passwordField={passwordField('current_password', 'account.security.current_password_label', 'current-password')}
+        onSwitch={() => form.clearErrors('current_password')}
+      />
       {passwordField('new_password', 'account.security.new_password_label', 'new-password')}
       {passwordField('password_confirmation', 'account.security.password_confirmation_label', 'new-password')}
 
@@ -109,6 +138,7 @@ export function PasswordChangeForm({ onDone, onCancel }: PasswordChangeFormProps
 function handleSubmitError(
   err: unknown,
   form: ReturnType<typeof useForm<ChangePasswordInput>>,
+  proof: AccountProofState,
 ) {
   if (err instanceof ApiClientError) {
     if (err.code === AuthErrorCode.ValidationFailed && err.details) {
@@ -123,8 +153,14 @@ function handleSubmitError(
       };
       let mapped = false;
       for (const [field, messages] of Object.entries(err.details)) {
+        if (!messages?.length) continue;
+        if (field === 'reauth_code') {
+          proof.setCodeError(messages[0]);
+          mapped = true;
+          continue;
+        }
         const formField = fieldMap[field];
-        if (formField && messages?.length) {
+        if (formField) {
           form.setError(formField, {
             type: 'server',
             message: messages[0],
@@ -138,6 +174,11 @@ function handleSubmitError(
       const msg = t('account.errors.USER_004');
       form.setError('current_password', { type: 'server', message: msg });
       toast.error(msg);
+      return;
+    }
+    // A wrong, expired or spent code shows under the boxes, as in the email and phone changes.
+    if (err.code === 'ACCOUNT_001') {
+      proof.setCodeError(t('account.errors.ACCOUNT_001'));
       return;
     }
     const fallback =
