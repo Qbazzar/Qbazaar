@@ -37,6 +37,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Validation\ValidationException;
 use Sentry\Laravel\Integration;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -227,6 +228,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'turnstile' => VerifyTurnstile::class,
         ]);
 
+        // A retry the idempotency cache answers must not spend the route's
+        // rate limit (throttle:messages etc.), so Idempotent runs right after
+        // authentication and before every throttle. Without this the sorter
+        // hoists throttles above it whatever the route's own order is.
+        $middleware->prependToPriorityList(ThrottleRequests::class, Idempotent::class);
+
         // Proxies come from config/trustedproxy.php. Forwarded Host and Port are
         // not trusted: Cloudflare passes a client's own values through.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
@@ -242,6 +249,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // Reports unhandled exceptions to Sentry. Without SENTRY_LARAVEL_DSN
         // the SDK has no transport and this does nothing.
         Integration::handles($exceptions);
+
+        // A DomainException that renders as 4xx is an expected answer (an ad
+        // that is not found, a code that is wrong), not a fault: it reached
+        // the client as a stable error code and needs no stack in the log or
+        // Sentry. 5xx domain errors and everything else are still reported.
+        $exceptions->dontReportWhen(
+            fn (Throwable $e): bool => $e instanceof DomainException && $e->errorCode->httpStatus() < 500,
+        );
 
         // Secret integration inputs must never be flashed back into the session on a validation error.
         $exceptions->dontFlash(array_map(

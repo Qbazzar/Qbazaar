@@ -68,3 +68,21 @@ it('sends every message with a new key or without one', function (): void {
     expect(Message::query()->where('conversation_id', $this->conversation->id)->count())->toBe(4);
     Event::assertDispatchedTimes(MessageSent::class, 4);
 });
+
+it('does not spend the send rate limit on a replayed retry', function (): void {
+    config()->set('qbazaar.messaging.rate_limit_per_minute', 2);
+    Sanctum::actingAs($this->buyer, ['*']);
+    $key = ['X-Idempotency-Key' => 'msg-throttle-0123456789abcdef'];
+
+    postJson($this->url, ['body' => 'First'], $key)->assertStatus(201);
+
+    foreach (range(1, 3) as $retry) {
+        postJson($this->url, ['body' => 'First'], $key)
+            ->assertStatus(201)
+            ->assertHeader('X-Idempotent-Replay', 'true');
+    }
+
+    // The replays left the second send of the minute free; the third is throttled.
+    postJson($this->url, ['body' => 'Second'], ['X-Idempotency-Key' => 'msg-throttle-second-0123456789'])->assertStatus(201);
+    postJson($this->url, ['body' => 'Third'], ['X-Idempotency-Key' => 'msg-throttle-third-01234567890'])->assertStatus(429);
+});
