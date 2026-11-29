@@ -34,6 +34,8 @@ async function typeNewPassword(value = 'Brand-new1!') {
   await userEvent.type(screen.getByLabelText(t('account.security.password_confirmation_label')), value);
 }
 
+// useMutation calls its mutationFn with a second, context argument: only the body matters here.
+const sentBody = () => vi.mocked(changePassword).mock.calls[0]?.[0];
 const save = () => userEvent.click(screen.getByRole('button', { name: t('common.save') }));
 const sendCodeButton = () => screen.getByRole('button', { name: t('account.proof.send_code') });
 
@@ -79,7 +81,7 @@ describe('PasswordChangeForm with a password', () => {
     await save();
 
     await waitFor(() =>
-      expect(changePassword).toHaveBeenCalledWith({
+      expect(sentBody()).toEqual({
         proof: { password: 'Old-pass1!' },
         new_password: 'Brand-new1!',
         password_confirmation: 'Brand-new1!',
@@ -102,7 +104,7 @@ describe('PasswordChangeForm with a password', () => {
     await save();
 
     await waitFor(() =>
-      expect(changePassword).toHaveBeenCalledWith({
+      expect(sentBody()).toEqual({
         proof: { reauth_code: '123456' },
         new_password: 'Brand-new1!',
         password_confirmation: 'Brand-new1!',
@@ -149,7 +151,7 @@ describe('PasswordChangeForm without a password', () => {
     await save();
 
     await waitFor(() =>
-      expect(changePassword).toHaveBeenCalledWith({
+      expect(sentBody()).toEqual({
         proof: { reauth_code: '654321' },
         new_password: 'Brand-new1!',
         password_confirmation: 'Brand-new1!',
