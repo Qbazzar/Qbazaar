@@ -48,10 +48,9 @@ class UpdatePasswordAction
         // Using forceFill so this works regardless of $fillable hygiene.
         $user->forceFill(['password' => $newPassword])->save();
 
-        // Burn every refresh token (including the current device's — we'll
-        // mint a new one on next login if needed; the access token below
-        // is what keeps the current device authenticated until it expires).
-        $this->refreshTokens->burnAllForUser($user);
+        // The current session's refresh token survives, or this device would
+        // be signed out as soon as its access token expires.
+        $this->refreshTokens->burnOtherSessions($user, $currentToken);
 
         // Burn every Sanctum personal access token EXCEPT the current one.
         $currentId = $currentToken?->getKey();

@@ -4,23 +4,21 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Account;
 
+use App\Actions\Account\RegisterDeviceTokenAction;
+use App\Enums\DevicePlatform;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Account\RegisterDeviceTokenRequest;
 use App\Http\Resources\Api\V1\Account\DeviceTokenResource;
-use App\Models\DeviceToken;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
- * Register / unregister FCM device tokens for web push.
- *
- * Ownership is keyed on the TOKEN, not the (user, token) pair: an FCM token
- * identifies a physical browser/device, and the device belongs to whoever
- * logged in last. Re-registering an existing token therefore re-points the
- * row at the caller instead of duplicating it.
+ * Register / unregister push tokens: FCM registration tokens for web and
+ * Android, raw APNs device tokens for iOS (see RegisterDeviceTokenAction).
  *
  * @group Account
  */
@@ -36,7 +34,7 @@ class DeviceTokenController extends Controller
      *
      * @authenticated
      */
-    public function store(RegisterDeviceTokenRequest $request): JsonResponse
+    public function store(RegisterDeviceTokenRequest $request, RegisterDeviceTokenAction $register): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -44,13 +42,13 @@ class DeviceTokenController extends Controller
         /** @var array{token: string, platform?: string} $validated */
         $validated = $request->validated();
 
-        $deviceToken = DeviceToken::query()->updateOrCreate(
-            ['token' => $validated['token']],
-            [
-                'user_id' => $user->id,
-                'platform' => $validated['platform'] ?? 'web',
-                'last_used_at' => now(),
-            ],
+        $accessToken = $user->currentAccessToken();
+
+        $deviceToken = $register->execute(
+            $user,
+            $validated['token'],
+            DevicePlatform::from($validated['platform'] ?? DevicePlatform::WEB->value),
+            $accessToken instanceof PersonalAccessToken ? $accessToken : null,
         );
 
         return response()
