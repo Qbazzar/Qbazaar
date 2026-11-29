@@ -41,33 +41,45 @@ export const profileSchema = z.object({
 
 export type ProfileInput = z.infer<typeof profileSchema>;
 
-// ── Password ───────────────────────────────────────────────────────────────
-export const changePasswordSchema = z
-  .object({
-    current_password: z
-      .string()
-      .min(1, 'auth.errors.password_required'),
-    new_password: passwordRules,
-    password_confirmation: z
-      .string()
-      .min(1, 'auth.errors.password_confirmation_required'),
-  })
-  .refine(
-    (data) => data.new_password === data.password_confirmation,
-    {
-      path: ['password_confirmation'],
-      message: 'auth.errors.password_mismatch',
-    },
-  )
-  .refine(
-    (data) => data.new_password !== data.current_password,
-    {
-      path: ['new_password'],
-      message: 'account.errors.password_same_as_current',
-    },
-  );
+// ── Step-up proof ──────────────────────────────────────────────────────────
+/**
+ * How the user confirms a password change or a deletion: the current
+ * password, or the code emailed by `POST /account/reauth-code` (the only way
+ * for an account without a password). The code itself is checked by the form
+ * that holds it, so with `code` the password field is simply not required.
+ */
+export type ProofMethod = 'password' | 'code';
 
-export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+const proofPassword = (method: ProofMethod) =>
+  method === 'password' ? z.string().min(1, 'auth.errors.password_required') : z.string();
+
+// ── Password ───────────────────────────────────────────────────────────────
+export function changePasswordSchema(method: ProofMethod = 'password') {
+  return z
+    .object({
+      current_password: proofPassword(method),
+      new_password: passwordRules,
+      password_confirmation: z
+        .string()
+        .min(1, 'auth.errors.password_confirmation_required'),
+    })
+    .refine(
+      (data) => data.new_password === data.password_confirmation,
+      {
+        path: ['password_confirmation'],
+        message: 'auth.errors.password_mismatch',
+      },
+    )
+    .refine(
+      (data) => method === 'code' || data.new_password !== data.current_password,
+      {
+        path: ['new_password'],
+        message: 'account.errors.password_same_as_current',
+      },
+    );
+}
+
+export type ChangePasswordInput = z.infer<ReturnType<typeof changePasswordSchema>>;
 
 // ── Privacy settings ───────────────────────────────────────────────────────
 export const privacySettingsSchema = z.object({
@@ -80,24 +92,24 @@ export const privacySettingsSchema = z.object({
 export type PrivacySettingsInput = z.infer<typeof privacySettingsSchema>;
 
 // ── Account lifecycle (deactivate / delete) ────────────────────────────────
-// Both flows require the current password (so a stolen session can't kill an
-// account) and accept an optional free-text reason for product analytics.
-const accountLifecycleShape = {
-  password: z.string().min(1, 'auth.errors.password_required'),
-  reason: z
-    .string()
-    .trim()
-    .max(280, 'account.errors.reason_max')
-    .transform((value) => (value.length === 0 ? null : value))
-    .nullable()
-    .optional(),
-};
+// Both flows are confirmed (so a stolen session can't kill an account) and
+// accept an optional free-text reason for product analytics. Deactivating
+// takes the password only; deleting takes the password or the emailed code.
+const lifecycleReason = z
+  .string()
+  .trim()
+  .max(280, 'account.errors.reason_max')
+  .transform((value) => (value.length === 0 ? null : value))
+  .nullable()
+  .optional();
 
-export const deactivateSchema = z.object(accountLifecycleShape);
+export const deactivateSchema = z.object({ password: proofPassword('password'), reason: lifecycleReason });
 export type DeactivateInput = z.infer<typeof deactivateSchema>;
 
-export const deleteAccountSchema = z.object(accountLifecycleShape);
-export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+export function deleteAccountSchema(method: ProofMethod = 'password') {
+  return z.object({ password: proofPassword(method), reason: lifecycleReason });
+}
+export type DeleteAccountInput = z.infer<ReturnType<typeof deleteAccountSchema>>;
 
 // ── Delivery address ───────────────────────────────────────────────────────
 // Same limits as the API's address rules (ValidatesAddressFields).

@@ -7,9 +7,8 @@
  * emails to the current address; the phone then confirms the new number
  * with the code texted to it.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { Field } from '@/components/design-system/Field';
@@ -18,10 +17,11 @@ import { Input } from '@/components/design-system/Input';
 import { FieldError } from '@/components/auth/FieldError';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { PhoneNumberFields, maskPhoneForCode } from '@/components/auth/PhoneNumberFields';
-import { confirmPhoneChange, requestEmailChange, requestPhoneChange, requestReauthCode } from '@/lib/api/account';
+import { confirmPhoneChange, requestEmailChange, requestPhoneChange } from '@/lib/api/account';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 import { apiErrorMessage } from './api-error-message';
+import { REAUTH_CODE_LENGTH, ResendCodeButton, useReauthCode, type ReauthCode } from './ReauthCode';
 import { qatarPhoneRegex } from '@/lib/validation/auth';
 import { useAuthStore } from '@/store/auth';
 
@@ -33,7 +33,6 @@ import {
   accountSaveClass,
 } from './AccountDialog';
 
-const CODE_LENGTH = 6;
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 interface ContactDialogProps {
@@ -62,7 +61,7 @@ export function EditEmailDialog({ open, onOpenChange }: ContactDialogProps) {
     if (!EMAIL_PATTERN.test(next)) return setError(t('auth.errors.email_invalid'));
     if (next === user?.email.toLowerCase()) return setError(t('account.contact.same_email'));
     setError(null);
-    if (await reauth.send()) setStep('code');
+    if ((await reauth.send()) === 'sent') setStep('code');
   };
 
   const confirm = async (code: string) => {
@@ -159,7 +158,7 @@ export function EditPhoneDialog({ open, onOpenChange }: ContactDialogProps) {
     if (!qatarPhoneRegex.test(phone)) return setError(t('auth.errors.phone_invalid'));
     if (phone === user?.phone) return setError(t('account.contact.same_phone'));
     setError(null);
-    if (await reauth.send()) setStep('reauth');
+    if ((await reauth.send()) === 'sent') setStep('reauth');
   };
 
   const sendSms = async (code: string) => {
@@ -218,39 +217,6 @@ export function EditPhoneDialog({ open, onOpenChange }: ContactDialogProps) {
   );
 }
 
-/** Asks the API to email the step-up code, with its resend cooldown. */
-function useReauthCode() {
-  const [sending, setSending] = useState(false);
-  const [resendAt, setResendAt] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (resendAt <= now) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [now, resendAt]);
-
-  const send = async (): Promise<boolean> => {
-    setSending(true);
-    try {
-      const data = await requestReauthCode();
-      const at = Date.now();
-      setResendAt(at + data.can_resend_in * 1000);
-      setNow(at);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorMessage(err));
-      return false;
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return { send, sending, waitSeconds: Math.max(0, Math.ceil((resendAt - now) / 1000)) };
-}
-
-type ReauthCode = ReturnType<typeof useReauthCode>;
-
 function SecurityCodeStep({
   sentTo,
   reauth,
@@ -265,17 +231,7 @@ function SecurityCodeStep({
   return (
     <CodeStep
       intro={t('account.contact.reauth_sent', { email: sentTo })}
-      resend={
-        <button
-          type="button"
-          onClick={() => void reauth.send()}
-          disabled={reauth.sending || reauth.waitSeconds > 0}
-          className="cursor-pointer font-medium text-qb-brand underline disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {t('auth.verify_otp.resend_now')}
-          {reauth.waitSeconds > 0 ? ` ${t('auth.verify_otp.resend_wait', { seconds: reauth.waitSeconds })}` : ''}
-        </button>
-      }
+      resend={<ResendCodeButton reauth={reauth} label={t('auth.verify_otp.resend_now')} onSend={() => void reauth.send()} />}
       onConfirm={onConfirm}
       onCancel={onCancel}
     />
@@ -299,7 +255,7 @@ function CodeStep({
   const [pending, setPending] = useState(false);
 
   const submit = async () => {
-    if (code.length !== CODE_LENGTH) return setError(t('auth.errors.otp_invalid_format'));
+    if (code.length !== REAUTH_CODE_LENGTH) return setError(t('auth.errors.otp_invalid_format'));
     setPending(true);
     setError(null);
     try {
@@ -326,7 +282,7 @@ function CodeStep({
           setError(null);
           setCode(next);
         }}
-        length={CODE_LENGTH}
+        length={REAUTH_CODE_LENGTH}
         disabled={pending}
         ariaInvalid={Boolean(error)}
         ariaDescribedBy={error ? 'contact-code-error' : undefined}
