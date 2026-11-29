@@ -1,6 +1,6 @@
 # QBazaar V2: milestones and tasks
 
-> **Updated:** 2026-11-21 · **Plan and decisions:** [`V2-PLAN.md`](V2-PLAN.md) · **Roadmap:** [`ROADMAP.md`](ROADMAP.md) · **Audit:** [`DOCS/AUDIT-2026-09-30.md`](../DOCS/AUDIT-2026-09-30.md) · **Mobile gaps:** [`GAP-ANALYSIS-MOBILE.md`](GAP-ANALYSIS-MOBILE.md)
+> **Updated:** 2026-11-29 · **Plan and decisions:** [`V2-PLAN.md`](V2-PLAN.md) · **Roadmap:** [`ROADMAP.md`](ROADMAP.md) · **Audit:** [`DOCS/AUDIT-2026-09-30.md`](../DOCS/AUDIT-2026-09-30.md) · **Mobile gaps:** [`GAP-ANALYSIS-MOBILE.md`](GAP-ANALYSIS-MOBILE.md)
 > The MVP (Sprints 0–12) is archived in [`MILESTONES.md`](MILESTONES.md).
 
 ## How to read this file
@@ -25,13 +25,13 @@
 | M0 Preparation and alignment | 13 | 25 | 23 | 2 | Audit fixes merged (#147–#153); OpenAPI v1.1 and the reviews endpoints merged (#290); the mobile polish, category tree and branch cleanup are done (Qbazaar-mobile #28, #30); left: owner actions (OPS-13.1) and the client decisions (OPS-13.2) |
 | M1 Closing the backend gaps | 14 | 75 | 73 | 2 | Performance batch merged (#199–#203); R2 storage live; left: new-device SMS and Google/Apple, both built and waiting for provider credentials |
 | M1b Orders and payments | 14 | 10 | 10 | 0 | Backend done: ledger, orders, checkout, settlements, withdrawals, disputes, promotions, notifications (#207–#212); demo data now follows the original design (#287, run on production on 2026-11-11) |
-| M2 Connecting the mobile app | 15 | 15 | 9 | 6 | Qbazaar-mobile #24–#26 (API layer, catalog, passwordless sign-in) and #27–#30 are merged: chat with realtime and push taps, selling, photo compression, favorites and social, Arabic + RTL; API #296 added the emailed code for password change and deletion; left: wallet, seller actions and promotion, the password/delete screens, Google/Apple and Firebase credentials, deep-link files, and the owner's device check |
+| M2 Connecting the mobile app | 15 | 15 | 10 | 5 | Qbazaar-mobile #24–#26 (API layer, catalog, passwordless sign-in) and #27–#31 are merged: chat with realtime and push taps, selling, photo compression, favorites and social, Arabic + RTL, and (#31) the passwordless password change and account deletion with the emailed code from API #296; the wallet, seller accept/reject, settlements, withdrawals, bank accounts and paid promotion are built in #31 but MB-15.11 stays open until a device check; left: that device check, Google/Apple and Firebase credentials, and the deep-link files |
 | M3 Web on the new design | 16 | 18 | 15 | 3 | Every page is on the new design, orders included (#218, #221–#227); design parity phases 1 and 2 merged (#237–#242, #254, #256, #257, #263, #265, #266, #269), then phase 3: copy pass and shared components (#274–#276) and the final rounds F1 to F3 (#283–#285, #291); the gate itself was fixed (#286, #288); web performance part 2 merged (#282); left: a clean gate run on every page (FE-16.17), a measured mobile Lighthouse gain (FE-16.18) and the Lighthouse and axe reports (FE-16.7) |
 | M4 Admin additions | 17 | 26 | 26 | 0 | Every M4 task is done (#249–#280): settings, page shell, dashboard, deal panel, revenue page, companies and business verification, home sections, category tree and fields editor, moderation tools, staff inbox and queue, staff 2FA, conversation access with a reason, broadcasts and permission matrix; the gateway-dependent payments work waits for M7 |
 | M5 Deployment on the new server | 18 | 18 | 6 | 12 | Live on qbazaar.qa through Cloudflare (Mumbai box), images on R2 at cdn.qbazaar.qa; push-to-deploy works (#215) and the web deploy now waits for typecheck, lint, test and build; Meilisearch, Horizon and Reverb run in production, media on R2; the repo side of the rest is merged in #292 (runbook, configs, backup and restore scripts, the health/ready endpoint, k6), but nothing in it has been applied on the server, so none of those tasks count as done; left: backups, alerts, WAF and firewall rules, tuning, the load test, real SMS and push |
 | M6 Releasing the mobile app | 19 | 5 | 0 | 5 | Waits for M2 and M5 |
 | M7 Electronic payment (later) | 20+ | 7 | 0 | 7 | Waits for a gateway contract |
-| **Total** | | **199** | **162** | **37** | |
+| **Total** | | **199** | **163** | **36** | |
 
 ---
 
@@ -325,7 +325,7 @@
 
 ### Done — mobile features (Qbazaar-mobile, merged 2026-11)
 
-> Status: ✅ done. Qbazaar-mobile #27 → MB-15.6 (chat, Reverb realtime, push taps) · #28 → MB-15.8 (selling), MB-15.15 (on-device photo compression) · #29 → MB-15.9 (favorites, saved searches, follows, companies, seller profile) · #30 → MB-15.12 (Arabic + RTL, checked at 360 on the web build)
+> Status: ✅ done. Qbazaar-mobile #27 → MB-15.6 (chat, Reverb realtime, push taps) · #28 → MB-15.8 (selling), MB-15.15 (on-device photo compression) · #29 → MB-15.9 (favorites, saved searches, follows, companies, seller profile) · #30 → MB-15.12 (Arabic + RTL, checked at 360 on the web build) · #31 → MB-15.10 (passwordless password change and account deletion with the emailed code, push unregister on session end, idempotent sends; squash 03d9c50, 2026-11-29)
 
 | ID | Task | Priority | Acceptance criteria |
 |---|---|---|---|
@@ -334,19 +334,19 @@
 | MB-15.9 | Favorites, saved searches, follows, companies, seller profile on the API | [P0] | All work with the real data |
 | MB-15.15 | Resize and compress photos on the device before upload (long side 2048px, quality ~0.8) | [P1] | A 12MP photo uploads as well under 1MB; EXIF orientation kept, location stripped |
 | MB-15.12 | Arabic + RTL: `ar/*.json` files, mirrored arrows, language setting saved on the device and sent to the API | [P0] | Every screen works right in Arabic at 360 |
+| MB-15.10 | Settings on the API: name, photo, email, phone, password, addresses, email preferences, delete account | [P1] | Every screen saves for real |
 
 > The owner's on-device check (Expo Go or a device build) is still pending for these, per the mobile Definition of done.
 
 ### Open
 
-> Qbazaar-mobile #26 built the passwordless sign-in screens against the real API. MB-15.5 and MB-15.14 stay open until Google/Apple sign-in has credentials and both are checked on a device. MB-15.7 waits for Firebase credentials. MB-15.10: the API step-up code for password change and account deletion is merged and live (#296); the app screens are in progress. MB-15.11: wallet, seller actions and promotion are in progress and need a device cycle. MB-15.13 is built (#30) and needs the Apple Team ID, the Android signing SHA-256 and the `/.well-known` files on qbazaar.qa.
+> Qbazaar-mobile #26 built the passwordless sign-in screens against the real API. MB-15.5 and MB-15.14 stay open until Google/Apple sign-in has credentials and both are checked on a device. MB-15.7 waits for Firebase credentials. MB-15.11 is built in Qbazaar-mobile #31 (seller accept/reject, wallet, settlements, withdrawals, bank accounts, paid promotion, order-push routing), device check pending; it is not counted done until the full cycle runs on a device. API follow-ups found in the #31 review, planned for the next API PR (item 4, push): (a) a password change burns every refresh token including the current device's (`UpdatePasswordAction` → `RefreshTokenService::burnAllForUser`), so that device is signed out about 15 minutes later; (b) the deletion reauth code is consumed before `AccountDeletionGuard` runs; (c) the server should prune device tokens when a session is revoked or expires. MB-15.13 is built (#30) and needs the Apple Team ID, the Android signing SHA-256 and the `/.well-known` files on qbazaar.qa.
 
 | ID | Task | Priority | Acceptance criteria |
 |---|---|---|---|
 | MB-15.5 | Real login: passwordless registration, login with an email code, SMS code from a new device, Google/Apple (the password fields are removed from the screens) | [P0] | Full login journeys on a device |
 | MB-15.14 | Turnstile in the app's registration and code-request screens (inside a small WebView) and send the token with the request | [P0] | Registration and code requests work with protection on; the widget is invisible to a normal user |
 | MB-15.7 | Push notifications: native FCM/APNs token registration + opening the right screen from a notification | [P0] | A notification opens the chat or the ad |
-| MB-15.10 | Settings on the API: name, photo, email, phone, password, addresses, email preferences, delete account | [P1] | Every screen saves for real |
 | MB-15.11 | Connect orders and payments: purchase request and offer cards in chat, checkout (cash only; the other methods hidden until a gateway exists), orders, wallet, settlements and withdrawals, paid promotion | [P0] | Full cycle on a device: request → accept → checkout → handover confirmation → the balance and commission show in the wallet |
 | MB-15.13 | Deep links: `qbazaar://ad/{id}` + universal links once the domain is decided | [P1] | A shared ad link opens in the app |
 

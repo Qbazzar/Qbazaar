@@ -13,7 +13,7 @@
 
 Swagger UI (`/docs`) is switched off in production; run the API locally or read [the OpenAPI spec](qbazaar-contracts/openapi/v1.yaml).
 
-**Status (2026-11-21):** production runs commit `ae58e2e` (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). It includes the web accessibility and RTL audit (#295) and #296: an emailed code for password change and account deletion, `has_password`, and idempotent chat sends.
+**Status (2026-11-29):** production still runs commit `ae58e2e` (nothing new deployed) (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). It includes the web accessibility and RTL audit (#295) and #296: an emailed code for password change and account deletion, `has_password`, and idempotent chat sends.
 
 Live now:
 
@@ -27,14 +27,14 @@ Live now:
 - **Demo data:** the demo content now follows the original design: 32 listings with the design photos, titles, prices and sellers, curated home rail and featured companies (#287). It was refreshed on production on 2026-11-11, and the placeholder ads are gone.
 - **Contract:** OpenAPI v1.1 validates and covers every live route, and CI lints it (#290).
 - **Server (M5):** a cPanel VPS behind Cloudflare (Full strict), Meilisearch, Horizon and Reverb as systemd services, media on Cloudflare R2 (`cdn.qbazaar.qa`), deploys only through GitHub Actions on a push to `production`. The launch-readiness work (runbook, configs, backup and restore scripts, the `/api/v1/health/ready` endpoint, k6 load test) is merged in #292; the OPS tasks stay open until the owner applies each runbook step on the server.
-- **Mobile (M2):** the API layer, session, repository switch and catalog are on the real API (Qbazaar-mobile #24, #25), with passwordless sign-in, the new-device SMS check and Turnstile (#26). Since then: #27 chat, realtime and push taps; #28 selling, one category tree and photo compression; #29 favorites, social, settings and orders; #30 Arabic + RTL and deep links. In progress: wallet, seller accept/reject and paid promotion, plus the passwordless password and delete screens. Google/Apple sign-in waits on credentials.
+- **Mobile (M2):** the API layer, session, repository switch and catalog are on the real API (Qbazaar-mobile #24, #25), with passwordless sign-in, the new-device SMS check and Turnstile (#26). Since then: #27 chat, realtime and push taps; #28 selling, one category tree and photo compression; #29 favorites, social, settings and orders; #30 Arabic + RTL and deep links. #31 passwordless account flows (password change and account deletion with the emailed code), wallet, settlements, withdrawals, bank accounts, paid promotion and seller answers; the money screens wait for a device check. Google/Apple sign-in waits on credentials.
 
 **Admin security:** `super_admin` accounts must enrol in 2FA (TOTP) on their next login. Keep the recovery codes somewhere safe. Reading a conversation transcript in the admin needs a stated reason, and every access is logged.
 
 Next:
 
-1. Finish mobile M2: wallet, seller actions and promotion.
-2. API push payload for FCM/APNs.
+1. API push (item 4): FCM v1 notification + data for Android, APNs direct for iOS tokens, config-gated; plus three API follow-ups: a password change must not burn the current device's refresh token, the deletion reauth code must be consumed only after `AccountDeletionGuard` passes, and device tokens must be pruned when a session is revoked or expires.
+2. The owner's device check of the mobile M2 work (wallet, seller actions, promotion).
 3. Web parity, performance and the passwordless forms.
 4. Seller reviews after a completed order (BE-20.7).
 5. App-release prep (MB-19.1, MB-19.2, MB-19.4).
@@ -46,13 +46,13 @@ See [ROADMAP.md](qbazaar-contracts/ROADMAP.md) for the full picture.
 ## Progress
 
 <!-- progress:start -->
-**Current phase:** M0 Preparation and alignment · **Overall:** 81% (162/199 tasks)
+**Current phase:** M0 Preparation and alignment · **Overall:** 81% (163/199 tasks)
 
 ```text
 M0   █████████░   92% (23/25)   Preparation and alignment
 M1   ██████████   97% (73/75)   Closing the backend gaps
 M1b  ██████████  100% (10/10)   Orders and payments
-M2   ██████░░░░   60% (9/15)    Connecting the mobile app
+M2   ███████░░░   66% (10/15)   Connecting the mobile app
 M3   ████████░░   83% (15/18)   Web on the new design
 M4   ██████████  100% (26/26)   Admin additions
 M5   ███░░░░░░░   33% (6/18)    Deployment on the new server
