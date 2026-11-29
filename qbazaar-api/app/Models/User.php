@@ -239,9 +239,8 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
     }
 
     /* ──────────────────────────────────────────────────────────────────
-     *  Device tokens — FCM registration tokens, one row per browser/device.
-     *  `routeNotificationForFcm()` is the hook the FCM notification channel
-     *  calls to resolve where a push should go.
+     *  Device tokens — push tokens, one row per browser/device; PushChannel
+     *  reads them (PushDispatcher) to decide where a push goes.
      * ──────────────────────────────────────────────────────────────────*/
 
     /** @return HasMany<UserAddress, $this> */
@@ -254,17 +253,6 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
     public function deviceTokens(): HasMany
     {
         return $this->hasMany(DeviceToken::class);
-    }
-
-    /** @return list<string> FCM registration tokens for this user's devices */
-    public function routeNotificationForFcm(): array
-    {
-        $tokens = $this->deviceTokens()
-            ->pluck('token')
-            ->filter(static fn (mixed $token): bool => is_string($token) && $token !== '')
-            ->all();
-
-        return array_values($tokens);
     }
 
     /* ──────────────────────────────────────────────────────────────────

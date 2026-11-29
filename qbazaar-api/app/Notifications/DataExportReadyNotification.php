@@ -6,13 +6,13 @@ namespace App\Notifications;
 
 use App\Enums\Language;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Notifies the user that their personal-data export is ready, with a signed,
@@ -25,7 +25,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class DataExportReadyNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, SendsPush;
 
     public function __construct(
         public readonly string $downloadUrl,
@@ -41,8 +41,8 @@ class DataExportReadyNotification extends Notification implements ShouldQueue
             ? ['mail', 'database']
             : ['mail'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $channels;

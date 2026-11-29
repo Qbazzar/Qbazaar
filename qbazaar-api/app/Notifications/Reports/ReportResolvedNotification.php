@@ -8,12 +8,12 @@ use App\Enums\Language;
 use App\Enums\ReportStatus;
 use App\Models\Report;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Tells the reporter how their report ended. It says only whether action
@@ -22,7 +22,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class ReportResolvedNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, SendsPush;
 
     public function __construct(public readonly Report $report) {}
 
@@ -33,8 +33,8 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
     {
         $channels = ['database'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $channels;

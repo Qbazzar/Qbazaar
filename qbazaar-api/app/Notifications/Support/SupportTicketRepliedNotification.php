@@ -7,13 +7,13 @@ namespace App\Notifications\Support;
 use App\Enums\Language;
 use App\Models\SupportReply;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Tells the ticket owner that staff replied.
@@ -23,7 +23,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class SupportTicketRepliedNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, SendsPush;
 
     public function __construct(public readonly SupportReply $reply) {}
 
@@ -38,8 +38,8 @@ class SupportTicketRepliedNotification extends Notification implements ShouldQue
 
         $channels = ['mail', 'database'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $channels;

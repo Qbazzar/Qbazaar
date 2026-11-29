@@ -6,8 +6,10 @@ namespace App\Services\Auth;
 
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
+use App\Models\DeviceToken;
 use App\Models\RefreshToken;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,12 @@ use Laravel\Sanctum\PersonalAccessToken;
  *    owns the DB transaction + Redis lock.
  *  - Reuse: register, login, and refresh all need to mint pairs.
  *  - Testability: controllers stay thin and easy to mock.
+ *
+ * A session is one access token plus the refresh token minted with it. The
+ * push devices a session registered (device_tokens.refresh_token_id) follow
+ * it: rotation moves them to the new refresh token, and every path here that
+ * ends a session drops them too, so a signed-out device stops receiving
+ * pushes.
  */
 class RefreshTokenService
 {
@@ -38,6 +46,14 @@ class RefreshTokenService
      * per session.
      */
     public function issue(User $user, ?string $deviceFingerprint = null, ?string $ip = null, ?string $deviceLabel = null): TokenPair
+    {
+        return $this->mint($user, $deviceFingerprint, $ip, $deviceLabel)[0];
+    }
+
+    /**
+     * @return array{0: TokenPair, 1: RefreshToken}
+     */
+    private function mint(User $user, ?string $deviceFingerprint, ?string $ip, ?string $deviceLabel): array
     {
         $accessTtlMinutes = (int) config('qbazaar.auth.access_token_ttl_minutes', 15);
         $refreshTtlDays = (int) config('qbazaar.auth.refresh_token_ttl_days', 30);
@@ -75,11 +91,13 @@ class RefreshTokenService
             'expires_at' => Carbon::now()->addDays($refreshTtlDays),
         ])->save();
 
-        return new TokenPair(
+        $pair = new TokenPair(
             accessToken: $accessToken,
             refreshToken: $rawRefresh,
             expiresIn: $accessTtlMinutes * 60,
         );
+
+        return [$pair, $token];
     }
 
     /**
@@ -124,10 +142,7 @@ class RefreshTokenService
             [$replay, $expired, $userId] = $this->inspectCandidate($candidate);
 
             if ($replay) {
-                RefreshToken::query()
-                    ->where('user_id', $userId)
-                    ->whereNull('used_at')
-                    ->update(['used_at' => Carbon::now()]);
+                $this->burnEverySessionOf($userId);
 
                 $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
             }
@@ -161,9 +176,16 @@ class RefreshTokenService
                 // would not reach the refresh token that keeps the device in.
                 PersonalAccessToken::query()->whereKey($fresh->personal_access_token_id)->delete();
 
+                [$tokens, $next] = $this->mint($user, $deviceFingerprint, $ip, $deviceLabel);
+
+                // The devices this session registered keep receiving pushes.
+                DeviceToken::query()
+                    ->where('refresh_token_id', $fresh->id)
+                    ->update(['refresh_token_id' => $next->id]);
+
                 return [
                     'user' => $user,
-                    'tokens' => $this->issue($user, $deviceFingerprint, $ip, $deviceLabel),
+                    'tokens' => $tokens,
                 ];
             });
         } finally {
@@ -192,9 +214,14 @@ class RefreshTokenService
     {
         $row = $this->findCandidate($presentedRaw);
 
-        if ($row !== null && ! $row->isUsed()) {
-            $row->delete();
+        if ($row === null || $row->isUsed()) {
+            return;
         }
+
+        DB::transaction(function () use ($row): void {
+            DeviceToken::query()->where('refresh_token_id', $row->id)->delete();
+            $row->delete();
+        });
     }
 
     /**
@@ -208,10 +235,12 @@ class RefreshTokenService
     public function revokeSession(PersonalAccessToken $accessToken): void
     {
         DB::transaction(function () use ($accessToken): void {
-            RefreshToken::query()
+            $sessionTokens = RefreshToken::query()
                 ->where('personal_access_token_id', $accessToken->getKey())
-                ->whereNull('used_at')
-                ->delete();
+                ->whereNull('used_at');
+
+            DeviceToken::query()->whereIn('refresh_token_id', (clone $sessionTokens)->select('id'))->delete();
+            $sessionTokens->delete();
 
             $accessToken->delete();
         });
@@ -233,15 +262,84 @@ class RefreshTokenService
      * Force every still-active refresh token for the given user into the
      * "used" state in one update. Used by sensitive actions such as
      * password reset, where the security policy is "log them out everywhere".
+     * The push devices those sessions registered are dropped with them.
      *
      * @return int number of rows burnt
      */
     public function burnAllForUser(User $user): int
     {
-        return RefreshToken::query()
-            ->where('user_id', $user->id)
+        return $this->burnEverySessionOf($user->id);
+    }
+
+    /**
+     * Burn every session except the one making the request (password
+     * change): its refresh token stays live, the others are burnt along with
+     * the push devices they registered. Without a current access token there
+     * is no session to keep, so everything is burnt.
+     *
+     * @return int number of rows burnt
+     */
+    public function burnOtherSessions(User $user, ?PersonalAccessToken $current): int
+    {
+        $currentId = $current?->getKey();
+
+        if (! is_int($currentId) && ! is_string($currentId)) {
+            return $this->burnAllForUser($user);
+        }
+
+        return DB::transaction(function () use ($user, $currentId): int {
+            DeviceToken::query()
+                ->where('user_id', $user->id)
+                ->whereNotNull('refresh_token_id')
+                ->whereNotIn('refresh_token_id', RefreshToken::query()->select('id')->where('personal_access_token_id', $currentId))
+                ->delete();
+
+            return RefreshToken::query()
+                ->where('user_id', $user->id)
+                ->whereNull('used_at')
+                ->where(function (Builder $query) use ($currentId): void {
+                    $query->whereNull('personal_access_token_id')
+                        ->orWhere('personal_access_token_id', '!=', $currentId);
+                })
+                ->update(['used_at' => Carbon::now()]);
+        });
+    }
+
+    /**
+     * The live refresh token of the session an access token belongs to, so
+     * a device registered from that session can follow it. Null for a
+     * request without one (cookie sessions, tokens minted outside issue()).
+     */
+    public function liveIdForAccessToken(?PersonalAccessToken $accessToken): ?string
+    {
+        $accessTokenId = $accessToken?->getKey();
+
+        if (! is_int($accessTokenId) && ! is_string($accessTokenId)) {
+            return null;
+        }
+
+        $id = RefreshToken::query()
+            ->where('personal_access_token_id', $accessTokenId)
             ->whereNull('used_at')
-            ->update(['used_at' => Carbon::now()]);
+            ->where('expires_at', '>', Carbon::now())
+            ->value('id');
+
+        return is_string($id) ? $id : null;
+    }
+
+    private function burnEverySessionOf(string $userId): int
+    {
+        return DB::transaction(function () use ($userId): int {
+            DeviceToken::query()
+                ->where('user_id', $userId)
+                ->whereNotNull('refresh_token_id')
+                ->delete();
+
+            return RefreshToken::query()
+                ->where('user_id', $userId)
+                ->whereNull('used_at')
+                ->update(['used_at' => Carbon::now()]);
+        });
     }
 
     /**

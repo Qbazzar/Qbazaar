@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Account;
 
+use App\Enums\DevicePlatform;
+use App\Services\Push\Apns\ApnsPushSender;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
  * Device-token registration payload.
  *
- * `platform` is optional and defaults to `web` in the controller — the MVP
- * only ships web push, but the column is sized for the mobile apps so the
- * contract accepts their values from day one.
+ * `platform` is optional and defaults to `web`. It decides the transport:
+ * web and android tokens are FCM registration tokens, ios tokens are raw
+ * APNs device tokens (hex) delivered straight to APNs.
  *
- * @bodyParam token string required FCM registration token for this browser/device. Example: fcm-registration-token
+ * @bodyParam token string required FCM registration token (web, android) or APNs device token (ios). Example: fcm-registration-token
  * @bodyParam platform string Platform the token belongs to (web|android|ios). Defaults to web. Example: web
  */
 class RegisterDeviceTokenRequest extends FormRequest
@@ -30,8 +32,12 @@ class RegisterDeviceTokenRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'token' => ['required', 'string', 'max:512'],
-            'platform' => ['sometimes', Rule::in(['web', 'android', 'ios'])],
+            'token' => [
+                'required', 'string', 'max:512',
+                // An APNs device token is hex; anything else would only bounce off APNs.
+                Rule::when($this->input('platform') === DevicePlatform::IOS->value, ['regex:' . ApnsPushSender::TOKEN_PATTERN]),
+            ],
+            'platform' => ['sometimes', Rule::in(DevicePlatform::values())],
         ];
     }
 }

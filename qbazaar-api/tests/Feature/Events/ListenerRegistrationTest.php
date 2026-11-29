@@ -43,7 +43,6 @@ use App\Listeners\Ads\SendAdNotifications;
 use App\Listeners\Messaging\ScreenChatMessage;
 use App\Listeners\Messaging\SendChatPushNotifications;
 use App\Listeners\Notifications\BroadcastDatabaseNotificationCreated;
-use App\Listeners\Notifications\PruneStaleDeviceTokens;
 use App\Listeners\Orders\SendOrderNotifications;
 use App\Listeners\Promotions\SendPromotionNotifications;
 use App\Listeners\PurchaseRequests\MarkPurchaseRequestPaid;
@@ -52,7 +51,6 @@ use App\Listeners\PurchaseRequests\SendPurchaseRequestPushNotifications;
 use App\Listeners\Reports\NotifyModeratorsOfReport;
 use App\Listeners\Search\NotifySavedSearchMatches;
 use App\Listeners\Users\NotifySanctionedUser;
-use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 
@@ -97,7 +95,6 @@ it('wires each event to its listeners', function (string $event, array $listener
     'AdSubmittedForReview' => [AdSubmittedForReview::class, [QueueAdModeration::class]],
     'AdModerated' => [AdModerated::class, [NotifyAdminsOfPendingAd::class]],
     'NotificationSent' => [NotificationSent::class, [BroadcastDatabaseNotificationCreated::class]],
-    'NotificationFailed' => [NotificationFailed::class, [PruneStaleDeviceTokens::class]],
     'MessageSent' => [MessageSent::class, [SendChatPushNotifications::class, ScreenChatMessage::class]],
     'OfferCreated' => [OfferCreated::class, [SendChatPushNotifications::class]],
     'OfferCountered' => [OfferCountered::class, [SendChatPushNotifications::class]],

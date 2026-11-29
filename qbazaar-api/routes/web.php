@@ -297,6 +297,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware(['permission:integrations.manage', 'throttle:integration-test'])->group(function () {
             Route::post('settings/test-email', [IntegrationTestController::class, 'email'])->name('settings.test-email');
             Route::post('settings/test-sms', [IntegrationTestController::class, 'sms'])->name('settings.test-sms');
+            Route::post('settings/test-push', [IntegrationTestController::class, 'push'])->name('settings.test-push');
         });
 
         // Finance: settlements, withdrawals, disputes and user statements

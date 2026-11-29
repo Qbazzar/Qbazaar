@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\DeviceToken;
 use App\Models\Offer;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Messaging\NewMessagePushNotification;
 use App\Notifications\Messaging\OfferPushNotification;
 use App\Services\Messaging\RealtimePresence;
@@ -16,7 +17,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
-use NotificationChannels\Fcm\FcmChannel;
 
 use function Pest\Laravel\postJson;
 
@@ -98,9 +98,9 @@ it('pushes a new message to the offline recipient only', function (): void {
         $this->seller,
         NewMessagePushNotification::class,
         function (NewMessagePushNotification $notification, array $channels): bool {
-            $data = $notification->toFcm($this->seller)->toArray()['data'];
+            $data = $notification->toPush($this->seller)->webData();
 
-            return $channels === [FcmChannel::class]
+            return $channels === [PushChannel::class]
                 && $data['title'] === 'New message from Bilal Buyer'
                 && $data['body'] === 'Is the bike still available?'
                 && $data['category'] === 'message.new'
@@ -143,7 +143,7 @@ it('pushes a new offer to the seller without a duplicate message push', function
         $this->seller,
         OfferPushNotification::class,
         function (OfferPushNotification $notification): bool {
-            $data = $notification->toFcm($this->seller)->toArray()['data'];
+            $data = $notification->toPush($this->seller)->webData();
 
             return $data['category'] === 'offer.created'
                 && $data['body'] === 'You received an offer of 1500.00 QAR on "Road bike".';

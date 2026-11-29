@@ -6,8 +6,10 @@ use App\Enums\IntegrationGroup;
 use App\Enums\IntegrationSetting;
 use App\Enums\PlatformSetting;
 use App\Mail\IntegrationTestMail;
+use App\Models\DeviceToken;
 use App\Models\IntegrationSettingRow;
 use App\Models\User;
+use App\Services\Push\PushConfiguration;
 use App\Services\Settings\IntegrationConfigApplier;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\IntegrationTester;
@@ -116,6 +118,7 @@ it('forbids the test actions without integrations.manage', function (string $rol
 
     actingAs($staff)->post('/admin/settings/test-email', ['test_email' => 'a@example.com'])->assertForbidden();
     actingAs($staff)->post('/admin/settings/test-sms', ['test_phone' => '+97455000000'])->assertForbidden();
+    actingAs($staff)->post('/admin/settings/test-push')->assertForbidden();
 })->with(['moderator', 'support']);
 
 it('stores secrets encrypted at rest', function (): void {
@@ -191,6 +194,11 @@ it('validates contact, key and credential formats', function (array $input, stri
     'service account wrong type' => [['push_service_account' => '{"type":"authorized_user","project_id":"p","client_email":"a@b.c","private_key":"k"}'], 'push_service_account'],
     'service account not json' => [['push_service_account' => 'hello'], 'push_service_account'],
     'apple key not pem' => [['apple_private_key' => 'abc'], 'apple_private_key'],
+    'apns key not pem' => [['push_apns_private_key' => 'abc'], 'push_apns_private_key'],
+    'apns key id too short' => [['push_apns_key_id' => 'ABC123'], 'push_apns_key_id'],
+    'apns team id lowercase' => [['push_apns_team_id' => 'abcde12345'], 'push_apns_team_id'],
+    'apns topic not a bundle id' => [['push_apns_topic' => 'qbazaar app'], 'push_apns_topic'],
+    'unknown apns environment' => [['push_apns_environment' => 'staging'], 'push_apns_environment'],
     'unknown payment provider' => [['payment_provider' => 'bitcoin'], 'payment_provider'],
     'bad twilio sid' => [['sms_account_sid' => 'nope'], 'sms_account_sid'],
 ]);
@@ -204,13 +212,20 @@ it('accepts well-formed values for every group', function (): void {
         'google_ga4_measurement_id' => 'G-ABCD123456',
         'apple_private_key' => $pem,
         'push_service_account' => '{"type":"service_account","project_id":"p","client_email":"x@p.iam.gserviceaccount.com","private_key":"k"}',
+        'push_apns_key_id' => 'ABC123DEFG',
+        'push_apns_team_id' => 'TEAM123456',
+        'push_apns_private_key' => $pem,
+        'push_apns_topic' => 'com.qbazaar.app',
+        'push_apns_environment' => 'sandbox',
         'sms_account_sid' => 'AC' . str_repeat('a', 32),
         'payment_provider' => 'tap',
         'payment_mode' => 'live',
     ]))->assertSessionHasNoErrors()->assertRedirect('/admin/settings');
 
     expect(integrations()->get(IntegrationSetting::PAYMENT_MODE))->toBe('live')
-        ->and(integrations()->get(IntegrationSetting::APPLE_PRIVATE_KEY))->toBe($pem);
+        ->and(integrations()->get(IntegrationSetting::APPLE_PRIVATE_KEY))->toBe($pem)
+        ->and(integrations()->get(IntegrationSetting::PUSH_APNS_PRIVATE_KEY))->toBe($pem)
+        ->and(integrations()->get(IntegrationSetting::PUSH_APNS_ENVIRONMENT))->toBe('sandbox');
 });
 
 it('restarts the workers only when a credential changed', function (): void {
@@ -278,6 +293,40 @@ it('overrides config from stored settings and falls back to env when empty', fun
         ->and(config('services.google.client_ids'))->toBe('env-client.apps.googleusercontent.com,db-client.apps.googleusercontent.com');
 });
 
+it('hands the stored service account and APNs key to the push providers', function (): void {
+    $json = '{"type":"service_account","project_id":"qbazaar-push","client_email":"x@p.iam.gserviceaccount.com","private_key":"k"}';
+    $pem = "-----BEGIN PRIVATE KEY-----\nMIGTAgEA\n-----END PRIVATE KEY-----";
+    config(['firebase.projects.app.credentials' => null, 'services.apns.environment' => 'production']);
+
+    integrations()->put(IntegrationSetting::PUSH_SERVICE_ACCOUNT, $json, $this->admin);
+    integrations()->put(IntegrationSetting::PUSH_APNS_KEY_ID, 'ABC123DEFG', $this->admin);
+    integrations()->put(IntegrationSetting::PUSH_APNS_TEAM_ID, 'TEAM123456', $this->admin);
+    integrations()->put(IntegrationSetting::PUSH_APNS_PRIVATE_KEY, $pem, $this->admin);
+    integrations()->put(IntegrationSetting::PUSH_APNS_ENVIRONMENT, 'sandbox', $this->admin);
+
+    app(IntegrationConfigApplier::class)->apply();
+
+    $push = app(PushConfiguration::class);
+    expect(config('firebase.projects.app.credentials'))->toBe($json)
+        ->and(config('services.fcm.project_id'))->toBe('qbazaar-push')
+        ->and(config('services.apns.key_id'))->toBe('ABC123DEFG')
+        ->and(config('services.apns.team_id'))->toBe('TEAM123456')
+        ->and(config('services.apns.private_key'))->toBe($pem)
+        ->and(config('services.apns.environment'))->toBe('sandbox')
+        ->and($push->fcmConfigured())->toBeTrue()
+        ->and($push->apnsConfigured())->toBeTrue();
+});
+
+it('never renders the stored APNs key', function (): void {
+    $pem = "-----BEGIN PRIVATE KEY-----\nMIGTAgEAsecretApnsBody\n-----END PRIVATE KEY-----";
+    integrations()->put(IntegrationSetting::PUSH_APNS_PRIVATE_KEY, $pem, $this->admin);
+
+    $html = actingAs($this->admin)->get('/admin/settings')->assertOk()->getContent();
+
+    expect($html)->not->toContain('secretApnsBody')
+        ->and(integrations()->masked(IntegrationSetting::PUSH_APNS_PRIVATE_KEY))->toBe('••••');
+});
+
 it('does not change the mailer when email is not enabled', function (): void {
     config(['mail.default' => 'log']);
     integrations()->put(IntegrationSetting::EMAIL_API_KEY, 'db-resend', $this->admin);
@@ -330,6 +379,40 @@ it('refuses the test SMS when the admin has no verified phone', function (): voi
     $this->mock(IntegrationTester::class)->shouldReceive('sendSms')->never();
 
     actingAs($this->admin)->post('/admin/settings/test-sms')->assertSessionHasErrors('test_phone');
+});
+
+it('sends the test push only to the admin\'s own devices and rate limits the action', function (): void {
+    DeviceToken::factory()->create(['user_id' => $this->admin->id, 'platform' => 'android']);
+    $this->mock(IntegrationTester::class)->shouldReceive('sendPush')
+        ->withArgs(fn (User $user): bool => $user->is($this->admin))
+        ->times(3)
+        ->andReturn(1);
+
+    foreach (range(1, 3) as $_) {
+        actingAs($this->admin)->post('/admin/settings/test-push')
+            ->assertRedirect('/admin/settings#push')
+            ->assertSessionHas('status', __('admin.integrations.test_push_sent', ['count' => 1]));
+    }
+
+    actingAs($this->admin)->post('/admin/settings/test-push')->assertStatus(429);
+});
+
+it('refuses the test push when the admin has no signed-in device', function (): void {
+    DeviceToken::factory()->create(['platform' => 'android']);
+    $this->mock(IntegrationTester::class)->shouldReceive('sendPush')->never();
+
+    actingAs($this->admin)->post('/admin/settings/test-push')
+        ->assertRedirect('/admin/settings#push')
+        ->assertSessionHasErrors('test_push');
+});
+
+it('reports a test push no device received as a failure', function (): void {
+    config(['firebase.projects.app.credentials' => null]);
+    DeviceToken::factory()->create(['user_id' => $this->admin->id, 'platform' => 'android']);
+
+    actingAs($this->admin)->post('/admin/settings/test-push')
+        ->assertRedirect('/admin/settings#push')
+        ->assertSessionHasErrors(['test_push' => __('admin.integrations.test_failed')]);
 });
 
 it('reports a failed test send without leaking the provider message', function (): void {

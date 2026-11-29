@@ -84,7 +84,7 @@ class AdAudienceNotifier
             ->where('status', UserStatus::ACTIVE->value)
             ->whereNotIn('id', DB::table('user_blocks')->where('blocker_id', $sellerId)->select('blocked_id'))
             ->whereNotIn('id', DB::table('user_blocks')->where('blocked_id', $sellerId)->select('blocker_id'))
-            ->with('deviceTokens:id,user_id')
+            ->with('deviceTokens:id,user_id,platform')
             ->get();
     }
 

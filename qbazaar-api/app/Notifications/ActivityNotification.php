@@ -6,14 +6,14 @@ namespace App\Notifications;
 
 use App\Enums\Language;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
 use App\Notifications\Concerns\RespectsNotificationPreferences;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * A notice about something that happened to one of the user's records: it
@@ -23,7 +23,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 abstract class ActivityNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsPush;
 
     abstract protected function category(): string;
 
@@ -56,8 +56,8 @@ abstract class ActivityNotification extends Notification implements ShouldQueue
 
         $channels = ['mail', 'database'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $this->withoutMutedChannels($notifiable, $channels);

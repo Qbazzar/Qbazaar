@@ -7,13 +7,13 @@ namespace App\Notifications\Business;
 use App\Enums\BusinessNotice;
 use App\Enums\Language;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Tells a user what staff decided about their business account: the
@@ -23,7 +23,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class BusinessAccountNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, SendsPush;
 
     public function __construct(
         public readonly BusinessNotice $notice,
@@ -38,8 +38,8 @@ class BusinessAccountNotification extends Notification implements ShouldQueue
     {
         $channels = ['mail', 'database'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $channels;

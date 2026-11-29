@@ -7,14 +7,14 @@ namespace App\Notifications;
 use App\Enums\Language;
 use App\Enums\NotificationTopic;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
 use App\Notifications\Concerns\RespectsNotificationPreferences;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Admin-broadcast announcement.
@@ -36,7 +36,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class SystemAnnouncementNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsPush;
 
     /**
      * @param array<string, array{title: string, body: string}> $translations language => copy
@@ -64,8 +64,8 @@ class SystemAnnouncementNotification extends Notification implements ShouldQueue
             $channels = ['database'];
         }
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $this->withoutMutedChannels($notifiable, $channels);

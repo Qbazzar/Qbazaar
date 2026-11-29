@@ -50,6 +50,11 @@ enum IntegrationSetting: string
     case APPLE_PRIVATE_KEY = 'apple_private_key';
 
     case PUSH_SERVICE_ACCOUNT = 'push_service_account';
+    case PUSH_APNS_KEY_ID = 'push_apns_key_id';
+    case PUSH_APNS_TEAM_ID = 'push_apns_team_id';
+    case PUSH_APNS_PRIVATE_KEY = 'push_apns_private_key';
+    case PUSH_APNS_TOPIC = 'push_apns_topic';
+    case PUSH_APNS_ENVIRONMENT = 'push_apns_environment';
 
     case TURNSTILE_ENABLED = 'turnstile_enabled';
     case TURNSTILE_SITE_KEY = 'turnstile_site_key';
@@ -62,6 +67,9 @@ enum IntegrationSetting: string
     case PAYMENT_PUBLIC_KEY = 'payment_public_key';
     case PAYMENT_SECRET_KEY = 'payment_secret_key';
     case PAYMENT_WEBHOOK_SECRET = 'payment_webhook_secret';
+
+    /** Production for App Store and TestFlight builds, sandbox for development builds. */
+    public const array APNS_ENVIRONMENTS = ['production', 'sandbox'];
 
     public const array PAYMENT_PROVIDERS = ['generic', 'skipcash', 'dibsy', 'tap', 'qpay', 'paytabs', 'other'];
 
@@ -94,6 +102,10 @@ enum IntegrationSetting: string
             self::APPLE_PRIVATE_KEY => IntegrationField::secret(IntegrationGroup::APPLE, IntegrationFieldKind::TEXTAREA, ['regex:/-----BEGIN PRIVATE KEY-----.+-----END PRIVATE KEY-----/s']),
 
             self::PUSH_SERVICE_ACCOUNT => IntegrationField::secret(IntegrationGroup::PUSH, IntegrationFieldKind::TEXTAREA, [new ServiceAccountJsonRule]),
+            self::PUSH_APNS_KEY_ID, self::PUSH_APNS_TEAM_ID => IntegrationField::plain(IntegrationGroup::PUSH, $text, rules: ['regex:/^[A-Z0-9]{10}$/']),
+            self::PUSH_APNS_PRIVATE_KEY => IntegrationField::secret(IntegrationGroup::PUSH, IntegrationFieldKind::TEXTAREA, ['regex:/-----BEGIN PRIVATE KEY-----.+-----END PRIVATE KEY-----/s']),
+            self::PUSH_APNS_TOPIC => IntegrationField::plain(IntegrationGroup::PUSH, $text, rules: ['regex:/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/']),
+            self::PUSH_APNS_ENVIRONMENT => IntegrationField::select(IntegrationGroup::PUSH, self::APNS_ENVIRONMENTS),
 
             self::TURNSTILE_ENABLED => IntegrationField::toggle(IntegrationGroup::ANTIBOT, public: true),
             self::TURNSTILE_SITE_KEY => IntegrationField::plain(IntegrationGroup::ANTIBOT, $text, public: true),

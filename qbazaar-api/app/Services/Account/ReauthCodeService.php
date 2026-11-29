@@ -8,6 +8,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Account\ReauthCodeNotification;
+use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -58,11 +59,29 @@ class ReauthCodeService
     /**
      * Spends the code, or throws ACCOUNT_001 when it is wrong, expired or
      * already used. The lock keeps two requests from spending one code.
+     *
+     * $beforeSpending runs once the code is known to be right, before it is
+     * spent: when it throws (a deletion the guard refuses), the code stays
+     * valid for the retry.
+     *
+     * @param (Closure(): void)|null $beforeSpending
      */
-    public function consume(User $user, string $code): void
+    public function consume(User $user, string $code, ?Closure $beforeSpending = null): void
     {
         try {
-            $valid = Cache::lock($this->key($user, 'lock'), 10)->block(5, fn (): bool => $this->check($user, $code));
+            $valid = Cache::lock($this->key($user, 'lock'), 10)->block(5, function () use ($user, $code, $beforeSpending): bool {
+                if (! $this->check($user, $code)) {
+                    return false;
+                }
+
+                if ($beforeSpending !== null) {
+                    $beforeSpending();
+                }
+
+                Cache::forget($this->key($user, 'code'));
+
+                return true;
+            });
         } catch (LockTimeoutException) {
             $valid = false;
         }
@@ -72,6 +91,9 @@ class ReauthCodeService
         }
     }
 
+    /**
+     * Counts a wrong attempt; a right code is left for consume() to spend.
+     */
     private function check(User $user, string $code): bool
     {
         $key = $this->key($user, 'code');
@@ -82,8 +104,6 @@ class ReauthCodeService
         }
 
         if (Hash::check($code, $stored['hash'])) {
-            Cache::forget($key);
-
             return true;
         }
 

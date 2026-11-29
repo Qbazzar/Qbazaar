@@ -93,7 +93,16 @@ class IntegrationConfigApplier
         if ($json !== null) {
             $decoded = json_decode($json, true);
             $this->set('services.fcm.project_id', is_array($decoded) ? ($decoded['project_id'] ?? null) : null);
+
+            // kreait reads its credentials here, not from services.fcm; it accepts inline JSON.
+            $this->set('firebase.projects.' . (string) $this->config->get('firebase.default', 'app') . '.credentials', $json);
         }
+
+        $this->set('services.apns.key_id', $this->settings->get(IntegrationSetting::PUSH_APNS_KEY_ID));
+        $this->set('services.apns.team_id', $this->settings->get(IntegrationSetting::PUSH_APNS_TEAM_ID));
+        $this->set('services.apns.private_key', $this->settings->get(IntegrationSetting::PUSH_APNS_PRIVATE_KEY));
+        $this->set('services.apns.topic', $this->settings->get(IntegrationSetting::PUSH_APNS_TOPIC));
+        $this->set('services.apns.environment', $this->settings->get(IntegrationSetting::PUSH_APNS_ENVIRONMENT));
     }
 
     private function turnstile(): void

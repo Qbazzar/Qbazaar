@@ -10,14 +10,14 @@ use App\Enums\NotificationTopic;
 use App\Enums\SanctionReason;
 use App\Models\Ad;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
 use App\Notifications\Concerns\RespectsNotificationPreferences;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * "We need to review your ad" — sent when auto-moderation flags a draft.
@@ -28,7 +28,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class AdRejectedNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsPush;
 
     public function __construct(
         public readonly Ad $ad,
@@ -44,8 +44,8 @@ class AdRejectedNotification extends Notification implements ShouldQueue
             ? ['mail', 'database']
             : ['mail'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $this->withoutMutedChannels($notifiable, $channels);

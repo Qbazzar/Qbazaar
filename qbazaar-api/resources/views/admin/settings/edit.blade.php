@@ -91,5 +91,6 @@
     @if (collect($integrationGroups)->contains(\App\Enums\IntegrationGroup::EMAIL))
         <form id="test-email-form" method="POST" action="{{ route('admin.settings.test-email') }}">@csrf</form>
         <form id="test-sms-form" method="POST" action="{{ route('admin.settings.test-sms') }}">@csrf</form>
+        <form id="test-push-form" method="POST" action="{{ route('admin.settings.test-push') }}">@csrf</form>
     @endif
 @endsection

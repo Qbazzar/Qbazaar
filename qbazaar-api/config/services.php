@@ -94,16 +94,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Firebase Cloud Messaging and the payment gateway
+    | Push (FCM, APNs) and the payment gateway
     |--------------------------------------------------------------------------
     |
-    | Configuration only: no FCM sender or payment integration ships yet
-    | (checkout stays cash-only until milestone M7). The admin integration
-    | settings overlay these values.
+    | Web and Android pushes go through FCM: kreait reads the service account
+    | from firebase.projects.app.credentials (FIREBASE_CREDENTIALS). iOS
+    | pushes go straight to APNs with a .p8 token key. No payment integration
+    | ships yet (checkout stays cash-only until milestone M7). The admin
+    | integration settings (Admin -> Integrations) overlay these values.
     */
     'fcm' => [
         'service_account' => env('FCM_SERVICE_ACCOUNT_JSON'),
         'project_id' => env('FCM_PROJECT_ID'),
+    ],
+
+    'apns' => [
+        'key_id' => env('APNS_KEY_ID'),
+        'team_id' => env('APNS_TEAM_ID'),
+        'private_key' => env('APNS_PRIVATE_KEY'),
+        'topic' => env('APNS_TOPIC', 'com.qbazaar.app'),
+        'environment' => env('APNS_ENVIRONMENT', 'production'),
     ],
 
     'payment' => [

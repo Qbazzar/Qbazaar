@@ -8,13 +8,13 @@ use App\Enums\Language;
 use App\Enums\NotificationTopic;
 use App\Models\Ad;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
 use App\Notifications\Concerns\RespectsNotificationPreferences;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * "Something happened to an ad you care about" — sent to many users at
@@ -24,7 +24,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 abstract class AdAlertNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, RespectsNotificationPreferences, SendsPush;
 
     public function __construct(public readonly Ad $ad) {}
 
@@ -60,9 +60,9 @@ abstract class AdAlertNotification extends Notification implements ShouldQueue
     {
         $channels = $notifiable instanceof User ? ['database'] : [];
 
-        // The preference check is free; fcmEnabledFor() may cost a query.
-        if ($this->withoutMutedChannels($notifiable, [FcmChannel::class]) !== [] && $this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        // The preference check is free; pushEnabledFor() may cost a query.
+        if ($this->withoutMutedChannels($notifiable, [PushChannel::class]) !== [] && $this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $channels;

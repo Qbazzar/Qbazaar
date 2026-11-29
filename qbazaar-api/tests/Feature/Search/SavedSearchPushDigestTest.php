@@ -10,13 +10,13 @@ use App\Jobs\Search\SendSavedSearchDigestJob;
 use App\Listeners\Search\NotifySavedSearchMatches;
 use App\Models\Ad;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Search\SavedSearchDigestNotification;
 use App\Notifications\Search\SavedSearchMatchNotification;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use NotificationChannels\Fcm\FcmChannel;
 use Tests\Concerns\CreatesAds;
 
 uses(RefreshDatabase::class, CreatesAds::class);
@@ -50,7 +50,7 @@ it('pushes the first match at once and batches the rest of the window into one d
     $second = new SavedSearchMatchNotification(new Ad, 'Cars');
     $third = new SavedSearchMatchNotification(new Ad, 'Bikes');
 
-    expect($first->via($this->owner))->toBe(['database', FcmChannel::class])
+    expect($first->via($this->owner))->toBe(['database', PushChannel::class])
         ->and($second->via($this->owner))->toBe(['database'])
         ->and($third->via($this->owner))->toBe(['database']);
 
@@ -84,7 +84,7 @@ it('sends no digest when nothing was batched', function (): void {
 it('keeps the digest push behind the watched-ad alerts switch', function (): void {
     $digest = new SavedSearchDigestNotification(3);
 
-    expect($digest->via($this->owner))->toBe([FcmChannel::class])
+    expect($digest->via($this->owner))->toBe([PushChannel::class])
         ->and($digest->toArray($this->owner)['category'])->toBe('search.digest');
 
     $this->owner->forceFill([

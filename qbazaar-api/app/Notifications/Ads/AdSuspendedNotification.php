@@ -6,14 +6,14 @@ namespace App\Notifications\Ads;
 
 use App\Enums\SanctionAction;
 use App\Enums\SanctionReason;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
 use App\Notifications\Concerns\ResolvesRecipientLocale;
-use App\Notifications\Concerns\SendsFcmPush;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\Fcm\FcmChannel;
 
 /**
  * Tells a seller that staff suspended or removed their ad, and why (the
@@ -25,7 +25,7 @@ use NotificationChannels\Fcm\FcmChannel;
  */
 class AdSuspendedNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, ResolvesRecipientLocale, SendsFcmPush;
+    use DeliversOnNotificationsQueue, Queueable, ResolvesRecipientLocale, SendsPush;
 
     public function __construct(
         public readonly string $adId,
@@ -41,8 +41,8 @@ class AdSuspendedNotification extends Notification implements ShouldQueue
     {
         $channels = ['mail', 'database'];
 
-        if ($this->fcmEnabledFor($notifiable)) {
-            $channels[] = FcmChannel::class;
+        if ($this->pushEnabledFor($notifiable)) {
+            $channels[] = PushChannel::class;
         }
 
         return $channels;
