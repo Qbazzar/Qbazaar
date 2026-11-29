@@ -8,6 +8,8 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 
+use function Pest\Laravel\getJson;
+
 uses(RefreshDatabase::class);
 
 /**
@@ -31,11 +33,11 @@ it('still reports 5xx domain errors and unexpected exceptions', function (): voi
 });
 
 it('answers a missing ad with its 404 code without logging an error', function (): void {
-    Log::spy();
+    $log = Log::spy();
 
-    $this->getJson('/api/v1/ads/01JZZZZZZZZZZZZZZZZZZZZZZZ')
+    getJson('/api/v1/ads/01JZZZZZZZZZZZZZZZZZZZZZZZ')
         ->assertNotFound()
         ->assertJsonPath('error.code', 'AD_001');
 
-    Log::shouldNotHaveReceived('error');
+    $log->shouldNotHaveReceived('error');
 });

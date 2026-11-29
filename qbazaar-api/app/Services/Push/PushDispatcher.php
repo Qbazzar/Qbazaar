@@ -71,7 +71,9 @@ class PushDispatcher
             return new PushOutcome;
         }
 
-        [$apple, $firebase] = $devices->partition(fn (DeviceToken $device): bool => $device->platform === DevicePlatform::IOS);
+        $isApple = fn (DeviceToken $device): bool => $device->platform === DevicePlatform::IOS;
+        $apple = $devices->filter($isApple)->values();
+        $firebase = $devices->reject($isApple)->values();
 
         $outcome = $this->sendThrough('fcm', $this->configuration->fcmConfigured(), $firebase, $userId, fn () => $this->fcm->send($firebase, $message))
             ->merge($this->sendThrough('apns', $this->configuration->apnsConfigured(), $apple, $userId, fn () => $this->apns->send($apple, $message)));
@@ -104,7 +106,7 @@ class PushDispatcher
             // Class only: a provider message can echo a token or a credential.
             Log::warning('push.send_failed', ['provider' => $provider, 'user_id' => $userId, 'exception' => $e::class]);
 
-            return new PushOutcome(retryTokenIds: $devices->pluck('id')->values()->all(), sent: $devices->count());
+            return new PushOutcome(retryTokenIds: array_values($devices->map(fn (DeviceToken $device): string => $device->id)->all()), sent: $devices->count());
         }
     }
 

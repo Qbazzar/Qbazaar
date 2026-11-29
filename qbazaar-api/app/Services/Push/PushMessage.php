@@ -14,7 +14,7 @@ namespace App\Services\Push;
 final readonly class PushMessage
 {
     /**
-     * @param array<string, string> $references ids the app routes on (conversation_id, order_id, ad_id, ...)
+     * @param array<non-empty-string, string> $references ids the app routes on (conversation_id, order_id, ad_id, ...)
      */
     public function __construct(
         public string $title,
@@ -48,7 +48,7 @@ final readonly class PushMessage
      * The data block the web service worker reads. Kept to these four keys:
      * the web push must stay exactly as it was before native push existed.
      *
-     * @return array<string, string>
+     * @return array<non-empty-string, string>
      */
     public function webData(): array
     {
@@ -64,7 +64,7 @@ final readonly class PushMessage
      * The data block the mobile app routes a tap on: explicit ids win over
      * cta_url there, so every id the notification carries goes along.
      *
-     * @return array<string, string>
+     * @return array<non-empty-string, string>
      */
     public function appData(): array
     {
@@ -84,14 +84,14 @@ final readonly class PushMessage
 
     /**
      * @param array<string, mixed> $payload
-     * @return array<string, string>
+     * @return array<non-empty-string, string>
      */
     private static function referencesOf(array $payload): array
     {
         $references = [];
 
         foreach ($payload as $key => $value) {
-            if (is_string($key) && str_ends_with($key, '_id') && (is_string($value) || is_int($value)) && $value !== '') {
+            if (is_string($key) && $key !== '' && str_ends_with($key, '_id') && (is_string($value) || is_int($value)) && $value !== '') {
                 $references[$key] = (string) $value;
             }
         }

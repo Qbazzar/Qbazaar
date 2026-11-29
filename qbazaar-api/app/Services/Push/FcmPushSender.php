@@ -60,7 +60,7 @@ class FcmPushSender
                 : $this->webMessage($message);
 
             foreach ($group->chunk(self::TOKENS_PER_REQUEST) as $chunk) {
-                $report = $messaging->sendMulticast($cloudMessage, $chunk->map(fn (DeviceToken $token): string => $token->token)->values()->all());
+                $report = $messaging->sendMulticast($cloudMessage, array_values($chunk->map(fn (DeviceToken $token): string => $token->token)->all()));
                 $outcome = $outcome->merge($this->outcomeOf($report, $chunk));
             }
         }
@@ -78,7 +78,7 @@ class FcmPushSender
         $notification = ['channel_id' => self::ANDROID_CHANNEL_ID, 'sound' => 'default'];
         $config = ['priority' => 'high'];
 
-        if ($message->collapseKey !== null) {
+        if ($message->collapseKey !== null && $message->collapseKey !== '') {
             // A newer push of the same kind replaces the older one, in the
             // tray (tag) and in FCM's queue for an offline device (collapse_key).
             $notification['tag'] = $message->collapseKey;
