@@ -168,6 +168,9 @@ Second round, from the triage of the first full report:
   - `reference-demo-state` / `reference-sample-data`: texts the prototype shows for its demo user (the FA avatar, the guest header on signed-in
     pages, the EN pill) or as sample data (cities, sample categories, seller and chat names). The list, with the pages each entry applies to,
     is `reference-text.json`.
+  - `demo-avatar`: the prototype keeps its demo user's FA avatar in the guest header after Login and Sign Up (mobilemenu.js
+    guestHeader). A guest has no avatar, so on pages the target opens signed out the page audit hides it on the reference
+    before measuring (a style rule), and the header, its icons and buttons are compared like for like.
 - **Template wrappers.** The prototype's engine wraps interpolated values in `span.sc-interp`. When such a wrapper is all a chip holds
   (a city pill), box properties (background, border, radius, padding, shadow, size, transition) are read from the chip, on the target too
   when its text sits the same way; text properties stay on the text element.
