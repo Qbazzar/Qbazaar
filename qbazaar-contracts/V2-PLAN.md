@@ -53,7 +53,7 @@ The system was scoped as **classifieds** (contact and meet up, no payments). The
 
   The switch is in `src/repositories/index.ts`.
 - **Realtime from mobile:** channel auth is at `POST /api/v1/broadcasting/auth` with the Bearer token (done in M0, BE-13.2 / #149).
-- **Push:** the backend sends to FCM directly, so the app registers a native token (`getDevicePushTokenAsync`), not an Expo token.
+- **Push:** the backend sends directly to the providers, so the app registers a native token (`getDevicePushTokenAsync`), not an Expo token: an FCM token on Android (sent through FCM) and an APNs device token on iOS (sent straight to APNs with a `.p8` key, since that token is not an FCM token).
 
 ## 4. Product decisions (settled 2026-09-30)
 
@@ -76,7 +76,7 @@ The system was scoped as **classifieds** (contact and meet up, no payments). The
 
 ## 4.1 Notifications: Reverb + push together
 - **Reverb** (WebSocket) delivers events **while the app or site is open**: a new message, an offer update, the notification counter.
-- **When the app is in the background or closed**, iOS/Android cut the connection, so **push notifications via Firebase (FCM)** are required: FCM directly on Android, and via an APNs key uploaded to Firebase on iOS.
+- **When the app is in the background or closed**, iOS/Android cut the connection, so **push notifications** are required: FCM directly on Android, and APNs directly on iOS (token auth with the `.p8` key, entered in Admin → Integrations; updated 2026-11-29).
 - The same event in the backend goes out to both channels (broadcast + FCM), and push is only sent when it's needed (a user who isn't in the conversation right now).
 
 ## 4.2 Cloudflare (decision 2026-09-30)

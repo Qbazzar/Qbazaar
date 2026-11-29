@@ -1118,8 +1118,12 @@ paths:
         spent once, exactly as for the email and phone changes (`ACCOUNT_001`
         when wrong, expired or already used). Requests that carry a
         `reauth_code` have the same hourly cap as the email and phone changes
-        (`429`); requests with `current_password` do not. On success every other session is signed out; the calling
-        token keeps working.
+        (`429`); requests with `current_password` do not. On success every
+        other session is signed out (its access token, its refresh token and
+        its push device tokens). The calling session stays signed in: its
+        access token keeps working and its refresh token still refreshes, so
+        the device that made the change is not logged out when the access
+        token expires.
       operationId: accountPasswordUpdate
       requestBody:
         required: true
@@ -2083,7 +2087,9 @@ paths:
         is spent once (`ACCOUNT_001` when wrong, expired or already used);
         requests that carry a `reauth_code` have the same hourly cap as the
         email and phone changes (`429`). The password or code is checked before
-        any of the refusals below, so they are only shown to the owner.
+        any of the refusals below, so they are only shown to the owner. A
+        refused request does not spend the code: the same code works once the
+        blocker is cleared, within its 10 minutes.
 
         Verifies the password or code, sets status `pending_deletion`, records
         `deletion_requested_at`, burns all sessions, and queues
@@ -3946,7 +3952,9 @@ paths:
         flaky network: a retry with the same key from the same user replays
         the first response (same message id) and creates no second message
         or broadcast; a retry made while the first send is still running
-        gets 409 `REQUEST_IN_PROGRESS`. Keys are scoped per user.
+        gets 409 `REQUEST_IN_PROGRESS`. Keys are scoped per user. A replay
+        does not count against the `messages` throttle, so retries never
+        eat into the user's send rate.
       operationId: messagesStore
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -5180,12 +5188,23 @@ paths:
   /api/v1/account/device-tokens:
     post:
       tags: [Notifications]
-      summary: Register (or refresh) an FCM device token for web push
+      summary: Register (or refresh) a push device token (web, Android, iOS)
       description: |
         Idempotent upsert keyed on the token: `201` on first registration,
         `200` when the token was already known. A token registered by a
         different user is re-pointed at the caller (the device belongs to
         whoever logged in last). The raw token is never echoed back.
+
+        `web` and `android` take an FCM registration token; `ios` takes the
+        hex APNs device token (iOS is pushed straight through APNs, not
+        FCM).
+
+        The token is tied to the session (refresh token) of the access token
+        that registered it and follows that session through refresh-token
+        rotation. When the session ends (sign-out, revoked from the sessions
+        list, refresh-token reuse, password change on another device,
+        password reset, deactivation, expiry) its devices stop receiving
+        pushes and are deleted. Re-register after every sign-in.
       operationId: deviceTokensStore
       requestBody:
         required: true
@@ -5210,7 +5229,7 @@ paths:
         '422': { $ref: '#/components/responses/ValidationError' }
     delete:
       tags: [Notifications]
-      summary: Unregister an FCM device token
+      summary: Unregister a push device token
       description: |
         Token travels in the body — FCM tokens are too long (and too
         sensitive) for the URL. Always `204`, even for unknown tokens or
@@ -8911,7 +8930,7 @@ components:
               properties:
                 marked: { type: integer, minimum: 0 }
 
-    # ─── Device tokens (web push) ───────────────────────────────────
+    # ─── Device tokens (push: web, Android, iOS) ────────────────────
     RegisterDeviceTokenRequest:
       type: object
       required: [token]
@@ -8919,7 +8938,9 @@ components:
         token:
           type: string
           maxLength: 512
-          description: FCM registration token for this browser/device.
+          description: |
+            FCM registration token for `web` / `android`; for `ios` the APNs
+            device token as hex (64 or more hex characters), validated.
         platform:
           type: string
           enum: [web, android, ios]
@@ -8928,7 +8949,7 @@ components:
     DeviceToken:
       type: object
       required: [id, platform, created_at]
-      description: The raw FCM token is intentionally never returned.
+      description: The raw device token is intentionally never returned.
       properties:
         id: { $ref: '#/components/schemas/ULID' }
         platform: { type: string, enum: [web, android, ios] }
@@ -9303,8 +9324,9 @@ components:
       description: >
         16–128 chars, `[A-Za-z0-9_-]`. The same key replays the cached
         response for 24 hours; a call made while the first one is still
-        running gets 409 `REQUEST_IN_PROGRESS`. Recommended: a fresh ULID
-        per user action, reused on retries.
+        running gets 409 `REQUEST_IN_PROGRESS`. A replay is answered before
+        the rate limits run, so it never counts against them. Recommended: a
+        fresh ULID per user action, reused on retries.
       schema:
         type: string
         example: 01J9YV3P5Q7AABBCCDDEEFFGG

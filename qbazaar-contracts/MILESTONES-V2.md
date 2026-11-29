@@ -1,6 +1,6 @@
 # QBazaar V2: milestones and tasks
 
-> **Updated:** 2026-11-21 · **Plan and decisions:** [`V2-PLAN.md`](V2-PLAN.md) · **Roadmap:** [`ROADMAP.md`](ROADMAP.md) · **Audit:** [`DOCS/AUDIT-2026-09-30.md`](../DOCS/AUDIT-2026-09-30.md) · **Mobile gaps:** [`GAP-ANALYSIS-MOBILE.md`](GAP-ANALYSIS-MOBILE.md)
+> **Updated:** 2026-11-29 · **Plan and decisions:** [`V2-PLAN.md`](V2-PLAN.md) · **Roadmap:** [`ROADMAP.md`](ROADMAP.md) · **Audit:** [`DOCS/AUDIT-2026-09-30.md`](../DOCS/AUDIT-2026-09-30.md) · **Mobile gaps:** [`GAP-ANALYSIS-MOBILE.md`](GAP-ANALYSIS-MOBILE.md)
 > The MVP (Sprints 0–12) is archived in [`MILESTONES.md`](MILESTONES.md).
 
 ## How to read this file
@@ -339,7 +339,7 @@
 
 ### Open
 
-> Qbazaar-mobile #26 built the passwordless sign-in screens against the real API. MB-15.5 and MB-15.14 stay open until Google/Apple sign-in has credentials and both are checked on a device. MB-15.7 waits for Firebase credentials. MB-15.10: the API step-up code for password change and account deletion is merged and live (#296); the app screens are in progress. MB-15.11: wallet, seller actions and promotion are in progress and need a device cycle. MB-15.13 is built (#30) and needs the Apple Team ID, the Android signing SHA-256 and the `/.well-known` files on qbazaar.qa.
+> Qbazaar-mobile #26 built the passwordless sign-in screens against the real API. MB-15.5 and MB-15.14 stay open until Google/Apple sign-in has credentials and both are checked on a device. MB-15.7: the API side of native push is built (FCM with a notification block for Android, APNs sent directly for iOS, device tokens tied to the session that registered them, a test push button in Admin → Integrations); it needs credentials in Admin → Integrations + a device test. MB-15.10: the API step-up code for password change and account deletion is merged and live (#296); the app screens are in progress. MB-15.11: wallet, seller actions and promotion are in progress and need a device cycle. MB-15.13 is built (#30) and needs the Apple Team ID, the Android signing SHA-256 and the `/.well-known` files on qbazaar.qa.
 
 | ID | Task | Priority | Acceptance criteria |
 |---|---|---|---|
