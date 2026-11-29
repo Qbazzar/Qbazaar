@@ -115,6 +115,24 @@ it('checks the code before revealing any debt', function (): void {
     expect($this->passwordless->fresh()->status)->toBe(UserStatus::ACTIVE);
 });
 
+it('keeps the code when the deletion is refused, so it works once the blocker is cleared', function (): void {
+    $order = Order::factory()->status(OrderStatus::AWAITING_HANDOVER)->create([
+        'ad_id' => null,
+        'seller_id' => $this->passwordless->id,
+    ]);
+    Sanctum::actingAs($this->passwordless, ['*']);
+    $code = $this->requestReauthCode($this->passwordless);
+
+    deleteJson('/api/v1/account/delete-request', ['reauth_code' => $code])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'ACCOUNT_004');
+
+    $order->forceFill(['status' => OrderStatus::COMPLETED])->save();
+
+    deleteJson('/api/v1/account/delete-request', ['reauth_code' => $code])->assertStatus(202);
+    expect($this->passwordless->fresh()->status)->toBe(UserStatus::PENDING_DELETION);
+});
+
 it('refuses the password and a code together without spending the code', function (): void {
     Sanctum::actingAs($this->withPassword, ['*']);
     $code = $this->requestReauthCode($this->withPassword);

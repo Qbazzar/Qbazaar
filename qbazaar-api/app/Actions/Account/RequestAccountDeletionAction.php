@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Actions\Account;
 
+use App\Data\Account\StepUpProof;
 use App\Enums\UserStatus;
+use App\Exceptions\DomainException;
+use App\Exceptions\ErrorCode;
 use App\Jobs\DeleteAccountJob;
 use App\Models\User;
 use App\Services\Account\AccountDeletionGuard;
+use App\Services\Account\StepUpVerifier;
 use App\Services\Auth\RefreshTokenService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -21,8 +25,12 @@ use Illuminate\Support\Facades\DB;
  *   ACTIVE → PENDING_DELETION
  *   sessions: all burnt (refresh + PAT) so the user is signed out everywhere.
  *
- * Refused while the user owes commission, has an order in progress or money
- * in the wallet (AccountDeletionGuard); the job checks both again before erasing.
+ * Confirmed with the password or the emailed code (StepUpVerifier), then
+ * refused while the user owes commission, has an order in progress or money
+ * in the wallet (AccountDeletionGuard); the job checks both again before
+ * erasing. The guard runs after the proof, so a debt or an order is only
+ * revealed to the account's owner, and before the code is spent, so a
+ * refused deletion leaves the code usable once the blocker is cleared.
  *
  * The cancel path is implicit — if the user signs back in during the grace
  * window the LoginController flips them back to ACTIVE and the queued
@@ -33,11 +41,20 @@ class RequestAccountDeletionAction
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
         private readonly AccountDeletionGuard $guard,
+        private readonly StepUpVerifier $stepUp,
     ) {}
 
-    public function execute(User $user, ?string $reason = null): CarbonImmutable
+    /**
+     * @throws DomainException USER_005 / ACCOUNT_001 for a wrong proof, ACCOUNT_003-006 when the guard refuses
+     */
+    public function execute(User $user, StepUpProof $proof, ?string $reason = null): CarbonImmutable
     {
-        $this->guard->ensureDeletable($user);
+        $this->stepUp->verify(
+            $user,
+            $proof,
+            ErrorCode::USER_DEACTIVATION_PASSWORD_REQUIRED,
+            fn () => $this->guard->ensureDeletable($user),
+        );
 
         $graceDays = (int) config('qbazaar.account.deletion_grace_period_days', 30);
         $scheduledAt = Carbon::now()->addDays($graceDays);
