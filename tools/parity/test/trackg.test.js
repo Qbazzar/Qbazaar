@@ -370,14 +370,14 @@ test('flows: category crumbs reach any category page, template drift is not a mi
 });
 
 // G-auth-page-mapping and live data.
-test('auth steps that send a code or a mail run only against a local target, live-data elements are named per page', () => {
+test('auth steps that send a code or a mail run only against a local web and API, live-data elements are named per page', () => {
   const ids = selectPages({ pages: null, viewports: [{ width: 1440 }] }).map((p) => p.id);
   // enter-code is the code step of /verify-otp, which sends a one-time code on open: compared on a local target only.
   const [enterCode] = selectPages({ pages: ['enter-code'], viewports: [{ width: 1440 }] });
   assert.equal(enterCode.route, '/verify-otp?phone=%2B97455512345');
-  assert.match(writeSkipReason(enterCode, { localTarget: false }), /runs only against a local target/);
-  assert.equal(writeSkipReason(enterCode, { localTarget: true }), null);
-  assert.equal(writeSkipReason(selectPages({ pages: ['login'], viewports: [{ width: 1440 }] })[0], { localTarget: false }), null);
+  assert.match(writeSkipReason(enterCode, { writesAllowed: false }), /runs only against a local web and API/);
+  assert.equal(writeSkipReason(enterCode, { writesAllowed: true }), null);
+  assert.equal(writeSkipReason(selectPages({ pages: ['login'], viewports: [{ width: 1440 }] })[0], { writesAllowed: false }), null);
   // send-code is the sent state of /forgot-password (a scenario that submits), verify-identity has no route of its own.
   for (const id of ['verify-identity', 'send-code']) {
     assert.ok(!ids.includes(id));

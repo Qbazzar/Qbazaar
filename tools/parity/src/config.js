@@ -3,6 +3,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_REFERENCE = 'file:///D:/Doc/q-bazaar/';
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/;
 const VIEWPORT_HEIGHTS = { 1440: 900, 744: 1133, 390: 844 };
 
 function parseArgs(argv) {
@@ -35,6 +36,8 @@ function buildConfig(argv, env = process.env) {
   if (!args.target) throw new Error('--target <url> is required');
   const viewports = String(args.viewports || '1440,744,390').split(',').map(Number);
   const target = String(args.target).replace(/\/$/, '');
+  const apiOrigin = String(args.api || 'https://api.qbazaar.qa');
+  const localTarget = LOCAL_ORIGIN.test(target);
   return {
     target,
     reference: toReferenceBase(String(args.reference || DEFAULT_REFERENCE)),
@@ -42,7 +45,10 @@ function buildConfig(argv, env = process.env) {
     viewports: viewports.map((width) => ({ width, height: VIEWPORT_HEIGHTS[width] || 900 })),
     locale: String(args.locale || 'en'),
     out: path.resolve(String(args.out || path.join(ROOT, 'out', new Date().toISOString().replace(/[:.]/g, '-')))),
-    localTarget: /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(target),
+    localTarget,
+    // Steps that write (a one-time code, a reset mail, a report, a saved search) need the web and the API it calls to be
+    // local: a local build that reads the production API, as on CI, must never write there.
+    writesAllowed: localTarget && LOCAL_ORIGIN.test(apiOrigin),
     only: args.only ? String(args.only).split(',') : null,
     verbose: Boolean(args.verbose),
     skipPages: Boolean(args['skip-pages']),
@@ -50,7 +56,7 @@ function buildConfig(argv, env = process.env) {
     skipFlows: Boolean(args['skip-flows']),
     skipScenarios: Boolean(args['skip-scenarios']),
     demo: demoCredentials(env),
-    apiOrigin: String(args.api || 'https://api.qbazaar.qa'),
+    apiOrigin,
     chromeChannel: String(args.channel || 'chrome'),
   };
 }

@@ -20,7 +20,7 @@
     },
     "header-icon": {
       "ref": "header .qb-nav",
-      "target": "header [aria-label=\"Language\"], header a[aria-label=\"Saved ads\"], header a[aria-label=\"Notifications\"], header a[aria-label=\"Messages\"]",
+      "target": "header [aria-label=\"Language\"], header a[href=\"/account/favorites\"], header a[href=\"/account/notifications\"], header a[href=\"/account/messages\"]",
       "all": true,
       "interactive": true,
       "fixedSize": true

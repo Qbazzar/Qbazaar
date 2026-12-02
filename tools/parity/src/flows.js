@@ -19,7 +19,7 @@ const TARGET_BURGER = 'button[aria-label="Open menu"]';
 const TARGET_DRAWER = '[role=dialog]';
 // The prototype's mobile drawer (assets/mobilemenu.js) shows the signed-in demo user's menu.
 const REFERENCE_DRAWER = '.qb-mdrawer, .qb-mnav';
-// Clicking these writes for the signed-in user, so they only run against a local target: what each one would do.
+// Clicking these writes for the signed-in user, so they only run against a local web and API: what each one would do.
 const WRITING_FLOWS = new Map([
   ['ca.pill.save', 'saves a search'], ['pc.pill.save', 'saves a search'], ['ca.circle.search', 'saves a search'],
   ['seller.message', 'starts a conversation with the seller'], ['sellerInd.send-message', 'starts a conversation with the seller'],
@@ -163,7 +163,7 @@ async function checkFlow(env, flow, { description, target, viewport }) {
   if (!description) return `${flow.element}: not visible on ${flow.page} at ${viewport.width}`;
   if (description.text.includes('@')) return `${flow.element}: its label is user data (${flow.page})`;
   if (OAUTH.test(flow.element)) return `${flow.element}: hands the visitor to the identity provider (OAuth), which the prototype skips`;
-  if (WRITING_FLOWS.has(flow.element) && !env.config.localTarget) return `${flow.element}: clicking it ${WRITING_FLOWS.get(flow.element)} for the demo user, runs only against a local target`;
+  if (WRITING_FLOWS.has(flow.element) && !env.config.writesAllowed) return `${flow.element}: clicking it ${WRITING_FLOWS.get(flow.element)} for the demo user, runs only against a local web and API`;
   if (namesAnotherControl(flow.component, description.text)) {
     env.warnings.push({ what: `flow ${flow.element} on ${flow.page}@${viewport.width}`, reason: `its inventory selector names "${description.text}" at this width, not the control described as ${flow.component}` });
     return null;

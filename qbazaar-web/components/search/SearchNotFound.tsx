@@ -135,7 +135,7 @@ function RecommendedAds() {
       >
         {label}
       </h2>
-      <AdRow ref={listRef} ads={ads} label={label} desktop="list" desktopLimit={shown} />
+      <AdRow ref={listRef} ads={ads} label={label} desktop="list" desktopLimit={shown} leading />
       {ads.length > shown ? (
         <div className="mt-6 hidden justify-center qb-desktop:flex">
           <Button size="sm" onClick={showMore} className="h-[35px] rounded-qb-sm px-3 font-normal">

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { planApiRequest, STUB_TOKEN } = require('../src/a11y/session-stub');
 const { documentIssues } = require('../src/a11y/axe');
 const { countByImpact, aggregateRules, aggregateContrast, renderMarkdown } = require('../src/a11y/report');
-const { lighthouseArgs, summariseLighthouse, medianRun } = require('../src/a11y/lighthouse');
+const { LIGHTHOUSE, lighthouseArgs, lighthouseCommand, summariseLighthouse, medianRun } = require('../src/a11y/lighthouse');
 const { selectAuditPages, selectAuditStates } = require('../src/a11y/pages');
 
 const stubbed = { authorization: `Bearer ${STUB_TOKEN}` };
@@ -49,6 +49,13 @@ test('lighthouse runs desktop with the preset and lifts web security only for a 
   const desktopLive = lighthouseArgs({ ...base, form: 'desktop', localTarget: false });
   assert.ok(desktopLive.includes('--preset=desktop'));
   assert.ok(desktopLive.includes('--chrome-flags=--headless=new'));
+});
+
+test('lighthouse runs the binary LIGHTHOUSE_CLI names, else npx at the pinned version', () => {
+  assert.deepEqual(lighthouseCommand(''), ['npx', '--yes', LIGHTHOUSE]);
+  assert.match(LIGHTHOUSE, /^lighthouse@\d+\.\d+\.\d+$/);
+  assert.deepEqual(lighthouseCommand('/opt/lighthouse/node_modules/.bin/lighthouse'), ['/opt/lighthouse/node_modules/.bin/lighthouse']);
+  assert.equal(lighthouseArgs({ url: 'http://localhost:3000/', form: 'mobile', jsonPath: 'a.json', headersPath: 'h.json', localTarget: true })[0], 'http://localhost:3000/');
 });
 
 test('lighthouse summaries keep scores, metrics, failing audits and the median run', () => {

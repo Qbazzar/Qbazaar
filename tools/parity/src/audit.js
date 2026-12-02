@@ -122,6 +122,17 @@ async function timed(config, label, work) {
   if (config.verbose) console.log(`  ${Date.now() - started}ms ${label}`);
 }
 
+// The prototype keeps its demo user's avatar in the guest header, after Login and Sign Up (mobilemenu.js guestHeader:
+// "always visible"). A guest has no avatar, so on pages the target opens signed out the reference header is measured
+// without it; a style rule, not an inline style, because the prototype resets the avatar's display after each render.
+const DEMO_AVATAR = 'header :has(> button[title="Account"])';
+
+async function hideDemoAvatar(page) {
+  const shown = await page.evaluate((selector) => [...document.querySelectorAll(selector)].some((el) => el.getBoundingClientRect().width > 0), DEMO_AVATAR);
+  if (shown) await page.addStyleTag({ content: `${DEMO_AVATAR} { display: none !important; }` });
+  return shown;
+}
+
 async function auditPage(env, pageDef, viewport) {
   const { config, findings, summary } = env;
   const base = { page: pageDef.id, viewport: viewport.width, locale: config.locale };
@@ -135,6 +146,9 @@ async function auditPage(env, pageDef, viewport) {
     if (targetSide.landed.status >= 400 || (onLoginPage(targetSide.landed.url) && !/login/.test(pageDef.id))) {
       emit({ component: 'page', category: 'missing', severity: 'high', property: 'page-unavailable', ref: 'renders', target: `HTTP ${targetSide.landed.status} at ${targetSide.landed.url}` });
       return;
+    }
+    if (!pageDef.login && await hideDemoAvatar(refSide.page)) {
+      accept('demo-avatar', { component: 'header', property: 'demo-avatar', ref: 'FA avatar after Login and Sign Up', target: 'Login and Sign Up' });
     }
     const components = componentsFor(pageDef.id).filter((c) => !(c.guestOnly && pageDef.login));
     const found = await markUnits(refSide, targetSide, components);

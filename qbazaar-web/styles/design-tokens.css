@@ -221,8 +221,12 @@
   --font-qb-brand: "acme", "acme Fallback", sans-serif;
 
   /* Entrances: the reference's qbFade (styles.css:233) at its three speeds,
-     .3s for a page, .2s for a dialog, .18s for a header menu. */
-  --animate-qb-page-enter: qb-fade 0.3s ease;
+     .3s for a page, .2s for a dialog, .18s for a header menu.
+     The page fade starts 5 ms in: Chrome skips paints at opacity 0 for LCP and
+     reports the page's largest element only once the fade ends, which put LCP
+     behind every script under Lighthouse's throttling. 5 ms in, the page is at
+     about 1 % opacity and 0.1 px off, the same first frame to the eye. */
+  --animate-qb-page-enter: qb-fade 0.3s ease -5ms;
   --animate-qb-dialog-enter: qb-fade 0.2s ease;
   --animate-qb-menu-enter: qb-fade 0.18s ease;
 

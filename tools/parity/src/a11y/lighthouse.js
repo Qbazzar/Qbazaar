@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Lighthouse, mobile and desktop, for the public FE-16.7 pages in both languages. Lighthouse runs through npx at a
-// pinned version, so the gate does not carry it (and its Chrome tooling) as a dependency.
+// pinned version, so the gate does not carry it (and its Chrome tooling) as a dependency. LIGHTHOUSE_CLI, when set,
+// is a Lighthouse binary of that version installed once (CI), so the runs do not each go through npx.
 // Usage: node src/a11y/lighthouse.js --target https://qbazaar.qa [--pages home,product] [--locales ar,en]
 //        [--forms mobile,desktop] [--runs 1] [--out dir]
 // Chrome's throw-away profile goes to the OS temp folder; point TMP/TEMP elsewhere when that folder is shared.
@@ -13,14 +14,18 @@ const { selectAuditPages, listArg } = require('./pages');
 const LIGHTHOUSE = 'lighthouse@13.6.0';
 const CATEGORIES = 'performance,accessibility,best-practices,seo';
 
-function lighthouseArgs({ url, form, jsonPath, headersPath, localTarget }) {
+function lighthouseArgs({ url, form, jsonPath, headersPath, localTarget, noSandbox = false }) {
   // The API only answers the production origin, so a localhost build needs the same CORS relief the gate gives it.
-  const chromeFlags = ['--headless=new', ...(localTarget ? ['--disable-web-security'] : [])].join(' ');
+  // A CI runner's unprivileged user cannot start Chrome's sandbox; the page under test is our own build.
+  const chromeFlags = ['--headless=new', ...(localTarget ? ['--disable-web-security'] : []), ...(noSandbox ? ['--no-sandbox'] : [])].join(' ');
   return [
-    '--yes', LIGHTHOUSE, url, '--quiet', '--output=json', `--output-path=${jsonPath}`, `--extra-headers=${headersPath}`,
+    url, '--quiet', '--output=json', `--output-path=${jsonPath}`, `--extra-headers=${headersPath}`,
     `--only-categories=${CATEGORIES}`, `--chrome-flags=${chromeFlags}`, ...(form === 'desktop' ? ['--preset=desktop'] : []),
   ];
 }
+
+/** The command that starts Lighthouse: the installed binary when LIGHTHOUSE_CLI names one, else npx at the pin. */
+const lighthouseCommand = (cli = process.env.LIGHTHOUSE_CLI) => (cli ? [cli] : ['npx', '--yes', LIGHTHOUSE]);
 
 const quote = (arg) => `"${arg.replaceAll('"', '\\"')}"`;
 
@@ -91,11 +96,17 @@ function renderLighthouse({ target, startedAt, cells }) {
 
 function runOnce(config, cell, index, outDir, headersPath) {
   const jsonPath = path.join(outDir, `${cell.page}-${cell.locale}-${cell.form}-${index}.json`);
-  const args = lighthouseArgs({ url: cell.url, form: cell.form, jsonPath, headersPath, localTarget: config.localTarget });
+  const args = lighthouseArgs({ url: cell.url, form: cell.form, jsonPath, headersPath, localTarget: config.localTarget, noSandbox: process.env.CI === 'true' });
   // npx is a .cmd file on Windows, which only a shell runs; the arguments are quoted into one command line.
-  const child = spawnSync(['npx', ...args.map(quote)].join(' '), { shell: true, stdio: ['ignore', 'inherit', 'inherit'], timeout: 300000 });
+  const child = spawnSync([...lighthouseCommand(), ...args].map(quote).join(' '), { shell: true, stdio: ['ignore', 'inherit', 'inherit'], timeout: 300000 });
   if (child.status !== 0 || !fs.existsSync(jsonPath)) return { error: `lighthouse exited with ${child.status ?? child.signal}` };
   return { result: summariseLighthouse(JSON.parse(fs.readFileSync(jsonPath, 'utf8'))) };
+}
+
+// One plain request before the measured runs, so the first run does not pay a cold server's first render (a server in
+// production has served the page before). Its result is not measured.
+async function warmUp(url, locale) {
+  await fetch(url, { headers: { Cookie: `NEXT_LOCALE=${locale}` } }).then((response) => response.text()).catch(() => {});
 }
 
 async function main(argv) {
@@ -117,6 +128,7 @@ async function main(argv) {
       fs.writeFileSync(headersPath, JSON.stringify({ Cookie: `NEXT_LOCALE=${locale}` }));
       for (const form of forms) {
         const cell = { page: page.id, locale, form, url: config.target + page.route };
+        await warmUp(cell.url, locale);
         const attempts = Array.from({ length: runs }, (_, i) => runOnce(config, cell, i + 1, outDir, headersPath));
         const results = attempts.filter((attempt) => attempt.result).map((attempt) => attempt.result);
         cells.push(results.length ? { ...cell, result: medianRun(results) } : { ...cell, error: attempts[0].error });
@@ -138,4 +150,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { lighthouseArgs, summariseLighthouse, medianRun, renderLighthouse };
+module.exports = { LIGHTHOUSE, lighthouseArgs, lighthouseCommand, summariseLighthouse, medianRun, renderLighthouse };

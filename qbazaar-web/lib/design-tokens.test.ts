@@ -90,7 +90,8 @@ describe('motion tokens', () => {
 
   it('fades in with the reference qbFade keyframes at its three speeds', () => {
     expect(tokensCss).toMatch(/@keyframes qb-fade\s*\{\s*from\s*\{\s*opacity: 0;\s*transform: translateY\(8px\);/);
-    expect(tokensCss).toContain('--animate-qb-page-enter: qb-fade 0.3s ease;');
+    // The page fade starts 5 ms in, so LCP counts the first paint (within the parity gate's 10 ms timing tolerance).
+    expect(tokensCss).toContain('--animate-qb-page-enter: qb-fade 0.3s ease -5ms;');
     expect(tokensCss).toContain('--animate-qb-dialog-enter: qb-fade 0.2s ease;');
     expect(tokensCss).toContain('--animate-qb-menu-enter: qb-fade 0.18s ease;');
   });

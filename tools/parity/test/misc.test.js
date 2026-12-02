@@ -48,3 +48,11 @@ test('config requires a target and resolves viewports', () => {
   assert.equal(config.localTarget, true);
   assert.deepEqual(config.viewports, [{ width: 390, height: 844 }]);
 });
+
+test('a local web that reads the production API never writes; a local web and API do', () => {
+  const ciBuild = buildConfig(['--target', 'http://localhost:3000']);
+  assert.equal(ciBuild.localTarget, true);
+  assert.equal(ciBuild.writesAllowed, false);
+  assert.equal(buildConfig(['--target', 'https://qbazaar.qa', '--api', 'http://localhost:8000']).writesAllowed, false);
+  assert.equal(buildConfig(['--target', 'http://localhost:3000', '--api', 'http://127.0.0.1:8000']).writesAllowed, true);
+});

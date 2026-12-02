@@ -14,6 +14,7 @@ const ACCEPTED_REASONS = {
   'svg-flags': 'The target draws SVG flags where the prototype uses emoji flags, and its language list holds the languages the site ships (English, Arabic), each named in its own script.',
   'auth-static-pill': 'forgot-password, send-code and signup-verify do not load assets/auth.js, so their language pill keeps a static fallback (a 15px rect in place of the flag); the target shows the working pill on every auth page.',
   'copy-5': 'Five copy strings kept on purpose by the owner in the phase-3 copy pass (PR #274): "My orders" (not "Sales Overview"), the purchase and sale captions (not "Transaction History" twice), the offer hint (no 70% claim), the cash-at-handover buy step and the description placeholder (reference-text.json, rule copy-5).',
+  'demo-avatar': 'The prototype keeps the avatar of its demo user (FA) in the guest header after Login and Sign Up; a guest has no avatar, so on pages the target opens signed out the reference header is measured without it (reference-text.json demo-state). The owner confirmed this rule in PR #300.',
   'escape-key': 'Dialogs, drawers and panels close on Escape on the target (keyboard access); the prototype ignores Escape.',
   'signup-extra-fields': 'Sign-up asks for the full name and the phone number (POST /auth/register requires both), so the sign-up card is taller than the reference card.',
 };
