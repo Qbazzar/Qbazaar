@@ -6,8 +6,7 @@
  * so (to everyone, the owner included) and the owner sees a "this is your ad"
  * note. Everyone else gets "Buy Now" and "Make an Offer" when the ad takes
  * them (the API's rules in lib/orders), and "Send Message", which opens the
- * conversation. "Rate the seller" stays on a sold ad, since a review needs a
- * completed deal.
+ * conversation. The seller is rated from a completed order's page, not here.
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -27,7 +26,6 @@ import {
   type IconGlyph,
 } from '@/components/design-system/icons';
 import { StartConversationButton } from '@/components/messaging/StartConversationButton';
-import { ReviewSellerButton } from '@/components/reviews/ReviewSellerButton';
 import { SellerTypeChip, VerifiedMark, isVerifiedSeller, sellerDisplayName } from '@/components/users/SellerBadges';
 import { formatDottedDate } from '@/lib/ads/dates';
 import { formatRating } from '@/lib/ads/display';
@@ -108,16 +106,11 @@ function SellerSummary({ seller, locale }: { seller: PublicUser; locale: Locale 
 }
 
 function SellerActions({ ad, isOwner }: Pick<AdSellerCardProps, 'ad' | 'isOwner'>) {
-  const rateSeller = <ReviewSellerButton adId={ad.id} sellerId={ad.user_id} className="self-center" />;
-
   if (ad.status === 'sold') {
     return (
-      <>
-        <Badge tone="neutral" font="label" className="min-h-[52px] justify-center rounded-qb-md text-qb-caption">
-          {t('ads.status.sold')}
-        </Badge>
-        {rateSeller}
-      </>
+      <Badge tone="neutral" font="label" className="min-h-[52px] justify-center rounded-qb-md text-qb-caption">
+        {t('ads.status.sold')}
+      </Badge>
     );
   }
   if (isOwner) {
@@ -158,7 +151,6 @@ function SellerActions({ ad, isOwner }: Pick<AdSellerCardProps, 'ad' | 'isOwner'
       >
         {t('ads.actions.send_message')}
       </StartConversationButton>
-      {rateSeller}
     </>
   );
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
+import { ReviewDialog } from '@/components/reviews/ReviewDialog';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import type { Order } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
@@ -23,8 +24,9 @@ const actionButton = 'h-11 rounded-qb-sm text-qb-caption';
 
 /**
  * The order's next steps for the viewer: check out (buyer), confirm the
- * handover (seller), report a problem within the window (buyer) or cancel
- * while it is still open (both). Each asks before it acts.
+ * handover (seller), rate the seller of a completed order (buyer), report a
+ * problem within the window (buyer) or cancel while it is still open (both).
+ * Each asks before it acts.
  */
 export function OrderActionsBar({ order, now }: { order: Order; now?: number }) {
   const actions = orderActions(order, now);
@@ -34,11 +36,11 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
   const handoverKey = useIdempotencyKey();
   const cancelKey = useIdempotencyKey();
   const reportKey = useIdempotencyKey();
-  const [dialog, setDialog] = useState<'handover' | 'cancel' | 'report' | null>(null);
+  const [dialog, setDialog] = useState<'handover' | 'cancel' | 'report' | 'rate' | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
 
-  if (!actions.checkout && !actions.confirmHandover && !actions.reportProblem && !actions.cancel) return null;
+  if (!actions.checkout && !actions.confirmHandover && !actions.rate && !actions.reportProblem && !actions.cancel) return null;
 
   const open = (next: 'handover' | 'cancel' | 'report') => {
     setReason('');
@@ -99,6 +101,11 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
         {actions.confirmHandover ? (
           <Button className={actionButton} onClick={() => open('handover')}>
             {t('orders.detail.confirm_handover')}
+          </Button>
+        ) : null}
+        {actions.rate ? (
+          <Button className={actionButton} onClick={() => setDialog('rate')}>
+            {t('reviews.rate_seller')}
           </Button>
         ) : null}
         {actions.reportProblem ? (
@@ -174,6 +181,15 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
           className="text-start"
         />
       </ConfirmDialog>
+
+      {actions.rate ? (
+        <ReviewDialog
+          open={dialog === 'rate'}
+          onOpenChange={(next) => setDialog(next ? 'rate' : null)}
+          orderId={order.id}
+          sellerId={order.seller_id}
+        />
+      ) : null}
     </>
   );
 }

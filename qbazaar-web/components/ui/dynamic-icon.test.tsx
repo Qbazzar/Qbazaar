@@ -15,7 +15,7 @@ const API_ICON_NAMES = [
   'Bike', 'Briefcase', 'Car', 'Factory', 'Home', 'PawPrint', 'Shirt', 'Smartphone', 'Sofa', 'Wrench',
   'BookOpen', 'Lock', 'Shield', 'ShoppingBag', 'Sparkles', 'Tag',
   'alert', 'badge-check', 'bell-ring', 'circle-x', 'clock', 'clock-alert', 'download', 'flag', 'inbox',
-  'life-buoy', 'megaphone', 'package-check', 'shield-alert', 'shopping-bag', 'sparkles', 'wallet',
+  'life-buoy', 'megaphone', 'package-check', 'shield-alert', 'shopping-bag', 'sparkles', 'star', 'wallet',
 ];
 
 describe('DynamicIcon', () => {

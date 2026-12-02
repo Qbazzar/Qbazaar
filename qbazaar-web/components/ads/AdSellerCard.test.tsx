@@ -130,13 +130,22 @@ describe('AdSellerCard', () => {
     expect(screen.queryByRole('link', { name: 'Buy Now' })).toBeNull();
   });
 
-  it('marks a sold ad and takes no contact, but the buyer can still rate the seller', () => {
+  it('marks a sold ad and takes no contact', () => {
     useAuthStore.setState({ user: { id: 'buyer', phone_verified: true } as User, accessToken: 'AT', isHydrated: true });
     renderCard({ ad: { ...ad, status: 'sold' } });
 
     expect(screen.getByText('Sold')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send Message' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Rate the seller' })).toBeInTheDocument();
+  });
+
+  it('keeps the rating but no "Rate the seller" entry: a review is written on a completed order', () => {
+    useAuthStore.setState({ user: { id: 'buyer', phone_verified: true } as User, accessToken: 'AT', isHydrated: true });
+    renderCard();
+    expect(screen.getByText('4.5 · 12 reviews')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rate the seller' })).toBeNull();
+
+    renderCard({ ad: { ...ad, status: 'sold' } });
+    expect(screen.queryByRole('button', { name: 'Rate the seller' })).toBeNull();
   });
 
   it('shows the owner of a sold ad that it is sold', () => {

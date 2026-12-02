@@ -56,6 +56,8 @@ export interface OrderActions {
   cancel: boolean;
   confirmHandover: boolean;
   reportProblem: boolean;
+  /** Rate the seller: the API's `can_review`, true only for the buyer of a completed, unreviewed order. */
+  rate: boolean;
 }
 
 /** What the viewer may do with the order now; the API enforces the same rules. */
@@ -70,6 +72,7 @@ export function orderActions(order: Order, now: number = Date.now()): OrderActio
     confirmHandover: !isBuyer && order.status === 'awaiting_handover',
     reportProblem:
       isBuyer && order.status !== 'disputed' && order.status !== 'cancelled' && !Number.isNaN(reportUntil) && now < reportUntil,
+    rate: order.can_review,
   };
 }
 

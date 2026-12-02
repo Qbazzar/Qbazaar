@@ -186,8 +186,8 @@ export interface UpdateProfileRequest {
 }
 
 /**
- * How the user proves it is them before a password change or a deletion:
- * exactly one of their password or the emailed step-up code. The API refuses
+ * How the user proves it is them before a password change, a deactivation or
+ * a deletion: exactly one of their password or the emailed step-up code. The API refuses
  * both together, and a password from an account that has none.
  */
 export type AccountProof =
@@ -388,7 +388,7 @@ export interface DataExportResponse {
 }
 
 export interface DeactivateAccountRequest {
-  password: string;
+  proof: AccountProof;
   reason?: string | null;
 }
 

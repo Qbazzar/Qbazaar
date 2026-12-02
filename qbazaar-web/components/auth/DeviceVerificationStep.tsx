@@ -7,6 +7,7 @@ import { Button } from '@/components/design-system/Button';
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { ApiClientError, login, verifyNewDevice, type DeviceChallenge } from '@/lib/api/auth';
+import { retryAfterSeconds } from '@/lib/api/retry-after';
 import { AuthErrorCode } from '@/lib/api/types';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
 import type { LoginInput } from '@/lib/validation/auth';
@@ -40,15 +41,6 @@ interface DeviceVerificationStepProps {
 function maskedPhone(sentTo: string): string {
   const lastTwo = sentTo.replace(/\D/g, '').slice(-2);
   return `+974 ••• ••${lastTwo}`;
-}
-
-const DEFAULT_RETRY_SECONDS = 60;
-
-/** Seconds the API asks to wait (`details.retry_after`), else a minute. */
-function retryAfterSeconds(err: ApiClientError): number {
-  const raw = (err.details as Record<string, unknown> | null)?.retry_after;
-  const value = Number(Array.isArray(raw) ? raw[0] : raw);
-  return Number.isFinite(value) && value > 0 ? Math.ceil(value) : DEFAULT_RETRY_SECONDS;
 }
 
 /**

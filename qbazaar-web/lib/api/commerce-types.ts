@@ -138,6 +138,15 @@ export interface OrderDispute {
   resolved_at: string | null;
 }
 
+/** The buyer's review of a completed order; both participants see it. */
+export interface OrderReview {
+  id: string;
+  /** 1..5 stars. */
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
 export interface Order {
   id: string;
   status: OrderStatus;
@@ -167,6 +176,9 @@ export interface Order {
   /** Buyer only; null when a problem can no longer be reported. */
   report_problem_until: string | null;
   dispute: OrderDispute | null;
+  review: OrderReview | null;
+  /** True only for the buyer of a completed order that has no review yet. */
+  can_review: boolean;
 }
 
 export interface CheckoutQuote {

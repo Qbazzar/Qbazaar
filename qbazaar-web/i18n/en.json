@@ -439,7 +439,7 @@
         "body": "Your profile, ads, and messages will be hidden from other members. Sign back in any time to restore them — nothing is deleted.",
         "submit": "Deactivate account",
         "dialog_title": "Deactivate your account?",
-        "dialog_body": "Confirm your password to deactivate. You can reactivate at any time by signing in again.",
+        "dialog_body": "Confirm it's you to deactivate. You can reactivate at any time by signing in again.",
         "password_label": "Password",
         "reason_label": "Reason (optional)",
         "reason_placeholder": "Tell us why you're leaving (optional, up to 280 characters).",
@@ -776,10 +776,13 @@
     "submit": "Submit review",
     "submit_success": "Thanks, your review was sent",
     "deleted_user": "Former member",
+    "your_review": "Your review",
+    "buyer_review": "The buyer's review",
+    "show_more": "Show more",
     "errors": {
-      "not_eligible": "You can rate the seller only after a completed deal (an accepted offer) on this ad",
-      "already": "You have already rated this ad",
-      "own": "You can't rate your own ad",
+      "not_eligible": "You can rate the seller once the order is completed",
+      "already": "You have already rated this order",
+      "own": "You can't rate yourself",
       "rating_required": "Choose a rating first"
     }
   },

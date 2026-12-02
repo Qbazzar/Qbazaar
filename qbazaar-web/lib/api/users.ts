@@ -12,7 +12,6 @@ import { ApiClientError } from './auth';
 import { isAxiosError } from 'axios';
 import type {
   AdSummary,
-  CreateReviewRequest,
   ErrorEnvelope,
   FollowState,
   PaginatedEnvelope,
@@ -84,7 +83,7 @@ export async function getUserAds(
   }
 }
 
-/** Public — a seller's reviews, newest first. */
+/** Public — a seller's reviews, newest first, 15 a page. Reviews are written on an order (`createOrderReview`). */
 export async function getUserReviews(
   userId: string,
   page = 1,
@@ -95,22 +94,6 @@ export async function getUserReviews(
       { params: { page } },
     );
     return data;
-  } catch (err) {
-    throw toApiClientError(err);
-  }
-}
-
-/** Leave a review for an ad's seller (requires an accepted offer on the ad). */
-export async function createReview(
-  adId: string,
-  payload: CreateReviewRequest,
-): Promise<Review> {
-  try {
-    const { data } = await api.post<SuccessEnvelope<Review>>(
-      `/api/v1/ads/${encodeURIComponent(adId)}/reviews`,
-      payload,
-    );
-    return data.data;
   } catch (err) {
     throw toApiClientError(err);
   }

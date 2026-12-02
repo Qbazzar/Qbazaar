@@ -43,10 +43,11 @@ export type ProfileInput = z.infer<typeof profileSchema>;
 
 // ── Step-up proof ──────────────────────────────────────────────────────────
 /**
- * How the user confirms a password change or a deletion: the current
- * password, or the code emailed by `POST /account/reauth-code` (the only way
- * for an account without a password). The code itself is checked by the form
- * that holds it, so with `code` the password field is simply not required.
+ * How the user confirms a password change, a deactivation or a deletion: the
+ * current password, or the code emailed by `POST /account/reauth-code` (the
+ * only way for an account without a password). The code itself is checked by
+ * the form that holds it, so with `code` the password field is simply not
+ * required.
  */
 export type ProofMethod = 'password' | 'code';
 
@@ -92,9 +93,9 @@ export const privacySettingsSchema = z.object({
 export type PrivacySettingsInput = z.infer<typeof privacySettingsSchema>;
 
 // ── Account lifecycle (deactivate / delete) ────────────────────────────────
-// Both flows are confirmed (so a stolen session can't kill an account) and
-// accept an optional free-text reason for product analytics. Deactivating
-// takes the password only; deleting takes the password or the emailed code.
+// Both flows are confirmed (so a stolen session can't kill an account) with
+// the password or the emailed code, and accept an optional free-text reason
+// for product analytics.
 const lifecycleReason = z
   .string()
   .trim()
@@ -103,12 +104,14 @@ const lifecycleReason = z
   .nullable()
   .optional();
 
-export const deactivateSchema = z.object({ password: proofPassword('password'), reason: lifecycleReason });
-export type DeactivateInput = z.infer<typeof deactivateSchema>;
-
-export function deleteAccountSchema(method: ProofMethod = 'password') {
+function lifecycleSchema(method: ProofMethod = 'password') {
   return z.object({ password: proofPassword(method), reason: lifecycleReason });
 }
+
+export const deactivateSchema = lifecycleSchema;
+export type DeactivateInput = z.infer<ReturnType<typeof deactivateSchema>>;
+
+export const deleteAccountSchema = lifecycleSchema;
 export type DeleteAccountInput = z.infer<ReturnType<typeof deleteAccountSchema>>;
 
 // ── Delivery address ───────────────────────────────────────────────────────

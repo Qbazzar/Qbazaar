@@ -6,7 +6,8 @@
  * for the proof the API requires (`DELETE /account/delete-request`): the
  * password, or the emailed code for an account without one (AccountProofField).
  * Under it, deactivating (`POST /account/deactivate`) stays available as the
- * gentler option. "Export my data" lives in Data Protection.
+ * gentler option, confirmed the same way. "Export my data" lives in Data
+ * Protection.
  *
  * After either request the user is signed out and sent to `/login` with a
  * sticky notice (`?deactivated=1` or `?deleted=1`).
@@ -129,6 +130,8 @@ function DeactivateAccountLine() {
   const router = useRouter();
   const { logout } = useAuth();
   const [open, setOpen] = useState(false);
+  // The same cached profile as the deletion card: password or emailed code.
+  const { data: profile } = useAccountProfileQuery();
 
   return (
     <>
@@ -149,8 +152,9 @@ function DeactivateAccountLine() {
         title={t('account.data.deactivate.dialog_title')}
         description={t('account.data.deactivate.dialog_body')}
         withReason
-        onConfirm={async (values) => {
-          await deactivateAccount({ password: values.password, reason: values.reason ?? null });
+        hasPassword={profile?.has_password}
+        onConfirm={async (values, proof) => {
+          await deactivateAccount({ proof, reason: values.reason ?? null });
           // Sign the user out locally so the deactivated session can't keep poking
           // protected endpoints; the login notice is the user-visible confirmation.
           await logout();
@@ -173,7 +177,7 @@ interface LifecycleDialogProps {
   withReason?: boolean;
   /** Reason picked outside the dialog (delete). */
   reason?: string | null;
-  /** Delete: the profile's `has_password`, undefined until it arrives. Deactivating always takes the password. */
+  /** The profile's `has_password`, undefined until it arrives: the password, or the emailed code without one. */
   hasPassword?: boolean;
   onConfirm: (values: LifecycleInput, proof: AccountProof) => Promise<void>;
 }
@@ -190,10 +194,10 @@ function LifecycleDialog({
   hasPassword,
   onConfirm,
 }: LifecycleDialogProps) {
-  const proof = useAccountProof(flow === 'delete' ? hasPassword : true);
+  const proof = useAccountProof(hasPassword);
   // react-hook-form reads the latest resolver on every validation, so a switch of proof applies at once.
   const resolver = useMemo(
-    () => zodResolver(flow === 'delete' ? deleteAccountSchema(proof.method) : deactivateSchema),
+    () => zodResolver(flow === 'delete' ? deleteAccountSchema(proof.method) : deactivateSchema(proof.method)),
     [flow, proof.method],
   );
   const form = useForm<LifecycleInput>({
@@ -255,16 +259,12 @@ function LifecycleDialog({
       description={description}
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5 text-start">
-        {flow === 'delete' ? (
-          <AccountProofField
-            proof={proof}
-            passwordField={passwordField}
-            required
-            onSwitch={() => form.clearErrors('password')}
-          />
-        ) : (
-          passwordField
-        )}
+        <AccountProofField
+          proof={proof}
+          passwordField={passwordField}
+          required
+          onSwitch={() => form.clearErrors('password')}
+        />
 
         {withReason ? (
           <Field
@@ -356,9 +356,9 @@ function mapFieldErrors(
 
 /**
  * Both `DELETE /account/delete-request` and `POST /account/deactivate` answer
- * a wrong password with USER_005, and the deletion a wrong or expired code
- * with ACCOUNT_001 (shown under the code boxes); the ACCOUNT_003..006
- * refusals of deletion show inline with a link to the page that clears them.
+ * a wrong password with USER_005 and a wrong or expired code with ACCOUNT_001
+ * (shown under the code boxes); the ACCOUNT_003..006 refusals of deletion
+ * show inline with a link to the page that clears them.
  */
 function handleLifecycleError(
   err: unknown,
