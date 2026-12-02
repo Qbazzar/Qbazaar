@@ -6,6 +6,7 @@ import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { ArrowLeftIcon, InfoCircleIcon, ShieldAlertIcon } from '@/components/design-system/icons';
 import { Notice } from '@/components/design-system/Notice';
+import { OrderReviewPanel } from '@/components/reviews/OrderReviewPanel';
 import type { Order } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
 import { addressLines } from '@/lib/orders/address';
@@ -116,6 +117,7 @@ function OrderDetail({ order }: { order: Order }) {
             </div>
           </CheckoutPanel>
 
+          {order.review ? <OrderReviewPanel review={order.review} viewerRole={order.viewer_role} /> : null}
           {order.dispute ? <DisputePanel order={order} /> : null}
         </div>
 
