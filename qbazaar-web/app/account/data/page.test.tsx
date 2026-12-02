@@ -249,7 +249,7 @@ describe('deactivation proof', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: t('account.proof.use_code') }));
     expect(within(dialog).queryByLabelText(deactivatePassword())).not.toBeInTheDocument();
     await sendAndTypeCode(dialog, '246810');
-    await userEvent.type(within(dialog).getByLabelText(new RegExp('^' + t('account.data.deactivate.reason_label'))), 'Taking a break');
+    await userEvent.type(within(dialog).getByLabelText(t('account.data.deactivate.reason_label'), { exact: false }), 'Taking a break');
     await confirmDeactivate(dialog);
 
     await waitFor(() =>
