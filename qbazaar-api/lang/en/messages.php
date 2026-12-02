@@ -290,6 +290,10 @@ return [
             'title' => 'Order dispute resolved',
             'body' => 'Our team ruled on the reported problem with ":title". Open the order for the outcome.',
         ],
+        'review_received' => [
+            'title' => 'New review on your sale',
+            'body' => 'The buyer rated you :rating/5 for ":title".',
+        ],
     ],
 
     'promotion_types' => [

@@ -64,7 +64,7 @@ final class SeedPurchaseRequests
 
     private function play(DemoContext $context, Ad $ad, PurchaseRequestStatus $target, int $index): void
     {
-        $buyer = $context->memberOtherThan($ad->user_id);
+        $buyer = $context->memberNotBlockedWith($ad->user_id);
         $seller = $ad->user;
         $requestedAt = $context->clock->daysAgo($context->random->int(1, 12), $context->random->int(0, 600));
         $answeredAt = $requestedAt->copy()->addHours($context->random->int(1, 8));

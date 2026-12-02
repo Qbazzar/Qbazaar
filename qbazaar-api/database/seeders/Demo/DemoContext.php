@@ -24,6 +24,9 @@ final class DemoContext
     /** @var list<Ad> live listings the deals left untouched, for "Buy now" requests */
     public array $spareAds = [];
 
+    /** @var array<string, list<string>> user id => the users it blocked or was blocked by */
+    private array $blocks = [];
+
     public function __construct(
         public readonly DemoOptions $options,
         public readonly DemoRandom $random,
@@ -53,6 +56,21 @@ final class DemoContext
         $candidates = array_values(array_filter($this->members, static fn (User $member): bool => ! in_array($member->id, $userIds, true)));
 
         return $this->random->pick($candidates);
+    }
+
+    public function recordBlock(User $blocker, User $blocked): void
+    {
+        $this->blocks[$blocker->id][] = $blocked->id;
+        $this->blocks[$blocked->id][] = $blocker->id;
+    }
+
+    /**
+     * A member who can still message the given one: a block either way
+     * refuses a new conversation, and with it a "Buy now" request.
+     */
+    public function memberNotBlockedWith(string $userId): User
+    {
+        return $this->memberOtherThan($userId, ...($this->blocks[$userId] ?? []));
     }
 
     public function email(string $localPart): string

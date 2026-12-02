@@ -9,10 +9,11 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Reviews\CreateReviewRequest;
+use App\Http\Resources\Api\V1\Orders\OrderResource;
 use App\Http\Resources\Api\V1\Reviews\ReviewResource;
-use App\Models\Ad;
 use App\Models\Review;
 use App\Models\User;
+use App\Services\Orders\OrderQueries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -20,38 +21,37 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 /**
  * Seller reviews. Who may review is decided by ReviewEligibilityService;
  * listing is public.
+ *
+ * @group Reviews
  */
 class ReviewController extends Controller
 {
     private const PER_PAGE = 15;
 
     /**
-     * POST /api/v1/ads/{ad}/reviews — leave a review for the ad's seller.
+     * POST /api/v1/orders/{id}/reviews — the buyer of a completed order rates its seller, once.
+     *
+     * Answers with the order, whose `review` is now filled, like the other
+     * order moves. A stranger gets ORDER_001 (404), as everywhere on orders.
+     *
+     * @authenticated
      *
      * @throws DomainException
      */
-    public function store(CreateReviewRequest $request, string $adId, CreateReviewAction $createReview): JsonResponse
+    public function store(CreateReviewRequest $request, string $id, CreateReviewAction $createReview, OrderQueries $orders): JsonResponse
     {
-        $ad = Ad::query()->find($adId);
-        if ($ad === null) {
-            throw new DomainException(ErrorCode::AD_NOT_FOUND);
-        }
-
         /** @var User $reviewer */
         $reviewer = $request->user();
 
-        $comment = $request->validated('comment');
+        $order = $orders->findForParticipant($id, $reviewer)
+            ?? throw new DomainException(ErrorCode::ORDER_NOT_FOUND);
 
-        $review = $createReview->execute(
-            $reviewer,
-            $ad,
-            (int) $request->validated('rating'),
-            is_string($comment) ? $comment : null,
+        $createReview->execute($reviewer, $order, $request->rating(), $request->comment());
+
+        return response()->json(
+            (new OrderResource($order))->resolve($request),
+            SymfonyResponse::HTTP_CREATED,
         );
-
-        return response()
-            ->json((new ReviewResource($review))->toArray($request))
-            ->setStatusCode(SymfonyResponse::HTTP_CREATED);
     }
 
     /**
@@ -62,14 +62,16 @@ class ReviewController extends Controller
     public function index(string $userId): AnonymousResourceCollection
     {
         // A review outlives a deleted ad or reviewer account, so both are
-        // loaded with their soft-deleted rows.
+        // loaded with their soft-deleted rows. The id breaks ties between
+        // reviews of the same second, so pages never overlap.
         $reviews = Review::query()
             ->where('seller_id', $userId)
             ->with([
                 'reviewer' => fn ($query) => $query->withTrashed()->select(['id', 'full_name', 'avatar_url']),
                 'ad' => fn ($query) => $query->withTrashed()->select(['id', 'title']),
             ])
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(self::PER_PAGE);
 
         return ReviewResource::collection($reviews);

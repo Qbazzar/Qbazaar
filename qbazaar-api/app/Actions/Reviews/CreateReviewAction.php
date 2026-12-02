@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Actions\Reviews;
 
+use App\Events\Orders\OrderReviewed;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
-use App\Models\Ad;
+use App\Models\Order;
 use App\Models\Review;
 use App\Models\User;
 use App\Services\Reviews\ReviewEligibilityService;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * The buyer of a completed order rates its seller. The review and the
+ * seller's rating aggregate commit together; the seller is told after.
+ */
 class CreateReviewAction
 {
     public function __construct(
@@ -21,23 +27,28 @@ class CreateReviewAction
     /**
      * @throws DomainException
      */
-    public function execute(User $reviewer, Ad $ad, int $rating, ?string $comment): Review
+    public function execute(User $reviewer, Order $order, int $rating, ?string $comment): Review
     {
-        $this->eligibility->ensureCanReview($reviewer, $ad);
+        $this->eligibility->ensureCanReview($reviewer, $order);
 
         try {
-            $review = Review::query()->create([
-                'ad_id' => $ad->id,
-                'seller_id' => $ad->user_id,
+            $review = DB::transaction(fn (): Review => Review::query()->create([
+                'order_id' => $order->id,
+                'ad_id' => $order->ad_id,
+                'seller_id' => $order->seller_id,
                 'reviewer_id' => $reviewer->id,
                 'rating' => $rating,
                 'comment' => $comment,
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
-            // A double-submit that passed the eligibility check concurrently.
+            // A double submit that passed the eligibility check concurrently.
             throw new DomainException(ErrorCode::REVIEW_ALREADY_EXISTS);
         }
 
-        return $review->setRelation('reviewer', $reviewer)->setRelation('ad', $ad);
+        $order->setRelation('review', $review);
+
+        OrderReviewed::dispatch($order, $review);
+
+        return $review;
     }
 }

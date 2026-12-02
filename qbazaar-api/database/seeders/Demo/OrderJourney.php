@@ -13,7 +13,6 @@ use App\Actions\Reviews\CreateReviewAction;
 use App\Data\Orders\CheckoutDetails;
 use App\Enums\DisputeResolution;
 use App\Enums\Fulfillment;
-use App\Enums\OrderSource;
 use App\Enums\PaymentMethod;
 use App\Models\Ad;
 use App\Models\Order;
@@ -72,10 +71,9 @@ final class OrderJourney
             return;
         }
 
-        // Review eligibility is granted by an accepted offer only; "Buy now"
-        // buyers cannot review yet, so their orders are left without one.
-        if ($order->source === OrderSource::OFFER && $context->random->chance(self::REVIEW_SHARE)) {
-            $this->review($context, $ad, $buyer, $handoverAt);
+        // Any completed order can be reviewed, whether it came from an offer or "Buy now".
+        if ($context->random->chance(self::REVIEW_SHARE)) {
+            $this->review($context, $order, $buyer, $handoverAt);
         }
     }
 
@@ -97,13 +95,13 @@ final class OrderJourney
         );
     }
 
-    private function review(DemoContext $context, Ad $ad, User $buyer, Carbon $handoverAt): void
+    private function review(DemoContext $context, Order $order, User $buyer, Carbon $handoverAt): void
     {
         $rating = $context->random->pick([5, 5, 5, 4, 4, 3, 2]);
         $text = $this->design->reviewText($rating, $buyer->language->value) ?? Phrases::REVIEWS[$rating][$buyer->language->value];
         $context->clock->at(
             $handoverAt->copy()->addHours($context->random->int(2, 30)),
-            fn () => $this->createReview->execute($buyer, $ad, $rating, $text),
+            fn () => $this->createReview->execute($buyer, $order, $rating, $text),
         );
     }
 

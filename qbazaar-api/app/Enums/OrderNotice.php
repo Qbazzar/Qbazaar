@@ -17,6 +17,7 @@ enum OrderNotice: string
     case COMMISSION_DUE = 'commission_due';
     case DISPUTE_OPENED = 'dispute_opened';
     case DISPUTE_RESOLVED = 'dispute_resolved';
+    case REVIEW_RECEIVED = 'review_received';
 
     public function category(): string
     {
@@ -31,6 +32,7 @@ enum OrderNotice: string
             self::CANCELLED => 'circle-x',
             self::HANDED_OVER => 'package-check',
             self::CREATED, self::AWAITING_HANDOVER => 'shopping-bag',
+            self::REVIEW_RECEIVED => 'star',
         };
     }
 }

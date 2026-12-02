@@ -49,6 +49,8 @@ function emailConfirmUrl(): string
 }
 
 it('emails a step-up code to the current address and enforces a cooldown', function (): void {
+    $this->freezeSecond();
+
     postJson('/api/v1/account/reauth-code')
         ->assertStatus(202)
         ->assertJsonPath('data.expires_in', 600)
@@ -58,7 +60,24 @@ it('emails a step-up code to the current address and enforces a cooldown', funct
 
     postJson('/api/v1/account/reauth-code')
         ->assertStatus(429)
-        ->assertJsonPath('error.code', 'AUTH_006');
+        ->assertJsonPath('error.code', 'AUTH_006')
+        ->assertJsonPath('error.details.retry_after', 60);
+});
+
+it('says how long the cooldown still runs', function (): void {
+    $this->freezeSecond();
+    postJson('/api/v1/account/reauth-code')->assertStatus(202);
+
+    $this->travel(42)->seconds();
+
+    postJson('/api/v1/account/reauth-code')
+        ->assertStatus(429)
+        ->assertJsonPath('error.code', 'AUTH_006')
+        ->assertJsonPath('error.details.retry_after', 18);
+
+    $this->travel(19)->seconds();
+
+    postJson('/api/v1/account/reauth-code')->assertStatus(202);
 });
 
 it('changes the email through the link sent to the new address and tells the old one', function (): void {

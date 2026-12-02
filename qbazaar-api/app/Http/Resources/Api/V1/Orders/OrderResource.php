@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Resources\Api\V1\Orders;
 
 use App\Models\Order;
+use App\Models\Review;
 use App\Models\User;
 use App\Services\Orders\OrderDisputeWindow;
+use App\Services\Reviews\ReviewEligibilityService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,6 +16,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * An order as either participant sees it. Amounts are decimal strings in
  * `currency`. The commission is the seller's business with the platform,
  * so only the seller sees it.
+ *
+ * The buyer's review is shown to both sides. Lists eager-load it
+ * (OrderQueries); a single order loads it here when it is missing.
  *
  * @mixin Order
  */
@@ -24,7 +29,10 @@ class OrderResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $viewerRole = $this->viewerRole($request);
+        $this->resource->loadMissing('review');
+        $viewer = $request->user();
+        $viewer = $viewer instanceof User ? $viewer : null;
+        $viewerRole = $this->viewerRole($viewer);
 
         return [
             'id' => $this->id,
@@ -66,14 +74,28 @@ class OrderResource extends JsonResource
                 'resolution_note' => $this->dispute_resolution_note,
                 'resolved_at' => $this->dispute_resolved_at?->toIso8601String(),
             ],
+            'review' => $this->reviewSummary($this->resource->review),
+            'can_review' => $viewer !== null
+                && app(ReviewEligibilityService::class)->canReview($viewer, $this->resource),
         ];
     }
 
-    private function viewerRole(Request $request): ?string
+    /**
+     * @return array{id: string, rating: int, comment: string|null, created_at: string}|null
+     */
+    private function reviewSummary(?Review $review): ?array
     {
-        $user = $request->user();
+        return $review === null ? null : [
+            'id' => $review->id,
+            'rating' => $review->rating,
+            'comment' => $review->comment,
+            'created_at' => $review->created_at->toIso8601String(),
+        ];
+    }
 
-        if (! $user instanceof User) {
+    private function viewerRole(?User $user): ?string
+    {
+        if ($user === null) {
             return null;
         }
 

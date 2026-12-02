@@ -37,9 +37,16 @@ class ReauthCodeService
     public function issue(User $user): int
     {
         $cooldown = (int) config('qbazaar.account.reauth_code_cooldown_seconds');
+        $cooldownKey = $this->key($user, 'cooldown');
+        $now = now()->getTimestamp();
 
-        if (! Cache::add($this->key($user, 'cooldown'), true, $cooldown)) {
-            throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
+        // The cooldown's end is stored so a refusal can say when to retry.
+        if (! Cache::add($cooldownKey, $now + $cooldown, $cooldown)) {
+            $until = Cache::get($cooldownKey);
+
+            throw new DomainException(ErrorCode::AUTH_RATE_LIMITED, details: [
+                'retry_after' => is_int($until) ? max(1, $until - $now) : $cooldown,
+            ]);
         }
 
         $ttl = (int) config('qbazaar.account.reauth_code_ttl_minutes') * 60;

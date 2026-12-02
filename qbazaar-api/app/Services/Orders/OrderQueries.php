@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Order reads for participants. Purchases and sales are separate lists, so
  * each reads one index range ((buyer_id, created_at) or (seller_id,
- * created_at)) instead of OR-ing both columns.
+ * created_at)) instead of OR-ing both columns. The review travels with
+ * every order (one query per page, on the unique order_id index).
  */
 class OrderQueries
 {
@@ -24,6 +25,7 @@ class OrderQueries
     public function forParticipant(User $user, string $role, ?OrderStatus $status, int $perPage): CursorPaginator
     {
         return Order::query()
+            ->with('review')
             ->where($role === 'seller' ? 'seller_id' : 'buyer_id', $user->id)
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status?->value))
             ->orderByDesc('created_at')
@@ -37,7 +39,7 @@ class OrderQueries
      */
     public function findForParticipant(string $orderId, User $user): ?Order
     {
-        $order = Order::query()->find($orderId);
+        $order = Order::query()->with('review')->find($orderId);
 
         return $order !== null && $order->isParticipant($user) ? $order : null;
     }

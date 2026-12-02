@@ -24,6 +24,7 @@ use App\Events\Orders\OrderCancelled;
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderCreated;
 use App\Events\Orders\OrderDisputed;
+use App\Events\Orders\OrderReviewed;
 use App\Events\Promotions\PromotionActivated;
 use App\Events\Promotions\PromotionExpired;
 use App\Events\Promotions\PromotionRejected;
@@ -108,6 +109,7 @@ it('wires each event to its listeners', function (string $event, array $listener
     'OrderCompleted' => [OrderCompleted::class, [MarkPurchaseRequestPaid::class, SendOrderNotifications::class]],
     'OrderCreated' => [OrderCreated::class, [SendOrderNotifications::class]],
     'OrderDisputed' => [OrderDisputed::class, [SendOrderNotifications::class]],
+    'OrderReviewed' => [OrderReviewed::class, [SendOrderNotifications::class]],
     'PromotionActivated' => [PromotionActivated::class, [SendPromotionNotifications::class]],
     'PromotionExpired' => [PromotionExpired::class, [SendPromotionNotifications::class]],
     'PromotionRejected' => [PromotionRejected::class, [SendPromotionNotifications::class]],

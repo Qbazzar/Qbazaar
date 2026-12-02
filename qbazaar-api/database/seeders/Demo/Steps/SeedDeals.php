@@ -242,6 +242,7 @@ final class SeedDeals
         foreach ($context->random->sample($this->chatOnly, self::BLOCKED_PAIRS) as $conversation) {
             $conversation->loadMissing(['buyer', 'seller']);
             $this->blockUser->execute($conversation->seller, $conversation->buyer);
+            $context->recordBlock($conversation->seller, $conversation->buyer);
         }
     }
 

@@ -10,7 +10,7 @@
 - **Accounts:** profile, sessions, privacy, blocking, device tokens, deactivation, deletion with a 30-day grace period, data export, avatar.
 - **Ads:** drafts, publish (every ad waits for admin approval), mark sold, renew, up to 10 images per ad (Spatie Media Library, BlurHash, 24h signed links to originals), auto-moderation hints (banned words, phone numbers, links, duplicate images by pHash).
 - **Search:** Meilisearch through Laravel Scout (facets, suggestions, saved searches with alerts). No distance search yet.
-- **Engagement:** favorites, recently viewed, chat and offers over Reverb, database notifications broadcast live, FCM push for some notification types, reports, basic reviews.
+- **Engagement:** favorites, recently viewed, chat and offers over Reverb, database notifications broadcast live, FCM push for some notification types, reports, seller reviews on completed orders.
 - **Content:** CMS pages, help center, support tickets.
 - **Admin (`/admin`):** a custom Blade + Tailwind panel (not Filament), session login for staff, a Spatie permission on every route. Covers ads and moderation, users and roles, reports, moderation rules, categories, locations, pages, help, support, offers, conversations, saved searches, notifications and the activity log.
 

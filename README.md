@@ -13,7 +13,7 @@
 
 Swagger UI (`/docs`) is switched off in production; run the API locally or read [the OpenAPI spec](qbazaar-contracts/openapi/v1.yaml).
 
-**Status (2026-11-29):** production still runs commit `ae58e2e` (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). Nothing new was deployed since. It includes the web accessibility and RTL audit (#295) and #296: an emailed code for password change and account deletion, `has_password`, and idempotent chat sends.
+**Status (2026-12-02):** production runs commit `51de5d4` (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). Since the last update it added #299 (native push: FCM for Android, APNs for iOS, device tokens bound to the session, and the three API follow-ups), #301 (the web password change and account deletion with the emailed code) and #300 (web quality gates on CI: design parity, Lighthouse and axe, with the fixes they reported).
 
 Live now:
 
@@ -33,13 +33,11 @@ Live now:
 
 Next:
 
-1. API push (item 4): FCM v1 notification + data for Android, APNs direct for iOS tokens, config-gated; plus three API follow-ups: a password change must not burn the current device's refresh token, the deletion reauth code must be consumed only after `AccountDeletionGuard` passes, and device tokens must be pruned when a session is revoked or expires.
+1. Seller reviews after a completed order (BE-20.7). The API part: a review belongs to a completed order, cash included (`POST /orders/{id}/reviews` replaces `POST /ads/{ad}/reviews`), the seller is notified (inbox, email, push), the seller's average stays exact, and an account without a password can deactivate with the emailed code. The web and app review forms follow.
 2. The owner's device check of the mobile M2 work (wallet, seller actions, promotion).
-3. Web parity, performance and the passwordless forms.
-4. Seller reviews after a completed order (BE-20.7).
-5. App-release prep (MB-19.1, MB-19.2, MB-19.4).
-6. The M5 runbook steps, done by the owner.
-7. Payments (M7), later.
+3. App-release prep (MB-19.1, MB-19.2, MB-19.4).
+4. The M5 runbook steps, done by the owner.
+5. Payments (M7), later.
 
 See [ROADMAP.md](qbazaar-contracts/ROADMAP.md) for the full picture.
 
