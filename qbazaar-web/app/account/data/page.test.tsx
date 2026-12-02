@@ -215,6 +215,79 @@ describe('deletion proof', () => {
   });
 });
 
+describe('deactivation proof', () => {
+  async function openDeactivateDialog(hasPassword = true) {
+    renderPage(hasPassword);
+    await userEvent.click(screen.getByRole('button', { name: t('account.data.deactivate.submit') }));
+    return screen.getByRole('dialog');
+  }
+
+  const deactivatePassword = () => new RegExp('^' + t('account.data.deactivate.password_label'));
+  const confirmDeactivate = (dialog: HTMLElement) =>
+    userEvent.click(within(dialog).getByRole('button', { name: t('account.data.deactivate.confirm') }));
+
+  beforeEach(() => {
+    vi.mocked(deactivateAccount).mockResolvedValue(undefined);
+  });
+
+  it('sends the password as the only proof for an account with one', async () => {
+    const dialog = await openDeactivateDialog();
+
+    await userEvent.type(within(dialog).getByLabelText(deactivatePassword()), 'secret-pass');
+    await confirmDeactivate(dialog);
+
+    await waitFor(() =>
+      expect(deactivateAccount).toHaveBeenCalledWith({ proof: { password: 'secret-pass' }, reason: null }),
+    );
+    expect(requestReauthCode).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith('/login?deactivated=1');
+  });
+
+  it('lets an account with a password switch to the emailed code, with the reason', async () => {
+    const dialog = await openDeactivateDialog();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: t('account.proof.use_code') }));
+    expect(within(dialog).queryByLabelText(deactivatePassword())).not.toBeInTheDocument();
+    await sendAndTypeCode(dialog, '246810');
+    await userEvent.type(within(dialog).getByLabelText(t('account.data.deactivate.reason_label'), { exact: false }), 'Taking a break');
+    await confirmDeactivate(dialog);
+
+    await waitFor(() =>
+      expect(deactivateAccount).toHaveBeenCalledWith({ proof: { reauth_code: '246810' }, reason: 'Taking a break' }),
+    );
+  });
+
+  it('offers only the emailed code to an account without a password', async () => {
+    const dialog = await openDeactivateDialog(false);
+
+    expect(within(dialog).queryByLabelText(deactivatePassword())).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: t('account.proof.use_password') })).not.toBeInTheDocument();
+
+    await confirmDeactivate(dialog);
+    expect(await within(dialog).findByText(t('account.proof.code_required'))).toBeInTheDocument();
+    expect(deactivateAccount).not.toHaveBeenCalled();
+
+    await sendAndTypeCode(dialog, '135790');
+    await confirmDeactivate(dialog);
+
+    await waitFor(() =>
+      expect(deactivateAccount).toHaveBeenCalledWith({ proof: { reauth_code: '135790' }, reason: null }),
+    );
+    expect(replace).toHaveBeenCalledWith('/login?deactivated=1');
+  });
+
+  it('shows a wrong or expired code (ACCOUNT_001) under the boxes', async () => {
+    vi.mocked(deactivateAccount).mockRejectedValue(apiError('ACCOUNT_001'));
+    const dialog = await openDeactivateDialog(false);
+
+    await sendAndTypeCode(dialog, '000000');
+    await confirmDeactivate(dialog);
+
+    expect(await within(dialog).findByText(t('account.errors.ACCOUNT_001'))).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
 describe('wrong password', () => {
   // The API answers USER_005 for a wrong password on both requests.
   it('on delete, USER_005 marks the password field', async () => {

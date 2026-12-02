@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 
 import { requestReauthCode } from '@/lib/api/account';
 import { ApiClientError } from '@/lib/api/auth';
+import { retryAfterSeconds } from '@/lib/api/retry-after';
 import { AuthErrorCode } from '@/lib/api/types';
 import { t } from '@/lib/i18n/messages';
 
@@ -22,7 +23,8 @@ export const isReauthCode = (code: string) => /^\d{6}$/.test(code);
 
 /**
  * `cooldown`: the API refused because a code went out moments ago
- * (AUTH_006); that earlier code is still valid.
+ * (AUTH_006); that earlier code is still valid, and the resend waits out the
+ * seconds the refusal names.
  */
 export type ReauthSendResult = 'sent' | 'cooldown' | 'failed';
 
@@ -53,7 +55,11 @@ export function useReauthCode({ errorMessage = apiErrorMessage }: ReauthCodeOpti
       return 'sent';
     } catch (err) {
       toast.error(errorMessage(err));
-      return isCooldown(err) ? 'cooldown' : 'failed';
+      if (!isCooldown(err)) return 'failed';
+      const at = Date.now();
+      setResendAt(at + retryAfterSeconds(err) * 1000);
+      setNow(at);
+      return 'cooldown';
     } finally {
       setSending(false);
     }
@@ -64,7 +70,7 @@ export function useReauthCode({ errorMessage = apiErrorMessage }: ReauthCodeOpti
 
 export type ReauthCode = ReturnType<typeof useReauthCode>;
 
-export function isCooldown(err: unknown): boolean {
+export function isCooldown(err: unknown): err is ApiClientError {
   return err instanceof ApiClientError && err.code === AuthErrorCode.AuthRateLimited;
 }
 

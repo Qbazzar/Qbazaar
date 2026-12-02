@@ -3,7 +3,7 @@
  * seller's active ads, their reviews and the follow toggle.
  *
  * The keys stay under `['users', id, ...]` so invalidating `['users', id]`
- * (as the review dialog does) refreshes everything about that user.
+ * (as a new review on an order does) refreshes everything about that user.
  */
 import {
   useInfiniteQuery,
@@ -89,14 +89,16 @@ export function useUserAdsQuery(
   });
 }
 
-/** First page of the seller's reviews; skipped while they have none. */
+/** The seller's reviews, newest first, one page of 15 at a time ("Show more"); skipped while they have none. */
 export function useUserReviewsQuery(
   id: string,
   enabled: boolean,
-): UseQueryResult<PaginatedEnvelope<Review>, ApiClientError> {
-  return useQuery({
+): UseInfiniteQueryResult<InfiniteData<PaginatedEnvelope<Review>, number>, ApiClientError> {
+  return useInfiniteQuery({
     queryKey: userKeys.reviews(id),
-    queryFn: () => getUserReviews(id),
+    queryFn: ({ pageParam }) => getUserReviews(id, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) => (meta.current_page < meta.last_page ? meta.current_page + 1 : undefined),
     enabled,
     staleTime: 5 * MINUTE,
   });

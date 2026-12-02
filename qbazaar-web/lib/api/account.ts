@@ -219,15 +219,18 @@ export async function requestDataExport(): Promise<DataExportResponse> {
 }
 
 /**
- * Deactivate the current account. The user must re-enter their password.
- * After success the caller is expected to clear the local auth state and
- * redirect to `/login?deactivated=1`.
+ * Deactivate the current account, confirmed with the password or the emailed
+ * code (exactly one). After success the caller is expected to clear the local
+ * auth state and redirect to `/login?deactivated=1`.
  */
 export async function deactivateAccount(
   payload: DeactivateAccountRequest,
 ): Promise<void> {
   try {
-    await api.post('/api/v1/account/deactivate', payload);
+    await api.post('/api/v1/account/deactivate', {
+      ...proofBody(payload.proof, 'password'),
+      reason: payload.reason ?? null,
+    });
   } catch (err) {
     throw toApiClientError(err);
   }

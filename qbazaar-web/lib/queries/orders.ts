@@ -13,9 +13,11 @@ import {
 
 import type { ApiClientError } from '@/lib/api/auth';
 import type { Checkout, CheckoutAddressInput, CheckoutPayload, DealRole, Order, OrderStatus, SavedAddress } from '@/lib/api/commerce-types';
+import type { CreateReviewRequest } from '@/lib/api/types';
 import {
   cancelOrder,
   confirmHandover,
+  createOrderReview,
   getCheckout,
   getOrder,
   listOrders,
@@ -26,6 +28,7 @@ import {
 import { useIsAuthenticated } from '@/hooks/useIsAuthenticated';
 
 import { messagingKeys } from './messaging';
+import { userKeys } from './users';
 import { walletKeys } from './wallet';
 
 const SECOND = 1000;
@@ -127,5 +130,26 @@ export function useReportProblemMutation(orderId: string) {
   return useMutation<Order, ApiClientError, WithKey & { reason: string }>({
     mutationFn: ({ reason, idempotencyKey }) => reportOrderProblem(orderId, reason, idempotencyKey),
     onSuccess: (order) => settleOrder(qc, order),
+  });
+}
+
+/**
+ * The buyer rates the seller of a completed order. The answer is the order
+ * with its review, so the page updates without a refetch; the seller's
+ * profile, rating and reviews list (all under `userKeys.detail`, which
+ * covers `userKeys.reviews`) refetch.
+ */
+export function useCreateReviewMutation(orderId: string, sellerId: string | null) {
+  const qc = useQueryClient();
+  return useMutation<Order, ApiClientError, WithKey & { payload: CreateReviewRequest }>({
+    mutationFn: ({ payload, idempotencyKey }) => createOrderReview(orderId, payload, idempotencyKey),
+    onSuccess: (order) => {
+      settleOrder(qc, order);
+      if (sellerId) qc.invalidateQueries({ queryKey: userKeys.detail(sellerId) });
+    },
+    // A refusal (already reviewed, no longer completed) means the cached order is stale.
+    onError: (error) => {
+      if (error.code.startsWith('REVIEW_')) qc.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+    },
   });
 }

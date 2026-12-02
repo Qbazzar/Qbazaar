@@ -2,14 +2,16 @@
 
 /**
  * A seller's reviews: the average with its stars and count, then one row per
- * review in the notification-row style of the design (455:14636).
+ * review in the notification-row style of the design (455:14636), 15 at a
+ * time with "Show more" under them.
  */
 import { useId } from 'react';
 
 import { Avatar } from '@/components/design-system/Avatar';
+import { Button } from '@/components/design-system/Button';
 import { cardVariants } from '@/components/design-system/Card';
 import { Icon } from '@/components/design-system/Icon';
-import { ClockIcon } from '@/components/design-system/icons';
+import { ClockIcon, LoaderCircleIcon } from '@/components/design-system/icons';
 import { formatRating, formatTimeAgo } from '@/lib/ads/display';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
@@ -33,8 +35,8 @@ const row = cardVariants({ large: true, elevated: true, padding: 'none' });
 export function SellerReviews({ userId, ratingAvg, ratingCount, titleHidden = false, className }: SellerReviewsProps) {
   const locale = getLocale();
   const titleId = useId();
-  const { data, isPending } = useUserReviewsQuery(userId, ratingCount > 0);
-  const reviews = data?.data ?? [];
+  const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } = useUserReviewsQuery(userId, ratingCount > 0);
+  const reviews = data?.pages.flatMap((page) => page.data) ?? [];
 
   const title = (
     <h2
@@ -74,34 +76,50 @@ export function SellerReviews({ userId, ratingAvg, ratingCount, titleHidden = fa
           <div aria-hidden="true" className={cn(row, 'h-[104px] animate-pulse bg-qb-fill motion-reduce:animate-none')} />
         </div>
       ) : (
-        <ul className="mt-4 flex flex-col gap-4">
-          {reviews.map((review) => {
-            const reviewer = review.reviewer?.full_name ?? t('reviews.deleted_user');
-            return (
-              <li key={review.id} className={cn(row, 'flex gap-4 p-4 qb-tablet:p-5')}>
-                {/* The name follows in text. */}
-                <span aria-hidden="true" className="flex shrink-0">
-                  <Avatar name={reviewer} src={review.reviewer?.avatar_url} size="md" tone="brand" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p dir="auto" className="truncate text-qb-body font-medium text-qb-ink-body">
-                    {reviewer}
-                  </p>
-                  <RatingStars value={review.rating} size={14} className="mt-1.5" />
-                  {review.comment ? (
-                    <p dir="auto" className="mt-2 text-qb-caption leading-[1.5] break-words whitespace-pre-line text-qb-ink-muted">
-                      {review.comment}
+        <>
+          <ul className="mt-4 flex flex-col gap-4">
+            {reviews.map((review) => {
+              const reviewer = review.reviewer?.full_name ?? t('reviews.deleted_user');
+              return (
+                <li key={review.id} className={cn(row, 'flex gap-4 p-4 qb-tablet:p-5')}>
+                  {/* The name follows in text. */}
+                  <span aria-hidden="true" className="flex shrink-0">
+                    <Avatar name={reviewer} src={review.reviewer?.avatar_url} size="md" tone="brand" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p dir="auto" className="truncate text-qb-body font-medium text-qb-ink-body">
+                      {reviewer}
                     </p>
-                  ) : null}
-                  <p className="mt-2 flex items-center gap-1.5 text-qb-label text-qb-ink-subtle">
-                    <Icon icon={ClockIcon} size="sm" />
-                    {formatTimeAgo(review.created_at, locale)}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <RatingStars value={review.rating} size={14} className="mt-1.5" />
+                    {review.comment ? (
+                      <p dir="auto" className="mt-2 text-qb-caption leading-[1.5] break-words whitespace-pre-line text-qb-ink-muted">
+                        {review.comment}
+                      </p>
+                    ) : null}
+                    <p className="mt-2 flex items-center gap-1.5 text-qb-label text-qb-ink-subtle">
+                      <Icon icon={ClockIcon} size="sm" />
+                      {formatTimeAgo(review.created_at, locale)}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {hasNextPage ? (
+            <div className="mt-4 flex justify-center">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void fetchNextPage()}
+                disabled={isFetchingNextPage}
+                aria-busy={isFetchingNextPage}
+              >
+                {isFetchingNextPage ? <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+                {t('reviews.show_more')}
+              </Button>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );

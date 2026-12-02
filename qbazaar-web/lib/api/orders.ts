@@ -1,13 +1,14 @@
 /**
  * Orders and checkout (M1b, BE-14.35 to BE-14.37). An order is placed when the
  * seller accepts a purchase request or either side accepts an offer; the buyer
- * checks out, the seller confirms the cash handover. State changes carry an
- * idempotency key so a retried click never runs twice.
+ * checks out, the seller confirms the cash handover, and the buyer of a
+ * completed order rates the seller once. State changes carry an idempotency
+ * key so a retried click never runs twice.
  */
 import { api } from './client';
 import type { Checkout, CheckoutAddressInput, CheckoutPayload, CursorPage, DealRole, Order, OrderStatus, SavedAddress } from './commerce-types';
 import { idempotent, query, unwrap, unwrapBody } from './request';
-import type { SuccessEnvelope } from './types';
+import type { CreateReviewRequest, SuccessEnvelope } from './types';
 
 const ORDERS = '/api/v1/orders';
 
@@ -71,6 +72,20 @@ export function reportOrderProblem(orderId: string, reason: string, idempotencyK
     api.post<SuccessEnvelope<Order>>(
       `${ORDERS}/${encodeURIComponent(orderId)}/report-problem`,
       { reason },
+      idempotent(idempotencyKey),
+    ),
+  );
+}
+
+/**
+ * The buyer of a completed order rates its seller, once (BE-20.7). Answers
+ * with the order, whose `review` is now filled and `can_review` false.
+ */
+export function createOrderReview(orderId: string, payload: CreateReviewRequest, idempotencyKey: string): Promise<Order> {
+  return unwrap(
+    api.post<SuccessEnvelope<Order>>(
+      `${ORDERS}/${encodeURIComponent(orderId)}/reviews`,
+      payload,
       idempotent(idempotencyKey),
     ),
   );

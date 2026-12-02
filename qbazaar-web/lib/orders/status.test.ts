@@ -13,6 +13,7 @@ describe('orderActions', () => {
       cancel: true,
       confirmHandover: false,
       reportProblem: false,
+      rate: false,
     });
   });
 
@@ -32,12 +33,21 @@ describe('orderActions', () => {
     ).toBe(false);
   });
 
+  it('offers rating the seller only when the API says the viewer can review', () => {
+    const completed = { status: 'completed' as const, completed_at: '2026-10-05T10:00:00Z' };
+    expect(orderActions(buildOrder({ ...completed, can_review: true }), NOW).rate).toBe(true);
+    expect(orderActions(buildOrder({ ...completed, can_review: false }), NOW).rate).toBe(false);
+    // The seller, or a reviewed order: the API answers false.
+    expect(orderActions(buildOrder({ ...completed, viewer_role: 'seller' }), NOW).rate).toBe(false);
+  });
+
   it('allows nothing on a closed order', () => {
     expect(orderActions(buildOrder({ status: 'cancelled' }), NOW)).toEqual({
       checkout: false,
       cancel: false,
       confirmHandover: false,
       reportProblem: false,
+      rate: false,
     });
   });
 });
