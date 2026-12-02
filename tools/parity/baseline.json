@@ -1,6 +1,6 @@
 {
   "about": [
-    "The residuals of FE-16.17 (design parity), FE-16.18 and FE-16.7 (Lighthouse, axe) known on the code of PR #300, so the checks of web-quality.yml report them with their numbers and block only what is new or worse while those tasks are open.",
+    "The owner chose this regression guard in PR #300. The residuals of FE-16.17 (design parity), FE-16.18 and FE-16.7 (Lighthouse, axe) known on the code of PR #300, so the checks of web-quality.yml report them with their numbers and block only what is new or worse while those tasks are open.",
     "Parity: a finding listed here (by its stable id) at the same or a lower severity is reported in the summary of 'Web · Parity gate' and does not fail it. A new finding, or a listed one at a higher severity, fails it.",
     "Quality: a page with a floor fails 'Web · Lighthouse + axe' only under that floor; every other page keeps the bar of 90. An axe rule listed here passes only on its page and width and with no more nodes; any other serious or critical node fails.",
     "Drop an entry when its task fixes it. Refresh the parity findings from a run with: npm run baseline -- --run <id> --head <sha> <parity-report dir>. Delete this file and the --baseline flags in web-quality.yml to make both checks strict again."
@@ -322,7 +322,7 @@
         "viewport": 390,
         "rule": "target-size",
         "nodes": 12,
-        "why": "The carousel dots: 9 px dots 7 px apart, as the design draws them. A 24 px target needs the owner to decide on the dot spacing."
+        "why": "The carousel dots: 9 px dots 7 px apart, as the design draws them. The owner keeps them as designed (PR #300): an accepted exception, not a residual, so this entry stays when FE-16.7 closes."
       },
       {
         "page": "home",

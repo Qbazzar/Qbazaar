@@ -170,7 +170,8 @@ Second round, from the triage of the first full report:
     is `reference-text.json`.
   - `demo-avatar`: the prototype keeps its demo user's FA avatar in the guest header after Login and Sign Up (mobilemenu.js
     guestHeader). A guest has no avatar, so on pages the target opens signed out the page audit hides it on the reference
-    before measuring (a style rule), and the header, its icons and buttons are compared like for like.
+    before measuring (a style rule), and the header, its icons and buttons are compared like for like. The owner confirmed
+    this rule in PR #300.
 - **Template wrappers.** The prototype's engine wraps interpolated values in `span.sc-interp`. When such a wrapper is all a chip holds
   (a city pill), box properties (background, border, radius, padding, shadow, size, transition) are read from the chip, on the target too
   when its text sits the same way; text properties stay on the text element.
@@ -298,14 +299,16 @@ harness lets it read the production API.
 
 - **Signed-in pages** run only when the repository secrets `QB_DEMO_EMAIL` and `QB_DEMO_PASSWORD` both exist; otherwise the gate lists them
   under "Skipped" and the job summary says so. The values are never printed.
-- **Baseline** (`baseline.json`): the residuals measured on the code of #300 while FE-16.17, FE-16.18 and FE-16.7 are open. The
+- **Baseline** (`baseline.json`): the owner chose a regression guard in #300. It holds the residuals measured on the code of #300
+  while FE-16.17, FE-16.18 and FE-16.7 are open. The
   summaries list them with their numbers; only what is new or worse fails. Parity findings are listed by their stable id with their
   severity; a Lighthouse page under 90 gets a floor (the lowest median of two CI runs minus 3 points of run-to-run spread); axe rules
   are listed per page and width with their node count. Drop an entry when its task fixes it: the summaries name the baseline findings
   a run no longer found and the pages that reached 90. After a fix, or once the demo-account secrets bring the signed-in pages in,
   refresh the parity findings from the run's `parity-report` artifact with
   `npm run baseline -- --run <run id> --head <sha> <parity-report dir>`. Delete the file and the `--baseline` flags of the workflow
-  to make both checks strict.
+  to make both checks strict. One axe entry is not a residual: the owner keeps the home carousel dots as the design draws them
+  (target-size, 9 px dots 7 px apart), so that entry stays when FE-16.7 closes and must move with the checks if the file goes.
 - **Colour contrast**: only the pairs listed in `accepted-contrast.json` (text on background, with the tokens and where the web draws
   them) are accepted, each while both colours are in `qbazaar-web/styles/design-tokens.css` (the owner keeps the exact design colours,
   never darkened). The job summary lists every accepted pair with its node count. Any other pair blocks, even one of two design
