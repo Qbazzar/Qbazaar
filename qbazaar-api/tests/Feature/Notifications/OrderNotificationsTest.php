@@ -14,16 +14,22 @@ use App\Events\Orders\OrderCancelled;
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderCreated;
 use App\Events\Orders\OrderDisputed;
+use App\Events\Orders\OrderReviewed;
+use App\Models\DeviceToken;
 use App\Models\Offer;
 use App\Models\Order;
+use App\Models\Review;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Orders\OrderActivityNotification;
 use Database\Seeders\CategorySeeder;
 use Database\Seeders\LocationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -179,3 +185,61 @@ it('writes the inbox row in the recipient language', function (): void {
     ])->and($data['body'])->toContain('Blue bike')
         ->and($data['cta_url'])->toEndWith('/account/orders/' . $order->id);
 });
+
+it('tells only the seller about a review, with its stars', function (): void {
+    $order = notifiedOrder(OrderStatus::COMPLETED);
+
+    OrderReviewed::dispatch($order, new Review(['rating' => 4]));
+
+    expect(orderNoticesFor($order->seller))->toBe([OrderNotice::REVIEW_RECEIVED->value])
+        ->and(orderNoticesFor($order->buyer))->toBe([]);
+
+    Notification::assertSentTo($order->seller, OrderActivityNotification::class, fn (OrderActivityNotification $notification): bool => $notification->rating === 4);
+});
+
+it('queues the review notice for the seller on every channel, push included', function (): void {
+    Notification::swap(new ChannelManager(app()));
+    Queue::fake();
+    config()->set('firebase.projects.app.credentials', '{"type":"service_account"}');
+    $order = notifiedOrder(OrderStatus::COMPLETED);
+    DeviceToken::factory()->create(['user_id' => $order->seller_id, 'platform' => 'android']);
+
+    OrderReviewed::dispatch($order, new Review(['rating' => 5]));
+
+    $jobs = Queue::pushed(SendQueuedNotifications::class);
+    $channels = $jobs->flatMap(fn (SendQueuedNotifications $job): array => $job->channels)->sort()->values()->all();
+    $recipients = $jobs->flatMap(fn (SendQueuedNotifications $job) => $job->notifiables->pluck('id'))->unique()->values()->all();
+
+    expect($channels)->toBe([PushChannel::class, 'database', 'mail'])
+        ->and($recipients)->toBe([$order->seller_id]);
+    Queue::assertPushedOn(QueueName::NOTIFICATIONS->value, SendQueuedNotifications::class);
+});
+
+it('writes the review notice in the seller language and routes the push to the order', function (Language $language, string $title): void {
+    Notification::swap(new ChannelManager(app()));
+    config()->set('firebase.projects.app.credentials', '{"type":"service_account"}');
+    $seller = User::factory()->create(['language' => $language]);
+    DeviceToken::factory()->create(['user_id' => $seller->id, 'platform' => 'android']);
+    $order = notifiedOrder(OrderStatus::COMPLETED, ['seller_id' => $seller->id, 'ad_title' => 'Blue bike']);
+    $notification = new OrderActivityNotification(OrderNotice::REVIEW_RECEIVED, $order, 4);
+
+    $seller->notifyNow($notification, ['database']);
+
+    $data = json_decode((string) DB::table('notifications')->where('notifiable_id', $seller->id)->value('data'), true);
+
+    expect($data)->toMatchArray([
+        'category' => 'order.review_received',
+        'icon' => 'star',
+        'title' => $title,
+        'order_id' => $order->id,
+    ])->and($data['body'])->toContain('4/5')->toContain('Blue bike')
+        ->and($data['cta_url'])->toEndWith('/account/orders/' . $order->id)
+        ->and($notification->via($seller))->toContain(PushChannel::class)
+        ->and($notification->toPush($seller)->appData())->toMatchArray([
+            'category' => 'order.review_received',
+            'order_id' => $order->id,
+        ]);
+})->with([
+    'English' => [Language::ENGLISH, 'New review on your sale'],
+    'Arabic' => [Language::ARABIC, 'تقييم جديد على عملية البيع'],
+]);
