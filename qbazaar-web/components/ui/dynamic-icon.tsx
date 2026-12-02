@@ -42,6 +42,7 @@ import {
   Smartphone,
   Sofa,
   Sparkles,
+  Star,
   Tag,
   Wallet,
   Wrench,
@@ -90,6 +91,7 @@ const KNOWN_ICONS = new Map<string, LucideIcon>(
     Megaphone,
     PackageCheck,
     ShieldAlert,
+    Star,
     Wallet,
   }),
 );
