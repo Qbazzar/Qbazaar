@@ -139,7 +139,7 @@ class UserDataExporter
 
         yield 'reviews_written' => $this->rows(
             DB::table('reviews')->where('reviewer_id', $user->id)
-                ->select(['id', 'ad_id', 'seller_id', 'rating', 'comment', 'created_at']),
+                ->select(['id', 'order_id', 'ad_id', 'seller_id', 'rating', 'comment', 'created_at']),
         );
 
         yield 'blocked_users' => $this->rows(

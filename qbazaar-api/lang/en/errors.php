@@ -259,13 +259,13 @@ return [
 
     'review' => [
         'not' => [
-            'eligible' => 'You can only review a seller after a completed deal (an accepted offer) on this ad.',
+            'eligible' => 'Not eligible: the order is not a completed order of yours.',
         ],
         'already' => [
-            'exists' => 'You have already reviewed this ad.',
+            'exists' => 'This order has already been reviewed.',
         ],
         'own' => [
-            'ad' => 'You cannot review your own ad.',
+            'ad' => 'You cannot review yourself.',
         ],
     ],
 

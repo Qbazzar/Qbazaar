@@ -2,28 +2,27 @@
 
 declare(strict_types=1);
 
-use App\Actions\Reviews\CreateReviewAction;
 use App\Enums\AdStatus;
-use App\Exceptions\DomainException;
-use App\Exceptions\ErrorCode;
 use App\Models\Ad;
-use App\Models\Conversation;
-use App\Models\Offer;
 use App\Models\Review;
 use App\Models\User;
-use App\Services\Reviews\ReviewEligibilityService;
+use App\Services\Account\AccountEraser;
 use Database\Seeders\CategorySeeder;
 use Database\Seeders\LocationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Laravel\Sanctum\Sanctum;
+use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\getJson;
-use function Pest\Laravel\postJson;
 use function Pest\Laravel\seed;
 
 uses(RefreshDatabase::class);
 
+/**
+ * The public review list and the seller's rating aggregate. Writing a
+ * review through an order is covered by Orders/OrderReviewEndpointTest.
+ */
 beforeEach(function (): void {
     config(['scout.driver' => null]);
     seed([CategorySeeder::class, LocationSeeder::class]);
@@ -34,105 +33,52 @@ function activeAdOf(User $seller): Ad
     return Ad::factory()->create(['user_id' => $seller->id, 'status' => AdStatus::ACTIVE->value]);
 }
 
-function closeDealOn(Ad $ad, User $buyer): void
+/**
+ * A review without an order, as every review written before BE-20.7 is.
+ */
+function legacyReview(User $seller, User $reviewer, int $rating, ?Ad $ad = null, ?string $comment = null): Review
 {
-    $conversation = Conversation::query()->create([
-        'ad_id' => $ad->id,
-        'buyer_id' => $buyer->id,
-        'seller_id' => $ad->user_id,
-    ]);
-
-    Offer::factory()->accepted()->create([
-        'conversation_id' => $conversation->id,
-        'ad_id' => $ad->id,
-        'buyer_id' => $buyer->id,
-        'seller_id' => $ad->user_id,
+    return Review::query()->create([
+        'ad_id' => ($ad ?? activeAdOf($seller))->id,
+        'seller_id' => $seller->id,
+        'reviewer_id' => $reviewer->id,
+        'rating' => $rating,
+        'comment' => $comment,
     ]);
 }
 
-it('lets a buyer with a closed deal review the seller and refreshes the rating', function (): void {
+/**
+ * @return array{string, int, int} rating_avg, rating_count, rating_sum
+ */
+function ratingOf(User $seller): array
+{
+    $fresh = User::query()->findOrFail($seller->id);
+
+    return [(string) $fresh->rating_avg, $fresh->rating_count, $fresh->rating_sum];
+}
+
+it('lists reviews written before orders, newest first, and counts them', function (): void {
     $seller = User::factory()->create();
-    $buyer = User::factory()->create();
-    $ad = activeAdOf($seller);
-    closeDealOn($ad, $buyer);
-    Sanctum::actingAs($buyer, ['*']);
+    $older = legacyReview($seller, User::factory()->create(), 2, comment: 'Late but fine');
+    $older->forceFill(['created_at' => now()->subDay()])->save();
+    $newer = legacyReview($seller, User::factory()->create(), 5);
 
-    postJson("/api/v1/ads/{$ad->id}/reviews", ['rating' => 4, 'comment' => 'Smooth deal'])
-        ->assertCreated()
-        ->assertJsonPath('data.rating', 4)
-        ->assertJsonPath('data.comment', 'Smooth deal')
-        ->assertJsonPath('data.reviewer.id', $buyer->id)
-        ->assertJsonPath('data.ad.id', $ad->id);
+    getJson("/api/v1/users/{$seller->id}/reviews")
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $newer->id)
+        ->assertJsonPath('data.1.id', $older->id)
+        ->assertJsonPath('data.1.comment', 'Late but fine');
 
-    expect($seller->fresh()?->rating_count)->toBe(1);
-});
-
-it('refuses a review on the reviewer\'s own ad', function (): void {
-    $seller = User::factory()->create();
-    $ad = activeAdOf($seller);
-    Sanctum::actingAs($seller, ['*']);
-
-    postJson("/api/v1/ads/{$ad->id}/reviews", ['rating' => 5])
-        ->assertJsonPath('error.code', ErrorCode::REVIEW_OWN_AD->value);
-});
-
-it('refuses a review without an accepted offer', function (): void {
-    $ad = activeAdOf(User::factory()->create());
-    Sanctum::actingAs(User::factory()->create(), ['*']);
-
-    postJson("/api/v1/ads/{$ad->id}/reviews", ['rating' => 5])
-        ->assertJsonPath('error.code', ErrorCode::REVIEW_NOT_ELIGIBLE->value);
-
-    expect(Review::query()->count())->toBe(0);
-});
-
-it('refuses a second review of the same ad', function (): void {
-    $buyer = User::factory()->create();
-    $ad = activeAdOf(User::factory()->create());
-    closeDealOn($ad, $buyer);
-    Sanctum::actingAs($buyer, ['*']);
-
-    postJson("/api/v1/ads/{$ad->id}/reviews", ['rating' => 5])->assertCreated();
-    postJson("/api/v1/ads/{$ad->id}/reviews", ['rating' => 1])
-        ->assertJsonPath('error.code', ErrorCode::REVIEW_ALREADY_EXISTS->value);
-
-    expect(Review::query()->count())->toBe(1);
-});
-
-it('maps a concurrent duplicate insert to REVIEW_ALREADY_EXISTS', function (): void {
-    $buyer = User::factory()->create();
-    $ad = activeAdOf(User::factory()->create());
-    closeDealOn($ad, $buyer);
-    app(CreateReviewAction::class)->execute($buyer, $ad, 5, null);
-
-    // Skips the pre-check, as a request racing the first one would.
-    $racingRequest = new CreateReviewAction(new class extends ReviewEligibilityService
-    {
-        public function ensureCanReview(User $reviewer, Ad $ad): void {}
-    });
-
-    $errorCode = null;
-    try {
-        $racingRequest->execute($buyer, $ad, 1, null);
-    } catch (DomainException $exception) {
-        $errorCode = $exception->errorCode;
-    }
-
-    expect($errorCode)->toBe(ErrorCode::REVIEW_ALREADY_EXISTS)
-        ->and(Review::query()->count())->toBe(1);
+    expect(ratingOf($seller))->toBe(['3.50', 2, 7]);
 });
 
 it('lists reviews whose ad and reviewer were soft-deleted, in a fixed number of queries', function (): void {
     $seller = User::factory()->create();
     $deletedBuyer = User::factory()->create();
     $deletedAd = activeAdOf($seller);
-    closeDealOn($deletedAd, $deletedBuyer);
-    app(CreateReviewAction::class)->execute($deletedBuyer, $deletedAd, 5, 'Great');
-
-    $otherBuyer = User::factory()->create();
-    $otherAd = activeAdOf($seller);
-    closeDealOn($otherAd, $otherBuyer);
-    app(CreateReviewAction::class)->execute($otherBuyer, $otherAd, 3, null);
+    legacyReview($seller, $deletedBuyer, 5, $deletedAd, 'Great');
+    legacyReview($seller, User::factory()->create(), 3);
 
     $deletedAd->delete();
     $deletedBuyer->delete();
@@ -147,4 +93,87 @@ it('lists reviews whose ad and reviewer were soft-deleted, in a fixed number of 
 
     // count + page + reviewers + ads
     expect(DB::getQueryLog())->toHaveCount(4);
+});
+
+it('pages reviews written in the same second without overlap', function (): void {
+    Carbon::setTestNow(now()->startOfSecond());
+    $seller = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $ad = activeAdOf($seller);
+    $ids = collect(range(1, 16))->map(fn (): string => legacyReview($seller, $reviewer, 4, $ad)->id);
+
+    $firstPage = (array) getJson("/api/v1/users/{$seller->id}/reviews?page=1")->assertOk()->json('data.*.id');
+    $secondPage = (array) getJson("/api/v1/users/{$seller->id}/reviews?page=2")->assertOk()->json('data.*.id');
+
+    expect($firstPage)->toHaveCount(15)
+        ->and([...$firstPage, ...$secondPage])->toBe($ids->sortDesc()->values()->all());
+});
+
+it('keeps the seller aggregate exact over many reviews, as a full recount would', function (): void {
+    $seller = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $ad = activeAdOf($seller);
+
+    // 101 ratings cycling 1..5: sum 301, average 2.980...
+    foreach (range(0, 100) as $i) {
+        legacyReview($seller, $reviewer, ($i % 5) + 1, $ad);
+    }
+
+    expect(ratingOf($seller))->toBe(['2.98', 101, 301]);
+
+    Review::recalculate($seller->id);
+
+    expect(ratingOf($seller))->toBe(['2.98', 101, 301]);
+});
+
+it('recounts the aggregate when a review is edited or removed', function (): void {
+    $seller = User::factory()->create();
+    $kept = legacyReview($seller, User::factory()->create(), 5);
+    $edited = legacyReview($seller, User::factory()->create(), 1);
+
+    $edited->update(['rating' => 2]);
+    expect(ratingOf($seller))->toBe(['3.50', 2, 7]);
+
+    $edited->delete();
+    expect(ratingOf($seller))->toBe(['5.00', 1, 5]);
+
+    $kept->delete();
+    expect(ratingOf($seller))->toBe(['0.00', 0, 0]);
+});
+
+it('recounts the sellers a reviewer rated when the reviewer\'s account is erased', function (): void {
+    $sellerA = User::factory()->create();
+    $sellerB = User::factory()->create();
+    $erased = User::factory()->create();
+    legacyReview($sellerA, $erased, 1);
+    legacyReview($sellerA, User::factory()->create(), 5);
+    legacyReview($sellerB, $erased, 2);
+
+    app(AccountEraser::class)->erase($erased);
+
+    expect(ratingOf($sellerA))->toBe(['5.00', 1, 5])
+        ->and(ratingOf($sellerB))->toBe(['0.00', 0, 0])
+        ->and(Review::query()->where('reviewer_id', $erased->id)->exists())->toBeFalse();
+});
+
+it('backfills rating_sum from the existing reviews', function (): void {
+    $migration = require database_path('migrations/2026_12_02_1_000002_add_rating_sum_to_users_table.php');
+    $seller = User::factory()->create();
+    $newcomer = User::factory()->create();
+    legacyReview($seller, User::factory()->create(), 4);
+    legacyReview($seller, User::factory()->create(), 3);
+
+    $migration->down();
+    $migration->up();
+
+    expect(ratingOf($seller))->toBe(['3.50', 2, 7])
+        ->and(ratingOf($newcomer))->toBe(['0.00', 0, 0]);
+});
+
+it('allows one review per order instead of one per reviewer and ad', function (): void {
+    $indexes = collect(Schema::getIndexes('reviews'))->keyBy('name');
+
+    expect($indexes->get('reviews_order_unique'))->toMatchArray(['columns' => ['order_id'], 'unique' => true])
+        ->and($indexes->get('reviews_reviewer_idx'))->toMatchArray(['columns' => ['reviewer_id'], 'unique' => false])
+        ->and($indexes->has('reviews_reviewer_id_ad_id_unique'))->toBeFalse();
 });

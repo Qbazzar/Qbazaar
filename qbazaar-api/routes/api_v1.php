@@ -429,10 +429,6 @@ Route::middleware(['auth:sanctum', 'active.user'])->group(function (): void {
         ->middleware('throttle:api')
         ->name('api.v1.ads.release');
 
-    Route::post('/ads/{ad}/reviews', [ReviewController::class, 'store'])
-        ->middleware('throttle:api')
-        ->name('api.v1.ads.reviews.store');
-
     Route::post('/ads/{ad}/images', [AdImageController::class, 'store'])
         ->middleware(['throttle:api', 'throttle:uploads'])
         ->name('api.v1.ads.images.store');
@@ -603,6 +599,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])->group(functi
 //   POST /orders/{id}/cancel            — either participant, before the handover
 //   POST /orders/{id}/report-problem    — buyer, within the window after the handover; opens a dispute
 //   POST /orders/{id}/confirm-receipt   — buyer of an escrow order; releases it before the window ends
+//   POST /orders/{id}/reviews           — buyer of a completed order; rates the seller once
 //   The list lives at GET /account/orders; orders are created by accepting an offer.
 Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])
     ->prefix('orders')
@@ -613,6 +610,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])
         Route::post('/{id}/cancel', [OrderController::class, 'cancel'])->middleware('idempotent')->name('cancel');
         Route::post('/{id}/report-problem', [OrderController::class, 'reportProblem'])->middleware('idempotent')->name('report-problem');
         Route::post('/{id}/confirm-receipt', [OrderController::class, 'confirmReceipt'])->middleware('idempotent')->name('confirm-receipt');
+        Route::post('/{id}/reviews', [ReviewController::class, 'store'])->middleware('idempotent')->name('reviews.store');
         Route::get('/{id}/checkout', [OrderCheckoutController::class, 'show'])->name('checkout.show');
         Route::post('/{id}/checkout', [OrderCheckoutController::class, 'store'])->middleware('idempotent')->name('checkout.store');
     });
