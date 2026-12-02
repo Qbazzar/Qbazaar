@@ -30,8 +30,8 @@
 | M4 Admin additions | 17 | 26 | 26 | 0 | Every M4 task is done (#249–#280): settings, page shell, dashboard, deal panel, revenue page, companies and business verification, home sections, category tree and fields editor, moderation tools, staff inbox and queue, staff 2FA, conversation access with a reason, broadcasts and permission matrix; the gateway-dependent payments work waits for M7 |
 | M5 Deployment on the new server | 18 | 18 | 6 | 12 | Live on qbazaar.qa through Cloudflare (Mumbai box), images on R2 at cdn.qbazaar.qa; push-to-deploy works (#215) and the web deploy now waits for typecheck, lint, test and build; Meilisearch, Horizon and Reverb run in production, media on R2; the repo side of the rest is merged in #292 (runbook, configs, backup and restore scripts, the health/ready endpoint, k6), but nothing in it has been applied on the server, so none of those tasks count as done; left: backups, alerts, WAF and firewall rules, tuning, the load test, real SMS and push |
 | M6 Releasing the mobile app | 19 | 5 | 0 | 5 | Waits for M2 and M5 |
-| M7 Electronic payment (later) | 20+ | 7 | 0 | 7 | Waits for a gateway contract |
-| **Total** | | **199** | **163** | **36** | |
+| M7 Electronic payment (later) | 20+ | 7 | 1 | 6 | Seller reviews after a completed order are done (#302, #303, Qbazaar-mobile #32); the rest waits for a gateway contract |
+| **Total** | | **199** | **164** | **35** | |
 
 ---
 
@@ -543,6 +543,13 @@
 | BE-20.2 | Safe Pay: hold the amount and release it after the buyer confirms receipt, or automatically after N days (setting) + disputes and refunds | [P0] |
 | BE-20.3 | Implement the chosen gateway behind the `PaymentGateway` interface + a webhook + reconciliation | [P0] |
 | BE-20.6 | Premium subscription (bearing in mind Apple/Google in-app purchase rules) | [P2] |
-| BE-20.7 | Seller reviews after a completed order: one review per completed order (cash included), the seller is notified, the rating shows on profiles | [P2] |
 | MB-20.1 | Turn on electronic payment methods in the app | [P0] |
 | FE-20.1 | Turn on electronic payment methods on the web | [P0] |
+
+### Done — seller reviews (merged 2026-12-02)
+
+> Status: ✅ done. #302 (API: reviews belong to completed orders, cash included; the seller is notified by inbox, email and push; the rating keeps a running sum) · #303 (web: rate the seller from a completed order, the seller reviews list with Show more) · Qbazaar-mobile #32 (app: the same rate action, the star rating and the reviews list on the seller). The old review after an accepted offer is gone; earlier reviews stay valid.
+
+| ID | Task | Priority |
+|---|---|---|
+| BE-20.7 | Seller reviews after a completed order: one review per completed order (cash included), the seller is notified, the rating shows on profiles | [P2] |

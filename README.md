@@ -44,7 +44,7 @@ See [ROADMAP.md](qbazaar-contracts/ROADMAP.md) for the full picture.
 ## Progress
 
 <!-- progress:start -->
-**Current phase:** M0 Preparation and alignment · **Overall:** 81% (163/199 tasks)
+**Current phase:** M0 Preparation and alignment · **Overall:** 82% (164/199 tasks)
 
 ```text
 M0   █████████░   92% (23/25)   Preparation and alignment
@@ -55,7 +55,7 @@ M3   ████████░░   83% (15/18)   Web on the new design
 M4   ██████████  100% (26/26)   Admin additions
 M5   ███░░░░░░░   33% (6/18)    Deployment on the new server
 M6   ░░░░░░░░░░    0% (0/5)     Releasing the mobile app
-M7   ░░░░░░░░░░    0% (0/7)     Electronic payment and monetization
+M7   █░░░░░░░░░   14% (1/7)     Electronic payment and monetization
 ```
 
 _Generated from [`MILESTONES-V2.md`](https://github.com/Qbazzar/Qbazaar/blob/main/qbazaar-contracts/MILESTONES-V2.md) by `node scripts/progress.mjs`; a task counts as done when it sits in a **Done** table._
