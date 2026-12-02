@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Page;
+use Database\Seeders\Content\PrivacyPolicy;
 use Illuminate\Database\Seeder;
 
 class PageSeeder extends Seeder
@@ -33,10 +34,7 @@ class PageSeeder extends Seeder
             [
                 'slug' => 'privacy',
                 'title' => ['ar' => 'سياسة الخصوصية', 'en' => 'Privacy Policy'],
-                'body' => [
-                    'ar' => '<p>نحترم خصوصيتك. نجمع فقط البيانات الضرورية لتقديم الخدمة، ولا نشاركها مع أطراف ثالثة دون موافقتك.</p>',
-                    'en' => '<p>We respect your privacy. We collect only the data necessary to provide the service and never share it with third parties without your consent.</p>',
-                ],
+                'body' => PrivacyPolicy::BODY,
                 'display_order' => 3,
             ],
             [
