@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/api/client', () => ({ api: { put: vi.fn(), delete: vi.fn() } }));
+vi.mock('@/lib/api/client', () => ({ api: { put: vi.fn(), delete: vi.fn(), post: vi.fn() } }));
 
-import { changePassword, requestAccountDeletion } from '@/lib/api/account';
+import { changePassword, deactivateAccount, requestAccountDeletion } from '@/lib/api/account';
 import { api } from '@/lib/api/client';
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.put).mockResolvedValue({ status: 204, data: '' } as never);
   vi.mocked(api.delete).mockResolvedValue({ status: 202, data: {} } as never);
+  vi.mocked(api.post).mockResolvedValue({ status: 200, data: {} } as never);
 });
 
 // The API refuses a request carrying both proofs, so each body names exactly one.
@@ -49,5 +50,19 @@ describe('requestAccountDeletion', () => {
     expect(api.delete).toHaveBeenCalledWith('/api/v1/account/delete-request', {
       data: { reauth_code: '654321', reason: 'Moving away' },
     });
+  });
+});
+
+describe('deactivateAccount', () => {
+  it('sends the password alone', async () => {
+    await deactivateAccount({ proof: { password: 'secret' }, reason: null });
+
+    expect(api.post).toHaveBeenCalledWith('/api/v1/account/deactivate', { password: 'secret', reason: null });
+  });
+
+  it('sends the emailed code alone', async () => {
+    await deactivateAccount({ proof: { reauth_code: '654321' }, reason: 'Taking a break' });
+
+    expect(api.post).toHaveBeenCalledWith('/api/v1/account/deactivate', { reauth_code: '654321', reason: 'Taking a break' });
   });
 });
