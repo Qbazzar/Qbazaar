@@ -15,9 +15,13 @@ use App\Notifications\ActivityNotification;
  */
 class OrderActivityNotification extends ActivityNotification
 {
+    /**
+     * @param int|null $rating the stars of a REVIEW_RECEIVED notice, carried so the queued job reads no relation
+     */
     public function __construct(
         public readonly OrderNotice $notice,
         public readonly Order $order,
+        public readonly ?int $rating = null,
     ) {}
 
     protected function topic(): NotificationTopic
@@ -45,6 +49,7 @@ class OrderActivityNotification extends ActivityNotification
             'total' => $this->order->total,
             'commission' => $this->order->commission_amount,
             'currency' => $this->order->currency,
+            'rating' => $this->rating ?? 0,
         ];
     }
 

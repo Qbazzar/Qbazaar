@@ -12,6 +12,7 @@ use App\Events\Orders\OrderCancelled;
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderCreated;
 use App\Events\Orders\OrderDisputed;
+use App\Events\Orders\OrderReviewed;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\User;
@@ -22,15 +23,16 @@ use App\Support\Money;
 /**
  * Fans order events out to the buyer and the seller, never to the one who
  * acted: checkout is the buyer's, the cash handover and the dispute window
- * are the seller's and the buyer's per the owner's rules, and an admin
- * ruling concerns both sides. The notifications themselves are queued.
+ * are the seller's and the buyer's per the owner's rules, an admin ruling
+ * concerns both sides, and a review is the seller's news. The
+ * notifications themselves are queued.
  */
 class SendOrderNotifications
 {
     public function __construct(private readonly PaymentGateways $gateways) {}
 
     public function handle(
-        OrderCreated|OrderAwaitingHandover|OrderCompleted|OrderCancelled|OrderDisputed $event,
+        OrderCreated|OrderAwaitingHandover|OrderCompleted|OrderCancelled|OrderDisputed|OrderReviewed $event,
     ): void {
         $order = $event->order;
         $notices = match (true) {
@@ -39,9 +41,10 @@ class SendOrderNotifications
             $event instanceof OrderDisputed => [[OrderNotice::DISPUTE_OPENED, [$order->seller_id]]],
             $event instanceof OrderCompleted => $this->completionNotices($order),
             $event instanceof OrderCancelled => [$this->cancellationNotice($order)],
+            $event instanceof OrderReviewed => [[OrderNotice::REVIEW_RECEIVED, [$order->seller_id]]],
         };
 
-        $this->send($order, $notices);
+        $this->send($order, $notices, $event instanceof OrderReviewed ? $event->review->rating : null);
     }
 
     /**
@@ -106,7 +109,7 @@ class SendOrderNotifications
     /**
      * @param list<array{OrderNotice, list<string|null>}> $notices
      */
-    private function send(Order $order, array $notices): void
+    private function send(Order $order, array $notices, ?int $rating): void
     {
         $recipientIds = array_values(array_unique(array_filter(
             array_merge(...array_column($notices, 1)),
@@ -119,9 +122,12 @@ class SendOrderNotifications
 
         $recipients = User::query()->whereKey($recipientIds)->get()->keyBy('id');
 
+        // The queued notification needs the order's own columns only.
+        $order = $order->withoutRelations();
+
         foreach ($notices as [$notice, $userIds]) {
             foreach ($userIds as $userId) {
-                $recipients->get($userId)?->notify(new OrderActivityNotification($notice, $order));
+                $recipients->get($userId)?->notify(new OrderActivityNotification($notice, $order, $rating));
             }
         }
     }

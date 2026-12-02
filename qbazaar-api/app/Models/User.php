@@ -53,6 +53,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $phone_verified
  * @property numeric-string $rating_avg
  * @property int $rating_count
+ * @property int $rating_sum
  * @property int $followers_count
  * @property int $following_count
  * @property int $active_ads_count
@@ -120,6 +121,7 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
             'notification_preferences' => AsNotificationPreferences::class,
             'rating_avg' => 'decimal:2',
             'rating_count' => 'integer',
+            'rating_sum' => 'integer',
             'followers_count' => 'integer',
             'following_count' => 'integer',
             'active_ads_count' => 'integer',

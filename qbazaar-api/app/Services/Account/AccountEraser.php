@@ -10,6 +10,7 @@ use App\Models\Favorite;
 use App\Models\Offer;
 use App\Models\OtpCode;
 use App\Models\PurchaseRequest;
+use App\Models\Review;
 use App\Models\User;
 use App\Services\Users\FollowGraph;
 use Illuminate\Support\Facades\DB;
@@ -20,11 +21,11 @@ use Illuminate\Support\Facades\DB;
  * Ads go through Eloquent one by one so the media library deletes their
  * files and Scout removes their search documents; a database cascade would
  * leave both behind. Offers and purchase requests are removed first because
- * their foreign keys to ads and users restrict deletes. Follows and favorites are removed here so
- * the other side's denormalised counters drop with them. Everything else
- * (conversations and their hide flags, messages, reviews, addresses, saved
- * searches, business profile, trusted devices, social logins, tokens, ...)
- * cascades from the user row.
+ * their foreign keys to ads and users restrict deletes. Follows, favorites and the reviews the
+ * user wrote are removed here so the other side's denormalised counters and ratings drop with
+ * them. Everything else (conversations and their hide flags, messages, reviews of the user's
+ * own sales, addresses, saved searches, business profile, trusted devices, social logins,
+ * tokens, ...) cascades from the user row.
  *
  * Each step re-queries what is left, so a retry after a failure part-way
  * finishes the job instead of failing on rows that are already gone.
@@ -60,6 +61,7 @@ class AccountEraser
         DB::transaction(function () use ($user): void {
             $this->follows->detachAll($user);
             $this->removeFavorites($user);
+            $this->removeReviewsWritten($user);
             OtpCode::query()->whereIn('recipient', [$user->phone, $user->email])->delete();
             $user->notifications()->delete();
             $user->tokens()->delete();
@@ -81,5 +83,21 @@ class AccountEraser
             ->decrement('favorites_count');
 
         Favorite::query()->where('user_id', $user->id)->delete();
+    }
+
+    /**
+     * Like favourites, the rows would cascade away, but the sellers' rating
+     * aggregates would not: they are recomputed in one statement after.
+     */
+    private function removeReviewsWritten(User $user): void
+    {
+        $sellerIds = Review::query()->where('reviewer_id', $user->id)->distinct()->pluck('seller_id')->all();
+
+        if ($sellerIds === []) {
+            return;
+        }
+
+        Review::query()->where('reviewer_id', $user->id)->delete();
+        Review::recalculate(...$sellerIds);
     }
 }
