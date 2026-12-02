@@ -142,6 +142,9 @@ it('hides the order from a stranger', function (): void {
 });
 
 it('refuses a guest', function (): void {
+    // beforeEach signed the seller in to confirm the handover.
+    app('auth')->forgetGuards();
+
     $this->postJson('/api/v1/orders/' . $this->order->id . '/reviews', ['rating' => 5])->assertUnauthorized();
 });
 
