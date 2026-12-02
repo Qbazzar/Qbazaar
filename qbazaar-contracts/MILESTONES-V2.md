@@ -535,7 +535,7 @@
 
 **Goal:** add electronic payment on top of the M1b order and wallet system. Orders, wallet, commission and settlements already exist by then; this phase only plugs a gateway in behind `PaymentGateway`, plus escrow (Safe Pay), a premium subscription and seller reviews.
 
-**Entry:** M5 live and a signed contract with a gateway that supports Qatar (QNB or another; Stripe is excluded). Subscriptions and digital promotions may fall under Apple/Google in-app purchase rules. A basic review endpoint already exists (`POST /ads/{ad}/reviews`, documented by CT-13.2); BE-20.7 ties reviews to completed orders.
+**Entry:** M5 live and a signed contract with a gateway that supports Qatar (QNB or another; Stripe is excluded). Subscriptions and digital promotions may fall under Apple/Google in-app purchase rules. BE-20.7 does not wait for the gateway: a review belongs to a completed order, cash included (`POST /orders/{id}/reviews` replaces `POST /ads/{ad}/reviews`); the API part is merged first, then the web and app review forms.
 
 | ID | Task | Priority |
 |---|---|---|
@@ -543,6 +543,6 @@
 | BE-20.2 | Safe Pay: hold the amount and release it after the buyer confirms receipt, or automatically after N days (setting) + disputes and refunds | [P0] |
 | BE-20.3 | Implement the chosen gateway behind the `PaymentGateway` interface + a webhook + reconciliation | [P0] |
 | BE-20.6 | Premium subscription (bearing in mind Apple/Google in-app purchase rules) | [P2] |
-| BE-20.7 | Seller reviews after a completed order | [P2] |
+| BE-20.7 | Seller reviews after a completed order: one review per completed order (cash included), the seller is notified, the rating shows on profiles | [P2] |
 | MB-20.1 | Turn on electronic payment methods in the app | [P0] |
 | FE-20.1 | Turn on electronic payment methods on the web | [P0] |

@@ -87,7 +87,7 @@ tags:
   - name: Reports
     description: User reports on ads, users, conversations
   - name: Reviews
-    description: Seller reviews after a closed deal
+    description: Seller reviews after a completed order
   - name: Notifications
     description: In-app, email, and push notifications
   - name: CMS Pages
@@ -1287,11 +1287,13 @@ paths:
         Sign-in is passwordless, so sensitive changes ask for a fresh 6-digit
         code emailed to the current address instead of a password. The code
         confirms `POST /account/email`, `POST /account/phone`, and, as
-        `reauth_code` in place of the password, `PUT /account/password` and
-        `DELETE /account/delete-request`. The code lives 10 minutes, allows
-        3 attempts and is spent on first use. One code per 60 seconds
-        (`AUTH_006`); together with `POST /account/email` and
-        `POST /account/phone` at most 5 requests per hour (`429`).
+        `reauth_code` in place of the password, `PUT /account/password`,
+        `POST /account/deactivate` and `DELETE /account/delete-request`. The
+        code lives 10 minutes, allows 3 attempts and is spent on first use.
+        One code per 60 seconds (`AUTH_006`, with `details.retry_after`, the
+        seconds left, so a form can count down); together with
+        `POST /account/email` and `POST /account/phone` at most 5 requests
+        per hour (`429` `RATE_LIMIT_EXCEEDED`).
       operationId: accountReauthCode
       responses:
         '202':
@@ -1312,7 +1314,23 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
-          $ref: '#/components/responses/RateLimited'
+          description: |
+            `AUTH_006` inside the 60-second cooldown, with `details.retry_after`
+            (the seconds left), or `RATE_LIMIT_EXCEEDED` over the hourly cap
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                cooldown:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_006
+                      message_key: errors.auth.rate.limited
+                      message: Too many auth requests. Please try again later.
+                      details:
+                        retry_after: 42
 
   /api/v1/account/email:
     post:
@@ -2047,9 +2065,18 @@ paths:
       tags: [Account]
       summary: Soft-disable the caller's account
       description: |
-        Verifies the current password, flips the user's status to
-        `deactivated`, and burns every refresh token + Sanctum PAT. The user
-        can self-reactivate by signing back in within 30 days.
+        Confirmed with exactly one of `password` or `reauth_code` (the 6-digit
+        code from `POST /account/reauth-code`), as for the deletion; both or
+        neither is a validation error. Accounts without a password
+        (`has_password: false` on `GET /me`) must send `reauth_code`;
+        `password` is a validation error for them. The code is checked only
+        after the body is valid and is spent once (`ACCOUNT_001` when wrong,
+        expired or already used); requests that carry a `reauth_code` share
+        the hourly cap of the email and phone changes (`429`).
+
+        Flips the user's status to `deactivated` and signs every device out
+        (refresh tokens, Sanctum PATs and push device tokens). The user can
+        self-reactivate by signing back in within 30 days.
       operationId: accountDeactivate
       requestBody:
         required: true
@@ -2058,9 +2085,14 @@ paths:
             schema:
               $ref: '#/components/schemas/DeactivateAccountRequest'
             examples:
-              valid:
+              with_password:
                 value:
                   password: 'Str0ng!Pass'
+                  reason: 'Taking a break'
+              with_code:
+                summary: Accounts without a password, or anyone who prefers the emailed code
+                value:
+                  reauth_code: '123456'
                   reason: 'Taking a break'
       responses:
         '204':
@@ -2068,11 +2100,17 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Wrong password (USER_005) or validation failure
+          description: |
+            Wrong password (USER_005), wrong, expired or already used code
+            (ACCOUNT_001), or validation failure (including both or neither
+            of `password` and `reauth_code`, or `password` from an account
+            without a password)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/account/delete-request:
     delete:
@@ -4267,76 +4305,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 
-  /api/v1/ads/{ad}/reviews:
-    post:
-      tags: [Reviews]
-      summary: Review the seller of an ad
-      description: |
-        A buyer may review the ad's seller once per ad, and only after a closed
-        deal: an offer of theirs on that ad was accepted. The checks run in
-        this order: own ad (`REVIEW_003`), no accepted offer (`REVIEW_001`),
-        already reviewed (`REVIEW_002`). A concurrent double-submit is also
-        answered with `REVIEW_002`, never a 500. The new review counts towards
-        the seller's `rating_avg` and `rating_count`.
-
-        Planned (BE-20.7, M7): eligibility moves from an accepted offer to a
-        completed order; the request and the response stay the same.
-      operationId: reviewsCreate
-      parameters:
-        - in: path
-          name: ad
-          required: true
-          schema: { $ref: '#/components/schemas/ULID' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateReviewRequest'
-            examples:
-              withComment:
-                value:
-                  rating: 5
-                  comment: Smooth handover, exactly as described.
-      responses:
-        '201':
-          description: Review created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReviewEnvelope'
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403':
-          description: '`REVIEW_001` (no accepted offer of yours on this ad) or `AUTH_002` (account not active)'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: '`AD_NOT_FOUND`'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '422':
-          description: '`REVIEW_003` (own ad), `REVIEW_002` (already reviewed) or `VALIDATION_FAILED`'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-
   /api/v1/users/{user}/reviews:
     get:
       tags: [Reviews]
       summary: A seller's reviews
       description: |
-        Public, newest first, 15 per page. Reviews stay listed after the ad or
-        the reviewer's account is deleted; `ad` and `reviewer` then describe
-        the deleted record. An unknown user id is an empty page, not a 404.
-        The seller's average and count are `rating_avg` and `rating_count` on
-        the public profile.
+        Public, newest first (reviews written in the same second keep a fixed
+        order, so pages never overlap), 15 per page. Reviews are written on a
+        completed order (`POST /orders/{id}/reviews`); reviews written before
+        that are listed the same way. Reviews stay listed after the ad or the
+        reviewer's account is deleted; `ad` and `reviewer` then describe the
+        deleted record. When an account is erased, the reviews it wrote are
+        removed and the sellers' figures recounted. An unknown user id is an
+        empty page, not a 404. The seller's average and count are
+        `rating_avg` and `rating_count` on the public profile.
       operationId: reviewsIndex
       security: []
       parameters:
@@ -4588,6 +4570,71 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /api/v1/orders/{id}/reviews:
+    post:
+      tags: [Orders, Reviews]
+      summary: The buyer rates the seller of a completed order
+      description: |
+        One review per order, written by its buyer once the order is
+        `completed` (cash included; a dispute ruled in the seller's favour
+        completes the order too). `can_review` on the order says when the
+        button shows. The checks run in this order: the seller of the order
+        (`REVIEW_003`), not the buyer, not completed or the ad permanently
+        deleted (`REVIEW_001`), already reviewed (`REVIEW_002`). A
+        concurrent double submit is also answered with `REVIEW_002`, never
+        a 500; a retry with the same idempotency key replays the first
+        answer.
+
+        The review counts towards the seller's `rating_avg` and
+        `rating_count` at once, and the seller is notified
+        (`order.review_received`: inbox, email and push). The answer is the
+        order, with the new `review` and `can_review: false`. Reviews are
+        listed publicly by `GET /users/{user}/reviews`.
+      operationId: ordersReview
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
+            examples:
+              withComment:
+                value:
+                  rating: 5
+                  comment: Smooth handover, exactly as described.
+      responses:
+        '201':
+          description: The order with its review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`REVIEW_001` (not your purchase, not completed, or its ad was permanently deleted) or `AUTH_002` (account not active)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404':
+          description: '`ORDER_001`: no such order, or the caller is neither its buyer nor its seller'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '409':
+          description: The same idempotency key is still being processed (`REQUEST_IN_PROGRESS`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422':
+          description: '`REVIEW_003` (the seller of the order), `REVIEW_002` (this order is already reviewed) or `VALIDATION_FAILED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/orders/{id}/confirm-receipt:
     post:
@@ -6512,11 +6559,18 @@ components:
 
     DeactivateAccountRequest:
       type: object
-      required: [password]
+      description: Exactly one of `password` or `reauth_code`; accounts without a password must use `reauth_code`.
+      oneOf:
+        - required: [password]
+        - required: [reauth_code]
       properties:
         password:
           type: string
-          description: Current account password (defence-in-depth).
+          description: Current account password.
+        reauth_code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: Code from `POST /account/reauth-code`
         reason:
           type: [string, 'null']
           maxLength: 500
@@ -8222,7 +8276,7 @@ components:
 
     Order:
       type: object
-      required: [id, status, source, source_id, ad, viewer_role, currency, unit_price, quantity, shipping_fee, total, payment_method, created_at]
+      required: [id, status, source, source_id, ad, viewer_role, currency, unit_price, quantity, shipping_fee, total, payment_method, created_at, review, can_review]
       properties:
         id: { $ref: '#/components/schemas/ULID' }
         status: { $ref: '#/components/schemas/OrderStatus' }
@@ -8301,6 +8355,23 @@ components:
                   enum: [completed, cancelled, null]
                 resolution_note: { type: [string, 'null'] }
                 resolved_at: { type: [string, 'null'], format: date-time }
+        review:
+          description: The buyer's review of the seller for this order, shown to both sides. Null until it is written.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, rating, comment, created_at]
+              properties:
+                id: { $ref: '#/components/schemas/ULID' }
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: [string, 'null'] }
+                created_at: { type: string, format: date-time }
+        can_review:
+          type: boolean
+          description: |
+            True only for the buyer of a completed order that has no review
+            yet and whose ad still exists: `POST /orders/{id}/reviews` then
+            accepts a review. Always false for the seller.
 
     ReportOrderProblemRequest:
       type: object
@@ -8806,7 +8877,7 @@ components:
           properties:
             data: { $ref: '#/components/schemas/Report' }
 
-    # ─── Reviews (CT-13.2) ──────────────────────────────────────────
+    # ─── Reviews (CT-13.2, BE-20.7) ─────────────────────────────────
     CreateReviewRequest:
       type: object
       required: [rating]
@@ -8815,7 +8886,7 @@ components:
         comment:
           type: [string, 'null']
           maxLength: 1000
-          description: Optional; at most `qbazaar.reviews.comment_max_length` characters (1000).
+          description: Optional; at most `qbazaar.reviews.comment_max_length` characters (1000). Trimmed; a blank comment is stored as null.
 
     Review:
       type: object
@@ -8840,13 +8911,6 @@ components:
           properties:
             id: { $ref: '#/components/schemas/ULID' }
             title: { type: string }
-
-    ReviewEnvelope:
-      allOf:
-        - $ref: '#/components/schemas/SuccessEnvelope'
-        - type: object
-          properties:
-            data: { $ref: '#/components/schemas/Review' }
 
     ReviewListEnvelope:
       allOf:

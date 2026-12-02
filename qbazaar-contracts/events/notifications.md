@@ -78,6 +78,7 @@ fields without breaking older clients.
 | `order.cancelled`       | An order is cancelled; the other side is told (both when nobody of them cancelled). | yes |
 | `order.dispute_opened`  | The buyer reports a problem; the seller is told. | yes |
 | `order.dispute_resolved` | An admin ruling; buyer and seller are told, and only about the ruling. | yes |
+| `order.review_received` | The buyer rates the seller of a completed order; the seller is told, with the stars in the body (`data.order_id`). Database + mail + push. | yes |
 | `promotion.activated`   | An admin confirms a bank-transfer promotion (a wallet purchase starts at the seller's own tap and is not announced). | yes |
 | `promotion.expired`     | The promotion's time is up. | yes |
 | `promotion.rejected`    | An admin rejects the transfer. | yes |

@@ -28,7 +28,7 @@ requested locale.
 | `AUTH_003` | Phone not verified — endpoint requires verified phone | 403 |
 | `AUTH_004` | OTP expired | 410 |
 | `AUTH_005` | OTP invalid (wrong code, or max attempts exceeded) | 422 |
-| `AUTH_006` | Rate limit on auth: OTP send, or the login identifier is locked after repeated failed sign-ins (`details.retry_after` in seconds) | 429 |
+| `AUTH_006` | Rate limit on auth: OTP or step-up code send inside the cooldown, or the login identifier is locked after repeated failed sign-ins (`details.retry_after` in seconds) | 429 |
 | `AUTH_007` | Email already exists | 422 |
 | `AUTH_008` | Phone already exists | 422 |
 | `AUTH_009` | Token expired | 401 |
@@ -188,9 +188,9 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 
 | Code | Meaning | HTTP |
 |------|---------|------|
-| `REVIEW_001` | Not eligible: a review needs a completed deal (accepted offer) on the ad | 403 |
-| `REVIEW_002` | This ad has already been reviewed by you | 422 |
-| `REVIEW_003` | Cannot review your own ad | 422 |
+| `REVIEW_001` | Not eligible: the order is not a completed order of yours (or its ad was permanently deleted) | 403 |
+| `REVIEW_002` | This order has already been reviewed | 422 |
+| `REVIEW_003` | You cannot review yourself: the caller is the seller of the order | 422 |
 
 ## Saved addresses
 
