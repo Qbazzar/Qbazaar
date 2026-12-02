@@ -296,7 +296,7 @@ Route::prefix('account')
         Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy'])->name('device-tokens.destroy');
 
         // Account lifecycle (Wave 2) — deactivate / schedule-deletion / data-export.
-        Route::post('/deactivate', DeactivateAccountController::class)->name('deactivate');
+        Route::post('/deactivate', DeactivateAccountController::class)->middleware('throttle:step-up-code')->name('deactivate');
         Route::delete('/delete-request', DeleteAccountController::class)->middleware('throttle:step-up-code')->name('delete-request');
         Route::post('/data-export-request', [DataExportController::class, 'request'])
             ->name('data-export-request');
