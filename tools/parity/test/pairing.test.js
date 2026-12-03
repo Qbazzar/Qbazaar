@@ -252,6 +252,33 @@ test('one motion drawn at other frame times reads the same; another easing does 
   assert.deepEqual(problems.map((p) => p.note), ['easing shape differs']);
 });
 
+// A CSS animation draws its `from` frame at once on the first frame after the trigger: a rest at 0, a jump to 8 px,
+// then a fade back to rest. Wherever the frames fall, the motion starts at the jump and its curve spans 0 to 1.
+function jumpSeries(easing, { phase, durationMs = 180, triggerMs = 80 }) {
+  const frames = [];
+  for (let t = phase; t < 700; t += 1000 / 60) frames.push(t);
+  const t0 = frames.find((t) => t >= triggerMs);
+  return frames.map((t) => {
+    const progress = t < t0 ? 1 : easing(Math.min((t - t0) / durationMs, 1));
+    return { t, v: { opacity: progress, ty: t < t0 ? 0 : 8 * (1 - progress) } };
+  });
+}
+
+test('a motion that jumps to its from frame and comes back to rest reads the same at other frame times', () => {
+  const { reduceSamples, compareSequences } = require('../src/motion');
+  const ease = cubicBezier(0.25, 0.1, 0.25, 1);
+  for (const [a, b] of [[0, 8], [3, 15], [11, 1]]) {
+    const [ref, target] = [reduceSamples(jumpSeries(ease, { phase: a })), reduceSamples(jumpSeries(ease, { phase: b }))];
+    assert.equal(ref.key, 'ty');
+    assert.deepEqual(compareSequences(ref, target), [], `phases ${a} and ${b}: ${ref.curve} / ${target.curve}`);
+    assert.ok(Math.max(...ref.curve) <= 1 && Math.min(...ref.curve) >= 0, `curve ${ref.curve}`);
+    assert.ok(Math.abs(ref.duration - target.duration) <= 17, `durations ${ref.duration} and ${target.duration}`);
+  }
+  const easeIn = cubicBezier(0.42, 0, 1, 1);
+  const problems = compareSequences(reduceSamples(jumpSeries(ease, { phase: 0 })), reduceSamples(jumpSeries(easeIn, { phase: 0 })));
+  assert.deepEqual(problems.map((p) => p.note), ['easing shape differs']);
+});
+
 test('the sampler reads a CSS fade on every frame: the same fade recorded twice compares equal', async (t) => {
   if (!needsChrome(t)) return;
   const { recordSequence, compareSequences } = require('../src/motion');

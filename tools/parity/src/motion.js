@@ -5,6 +5,9 @@ const { toHex } = require('./compare');
 const LEAD_IN_MS = 75;
 const DURATION_TOLERANCE_MS = 80;
 const CURVE_TOLERANCE = 0.2;
+// A value that leaves its rest by more than this share of its span in one frame jumped there (a CSS animation's first
+// frame draws its `from` value at once): the motion starts at that frame, not at a crossing interpolated before it.
+const JUMP_SHARE = 0.25;
 
 // A keyframe step's declarations as drawn: a minified build (opacity:0) and a source sheet (opacity: 0) say the same,
 // so spacing is dropped and the declarations re-sorted once it is gone.
@@ -117,15 +120,20 @@ function reduceSamples(samples) {
   const first = valid[0].v[key];
   const last = valid[valid.length - 1].v[key];
   const startIdx = valid.findIndex((s) => Math.abs(s.v[key] - first) > band);
+  // A motion that comes back to where it rested (a fade-in from a shifted `from` frame) is drawn against how far it
+  // went, not against where it ended.
+  const extreme = valid.reduce((far, s) => (Math.abs(s.v[key] - first) > Math.abs(far - first) ? s.v[key] : far), first);
+  const reach = Math.abs(last - first) > band ? last - first : extreme - first;
   let endIdx = valid.length - 1;
   while (endIdx > 0 && Math.abs(valid[endIdx - 1].v[key] - last) <= band) endIdx--;
   // The motion leaves its start and settles between two samples: the band's crossings, not the samples, bound it.
   const leaving = valid[startIdx];
-  const start = startIdx > 0 ? crossTime(valid[startIdx - 1], leaving, key, first + Math.sign(leaving.v[key] - first) * band) : leaving.t;
+  const jumped = Math.abs(leaving.v[key] - first) > span(key) * JUMP_SHARE;
+  const start = startIdx > 0 && !jumped ? crossTime(valid[startIdx - 1], leaving, key, first + Math.sign(leaving.v[key] - first) * band) : leaving.t;
   const settling = valid[Math.max(endIdx - 1, 0)];
   const end = endIdx > 0 ? crossTime(settling, valid[endIdx], key, last + Math.sign(settling.v[key] - last) * band) : valid[endIdx].t;
   const duration = Math.max(end - start, 0);
-  const curve = Array.from({ length: 11 }, (_, i) => round2((valueAt(valid, key, start + (duration * i) / 10) - first) / (last - first || 1)));
+  const curve = Array.from({ length: 11 }, (_, i) => round2((valueAt(valid, key, start + (duration * i) / 10) - first) / (reach || 1)));
   return { moved: true, key, duration: Math.round(duration), curve };
 }
 
