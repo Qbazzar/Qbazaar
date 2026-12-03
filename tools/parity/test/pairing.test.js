@@ -219,3 +219,48 @@ test('a circle and a pill are round; a card with rounded corners is not', async 
   assert.equal(await isRound(page, '#card'), false);
   assert.equal(await isRound(page, '#missing'), false);
 });
+
+// CSS `ease` and `ease-in` as functions of progress, for series sampled the way a page draws them.
+function cubicBezier(x1, y1, x2, y2) {
+  const at = (t, a, b) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3;
+  return (x) => {
+    let [lo, hi] = [0, 1];
+    for (let i = 0; i < 40; i++) { const t = (lo + hi) / 2; if (at(t, x1, x2) < x) lo = t; else hi = t; }
+    return at((lo + hi) / 2, y1, y2);
+  };
+}
+
+function frameSeries(easing, { phase, durationMs = 180, startMs = 80 }) {
+  const samples = [];
+  for (let t = phase; t < 700; t += 1000 / 60) {
+    const progress = Math.min(Math.max((t - startMs) / durationMs, 0), 1);
+    samples.push({ t, v: { opacity: easing(progress), ty: 8 * (1 - easing(progress)) } });
+  }
+  return samples;
+}
+
+test('one motion drawn at other frame times reads the same; another easing does not', () => {
+  const { reduceSamples, compareSequences } = require('../src/motion');
+  const ease = cubicBezier(0.25, 0.1, 0.25, 1);
+  const easeIn = cubicBezier(0.42, 0, 1, 1);
+  for (const [a, b] of [[0, 8], [3, 15], [11, 1]]) {
+    const [ref, target] = [reduceSamples(frameSeries(ease, { phase: a })), reduceSamples(frameSeries(ease, { phase: b }))];
+    assert.deepEqual(compareSequences(ref, target), [], `phases ${a} and ${b}`);
+    assert.ok(Math.abs(ref.duration - target.duration) <= 5, `durations ${ref.duration} and ${target.duration}`);
+  }
+  const problems = compareSequences(reduceSamples(frameSeries(ease, { phase: 0 })), reduceSamples(frameSeries(easeIn, { phase: 0 })));
+  assert.deepEqual(problems.map((p) => p.note), ['easing shape differs']);
+});
+
+test('the sampler reads a CSS fade on every frame: the same fade recorded twice compares equal', async (t) => {
+  if (!needsChrome(t)) return;
+  const { recordSequence, compareSequences } = require('../src/motion');
+  const css = '@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}} #p.on{animation:fade .18s ease}';
+  const record = async () => {
+    await page.setContent(html(`<style>${css}</style><div id="p" style="width:200px;height:80px;background:#eee"></div>`));
+    return recordSequence(page, '#p', () => page.evaluate(() => document.querySelector('#p').classList.add('on')), 500);
+  };
+  const [first, second] = [await record(), await record()];
+  assert.equal(first.moved, true);
+  assert.deepEqual(compareSequences(first, second), []);
+});
