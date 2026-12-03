@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { CardDialog } from '@/components/design-system/CardDialog';
 import { focusRing } from '@/components/design-system/focus-ring';
+import { useOpenAfterMount } from '@/components/design-system/use-open-after-mount';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -53,6 +54,7 @@ interface ShareAdDialogProps {
 
 /** "Share this ad" (product.html): four channel buttons, then the link with "Copy". */
 export function ShareAdDialog({ open, onOpenChange, title, url }: ShareAdDialogProps) {
+  const shown = useOpenAfterMount(open);
   const copy = () => {
     if (!navigator.clipboard) {
       toast.error(t('common.error'));
@@ -65,7 +67,7 @@ export function ShareAdDialog({ open, onOpenChange, title, url }: ShareAdDialogP
   };
 
   return (
-    <CardDialog open={open} onOpenChange={onOpenChange} title={t('ads.share.title')}>
+    <CardDialog open={shown} onOpenChange={onOpenChange} title={t('ads.share.title')}>
       <ul className="mt-5 mb-[22px] flex flex-wrap gap-3.5">
         {CHANNELS.map((channel) => {
           const external = channel.key !== 'email';
