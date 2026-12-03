@@ -8,8 +8,8 @@
   "parity": {
     "task": "FE-16.17",
     "measuredOn": {
-      "run": "47074546636",
-      "head": "9ba0a2f9faf0b8ae77b0316ea5f174931726cce4"
+      "run": "47078509746",
+      "head": "d9cedc35170a3e1f26d63fe86031bad88a82cdd4"
     },
     "findings": {
       "d80b74b518f4": {"severity":"medium","what":"all-categories 1440 en header-icon~2 pixel-mismatch"},

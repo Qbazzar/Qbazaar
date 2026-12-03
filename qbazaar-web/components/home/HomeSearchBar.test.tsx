@@ -88,6 +88,16 @@ describe('HomeSearchBar', () => {
     expect(push).toHaveBeenCalledWith('/search?q=camera');
   });
 
+  it('focuses the location input when the empty part of its field is clicked', async () => {
+    const user = userEvent.setup();
+    render(<HomeSearchBar />);
+    const input = screen.getByRole('combobox', { name: 'Location' });
+
+    await user.click(input.closest('div[class*="flex-[1_1_130px]"]') as HTMLElement);
+
+    expect(input).toHaveFocus();
+  });
+
   it('loads the categories only once the visitor heads for the field', async () => {
     const user = userEvent.setup();
     render(<HomeSearchBar />);

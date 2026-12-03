@@ -7,7 +7,7 @@
  * location suggestions open in the same card. Submitting routes to
  * `/search`. Phones show the keyword field only, as in the design.
  */
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { AutocompleteInput } from '@/components/design-system/AutocompleteInput';
@@ -240,7 +240,13 @@ export function HomeSearchBar() {
         />
         <Divider />
         {/* The reference's "Location" reads #bdbdbd like the select labels, at the 16 px of typed text. */}
-        <TabletField className={cn('relative flex-[1_1_130px] text-qb-icon-faint qb-desktop:min-w-[120px]', typingRing)}>
+        <TabletField
+          className={cn('relative flex-[1_1_130px] text-qb-icon-faint qb-desktop:min-w-[120px]', typingRing)}
+          onClick={(event) => {
+            // The input is only as wide as its word, so a click on the rest of the field has to reach it.
+            if (event.target === event.currentTarget || event.target instanceof SVGElement) locationRef.current?.focus();
+          }}
+        >
           {/* The reference's pin sits beside a short "Location" word, so it keeps its 20 px wherever the field has room. */}
           <Icon icon={LocationPinIcon} className={cn(fieldIcon, 'qb-desktop:shrink-0')} />
           <AutocompleteInput
@@ -309,8 +315,12 @@ const CHOICE_TEXT = {
 } as const;
 
 /** A field the phone layout leaves out. */
-function TabletField({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn(field, 'hidden qb-tablet:flex', className)}>{children}</div>;
+function TabletField({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: MouseEventHandler<HTMLDivElement> }) {
+  return (
+    <div className={cn(field, 'hidden qb-tablet:flex', className)} onClick={onClick}>
+      {children}
+    </div>
+  );
 }
 
 /** The reference's 1 px rule, which gives way with the fields when the bar is short of room. */
