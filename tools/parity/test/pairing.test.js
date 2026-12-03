@@ -165,6 +165,7 @@ test('a text box with a margin of its own keeps its place; only a box without on
       <div><div style="display:flex;gap:10px"><button aria-label="Google"></button><button aria-label="Apple"></button></div>
         <p style="margin:22px 0 4px">or continue with</p></div>
       <ul style="list-style:none;margin:0;padding:0"><li style="margin-top:18px"><a href="#">Doha</a></li><li><a href="#">Lusail</a></li></ul>
+      <div style="margin-top:18px"><label style="display:block;margin-bottom:8px">Email</label><input></div>
     </section>`));
   const unit = await page.evaluate(readUnit, { selector: '#card', descendants: true });
   const divider = unit.descendants.find((d) => d.key.startsWith('t:or continue with'));
@@ -174,6 +175,9 @@ test('a text box with a margin of its own keeps its place; only a box without on
   // A link without a margin keeps the place of the list item around it (the staggered pills).
   const pill = unit.descendants.find((d) => d.key.startsWith('t:doha'));
   assert.equal(pill.box.styles.margin, '18px 0px 0px 0px');
+  // A label's margin toward its input spaces the two inside the field: the field keeps the place in the form.
+  const label = unit.descendants.find((d) => d.key.startsWith('t:email'));
+  assert.equal(label.box.styles.margin, '18px 0px 0px 0px');
 });
 
 // A white disc over a photo-coloured square: the corners carry the colour behind the control.

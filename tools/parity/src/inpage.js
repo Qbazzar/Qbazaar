@@ -254,14 +254,21 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   };
   // The item that keeps the box's place in its row or column: a wrapper around the box that adds only a margin (the
   // target's <li> around a city pill link carries the pill's stagger) holds the margins the reference sets on the box.
-  // A box that sets a margin of its own keeps its place itself: a wrapper around it (the login divider's block that
-  // also holds the text-less social tiles, the terms checkbox's block that holds its error slot) adds nothing to it.
+  // A box that sets a margin toward the outside of its wrapper keeps its place itself: a start margin with nothing
+  // before it, or an end margin with nothing after it (the login divider below the text-less social tiles, the terms
+  // line above its error slot). A margin toward a sibling inside the wrapper (an auth label's 8 px above its input)
+  // spaces the two within the wrapper, which still keeps the place.
   const padless = (s) => [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].every((v) => parseFloat(v) === 0);
-  const marginless = (s) => [s.marginTop, s.marginRight, s.marginBottom, s.marginLeft].every((v) => parseFloat(v) === 0);
+  const marginsOutward = (node) => {
+    const s = getComputedStyle(node);
+    const before = parseFloat(s.marginTop) > 0 || parseFloat(s.marginInlineStart) > 0;
+    const after = parseFloat(s.marginBottom) > 0 || parseFloat(s.marginInlineEnd) > 0;
+    return (before && !node.previousElementSibling) || (after && !node.nextElementSibling);
+  };
   const flowItemOf = (owner, text, stopAt) => {
     let node = owner;
     for (let parent = node.parentElement; parent && parent !== document.body && parent !== stopAt && shownText(parent) === text
-      && marginless(getComputedStyle(node))
+      && !marginsOutward(node)
       && !parent.matches(CONTROL) && !paintsBox(getComputedStyle(parent)) && padless(getComputedStyle(parent)); parent = parent.parentElement) node = parent;
     return node;
   };
