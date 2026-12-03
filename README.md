@@ -13,7 +13,7 @@
 
 Swagger UI (`/docs`) is switched off in production; run the API locally or read [the OpenAPI spec](qbazaar-contracts/openapi/v1.yaml).
 
-**Status (2026-12-02):** production runs commit `51de5d4` (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). Since the last update it added #299 (native push: FCM for Android, APNs for iOS, device tokens bound to the session, and the three API follow-ups), #301 (the web password change and account deletion with the emailed code) and #300 (web quality gates on CI: design parity, Lighthouse and axe, with the fixes they reported).
+**Status (2026-12-03):** production runs commit `f38837b` (the web at https://qbazaar.qa, the API and `/admin` at https://api.qbazaar.qa). Since the last update it added #302 and #303 (seller reviews after a completed order, cash included: the API route, the web review form and the seller's review list, deactivation with the emailed code for accounts without a password, and the sign-in retry countdown) and #305 (the full privacy policy at `/p/privacy` in English and Arabic).
 
 Live now:
 
@@ -27,15 +27,15 @@ Live now:
 - **Demo data:** the demo content now follows the original design: 32 listings with the design photos, titles, prices and sellers, curated home rail and featured companies (#287). It was refreshed on production on 2026-11-11, and the placeholder ads are gone.
 - **Contract:** OpenAPI v1.1 validates and covers every live route, and CI lints it (#290).
 - **Server (M5):** a cPanel VPS behind Cloudflare (Full strict), Meilisearch, Horizon and Reverb as systemd services, media on Cloudflare R2 (`cdn.qbazaar.qa`), deploys only through GitHub Actions on a push to `production`. The launch-readiness work (runbook, configs, backup and restore scripts, the `/api/v1/health/ready` endpoint, k6 load test) is merged in #292; the OPS tasks stay open until the owner applies each runbook step on the server.
-- **Mobile (M2):** the API layer, session, repository switch and catalog are on the real API (Qbazaar-mobile #24, #25), with passwordless sign-in, the new-device SMS check and Turnstile (#26). Since then: #27 chat, realtime and push taps; #28 selling, one category tree and photo compression; #29 favorites, social, settings and orders; #30 Arabic + RTL and deep links. #31 passwordless account flows (password change and account deletion with the emailed code), wallet, settlements, withdrawals, bank accounts, paid promotion and seller answers; the money screens wait for a device check. Google/Apple sign-in waits on credentials.
+- **Mobile (M2):** the API layer, session, repository switch and catalog are on the real API (Qbazaar-mobile #24, #25), with passwordless sign-in, the new-device SMS check and Turnstile (#26). Since then: #27 chat, realtime and push taps; #28 selling, one category tree and photo compression; #29 favorites, social, settings and orders; #30 Arabic + RTL and deep links. #31 passwordless account flows (password change and account deletion with the emailed code), wallet, settlements, withdrawals, bank accounts, paid promotion and seller answers; the money screens wait for a device check. Google/Apple sign-in waits on credentials. #32 seller reviews from a completed order. #33 release prep: the brand icons and splash, the Arabic display name, the Android and iOS native builds checked on CI, store listings in English and Arabic, the privacy answers and the store screenshots.
 
 **Admin security:** `super_admin` accounts must enrol in 2FA (TOTP) on their next login. Keep the recovery codes somewhere safe. Reading a conversation transcript in the admin needs a stated reason, and every access is logged.
 
 Next:
 
-1. Seller reviews after a completed order (BE-20.7). The API part: a review belongs to a completed order, cash included (`POST /orders/{id}/reviews` replaces `POST /ads/{ad}/reviews`), the seller is notified (inbox, email, push), the seller's average stays exact, and an account without a password can deactivate with the emailed code. The web and app review forms follow.
+1. Web speed and a design parity round (FE-16.18, FE-16.7, FE-16.17), in review in #307 and #306.
 2. The owner's device check of the mobile M2 work (wallet, seller actions, promotion).
-3. App-release prep (MB-19.1, MB-19.2, MB-19.4) is done in Qbazaar-mobile #33 and #305; TestFlight, Play internal testing and the store submission (MB-19.3, MB-19.5) wait for the owner's Expo, Apple and Google accounts.
+3. TestFlight, Play internal testing and the store submission (MB-19.3, MB-19.5) wait for the owner's Expo, Apple and Google accounts, and for a decision on paid ad promotion under Apple's in-app purchase rule (see `docs/release/README.md` in Qbazaar-mobile).
 4. The M5 runbook steps, done by the owner.
 5. Payments (M7), later.
 
