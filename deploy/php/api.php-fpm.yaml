@@ -12,7 +12,7 @@
 #   [ -f "$f" ] && cp -p "$f" "$f.bak-$(date +%F)"
 #   install -m 644 ~qbazaar/qbazaar/deploy/php/api.php-fpm.yaml "$f"
 #   /scripts/php_fpm_config --rebuild --domain="$API_HOST"
-#   /scripts/restartsrv_apache_php_fpm
+#   systemctl reload ea-php84-php-fpm      # graceful: workers finish their requests
 # Then check the generated pool shows every value below:
 #   grep -E '^(pm|request_|slowlog|php_admin)' /opt/cpanel/ea-php84/root/etc/php-fpm.d/$API_HOST.conf
 #

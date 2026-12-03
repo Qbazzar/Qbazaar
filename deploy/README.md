@@ -223,6 +223,8 @@ The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBO
 | OPS-18.13 MariaDB | `mariadb/zz-qbazaar.cnf`, `scripts/mysql-slow-digest.sh` |
 | OPS-18.14 Reverb | `systemd/qbazaar-reverb.service`, `qbazaar-api/config/reverb.php` |
 | OPS-18.15 Meilisearch | `meilisearch/limits.toml`, `systemd/meilisearch.service`, `scripts/meili-restore-test.sh` |
+| OPS-18.9 guard firewall | `firewall/qbazaar-guard.nft`, `systemd/qbazaar-guard-firewall.service` ([firewall/README.md](firewall/README.md)) |
+| OPS-18.12 kernel | `sysctl/90-qbazaar-redis.conf` |
 | OPS-18.16 Pulse | `PULSE_ENABLED=false` in `env.production.template` |
 | OPS-18.17 load test | `../tools/load/k6/` |
 | OPS-18.18, OPS-18.9 Cloudflare | `cloudflare/`, `apache/cloudflare-only.conf` |
@@ -233,7 +235,7 @@ The box has 7.7 GB of RAM, and **the budget is tight**: in a typical hour about 
 
 | Component | Typical | Peak | Set in |
 |---|---|---|---|
-| MariaDB (buffer pool 1.25 GB + per-connection buffers, 150 connections allowed) | 1.7 GB | 1.8 GB | `mariadb/zz-qbazaar.cnf` |
+| MariaDB (buffer pool 512 MB + per-connection buffers, 150 connections allowed) | 1.0 GB | 1.2 GB | `mariadb/zz-qbazaar.cnf` |
 | PHP-FPM, API pool (12 workers × 75-100 MB) | 0.9 GB | 1.2 GB | `php/api.php-fpm.yaml` |
 | Horizon (up to 14 workers; ~80 MB idle, ~100 MB busy) | 1.1 GB | 1.4 GB | `config/horizon.php` |
 | Meilisearch (indexing capped at 768 MiB) | 0.6 GB | 1.0 GB | `meilisearch/limits.toml` |
@@ -299,7 +301,7 @@ Each open WebSocket costs Reverb one file descriptor, and costs Apache one worke
 
 ### Pulse
 
-Off in production (`PULSE_ENABLED=false`): with the default `storage` ingest it writes to MariaDB on every request, and nobody can open its dashboard there (no `viewPulse` gate is defined). To use it later: add the gate, set `PULSE_INGEST_DRIVER=redis`, sample rates of 0.1 (`PULSE_*_SAMPLE_RATE`), turn off cache interactions, and run `artisan pulse:work` as a systemd unit like Horizon.
+Off in production (`PULSE_ENABLED=false`, set in `api.overrides.env` and the API `.env` on 2026-12-03; `render-env.sh` re-renders the whole env, so never run it for a one-key change): with the default `storage` ingest it writes to MariaDB on every request, and nobody can open its dashboard there (no `viewPulse` gate is defined). To use it later: add the gate, set `PULSE_INGEST_DRIVER=redis`, sample rates of 0.1 (`PULSE_*_SAMPLE_RATE`), turn off cache interactions, and run `artisan pulse:work` as a systemd unit like Horizon.
 
 ### Health checks and alerts
 
@@ -361,9 +363,11 @@ deploy/
 ├── ops.env.example                 /etc/qbazaar/ops.env: settings of the root ops scripts (names only)
 ├── scripts/                        deploy-api.sh, deploy-web.sh (run by the workflows), common.sh, render-env.sh (root, writes both .env files);
 │                                   root ops: install-ops.sh, backup.sh, restore-test.sh, meili-restore-test.sh, mysql-slow-digest.sh, fpm-pool-size.sh, ops-common.sh
-├── systemd/                        horizon, reverb, scheduler, web, meilisearch, redis-cache units
+├── systemd/                        horizon, reverb, scheduler, web, meilisearch, redis-cache, qbazaar-guard-firewall units
 ├── apache/                         web.include.conf (WEB_HOST), api.include.conf (API_HOST), cloudflare-only.conf (both)
 ├── php/                            api.php-fpm.yaml (cPanel pool), zz-qbazaar-opcache.ini
+├── firewall/                       qbazaar-guard.nft + README (own nft table, drops 3306 and 3000)
+├── sysctl/                         90-qbazaar-redis.conf
 ├── redis/                          queue.conf (6379), cache.conf (6380)
 ├── mariadb/                        zz-qbazaar.cnf
 ├── meilisearch/                    limits.toml (lines for /etc/meilisearch.toml)

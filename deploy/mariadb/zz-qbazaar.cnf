@@ -1,6 +1,6 @@
 # QBazaar: MariaDB 10.11 tuning and slow query log (OPS-18.13).
 #
-# Sized for the 7.7 GB box shared with PHP-FPM, Horizon, Meilisearch, Redis
+# Sized for the 7.7 GB box (data set is small: 512M pool) shared with PHP-FPM, Horizon, Meilisearch, Redis
 # and Next.js (budget in deploy/README.md "MariaDB"). Names are MariaDB's:
 # MySQL-only settings such as innodb_redo_log_capacity do not apply.
 #
@@ -11,18 +11,34 @@
 # restart is needed; the file makes them survive the next one.
 # Rollback: delete the file; SET GLOBAL the old values (saved by the runbook).
 #
+# cPanel's /etc/my.cnf is read AFTER /etc/my.cnf.d, so a buffer pool line
+# there would win over this file. It must stay commented out:
+#   sed -i 's/^innodb_buffer_pool_size=/#&/' /etc/my.cnf
+#   my_print_defaults --mysqld | grep buffer_pool     # shows 512M, from here
+# If WHM -> Edit Database Configuration is used, re-check that line.
+#
 # Do not add skip-name-resolve: cPanel grants the app user @localhost, and the
 # app connects over TCP to 127.0.0.1, which then no longer matches.
 
 [mysqld]
+# Applies at the next PLANNED restart (batch B, owner approval, quiet window).
+# The server running on 2026-12-03 was NOT given this line, so a surprise
+# restart cannot change how it listens; the app and the guard firewall
+# (deploy/firewall/) already keep 3306 local.
+bind-address = 127.0.0.1
+
 # The working set (ads, media, messages, users) fits; raise it with the data.
-innodb_buffer_pool_size = 1280M
-innodb_log_file_size = 256M
+innodb_buffer_pool_size = 512M
+innodb_log_file_size = 128M
 innodb_log_buffer_size = 16M
 # 1 = every commit is on disk. The wallet ledger and orders need that; do
 # not trade it for speed.
 innodb_flush_log_at_trx_commit = 1
 innodb_flush_method = O_DIRECT
+# Internal temp tables and MyISAM-style scans use these, not InnoDB.
+aria_pagecache_buffer_size = 64M
+key_buffer_size = 16M
+
 # NVMe VPS storage.
 innodb_io_capacity = 1000
 innodb_io_capacity_max = 2000

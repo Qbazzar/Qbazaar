@@ -1,0 +1,19 @@
+# QBazaar: loads the qbazaar_guard nftables table at boot
+# (deploy/firewall/qbazaar-guard.nft, see deploy/firewall/README.md).
+#
+# Install (root): see deploy/firewall/README.md.
+[Unit]
+Description=QBazaar guard: drop public access to MariaDB 3306 and Next.js 3000
+After=network-pre.target
+Before=network.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/qbazaar-guard.nft
+# Delete only our own table: never flush the whole ruleset.
+ExecStop=/usr/sbin/nft delete table inet qbazaar_guard
+
+[Install]
+WantedBy=multi-user.target
