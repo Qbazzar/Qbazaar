@@ -6,7 +6,8 @@ const LEAD_IN_MS = 75;
 const DURATION_TOLERANCE_MS = 80;
 const CURVE_TOLERANCE = 0.2;
 // A value that leaves its rest by more than this share of its span in one frame jumped there (a CSS animation's first
-// frame draws its `from` value at once): the motion starts at that frame, not at a crossing interpolated before it.
+// frame draws its `from` value at once): the motion starts on the last frame that still draws that value (Chrome may
+// hold a pending animation there for a frame or two before it starts its clock), not at a crossing interpolated before.
 const JUMP_SHARE = 0.25;
 
 // A keyframe step's declarations as drawn: a minified build (opacity:0) and a source sheet (opacity: 0) say the same,
@@ -129,7 +130,9 @@ function reduceSamples(samples) {
   // The motion leaves its start and settles between two samples: the band's crossings, not the samples, bound it.
   const leaving = valid[startIdx];
   const jumped = Math.abs(leaving.v[key] - first) > span(key) * JUMP_SHARE;
-  const start = startIdx > 0 && !jumped ? crossTime(valid[startIdx - 1], leaving, key, first + Math.sign(leaving.v[key] - first) * band) : leaving.t;
+  let held = startIdx;
+  while (jumped && held < valid.length - 1 && Math.abs(valid[held + 1].v[key] - leaving.v[key]) <= band) held++;
+  const start = startIdx > 0 && !jumped ? crossTime(valid[startIdx - 1], leaving, key, first + Math.sign(leaving.v[key] - first) * band) : valid[held].t;
   const settling = valid[Math.max(endIdx - 1, 0)];
   const end = endIdx > 0 ? crossTime(settling, valid[endIdx], key, last + Math.sign(settling.v[key] - last) * band) : valid[endIdx].t;
   const duration = Math.max(end - start, 0);
