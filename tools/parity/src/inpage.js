@@ -157,9 +157,21 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     return above === null || below === null ? 'unknown' : `${Math.round(above * 100) / 100}px ${Math.round(below * 100) / 100}px`;
   };
 
+  // A <details> can slide its content open on ::details-content, the box it hides while closed, where the
+  // prototype animates the links list itself (a footer column): the content's transition is read from that box.
+  const moves = (s) => s.transitionDuration.split(',').some((d) => parseFloat(d) > 0);
+  const transitionBox = (el, s) => {
+    const details = el.parentElement;
+    if (!details || details.tagName !== 'DETAILS' || el.tagName === 'SUMMARY' || moves(s)) return s;
+    const content = getComputedStyle(details, '::details-content');
+    return moves(content) ? content : s;
+  };
+
   const styles = (el, pseudo) => {
     const s = getComputedStyle(el, pseudo || null);
     const g = (p) => canon(s.getPropertyValue(p));
+    const motion = pseudo ? s : transitionBox(el, s);
+    const gm = (p) => canon(motion.getPropertyValue(p));
     return {
       color: g('color'), 'background-color': g('background-color'), 'background-image': g('background-image'),
       'border-width': quad(s, ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width']),
@@ -178,8 +190,8 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
       'margin-space': pseudo || !inFlow(el) ? 'unknown' : spaceAround(el),
       gap: `${g('row-gap')} ${g('column-gap')}`, width: g('width'), height: g('height'),
       display: g('display'), visibility: g('visibility'), 'z-index': g('z-index'),
-      'transition-property': g('transition-property'), 'transition-duration': g('transition-duration'),
-      'transition-timing-function': g('transition-timing-function'), 'transition-delay': g('transition-delay'),
+      'transition-property': gm('transition-property'), 'transition-duration': gm('transition-duration'),
+      'transition-timing-function': gm('transition-timing-function'), 'transition-delay': gm('transition-delay'),
       'animation-name': g('animation-name'), 'animation-duration': g('animation-duration'),
       'animation-timing-function': g('animation-timing-function'), 'animation-iteration-count': g('animation-iteration-count'),
       'animation-delay': g('animation-delay'),

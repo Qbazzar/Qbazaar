@@ -277,3 +277,19 @@ test('a flag in a language list\'s choice is a flag, not a glyph, even where the
   const icons = unit.descendants.filter((d) => d.kind === 'icon');
   assert.deepEqual(icons.map((d) => d.flag), ['flag', 'flag', false]);
 });
+
+test('a details column that slides on ::details-content reads that transition on its links list', async (t) => {
+  if (!needsChrome(t)) return;
+  const { readUnit } = require('../src/inpage');
+  await page.setContent(html(`
+    <style>details::details-content{max-height:0;overflow:hidden;transition:max-height .28s ease, content-visibility .28s ease allow-discrete}
+      details[open]::details-content{max-height:640px}</style>
+    <footer><details open><summary>Company</summary><ul id="links"><li><a href="#">About</a></li></ul></details>
+      <div><ul id="plain"><li><a href="#">Help</a></li></ul></div></footer>`));
+  const links = await page.evaluate(readUnit, { selector: '#links', descendants: false });
+  assert.match(links.styles['transition-property'], /^max-height/);
+  assert.match(links.styles['transition-duration'], /^0\.28s/);
+  // A list outside a details keeps its own (no) transition.
+  const plain = await page.evaluate(readUnit, { selector: '#plain', descendants: false });
+  assert.match(plain.styles['transition-duration'], /^0s/);
+});
