@@ -12,6 +12,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 
 import { focusRing } from '@/components/design-system/focus-ring';
+import { usePrefetchWhenIdle } from '@/components/design-system/use-prefetch-when-idle';
 import { Icon } from '@/components/design-system/Icon';
 import { SearchCircleIcon, SearchIcon } from '@/components/design-system/icons';
 import { t } from '@/lib/i18n/messages';
@@ -24,8 +25,8 @@ import type { SearchQueryParams } from '@/lib/api/types';
 
 import { isSameSearch } from './search-params';
 
-// The dialog and its form code load on demand: every catalog and search page
-// shows the pill, but only signed-in visitors who open it need the form.
+// The dialog and its form code stay out of the page load: every catalog and search
+// page shows the pill, but only signed-in visitors can open it.
 const loadDialog = () => import('./SaveSearchDialog');
 const SaveSearchDialog = dynamic(() => loadDialog().then((module) => module.SaveSearchDialog), { ssr: false });
 
@@ -60,6 +61,7 @@ export function SaveSearchButton({ params, variant = 'header', className }: Save
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const savedSearches = useSavedSearchesQuery(isHydrated && isAuthenticated);
+  usePrefetchWhenIdle(loadDialog, isHydrated && isAuthenticated);
   const [justSaved, setJustSaved] = useState<SearchQueryParams | null>(null);
   const saved = [...(savedSearches.data?.map((search) => search.query_params) ?? []), ...(justSaved ? [justSaved] : [])].some((savedParams) =>
     isSameSearch(savedParams, params),
@@ -106,8 +108,6 @@ export function SaveSearchButton({ params, variant = 'header', className }: Save
     );
   }
 
-  const prefetch = () => void loadDialog();
-
   return (
     <>
       <button
@@ -115,8 +115,6 @@ export function SaveSearchButton({ params, variant = 'header', className }: Save
         disabled={!isHydrated}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onPointerEnter={prefetch}
-        onFocus={prefetch}
         onClick={() => {
           setRequested(true);
           setOpen(true);

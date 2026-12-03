@@ -5,10 +5,11 @@ import dynamic from 'next/dynamic';
 
 import { Button } from '@/components/design-system/Button';
 import { ShareIcon } from '@/components/design-system/icons';
+import { usePrefetchWhenIdle } from '@/components/design-system/use-prefetch-when-idle';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
-// The dialog loads on demand: every ad page shows the button, few visitors open it.
+// The dialog stays out of the page load: every ad page shows the button, few visitors open it.
 const loadDialog = () => import('./ShareAdDialog');
 const ShareAdDialog = dynamic(() => loadDialog().then((module) => module.ShareAdDialog), { ssr: false });
 
@@ -22,7 +23,7 @@ export function ShareAdButton({ title, className }: ShareAdButtonProps) {
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [url, setUrl] = useState('');
-  const prefetch = () => void loadDialog();
+  usePrefetchWhenIdle(loadDialog);
 
   const openDialog = () => {
     setUrl(window.location.href);
@@ -32,7 +33,7 @@ export function ShareAdButton({ title, className }: ShareAdButtonProps) {
 
   return (
     <>
-      <Button variant="outline" size="sm" onPointerEnter={prefetch} onFocus={prefetch} onClick={openDialog} className={cn('font-normal', className)}>
+      <Button variant="outline" size="sm" onClick={openDialog} className={cn('font-normal', className)}>
         <ShareIcon aria-hidden />
         {t('ads.detail.share_ad')}
       </Button>

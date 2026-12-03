@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/design-system/Button';
+import { usePrefetchWhenIdle } from '@/components/design-system/use-prefetch-when-idle';
 import { WarningTriangleIcon } from '@/components/design-system/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n/messages';
@@ -18,7 +19,7 @@ import { currentLocationPath } from '@/lib/navigation/safe-return-to';
 import { cn } from '@/lib/utils';
 import type { ReportTarget } from '@/lib/api/types';
 
-// The dialog and its form code load on demand: only signed-in visitors can open it, so guests never fetch them.
+// The dialog and its form code stay out of the page load; only signed-in visitors, who can open it, fetch them.
 const loadDialog = () => import('./ReportDialog');
 const ReportDialog = dynamic(() => loadDialog().then((module) => module.ReportDialog), { ssr: false });
 
@@ -36,9 +37,7 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [reported, setReported] = useState(false);
-  const prefetch = () => {
-    if (isAuthenticated && !reported) void loadDialog();
-  };
+  usePrefetchWhenIdle(loadDialog, isAuthenticated && !reported);
 
   const onClick = () => {
     if (reported || !isHydrated) return;
@@ -55,8 +54,6 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
       <Button
         variant="ghost"
         size="sm"
-        onPointerEnter={prefetch}
-        onFocus={prefetch}
         onClick={onClick}
         aria-disabled={reported || undefined}
         className={cn(
