@@ -26,14 +26,14 @@ const LANGUAGES: { locale: Locale; name: string; flag: string; country: string }
  * `before` fills that gap, so the pointer can reach the card without leaving
  * the menu. The phone and tablet popup of 741:39398 / 736:54497 is
  * Qbazaar-front's `.qb-langpop` (mobilemenu.js), 6 px under the icon, its
- * rows a code, the bare name and the radio pushed to the end. Both panels
- * keep `top-full`, which the parity gate's selectors look for.
+ * rows a code, the bare name and the radio pushed to the end. It hangs 6 px
+ * under the header by its `top`, as `.qb-langpop` is placed, with no margin.
  */
 const VARIANTS = {
   desktop: {
     root: 'relative',
     panel: cn(
-      'end-0 mt-2.5 w-[250px] rounded-[14px] p-2 shadow-qb-menu before:absolute before:inset-x-0 before:-top-2.5 before:h-2.5',
+      'end-0 top-full mt-2.5 w-[250px] rounded-[14px] p-2 shadow-qb-menu before:absolute before:inset-x-0 before:-top-2.5 before:h-2.5',
       menuEnter,
     ),
     title: 'px-3 pt-2.5 pb-3 text-qb-body',
@@ -53,7 +53,7 @@ const VARIANTS = {
   },
   phone: {
     root: '',
-    panel: 'end-0 mt-1.5 w-[262px] rounded-qb-xl pt-1.5 pb-2 shadow-qb-langpop',
+    panel: 'end-0 top-[calc(100%+6px)] w-[262px] rounded-qb-xl pt-1.5 pb-2 shadow-qb-langpop',
     title: 'border-b border-qb-menu-divider px-[18px] pt-3 pb-2.5 text-qb-body',
     row: () => 'gap-2.5 px-[18px] py-[11px] text-qb-body-sm hover:bg-qb-hover',
     label: (language: (typeof LANGUAGES)[number]) => language.name,
@@ -146,7 +146,7 @@ export function LanguageMenu({ className, children, variant = 'desktop' }: Langu
           id={panelId}
           role="group"
           aria-labelledby={titleId}
-          className={cn('absolute top-full z-50 border border-qb-line bg-qb-surface font-qb text-qb-ink', style.panel)}
+          className={cn('absolute z-50 border border-qb-line bg-qb-surface font-qb text-qb-ink', style.panel)}
         >
           <p id={titleId} className={cn('font-semibold', style.title)}>
             {t('layout.language.title', 'اختر لغتك')}

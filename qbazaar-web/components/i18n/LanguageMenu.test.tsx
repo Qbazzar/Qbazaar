@@ -107,7 +107,10 @@ describe('LanguageMenu', () => {
     expect(code).toHaveAttribute('lang', 'en');
     expect(name.nodeType).toBe(Node.TEXT_NODE);
     expect(radio).toHaveClass('ms-auto');
-    expect(screen.getByRole('group', { name: 'Choose your language' })).toHaveClass('top-full', 'mt-1.5');
+    // 6 px under the header by its top, as .qb-langpop is placed: no margin of its own.
+    const panel = screen.getByRole('group', { name: 'Choose your language' });
+    expect(panel).toHaveClass('top-[calc(100%+6px)]');
+    expect(panel).not.toHaveClass('mt-1.5');
   });
 
   it('leaves the phone popup to clicks', async () => {

@@ -245,8 +245,14 @@ export function HomeSearchBar() {
           <Icon icon={LocationPinIcon} className={cn(fieldIcon, 'qb-desktop:shrink-0')} />
           <AutocompleteInput
             ref={locationRef}
-            // The reference's "Location" is plain text beside the pin, without an input's 2 px side padding.
-            className={cn(input, 'px-0 placeholder:text-qb-icon-faint')}
+            // The reference's "Location" is plain text beside the pin, without an input's 2 px side padding. Like
+            // that text, the field is as wide as its word and never narrower, so on a tablet the pin gives way first;
+            // browsers that cannot size a field to its text keep the full-width field.
+            className={cn(
+              input,
+              'px-0 placeholder:text-qb-icon-faint',
+              'supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:max-w-[calc(100%-8px)] supports-[field-sizing:content]:flex-[1_0_auto] supports-[field-sizing:content]:[field-sizing:content]',
+            )}
             placeholder={t('home.search.location', 'الموقع')}
             aria-label={t('home.search.location', 'الموقع')}
             aria-invalid={locationError === 'unknown' || undefined}

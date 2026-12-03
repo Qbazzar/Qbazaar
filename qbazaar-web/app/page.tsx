@@ -98,7 +98,8 @@ function HomeHero() {
           <span className="text-qb-brand">{t('home.hero.title_accent', 'قريب')}</span>
           {` ${t('home.hero.title_end', 'منك')}`}
         </h1>
-        <p className="max-w-[760px] text-[clamp(14px,2.2vw,24px)] text-qb-ink-muted">
+        {/* The reference's tagline keeps Poppins' own line height ("normal", 25 px a line at 744 px), not the body's 1.5. */}
+        <p className="max-w-[760px] text-[clamp(14px,2.2vw,24px)] text-qb-ink-muted ltr:leading-[normal]">
           {t('home.hero.tagline', 'بيع واشترِ محلياً — سيارات، شقق، إلكترونيات، أثاث والمزيد. يثق بنا الملايين.')}
         </p>
       </div>

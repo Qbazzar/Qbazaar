@@ -6,7 +6,7 @@ const { inventory, refOf } = require('./spec');
 const LANG_BUTTON_DESKTOP = { ref: 'header button[title="Language"]', target: 'button[aria-label="Language"]' };
 const LANG_PANEL_DESKTOP = { ref: 'header button[title="Language"] + div', target: 'div.absolute.top-full.z-50' };
 const LANG_BUTTON_MOBILE = { ref: '#qb-mglobe', target: 'button[aria-label="Language"]' };
-const LANG_PANEL_MOBILE = { ref: '.qb-langpop', target: 'div.absolute.top-full.z-50' };
+const LANG_PANEL_MOBILE = { ref: '.qb-langpop', target: 'div.absolute.z-50[role=group]' };
 const BURGER = { ref: '#qb-burger', target: 'button[aria-label="Open menu"]' };
 const DRAWER = { ref: '.qb-mdrawer', target: '[role=dialog]' };
 const DRAWER_CLOSE = { ref: '.qb-mdrawer-x', target: '[role=dialog] button[aria-label="Close"]' };
@@ -46,7 +46,7 @@ module.exports = [
     steps: [
       click(LANG_BUTTON_MOBILE),
       observe('popover', LANG_PANEL_MOBILE, { crop: true, count: true, accepted: languageList }),
-      click({ ref: '.qb-langpop button[data-lang="Arabic"]', target: 'div.absolute.top-full.z-50 button:has-text("العربية")' }),
+      click({ ref: '.qb-langpop button[data-lang="Arabic"]', target: 'div.absolute.z-50[role=group] button:has-text("العربية")' }),
       observe('closed-after-choice', LANG_PANEL_MOBILE, { text: 'skip' }),
     ],
   }),

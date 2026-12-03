@@ -195,7 +195,9 @@ class ScenarioRun {
       return true;
     }
     this.compareFacts(component, step, ref, target);
-    const unit = { dedupeKey: JSON.stringify(step.selector), name: component, refSel: `[data-pgs="${markName}"]`, tgtSel: `[data-pgs="${markName}"]`, states: false, icons: step.what.icons !== false, mask: step.what.mask, fixedSize: step.what.fixedSize };
+    // An observation's rule may also cover properties of the element itself (a language list's crop, dsl.js).
+    const accepted = step.what.accepted && step.what.accepted.properties ? { rule: step.what.accepted.rule, properties: step.what.accepted.properties } : undefined;
+    const unit = { dedupeKey: JSON.stringify(step.selector), name: component, refSel: `[data-pgs="${markName}"]`, tgtSel: `[data-pgs="${markName}"]`, states: false, icons: step.what.icons !== false, mask: step.what.mask, fixedSize: step.what.fixedSize, accepted };
     if (step.what.styles !== false) await this.comparer.compare(unit);
     if (step.what.crop) await this.comparer.pixelDiff(unit, this.env.outDir);
     return true;

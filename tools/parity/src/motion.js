@@ -1,9 +1,14 @@
 // Motion: @keyframes comparison and frame-sequence recording for JS-driven motion.
 const { toHex } = require('./compare');
 
-const SAMPLE_MS = 25;
+// The sampler runs this long before the trigger, so the series holds the resting value first.
+const LEAD_IN_MS = 75;
 const DURATION_TOLERANCE_MS = 80;
 const CURVE_TOLERANCE = 0.2;
+// A value that leaves its rest by more than this share of its span in one frame jumped there (a CSS animation's first
+// frame draws its `from` value at once): the motion starts on the last frame that still draws that value (Chrome may
+// hold a pending animation there for a frame or two before it starts its clock), not at a crossing interpolated before.
+const JUMP_SHARE = 0.25;
 
 // A keyframe step's declarations as drawn: a minified build (opacity:0) and a source sheet (opacity: 0) say the same,
 // so spacing is dropped and the declarations re-sorted once it is gone.
@@ -52,10 +57,12 @@ function compareKeyframes(refFrames, refUses, targetFrames, targetUses) {
   }];
 }
 
-// Runs inside the page: samples a scalar series of the element until the animation settles.
-function startSampler({ selector, intervalMs }) {
+// Runs inside the page: samples a scalar series of the element on every frame, stamped with the frame's own time.
+// A timer read the value the last frame drew at a time up to a frame later, so one motion sampled twice could
+// differ by a fifth of its range on a 180 ms fade (the header language panel); a frame's stamp is when it was drawn.
+function startSampler({ selector }) {
   const samples = [];
-  const t0 = performance.now();
+  let t0 = null;
   const read = () => {
     const el = document.querySelector(selector);
     if (!el) return null;
@@ -66,23 +73,42 @@ function startSampler({ selector, intervalMs }) {
     const [shiftX, shiftY] = s.translate === 'none' ? [0, 0] : s.translate.split(' ').map(parseFloat);
     return { scroll: el.scrollLeft, opacity: Number(s.opacity), tx: m.m41 + (shiftX || 0), ty: m.m42 + (shiftY || 0), scale: m.a, top: r.top, left: r.left, height: r.height, width: r.width, visible: s.visibility !== 'hidden' && s.display !== 'none' ? 1 : 0 };
   };
+  const tick = (now) => {
+    if (t0 === null) t0 = now;
+    samples.push({ t: now - t0, v: read() });
+    window.__pgFrame = requestAnimationFrame(tick);
+  };
   window.__pgSamples = samples;
-  window.__pgTimer = setInterval(() => samples.push({ t: performance.now() - t0, v: read() }), intervalMs);
+  window.__pgFrame = requestAnimationFrame(tick);
 }
 
 function stopSampler() {
-  clearInterval(window.__pgTimer);
+  cancelAnimationFrame(window.__pgFrame);
   return window.__pgSamples;
 }
 
 /** Records a series while `trigger` runs on the page, then reduces it to the dominant moving scalar. */
 async function recordSequence(page, selector, trigger, durationMs = 700) {
-  await page.evaluate(startSampler, { selector, intervalMs: SAMPLE_MS });
-  await page.waitForTimeout(SAMPLE_MS * 3);
+  await page.evaluate(startSampler, { selector });
+  await page.waitForTimeout(LEAD_IN_MS);
   await trigger();
   await page.waitForTimeout(durationMs);
   return reduceSamples(await page.evaluate(stopSampler));
 }
+
+// The time at which the value passed `level` between two samples.
+const crossTime = (a, b, key, level) => a.t + ((level - a.v[key]) / (b.v[key] - a.v[key] || 1)) * (b.t - a.t);
+
+/** The value at time `t`, between the two samples around it. */
+function valueAt(samples, key, t) {
+  const i = samples.findIndex((s) => s.t >= t);
+  if (i < 0) return samples[samples.length - 1].v[key];
+  if (i === 0) return samples[0].v[key];
+  const [a, b] = [samples[i - 1], samples[i]];
+  return a.v[key] + ((b.v[key] - a.v[key]) * (t - a.t)) / (b.t - a.t || 1);
+}
+
+const round2 = (v) => Math.round(v * 100) / 100;
 
 function reduceSamples(samples) {
   const valid = samples.filter((s) => s.v);
@@ -91,17 +117,26 @@ function reduceSamples(samples) {
   const span = (k) => Math.max(...valid.map((s) => s.v[k])) - Math.min(...valid.map((s) => s.v[k]));
   const key = keys.reduce((best, k) => (span(k) > span(best) ? k : best), keys[0]);
   if (span(key) < 0.01) return { moved: false, duration: 0, curve: [], key };
+  const band = span(key) * 0.02;
   const first = valid[0].v[key];
-  const startIdx = valid.findIndex((s) => Math.abs(s.v[key] - first) > span(key) * 0.02);
   const last = valid[valid.length - 1].v[key];
+  const startIdx = valid.findIndex((s) => Math.abs(s.v[key] - first) > band);
+  // A motion that comes back to where it rested (a fade-in from a shifted `from` frame) is drawn against how far it
+  // went, not against where it ended.
+  const extreme = valid.reduce((far, s) => (Math.abs(s.v[key] - first) > Math.abs(far - first) ? s.v[key] : far), first);
+  const reach = Math.abs(last - first) > band ? last - first : extreme - first;
   let endIdx = valid.length - 1;
-  while (endIdx > 0 && Math.abs(valid[endIdx - 1].v[key] - last) <= span(key) * 0.02) endIdx--;
-  const duration = valid[endIdx].t - valid[Math.max(startIdx - 1, 0)].t;
-  const curve = Array.from({ length: 11 }, (_, i) => {
-    const t = valid[Math.max(startIdx - 1, 0)].t + (duration * i) / 10;
-    const near = valid.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
-    return Math.round(((near.v[key] - first) / (last - first || 1)) * 100) / 100;
-  });
+  while (endIdx > 0 && Math.abs(valid[endIdx - 1].v[key] - last) <= band) endIdx--;
+  // The motion leaves its start and settles between two samples: the band's crossings, not the samples, bound it.
+  const leaving = valid[startIdx];
+  const jumped = Math.abs(leaving.v[key] - first) > span(key) * JUMP_SHARE;
+  let held = startIdx;
+  while (jumped && held < valid.length - 1 && Math.abs(valid[held + 1].v[key] - leaving.v[key]) <= band) held++;
+  const start = startIdx > 0 && !jumped ? crossTime(valid[startIdx - 1], leaving, key, first + Math.sign(leaving.v[key] - first) * band) : valid[held].t;
+  const settling = valid[Math.max(endIdx - 1, 0)];
+  const end = endIdx > 0 ? crossTime(settling, valid[endIdx], key, last + Math.sign(settling.v[key] - last) * band) : valid[endIdx].t;
+  const duration = Math.max(end - start, 0);
+  const curve = Array.from({ length: 11 }, (_, i) => round2((valueAt(valid, key, start + (duration * i) / 10) - first) / (reach || 1)));
   return { moved: true, key, duration: Math.round(duration), curve };
 }
 
@@ -117,4 +152,4 @@ function compareSequences(ref, target) {
   return problems;
 }
 
-module.exports = { compareKeyframes, recordSequence, compareSequences };
+module.exports = { compareKeyframes, recordSequence, reduceSamples, compareSequences };
