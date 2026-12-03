@@ -36,9 +36,14 @@ function arabicFontRule(ownText, diff) {
 const LIST_MIN = 3;
 const placesDiffer = (r, t) => Boolean(r.place && t.place) && r.place.count >= LIST_MIN && t.place.count >= LIST_MIN && r.place.index !== t.place.index;
 
-/** The margin of a list item compared at another place in its list (counted, never dropped without a trace). */
+// The row stretches each pill to the height its place's margin leaves, and a pill (or circle) on both sides draws
+// half that height as its radius. A radius set below that is the item's own and is still compared.
+const followsPlace = (ref, target, property) => property === 'margin'
+  || (property === 'border-radius' && ref.place.round === true && target.place.round === true);
+
+/** The margin, or a pill's drawn radius, of a list item compared at another place in its list (counted, never dropped without a trace). */
 function listPlaceRule(ref, target, diff) {
-  return diff.property === 'margin' && placesDiffer(ref, target) ? 'list-place' : null;
+  return placesDiffer(ref, target) && followsPlace(ref, target, diff.property) ? 'list-place' : null;
 }
 
 /**

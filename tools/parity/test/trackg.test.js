@@ -56,6 +56,12 @@ test('a list item at another place in its list has its margin counted under list
   assert.equal(placesDiffer({ place: { index: 0, count: 2 } }, { place: { index: 1, count: 2 } }), false);
   assert.equal(listPlaceRule(pill(1, 8), pill(2, 0), { property: 'margin' }), 'list-place');
   assert.equal(listPlaceRule(pill(1, 8), pill(2, 0), { property: 'padding' }), null);
+  // A pill drawn fully round on both sides draws half the height its place leaves; any other radius is its own.
+  const round = (index, isRound) => ({ place: { index, count: 9, round: isRound } });
+  assert.equal(listPlaceRule(round(0, true), round(1, true), { property: 'border-radius' }), 'list-place');
+  assert.equal(listPlaceRule(round(0, true), round(1, false), { property: 'border-radius' }), null);
+  assert.equal(listPlaceRule(round(1, true), round(1, true), { property: 'border-radius' }), null);
+  assert.equal(listPlaceRule(pill(1, 8), pill(2, 0), { property: 'border-radius' }), null);
   const findings = new Findings();
   const probe = (node) => unitProbe({ descendants: [node] });
   // Lusail second in the reference row, third on the target: its margin is the pattern's, counted, not dropped.

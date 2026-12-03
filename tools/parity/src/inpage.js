@@ -99,15 +99,25 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     return transformed ? { width: el.offsetWidth, height: el.offsetHeight } : { width: r.width, height: r.height };
   };
 
+  const CORNERS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
+  const cornerPx = (s, corner, width) => {
+    const v = s.getPropertyValue(corner).split(' ')[0];
+    return (v.endsWith('%') ? (parseFloat(v) / 100) * width : parseFloat(v)) || 0;
+  };
+
   // Percent and pill radii (9999px) both resolve to what is drawn: at most half the shorter side.
-  const radiusPx = (el, s, corners) => {
+  const radiusPx = (el, s) => {
     const r = layoutSize(el);
     const cap = Math.min(r.width, r.height) / 2;
-    return corners.map((c) => {
-      const v = s.getPropertyValue(c).split(' ')[0];
-      const px = v.endsWith('%') ? (parseFloat(v) / 100) * r.width : parseFloat(v);
-      return `${Math.round(Math.min(px || 0, cap) * 100) / 100}px`;
-    }).join(' ');
+    return CORNERS.map((c) => `${Math.round(Math.min(cornerPx(s, c, r.width), cap) * 100) / 100}px`).join(' ');
+  };
+
+  // Every corner reaches half the shorter side (a pill or a circle): the radius drawn is half the box's height.
+  const fullyRound = (el) => {
+    const r = layoutSize(el);
+    const half = Math.min(r.width, r.height) / 2;
+    const s = getComputedStyle(el);
+    return half > 0 && CORNERS.every((c) => cornerPx(s, c, r.width) >= half - 0.5);
   };
 
   // The space an element keeps around itself in its parent's flow: its margin plus the flex or grid gap that
@@ -177,7 +187,7 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
       'border-width': quad(s, ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width']),
       'border-style': quad(s, ['border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style']),
       'border-color': canon(quad(s, ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'])),
-      'border-radius': radiusPx(el, s, ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']),
+      'border-radius': radiusPx(el, s),
       'box-shadow': g('box-shadow'), 'outline-width': g('outline-width'), 'outline-style': g('outline-style'),
       'outline-color': g('outline-color'), 'outline-offset': g('outline-offset'),
       opacity: g('opacity'), transform: g('transform'), filter: g('filter'), cursor: g('cursor'),
@@ -256,14 +266,15 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     return node;
   };
   const MARGIN_PROPS = ['margin', 'margin-flow', 'margin-space'];
-  // Where a box sits among the boxes of its list: a staggered row of pills sets each margin by place (accepted.js).
-  // Only the lists components.json names in placeLists do that; a box anywhere else has no place, so its margin is
-  // always compared.
-  const placeOf = (node) => {
+  // Where a box sits among the boxes of its list: a staggered row of pills sets each margin by place, and the row
+  // stretches each pill to the height that margin leaves, which is what a pill's drawn radius follows (accepted.js).
+  // Only the lists components.json names in placeLists do that; a box anywhere else has no place, so its margin and
+  // radius are always compared. `box` is the element that draws the item (its radius).
+  const placeOf = (node, box = node) => {
     const list = node.parentElement;
     if (!list || !placeLists.some((s) => list.matches(s))) return null;
     const items = [...list.children].filter((c) => c.getBoundingClientRect().width > 0);
-    return { index: items.indexOf(node), count: items.length };
+    return { index: items.indexOf(node), count: items.length, round: fullyRound(box) };
   };
   const boxView = (el, stopAt) => {
     const owner = ownerBox(el, stopAt);
@@ -271,7 +282,7 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     if (owner === el && item === el) return { place: placeOf(el) };
     const [ownerStyles, itemStyles] = [styles(owner), item === owner ? null : styles(item)];
     const pick = (p) => [p, itemStyles && MARGIN_PROPS.includes(p) ? itemStyles[p] : ownerStyles[p]];
-    return { place: placeOf(item), box: { tag: owner.tagName.toLowerCase(), rect: rectOf(owner), styles: Object.fromEntries(BOX_PROPS.map(pick)) } };
+    return { place: placeOf(item, owner), box: { tag: owner.tagName.toLowerCase(), rect: rectOf(owner), styles: Object.fromEntries(BOX_PROPS.map(pick)) } };
   };
   // Hidden on purpose: a sizer span kept invisible to reserve a combobox's width is not what a person reads.
   const hidden = (el) => getComputedStyle(el).visibility === 'hidden';
