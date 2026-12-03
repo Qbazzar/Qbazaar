@@ -32,4 +32,20 @@ describe('locale dictionaries in a browser', () => {
     expect(hasMessages('ar')).toBe(false);
     expect(t('common.loading')).toBe('Loading…');
   });
+
+  it('retries after a failed load instead of caching the rejection', async () => {
+    const { hasMessages } = await import('./messages');
+    const { loadMessages } = await import('./client-messages');
+    const importer = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('chunk failed'))
+      .mockResolvedValueOnce({ common: { loading: 'Loading…' } });
+
+    await expect(loadMessages('en', importer)).rejects.toThrow('chunk failed');
+    expect(hasMessages('en')).toBe(false);
+
+    await expect(loadMessages('en', importer)).resolves.toBeUndefined();
+    expect(importer).toHaveBeenCalledTimes(2);
+    expect(hasMessages('en')).toBe(true);
+  });
 });

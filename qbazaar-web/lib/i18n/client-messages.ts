@@ -8,12 +8,20 @@ async function importMessages(locale: Locale): Promise<Record<string, unknown>> 
   return imported.default;
 }
 
+type MessageImporter = (locale: Locale) => Promise<Record<string, unknown>>;
+
 /**
  * Loads the locale's dictionary once, as its own chunk: a browser renders a
  * single language until a language switch reloads the page, so it never needs
- * the other dictionary.
+ * the other dictionary. A failed load is forgotten so the next call retries
+ * instead of rethrowing the cached rejection until a full reload.
  */
-export function loadMessages(locale: Locale): Promise<void> {
-  loading[locale] ??= importMessages(locale).then((messages) => registerMessages(locale, messages));
+export function loadMessages(locale: Locale, importer: MessageImporter = importMessages): Promise<void> {
+  loading[locale] ??= importer(locale)
+    .then((messages) => registerMessages(locale, messages))
+    .catch((error: unknown) => {
+      delete loading[locale];
+      throw error;
+    });
   return loading[locale];
 }
