@@ -5,8 +5,13 @@ const { createProxyHandler } = require('./proxy');
 
 const FREEZE_CSS = '*{caret-color:transparent !important}';
 
+// Chrome draws text with LCD (subpixel) antialiasing only where the text sits on an opaque, uncomposited layer, so
+// the same glyphs came out with colour fringes on one side and in grey on the other (the header's Login button).
+// Grey antialiasing on both sides leaves the crops comparing the glyphs, not the layer they were painted on.
+const CHROME_ARGS = ['--disable-lcd-text'];
+
 async function launch(config) {
-  return chromium.launch({ channel: config.chromeChannel });
+  return chromium.launch({ channel: config.chromeChannel, args: CHROME_ARGS });
 }
 
 /** Relaunches Chrome when it went away mid-run (killed or crashed), so the next page or group still runs. */
@@ -106,4 +111,4 @@ async function loginDemo(browser, config) {
   return state;
 }
 
-module.exports = { launch, ensureBrowser, newContext, targetContext, open, loginDemo, waitForSettled, FREEZE_CSS };
+module.exports = { launch, ensureBrowser, newContext, targetContext, open, loginDemo, waitForSettled, FREEZE_CSS, CHROME_ARGS };

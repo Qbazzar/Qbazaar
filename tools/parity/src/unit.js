@@ -4,7 +4,7 @@ const { diffStyles, canonicalValue } = require('./compare');
 const { FOCUS_RULE, applyFocusPolicy, designedChanges, isUserAgentRing } = require('./focus');
 const { pairDescendants, isUserData } = require('./matching');
 const { compareIcon, pairIcons } = require('./icons');
-const { arabicFontRule, flagRule, listPlaceRule } = require('./accepted');
+const { arabicFontRule, flagRule, flagFontRule, listPlaceRule } = require('./accepted');
 const { diffImages, cropOf } = require('./pixels');
 const path = require('path');
 const fs = require('fs');
@@ -143,7 +143,8 @@ class UnitComparer {
     if (ref.native && a === 'Arial') return;
     if (!a || !b || a === b) return;
     const d = { property: 'rendered-font', ref: a, target: b };
-    const rule = this.acceptedRule(unit.name, d, { ref, target });
+    const targetHasFlag = (target.descendants || []).some((child) => child.flag === 'flag');
+    const rule = flagFontRule(d, targetHasFlag) || this.acceptedRule(unit.name, d, { ref, target });
     if (rule) this.accept(rule, unit.name, 'default', d); else this.emit({ component: unit.name, ...d });
   }
 

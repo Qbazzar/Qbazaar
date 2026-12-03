@@ -1,0 +1,128 @@
+// Like-for-like measurement: the same antialiasing on both sides, a tab's panel never paired with a tab button,
+// a page chip only with a chip in its state, and a seller's ad cards only while the seller lists ads.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { PNG } = require('pngjs');
+const { launch, CHROME_ARGS } = require('../src/browser');
+const { sweepElement, findTwin, describeElement } = require('../src/sweep');
+const { liveDataRule } = require('../src/pages');
+
+let browser = null;
+let page = null;
+
+test.before(async () => {
+  try {
+    browser = await launch({ chromeChannel: 'chrome' });
+    page = await browser.newPage({ viewport: { width: 744, height: 900 }, deviceScaleFactor: 1 });
+  } catch (error) {
+    browser = null;
+  }
+});
+
+test.after(async () => { if (browser) await browser.close(); });
+
+const html = (body) => `<!doctype html><html><head><style>body{margin:0;font:16px/24px Arial}</style></head><body>${body}</body></html>`;
+const needsChrome = (t) => { if (!page) t.skip('Chrome is not available'); return Boolean(page); };
+
+// The widest spread between the colour channels of any pixel: grey antialiasing keeps it near 0, LCD fringes do not.
+function maxChroma(buffer) {
+  const png = PNG.sync.read(buffer);
+  let max = 0;
+  for (let i = 0; i < png.data.length; i += 4) {
+    const [r, g, b] = [png.data[i], png.data[i + 1], png.data[i + 2]];
+    max = Math.max(max, Math.max(r, g, b) - Math.min(r, g, b));
+  }
+  return max;
+}
+
+test('the gate draws text with grey antialiasing on every layer, so a crop compares glyphs, not layers', async (t) => {
+  assert.ok(CHROME_ARGS.includes('--disable-lcd-text'));
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <p id="flat" style="margin:0;padding:10px;width:120px;background:#fff;color:#333;font-weight:600">Login</p>
+    <p id="layer" style="margin:0;padding:10px;width:120px;color:#333;font-weight:600;will-change:transform">Login</p>`));
+  const [flat, layer] = await Promise.all(['#flat', '#layer'].map((s) => page.locator(s).screenshot()));
+  assert.ok(maxChroma(flat) <= 8, `flat text has colour fringes (${maxChroma(flat)})`);
+  assert.ok(maxChroma(layer) <= 8, `composited text has colour fringes (${maxChroma(layer)})`);
+});
+
+test('a tab entry whose selector names the panel it shows is content, a tab label is not', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <main>
+      <div id="tabs"><span id="tab" style="cursor:pointer">About us</span><span style="cursor:pointer">Legal Info</span></div>
+      <div id="panel"><h2>We are the first point of contact</h2><p>What we mean by this:</p></div>
+    </main>`));
+  const roleSelector = '[role=tab], button, a';
+  assert.equal((await page.evaluate(describeElement, { selector: '#panel', roleSelector })).content, true);
+  assert.equal((await page.evaluate(describeElement, { selector: '#tab', roleSelector })).content, false);
+});
+
+test('a page chip with no chip in its state on the target has no twin to compare (null, not the current chip)', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <main><nav aria-label="Pagination"><a href="#" aria-current="page" style="background:rgb(243,128,87)">1</a></nav></main>`));
+  const base = { text: '1', label: '', landmark: 'main', ordinal: 0, centre: null, clickable: 'a, button, [role=button], [role=link], label, input', toggle: false, kind: 'pagination' };
+  assert.equal(await page.evaluate(findTwin, { ...base, selected: false }), null);
+  assert.match(await page.evaluate(findTwin, { ...base, selected: true }), /aria-current="page"/);
+  // Nothing at all to pair with stays false.
+  assert.equal(await page.evaluate(findTwin, { ...base, text: '9', ordinal: -1, selected: false, landmark: 'footer', roleSelector: 'select' }), false);
+});
+
+// A sweep context whose two pages answer from fixed values: the reference describes, the target finds the twin.
+function sweepContext(description, twin) {
+  const env = { warnings: [], swept: new Set(), findings: { add: (f) => env.added.push(f) }, added: [], config: { writesAllowed: false } };
+  const side = (answer) => ({ page: { evaluate: async () => answer } });
+  const ctx = { seen: new Set(), reference: side(description), target: side(twin), base: { page: 'seller-organization', viewport: 1440, locale: 'en' }, skipped: [] };
+  return { env, ctx };
+}
+
+test('the sweep leaves a tab\'s panel out with a warning, and lists a page chip with no same-state twin as skipped', async () => {
+  const panel = sweepContext({ content: true, icon: false, fingerprint: '<div>', text: 'we are the first' }, '<button role="tab">');
+  await sweepElement(panel.env, panel.ctx, { id: 'sellerOrg.panel.about-us', kind: 'tab', refSelector: '.qb-strig-row + *' });
+  assert.deepEqual(panel.env.added, []);
+  assert.equal(panel.env.warnings.length, 1);
+  assert.match(panel.env.warnings[0].reason, /names the panel a tab shows/);
+  assert.equal(panel.env.swept.size, 0);
+
+  const chip = sweepContext({ content: false, icon: false, fingerprint: '<span>2', text: '2', selected: false }, null);
+  await sweepElement(chip.env, chip.ctx, { id: 'companies.page', kind: 'pagination', refSelector: 'span.qb-btn' });
+  assert.deepEqual(chip.env.added, []);
+  assert.equal(chip.ctx.skipped.length, 1);
+  assert.match(chip.ctx.skipped[0].reason, /no pagination control in the reference's state \(not current\)/);
+});
+
+test('a seller\'s ad cards, hearts and load-more are live data: compared only while the seller lists ads', () => {
+  assert.equal(liveDataRule('seller', 'seller.ad-card').items, 'main a[href^="/ads/"]');
+  assert.equal(liveDataRule('seller-individual', 'sellerInd.card-fav').what, 'live ads of this seller');
+  assert.equal(liveDataRule('seller-organization', 'sellerOrg.ad-card').what, 'live ads of this company');
+  // The tabs, the sort and the filters are the page's own controls, compared whatever the seller lists.
+  assert.equal(liveDataRule('seller-organization', 'sellerOrg.tabs'), null);
+  assert.equal(liveDataRule('seller-individual', 'sellerInd.sort'), null);
+});
+
+test('a language row\'s name owns the row on both sides, whether its flag is an emoji or an SVG', async (t) => {
+  if (!needsChrome(t)) return;
+  const { readUnit } = require('../src/inpage');
+  const row = 'style="display:flex;gap:10px;padding:9px 10px;border-radius:9px;background:rgb(255,240,234);border:0"';
+  await page.setContent(html(`
+    <div id="ref"><h5>Choose your language</h5><button ${row}><span>\u{1F1EC}\u{1F1E7}</span><span>English</span></button></div>
+    <div id="tgt"><p>Choose your language</p><button ${row}><svg width="21" height="14" viewBox="0 0 60 40"><rect width="60" height="40"/></svg><span>English</span></button></div>`));
+  for (const selector of ['#ref', '#tgt']) {
+    const unit = await page.evaluate(readUnit, { selector, descendants: true });
+    const name = unit.descendants.find((d) => d.key.startsWith('t:english'));
+    assert.equal(name.box.tag, 'button', selector);
+    assert.equal(name.box.styles.padding, '9px 10px 9px 10px', selector);
+  }
+});
+
+test('the emoji font of a prototype flag is the svg-flags difference only next to a target SVG flag', () => {
+  const { flagFontRule } = require('../src/accepted');
+  const pill = { property: 'rendered-font', ref: 'DejaVu Sans + Noto Color Emoji + Poppins Medium', target: 'DejaVu Sans + Poppins Medium' };
+  assert.equal(flagFontRule(pill, true), 'svg-flags');
+  assert.equal(flagFontRule(pill, false), null);
+  // Any other font difference is still a finding.
+  assert.equal(flagFontRule({ ...pill, target: 'DejaVu Sans + Poppins' }, true), null);
+  assert.equal(flagFontRule({ ...pill, ref: 'DejaVu Sans + Poppins Medium', target: 'DejaVu Sans + Poppins' }, true), null);
+  assert.equal(flagFontRule({ ...pill, property: 'font-family' }, true), null);
+});

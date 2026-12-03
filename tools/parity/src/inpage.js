@@ -215,7 +215,10 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     .every((v) => parseFloat(v) === 0);
   const carrier = (el) => !el.matches(CONTROL) && !paintsBox(getComputedStyle(el)) && spaceless(getComputedStyle(el));
   // What a person reads in an element: an invisible sizer that repeats the label does not make its parent say more.
-  const shownText = (el) => norm(typeof el.innerText === 'string' ? el.innerText : el.textContent);
+  // A flag is a picture, not words: the prototype writes its language flags as emoji (regional indicator pairs) where
+  // the target draws an SVG (the svg-flags difference), so a language row's name owns the row on both sides.
+  const FLAG_EMOJI = /[\u{1F1E6}-\u{1F1FF}]/gu;
+  const shownText = (el) => norm((typeof el.innerText === 'string' ? el.innerText : el.textContent || '').replace(FLAG_EMOJI, ''));
   const ownerBox = (el, stopAt) => {
     const text = shownText(el);
     if (!text) return el;

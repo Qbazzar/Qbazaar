@@ -50,4 +50,19 @@ function flagRule(refFlag, targetFlag) {
   return refFlag || targetFlag ? 'svg-flags' : null;
 }
 
-module.exports = { ARABIC, isArabicText, arabicFontRule, flagRule, placesDiffer, listPlaceRule };
+const EMOJI_FONT = /emoji/i;
+
+/**
+ * The fonts that drew a language pill: the prototype's emoji flag brings the emoji font in, the target's SVG flag
+ * draws no text (the svg-flags difference). Only when the target element holds an SVG flag, and every other font
+ * the reference used drew the target too, and nothing more.
+ */
+function flagFontRule(diff, targetHasFlag) {
+  if (diff.property !== 'rendered-font' || !targetHasFlag) return null;
+  const [ref, target] = [renderedList(diff.ref), renderedList(diff.target)];
+  const drawn = ref.filter((font) => !EMOJI_FONT.test(font));
+  const sameOtherwise = drawn.length === target.length && drawn.every((font) => target.includes(font));
+  return drawn.length < ref.length && sameOtherwise ? 'svg-flags' : null;
+}
+
+module.exports = { ARABIC, isArabicText, arabicFontRule, flagRule, flagFontRule, placesDiffer, listPlaceRule };
