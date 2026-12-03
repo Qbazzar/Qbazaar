@@ -59,11 +59,11 @@ it('replaces the placeholder with the full policy in both languages', function (
 });
 
 it('covers what the apps collect and how to delete the account', function (): void {
-    foreach (['email', 'mobile number', 'photo', 'messages', 'push notification token', 'IBAN', 'Delete Account', 'qbazaar.qa/account/data', 'precise location'] as $topic) {
+    foreach (['email', 'mobile number', 'photo', 'messages', 'push notification token', 'IBAN', 'receipt', 'Delete Account', 'qbazaar.qa/account/data', 'precise location'] as $topic) {
         expect(PrivacyPolicy::BODY['en'])->toContain($topic);
     }
 
-    foreach (['البريد', 'جوال', 'الرسائل', 'الإشعارات', 'IBAN', 'حذف الحساب', 'qbazaar.qa/account/data', 'موقعك الدقيق'] as $topic) {
+    foreach (['البريد', 'جوال', 'الرسائل', 'الإشعارات', 'IBAN', 'الإيصال', 'حذف الحساب', 'qbazaar.qa/account/data', 'موقعك الدقيق'] as $topic) {
         expect(PrivacyPolicy::BODY['ar'])->toContain($topic);
     }
 });
