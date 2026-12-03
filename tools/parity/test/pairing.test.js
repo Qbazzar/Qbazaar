@@ -293,3 +293,38 @@ test('a details column that slides on ::details-content reads that transition on
   const plain = await page.evaluate(readUnit, { selector: '#plain', descendants: false });
   assert.match(plain.styles['transition-duration'], /^0s/);
 });
+
+// An orange button painted from row `top` of a white crop.
+function buttonPng(width, height, top) {
+  const png = new PNG({ width, height });
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [r, g, b] = y >= top ? [243, 128, 87] : [255, 255, 255];
+      const i = (y * width + x) * 4;
+      png.data[i] = r; png.data[i + 1] = g; png.data[i + 2] = b; png.data[i + 3] = 255;
+    }
+  }
+  return PNG.sync.write(png);
+}
+
+test('a box painted a row lower in its crop (it sits past a half pixel) compares with its twin on the same row', () => {
+  const path = require('path');
+  const { diffImages, alignCrop } = require('../src/pixels');
+  const out = (name) => path.join(__dirname, '..', 'out', 'test-align', name);
+  const [ref, target] = [buttonPng(60, 20, 1), buttonPng(60, 20, 0)];
+  assert.ok(diffImages(ref, target, out('whole.png')).ratio >= 0.02);
+  assert.equal(diffImages(ref, alignCrop(target, [0, 1], [0, 0]), out('aligned.png')).ratio, 0);
+  // The same offsets on both sides move nothing.
+  assert.equal(alignCrop(target, [0, 1], [0, 1]), target);
+});
+
+test('a box\'s paint offset is where Chrome paints it inside a crop that starts at its floor', async (t) => {
+  if (!needsChrome(t)) return;
+  const { paintOffset } = require('../src/pixels');
+  await page.setContent(html(`
+    <div style="height:10.6px"></div><button id="low" style="display:block;width:60px;height:20px">A</button>
+    <div style="height:9.7px"></div><button id="high" style="display:block;width:60px;height:20px">B</button>`));
+  assert.deepEqual(await paintOffset(page, '#low'), [0, 1]);
+  assert.deepEqual(await paintOffset(page, '#high'), [0, 0]);
+  assert.deepEqual(await paintOffset(page, '#missing'), [0, 0]);
+});

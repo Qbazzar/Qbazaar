@@ -72,6 +72,39 @@ function maskCorners(buffer) {
   return PNG.sync.write(png);
 }
 
+/**
+ * Where the element's painted box starts inside its crop, in whole pixels [x, y]. A crop spans the pixels the box
+ * touches (Playwright floors its start), while Chrome paints the box from its rounded start: a box at y 410.6 is
+ * painted from row 411, one row into a crop that starts at 410, and a box at y 410.3 from the crop's first row.
+ */
+async function paintOffset(page, selector) {
+  return page.locator(selector).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const offset = (v) => Math.round(v) - Math.floor(v + 1e-3);
+    return [offset(r.left + scrollX), offset(r.top + scrollY)];
+  }).catch(() => [0, 0]);
+}
+
+/**
+ * Moves the target's crop by the difference of the two paint offsets, so both boxes start on the same row and
+ * column: where an element sits between two pixels is its place on the page (compared as layout), not what it draws.
+ */
+function alignCrop(targetBuffer, refOffset, targetOffset) {
+  const [dx, dy] = [refOffset[0] - targetOffset[0], refOffset[1] - targetOffset[1]];
+  if (!dx && !dy) return targetBuffer;
+  const png = PNG.sync.read(targetBuffer);
+  const out = new PNG({ width: png.width, height: png.height });
+  out.data.fill(255);
+  for (let y = 0; y < png.height; y++) {
+    for (let x = 0; x < png.width; x++) {
+      const [sx, sy] = [x - dx, y - dy];
+      if (sx < 0 || sy < 0 || sx >= png.width || sy >= png.height) continue;
+      png.data.copy(out.data, (y * png.width + x) * 4, (sy * png.width + sx) * 4, (sy * png.width + sx) * 4 + 4);
+    }
+  }
+  return PNG.sync.write(out);
+}
+
 /** Width and height from a PNG's header. */
 const pngSize = (buffer) => [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
 
@@ -85,4 +118,4 @@ function maskRoundPair(a, b, bothRound) {
   return [maskCorners(a), maskCorners(b)];
 }
 
-module.exports = { diffImages, cropOf, isRound, maskCorners, maskRoundPair };
+module.exports = { diffImages, cropOf, isRound, maskCorners, maskRoundPair, paintOffset, alignCrop };

@@ -5,7 +5,7 @@ const { FOCUS_RULE, applyFocusPolicy, designedChanges, isUserAgentRing } = requi
 const { pairDescendants, isUserData } = require('./matching');
 const { compareIcon, pairIcons } = require('./icons');
 const { arabicFontRule, flagRule, flagFontRule, sameFaces, listPlaceRule } = require('./accepted');
-const { diffImages, cropOf, isRound, maskRoundPair } = require('./pixels');
+const { diffImages, cropOf, isRound, maskRoundPair, paintOffset, alignCrop } = require('./pixels');
 const path = require('path');
 const fs = require('fs');
 
@@ -266,6 +266,8 @@ class UnitComparer {
   async pixelDiff(unit, outDir) {
     let [a, b] = await Promise.all([cropOf(this.ref.page, unit.refSel, unit.mask), cropOf(this.target.page, unit.tgtSel, unit.mask)]);
     if (!a || !b) return;
+    const offsets = await Promise.all([paintOffset(this.ref.page, unit.refSel), paintOffset(this.target.page, unit.tgtSel)]);
+    b = alignCrop(b, ...offsets);
     // Two round controls (a slider's arrow over a card photo): the corners of their crops are not the control.
     const round = await Promise.all([isRound(this.ref.page, unit.refSel), isRound(this.target.page, unit.tgtSel)]);
     [a, b] = maskRoundPair(a, b, round[0] && round[1]);
