@@ -8,42 +8,27 @@
  * state (256:5238), which links to them.
  */
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 
-import { fieldErrorText } from '@/components/auth/FieldError';
-import { Button } from '@/components/design-system/Button';
-import { Field } from '@/components/design-system/Field';
 import { focusRing } from '@/components/design-system/focus-ring';
+import { useLoadWhenIdle } from '@/components/design-system/use-load-when-idle';
 import { Icon } from '@/components/design-system/Icon';
 import { SearchCircleIcon, SearchIcon } from '@/components/design-system/icons';
-import { Input } from '@/components/design-system/Input';
-import { Modal } from '@/components/design-system/Modal';
 import { t } from '@/lib/i18n/messages';
 import '@/components/catalog/catalog-tokens.css';
-import { headingFont, toolbarPill } from '@/components/catalog/layout';
+import { toolbarPill } from '@/components/catalog/layout';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
-import { useSaveSearchMutation, useSavedSearchesQuery } from '@/lib/queries/search';
-import { ApiClientError } from '@/lib/api/auth';
+import { useSavedSearchesQuery } from '@/lib/queries/search';
 import type { SearchQueryParams } from '@/lib/api/types';
 
 import { isSameSearch } from './search-params';
 
-/** `SaveSearchRequest.name` in the contract. */
-const NAME_MAX_LENGTH = 60;
-
-interface FormValues {
-  name: string;
-}
-
-// A plain rule rather than a zod schema: it keeps zod (about 64 KB of script) off the catalog and search pages.
-function validateName(value: string): string | true {
-  const name = value.trim();
-  if (!name) return 'search.save_search.name_required';
-  return name.length <= NAME_MAX_LENGTH || 'search.save_search.name_max';
-}
+// The dialog and its form code stay out of the page load: every catalog and search
+// page shows the pill, but only signed-in visitors can open it.
+const loadDialog = () => import('./SaveSearchDialog');
+const SaveSearchDialog = dynamic(() => loadDialog().then((module) => module.SaveSearchDialog), { ssr: false });
 
 /** The page-action buttons, shared with the "Add to Favorite" pill beside it (category.html). */
 export const TRIGGER = {
@@ -74,9 +59,9 @@ interface SaveSearchButtonProps {
 export function SaveSearchButton({ params, variant = 'header', className }: SaveSearchButtonProps) {
   const { isAuthenticated, isHydrated } = useAuth();
   const [open, setOpen] = useState(false);
-  const mutation = useSaveSearchMutation();
-  const form = useForm<FormValues>({ defaultValues: { name: '' } });
+  const [requested, setRequested] = useState(false);
   const savedSearches = useSavedSearchesQuery(isHydrated && isAuthenticated);
+  const loaded = useLoadWhenIdle(loadDialog, isHydrated && isAuthenticated);
   const [justSaved, setJustSaved] = useState<SearchQueryParams | null>(null);
   const saved = [...(savedSearches.data?.map((search) => search.query_params) ?? []), ...(justSaved ? [justSaved] : [])].some((savedParams) =>
     isSameSearch(savedParams, params),
@@ -123,68 +108,22 @@ export function SaveSearchButton({ params, variant = 'header', className }: Save
     );
   }
 
-  const onSubmit = form.handleSubmit((values) => {
-    mutation.mutate(
-      { name: values.name.trim(), query_params: params },
-      {
-        onSuccess: () => {
-          toast.success(t('search.save_search.success_toast', 'تم حفظ البحث'));
-          form.reset();
-          setOpen(false);
-          setJustSaved(params);
-        },
-        onError: (err) => toast.error(saveErrorMessage(err)),
-      },
-    );
-  });
-
-  const nameError = form.formState.errors.name?.message;
-
   return (
-    <Modal
-      open={open}
-      onOpenChange={setOpen}
-      showCloseButton
-      className={headingFont}
-      title={t('search.save_search.dialog_title', 'احفظ هذا البحث')}
-      description={t('search.save_search.dialog_subtitle', 'سنحفظ الفلاتر الحالية لتعيد تشغيلها متى شئت.')}
-      trigger={
-        <button type="button" disabled={!isHydrated} className={triggerClass}>
-          {content}
-        </button>
-      }
-    >
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-        <Field
-          label={t('search.save_search.name_label', 'اسم البحث')}
-          error={fieldErrorText(nameError)}
-          required
-        >
-          {(control) => (
-            <Input
-              {...control}
-              autoComplete="off"
-              maxLength={NAME_MAX_LENGTH}
-              placeholder={t('search.save_search.name_placeholder')}
-              {...form.register('name', { validate: validateName })}
-            />
-          )}
-        </Field>
-        <div className="flex flex-col-reverse gap-3 qb-tablet:flex-row qb-tablet:justify-end">
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-            {t('search.save_search.cancel', 'إلغاء')}
-          </Button>
-          <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? t('search.save_search.saving', 'جاري الحفظ…') : t('search.save_search.save', 'حفظ')}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+    <>
+      <button
+        type="button"
+        disabled={!isHydrated}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setRequested(true);
+          setOpen(true);
+        }}
+        className={triggerClass}
+      >
+        {content}
+      </button>
+      {requested || loaded ? <SaveSearchDialog open={open} onOpenChange={setOpen} params={params} onSaved={setJustSaved} /> : null}
+    </>
   );
-}
-
-/** Messages are keyed by the contract code, e.g. `SEARCH_004` (saved-search limit). */
-function saveErrorMessage(err: unknown): string {
-  const byCode = err instanceof ApiClientError ? t(`search.errors.${err.code.toLowerCase()}`, '') : '';
-  return byCode || t('search.errors.save_failed', 'تعذّر حفظ البحث');
 }

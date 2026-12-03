@@ -1,24 +1,36 @@
 /**
  * Synchronous i18n lookup used across the app as `t('dot.path')`.
  *
- * Both locale dictionaries are bundled; the active one is chosen per call via
- * `getLocale()` (cookie-driven — see ./locale), so a language switch is just a
- * cookie change + reload, with no change to the ~120 call-sites.
+ * Server bundles read both locale dictionaries; a browser holds only the
+ * active locale's, loaded once by <LocaleProvider> (see ./client-messages), so
+ * no page ships the other language. The active one is chosen per call via
+ * `getLocale()` (cookie-driven, see ./locale), so a language switch is just a
+ * cookie change + reload, with no change to the call-sites.
  */
-import ar from '@/i18n/ar.json';
-import en from '@/i18n/en.json';
-
 import { getLocale, type Locale } from './locale';
 
 type Dict = Record<string, unknown>;
 
-const dictionaries: Record<Locale, Dict> = {
-  ar: ar as Dict,
-  en: en as Dict,
-};
+const dictionaries: Partial<Record<Locale, Dict>> = {};
 
-function activeMessages(): Dict {
-  return dictionaries[getLocale()] ?? dictionaries.ar;
+/** Makes a locale's dictionary available to `t()`; a browser calls it once the locale's chunk has loaded. */
+export function registerMessages(locale: Locale, messages: Dict): void {
+  dictionaries[locale] = messages;
+}
+
+function messagesFor(locale: Locale): Dict | undefined {
+  if (typeof window === 'undefined') {
+    // Server bundles only: the build defines `typeof window` as "object" for the browser, so this
+    // branch and the two JSON files it requires drop out of browser bundles.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    dictionaries[locale] ??= (locale === 'en' ? require('@/i18n/en.json') : require('@/i18n/ar.json')) as Dict;
+  }
+  return dictionaries[locale];
+}
+
+/** Whether `t()` can answer in this locale yet (always on the server). */
+export function hasMessages(locale: Locale): boolean {
+  return messagesFor(locale) !== undefined;
 }
 
 export function t(
@@ -35,7 +47,7 @@ export function t(
     typeof varsOrFallback === 'string' ? varsOrFallback : maybeFallback;
 
   const parts = key.split('.');
-  let cur: unknown = activeMessages();
+  let cur: unknown = messagesFor(getLocale());
   for (const part of parts) {
     if (cur && typeof cur === 'object' && part in (cur as Dict)) {
       cur = (cur as Dict)[part];

@@ -7,9 +7,11 @@
  * come back. After a report it reads "Reported!" (190:9777) for the visit.
  */
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/design-system/Button';
+import { useLoadWhenIdle } from '@/components/design-system/use-load-when-idle';
 import { WarningTriangleIcon } from '@/components/design-system/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n/messages';
@@ -17,7 +19,9 @@ import { currentLocationPath } from '@/lib/navigation/safe-return-to';
 import { cn } from '@/lib/utils';
 import type { ReportTarget } from '@/lib/api/types';
 
-import { ReportDialog } from './ReportDialog';
+// The dialog and its form code stay out of the page load; only signed-in visitors, who can open it, fetch them.
+const loadDialog = () => import('./ReportDialog');
+const ReportDialog = dynamic(() => loadDialog().then((module) => module.ReportDialog), { ssr: false });
 
 interface ReportButtonProps {
   target_type: ReportTarget;
@@ -31,7 +35,9 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
   const router = useRouter();
   const { isAuthenticated, isHydrated } = useAuth();
   const [open, setOpen] = useState(false);
+  const [requested, setRequested] = useState(false);
   const [reported, setReported] = useState(false);
+  const loaded = useLoadWhenIdle(loadDialog, isAuthenticated && !reported);
 
   const onClick = () => {
     if (reported || !isHydrated) return;
@@ -39,6 +45,7 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
       router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
       return;
     }
+    setRequested(true);
     setOpen(true);
   };
 
@@ -60,13 +67,15 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
         {reported ? t('reports.reported') : (label ?? t('reports.title'))}
       </Button>
 
-      <ReportDialog
-        open={open}
-        onOpenChange={setOpen}
-        target_type={target_type}
-        target_id={target_id}
-        onReported={() => setReported(true)}
-      />
+      {requested || loaded ? (
+        <ReportDialog
+          open={open}
+          onOpenChange={setOpen}
+          target_type={target_type}
+          target_id={target_id}
+          onReported={() => setReported(true)}
+        />
+      ) : null}
     </>
   );
 }
