@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 
 import { Button } from '@/components/design-system/Button';
 import { ShareIcon } from '@/components/design-system/icons';
-import { usePrefetchWhenIdle } from '@/components/design-system/use-prefetch-when-idle';
+import { useLoadWhenIdle } from '@/components/design-system/use-load-when-idle';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -23,7 +23,7 @@ export function ShareAdButton({ title, className }: ShareAdButtonProps) {
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [url, setUrl] = useState('');
-  usePrefetchWhenIdle(loadDialog);
+  const loaded = useLoadWhenIdle(loadDialog);
 
   const openDialog = () => {
     setUrl(window.location.href);
@@ -37,7 +37,7 @@ export function ShareAdButton({ title, className }: ShareAdButtonProps) {
         <ShareIcon aria-hidden />
         {t('ads.detail.share_ad')}
       </Button>
-      {requested ? <ShareAdDialog open={open} onOpenChange={setOpen} title={title} url={url} /> : null}
+      {requested || loaded ? <ShareAdDialog open={open} onOpenChange={setOpen} title={title} url={url} /> : null}
     </>
   );
 }

@@ -11,7 +11,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/design-system/Button';
-import { usePrefetchWhenIdle } from '@/components/design-system/use-prefetch-when-idle';
+import { useLoadWhenIdle } from '@/components/design-system/use-load-when-idle';
 import { WarningTriangleIcon } from '@/components/design-system/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n/messages';
@@ -37,7 +37,7 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [reported, setReported] = useState(false);
-  usePrefetchWhenIdle(loadDialog, isAuthenticated && !reported);
+  const loaded = useLoadWhenIdle(loadDialog, isAuthenticated && !reported);
 
   const onClick = () => {
     if (reported || !isHydrated) return;
@@ -67,7 +67,7 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
         {reported ? t('reports.reported') : (label ?? t('reports.title'))}
       </Button>
 
-      {requested ? (
+      {requested || loaded ? (
         <ReportDialog
           open={open}
           onOpenChange={setOpen}
