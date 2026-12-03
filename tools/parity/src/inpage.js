@@ -232,10 +232,14 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   };
   // The item that keeps the box's place in its row or column: a wrapper around the box that adds only a margin (the
   // target's <li> around a city pill link carries the pill's stagger) holds the margins the reference sets on the box.
+  // A box that sets a margin of its own keeps its place itself: a wrapper around it (the login divider's block that
+  // also holds the text-less social tiles, the terms checkbox's block that holds its error slot) adds nothing to it.
   const padless = (s) => [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].every((v) => parseFloat(v) === 0);
+  const marginless = (s) => [s.marginTop, s.marginRight, s.marginBottom, s.marginLeft].every((v) => parseFloat(v) === 0);
   const flowItemOf = (owner, text, stopAt) => {
     let node = owner;
     for (let parent = node.parentElement; parent && parent !== document.body && parent !== stopAt && shownText(parent) === text
+      && marginless(getComputedStyle(node))
       && !parent.matches(CONTROL) && !paintsBox(getComputedStyle(parent)) && padless(getComputedStyle(parent)); parent = parent.parentElement) node = parent;
     return node;
   };

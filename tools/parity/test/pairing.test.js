@@ -126,3 +126,23 @@ test('the emoji font of a prototype flag is the svg-flags difference only next t
   assert.equal(flagFontRule({ ...pill, ref: 'DejaVu Sans + Poppins Medium', target: 'DejaVu Sans + Poppins' }, true), null);
   assert.equal(flagFontRule({ ...pill, property: 'font-family' }, true), null);
 });
+
+test('a text box with a margin of its own keeps its place; only a box without one hands it to a wrapper', async (t) => {
+  if (!needsChrome(t)) return;
+  const { readUnit } = require('../src/inpage');
+  await page.setContent(html(`
+    <section id="card">
+      <h1>Login</h1>
+      <div><div style="display:flex;gap:10px"><button aria-label="Google"></button><button aria-label="Apple"></button></div>
+        <p style="margin:22px 0 4px">or continue with</p></div>
+      <ul style="list-style:none;margin:0;padding:0"><li style="margin-top:18px"><a href="#">Doha</a></li><li><a href="#">Lusail</a></li></ul>
+    </section>`));
+  const unit = await page.evaluate(readUnit, { selector: '#card', descendants: true });
+  const divider = unit.descendants.find((d) => d.key.startsWith('t:or continue with'));
+  // The divider is its own box: no wrapper's margin stands in for its 22 px / 4 px.
+  assert.equal(divider.box, undefined);
+  assert.equal(divider.styles.margin, '22px 0px 4px 0px');
+  // A link without a margin keeps the place of the list item around it (the staggered pills).
+  const pill = unit.descendants.find((d) => d.key.startsWith('t:doha'));
+  assert.equal(pill.box.styles.margin, '18px 0px 0px 0px');
+});
