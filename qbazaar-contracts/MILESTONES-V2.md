@@ -29,9 +29,9 @@
 | M3 Web on the new design | 16 | 18 | 15 | 3 | Every page is on the new design, orders included (#218, #221–#227); design parity phases 1 and 2 merged (#237–#242, #254, #256, #257, #263, #265, #266, #269), then phase 3: copy pass and shared components (#274–#276) and the final rounds F1 to F3 (#283–#285, #291); the gate itself was fixed (#286, #288); web performance part 2 merged (#282); left: a clean gate run on every page (FE-16.17), a measured mobile Lighthouse gain (FE-16.18) and the Lighthouse and axe reports (FE-16.7) |
 | M4 Admin additions | 17 | 26 | 26 | 0 | Every M4 task is done (#249–#280): settings, page shell, dashboard, deal panel, revenue page, companies and business verification, home sections, category tree and fields editor, moderation tools, staff inbox and queue, staff 2FA, conversation access with a reason, broadcasts and permission matrix; the gateway-dependent payments work waits for M7 |
 | M5 Deployment on the new server | 18 | 18 | 6 | 12 | Live on qbazaar.qa through Cloudflare (Mumbai box), images on R2 at cdn.qbazaar.qa; push-to-deploy works (#215) and the web deploy now waits for typecheck, lint, test and build; Meilisearch, Horizon and Reverb run in production, media on R2; the repo side of the rest is merged in #292 (runbook, configs, backup and restore scripts, the health/ready endpoint, k6), but nothing in it has been applied on the server, so none of those tasks count as done; left: backups, alerts, WAF and firewall rules, tuning, the load test, real SMS and push |
-| M6 Releasing the mobile app | 19 | 5 | 0 | 5 | Waits for M2 and M5 |
+| M6 Releasing the mobile app | 19 | 5 | 3 | 2 | Release prep done (Qbazaar-mobile #33, #305): brand icons and splash, the Arabic app name, EAS profiles with native Android and iOS builds green on CI, store listings in both languages, privacy answers, screenshots and the real privacy policy; left: TestFlight and Play internal testing, then the store submission, both on the owner's accounts |
 | M7 Electronic payment (later) | 20+ | 7 | 1 | 6 | Seller reviews after a completed order are done (#302, #303, Qbazaar-mobile #32); the rest waits for a gateway contract |
-| **Total** | | **199** | **164** | **35** | |
+| **Total** | | **199** | **167** | **32** | |
 
 ---
 
@@ -523,12 +523,23 @@
 
 **Exit criteria:** the app is published on both stores.
 
+### Done — release prep (2026-12)
+
+> Status: ✅ done. Qbazaar-mobile #33 → MB-19.2 (the real Q Bazaar mark from the logo as the iOS icon, the Android adaptive icon with a themed monochrome layer, splash and favicon, rebuilt by `tools/gen-brand-assets.mjs`; the Arabic home-screen name كيو بازار and the photo-library purpose string in English and Arabic; `com.qbazaar.app`, version 1.0.0 with build numbers kept by EAS), MB-19.1 (EAS profiles: preview = internal APK + ad hoc iOS, production = AAB + App Store, a submit section with no ids; `native-build.yml` builds a release APK and an iOS simulator app on every native change, both green; the EAS cloud build waits for the owner's Expo account), MB-19.4 (store listings in English and Arabic, App Privacy and Data safety answers with the code evidence, store screenshots from the web build of the app taken on CI, the privacy policy and terms linked from the app's settings) · #305 (the real privacy policy at `/p/privacy` in both languages, live after the next deploy). The owner's steps are in Qbazaar-mobile `docs/release/README.md`.
+
 | ID | Task | Priority | Acceptance criteria |
 |---|---|---|---|
 | MB-19.1 | EAS Build: development/preview/production profiles + environment variables | [P0] | Successful iOS and Android builds |
 | MB-19.2 | App icon, splash screen, name, bundle ids `com.qbazaar.app` | [P0] | — |
-| MB-19.3 | TestFlight + Google Play internal testing | [P0] | Testers install the app |
 | MB-19.4 | Privacy policy, store listings (Arabic and English), screenshots | [P0] | Ready for review |
+
+### Open
+
+> MB-19.3 and MB-19.5 need the owner's Expo, Apple Developer and Google Play accounts (`eas init`, the App Store Connect and Play Console apps, the Play service account key in EAS). Before the first iOS submission the owner decides how paid ad promotion meets Apple's in-app purchase rule (hide it in the store builds, or sell it through in-app purchase); see the release README.
+
+| ID | Task | Priority | Acceptance criteria |
+|---|---|---|---|
+| MB-19.3 | TestFlight + Google Play internal testing | [P0] | Testers install the app |
 | MB-19.5 | Submit for production review and release | [P0] | The app is on the stores |
 
 ## Sprint 20+ — M7 Electronic payment and monetization (later phase)
