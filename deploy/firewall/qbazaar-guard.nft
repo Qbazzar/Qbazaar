@@ -9,6 +9,12 @@
 # priority -10 runs before cPanel's own input chain, so its accept rules
 # cannot let these ports through. The table is separate so cPanel / CSF
 # reloads, which rewrite their own tables, never remove it.
+#
+# The first two lines make the file safe to load again: create the table if
+# it is missing, then delete it, so a second `nft -f` never adds duplicate
+# rules.
+table inet qbazaar_guard
+delete table inet qbazaar_guard
 table inet qbazaar_guard {
 	chain input {
 		type filter hook input priority -10; policy accept;

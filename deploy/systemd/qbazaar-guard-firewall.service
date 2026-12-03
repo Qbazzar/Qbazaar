@@ -3,10 +3,10 @@
 #
 # Install (root): see deploy/firewall/README.md.
 [Unit]
-Description=QBazaar guard firewall (drops public access to 3306 and 3000)
+Description=QBazaar guard: drop public access to MariaDB 3306 and Next.js 3000
+After=network-pre.target
+Before=network.target
 Wants=network-pre.target
-Before=network-pre.target
-After=local-fs.target
 
 [Service]
 Type=oneshot
