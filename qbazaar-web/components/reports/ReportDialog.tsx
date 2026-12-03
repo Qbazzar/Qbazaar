@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { FieldError } from '@/components/auth/FieldError';
 import { CardDialog } from '@/components/design-system/CardDialog';
 import { focusRing } from '@/components/design-system/focus-ring';
+import { useOpenAfterMount } from '@/components/design-system/use-open-after-mount';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { useSubmitReportMutation } from '@/lib/queries/reports';
 import { t } from '@/lib/i18n/messages';
@@ -61,6 +62,7 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
   const mutation = useSubmitReportMutation();
   const errorId = useId();
   const audience = target_type === 'ad' ? 'ad' : 'user';
+  const shown = useOpenAfterMount(open);
 
   const form = useForm<ReportFormValues>({
     defaultValues: { category: undefined },
@@ -95,7 +97,7 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
 
   return (
     <CardDialog
-      open={open}
+      open={shown}
       onOpenChange={onOpenChange}
       title={t(`reports.dialog.title_${audience}`)}
       description={t(`reports.dialog.subtitle_${audience}`)}

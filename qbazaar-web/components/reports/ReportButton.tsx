@@ -7,6 +7,7 @@
  * come back. After a report it reads "Reported!" (190:9777) for the visit.
  */
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/design-system/Button';
@@ -17,7 +18,9 @@ import { currentLocationPath } from '@/lib/navigation/safe-return-to';
 import { cn } from '@/lib/utils';
 import type { ReportTarget } from '@/lib/api/types';
 
-import { ReportDialog } from './ReportDialog';
+// The dialog and its form code load on demand: only signed-in visitors can open it, so guests never fetch them.
+const loadDialog = () => import('./ReportDialog');
+const ReportDialog = dynamic(() => loadDialog().then((module) => module.ReportDialog), { ssr: false });
 
 interface ReportButtonProps {
   target_type: ReportTarget;
@@ -31,7 +34,11 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
   const router = useRouter();
   const { isAuthenticated, isHydrated } = useAuth();
   const [open, setOpen] = useState(false);
+  const [requested, setRequested] = useState(false);
   const [reported, setReported] = useState(false);
+  const prefetch = () => {
+    if (isAuthenticated && !reported) void loadDialog();
+  };
 
   const onClick = () => {
     if (reported || !isHydrated) return;
@@ -39,6 +46,7 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
       router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
       return;
     }
+    setRequested(true);
     setOpen(true);
   };
 
@@ -47,6 +55,8 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
       <Button
         variant="ghost"
         size="sm"
+        onPointerEnter={prefetch}
+        onFocus={prefetch}
         onClick={onClick}
         aria-disabled={reported || undefined}
         className={cn(
@@ -60,13 +70,15 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
         {reported ? t('reports.reported') : (label ?? t('reports.title'))}
       </Button>
 
-      <ReportDialog
-        open={open}
-        onOpenChange={setOpen}
-        target_type={target_type}
-        target_id={target_id}
-        onReported={() => setReported(true)}
-      />
+      {requested ? (
+        <ReportDialog
+          open={open}
+          onOpenChange={setOpen}
+          target_type={target_type}
+          target_id={target_id}
+          onReported={() => setReported(true)}
+        />
+      ) : null}
     </>
   );
 }
