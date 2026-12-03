@@ -175,3 +175,47 @@ test('a text box with a margin of its own keeps its place; only a box without on
   const pill = unit.descendants.find((d) => d.key.startsWith('t:doha'));
   assert.equal(pill.box.styles.margin, '18px 0px 0px 0px');
 });
+
+// A white disc over a photo-coloured square: the corners carry the colour behind the control.
+function discPng(width, height, behind) {
+  const png = new PNG({ width, height });
+  const r = Math.min(width, height) / 2;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const inside = Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2) <= r - 1;
+      const [cr, cg, cb] = inside ? [255, 255, 255] : behind;
+      const i = (y * width + x) * 4;
+      png.data[i] = cr; png.data[i + 1] = cg; png.data[i + 2] = cb; png.data[i + 3] = 255;
+    }
+  }
+  return PNG.sync.write(png);
+}
+
+test('two round controls of the same size compare without the corners behind them; other pairs are left whole', (t) => {
+  const path = require('path');
+  const fs = require('fs');
+  const { diffImages, maskRoundPair } = require('../src/pixels');
+  const dir = path.join(__dirname, '..', 'out', 'test-round');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const [grey, magenta] = [discPng(42, 43, [150, 150, 150]), discPng(42, 43, [160, 20, 90])];
+  assert.ok(diffImages(grey, magenta, path.join(dir, 'whole.png')).ratio > 0.1);
+  const [a, b] = maskRoundPair(grey, magenta, true);
+  assert.equal(diffImages(a, b, path.join(dir, 'masked.png')).ratio, 0);
+  // Not both round, or not the same size: nothing is masked.
+  assert.deepEqual(maskRoundPair(grey, magenta, false), [grey, magenta]);
+  const bigger = discPng(44, 44, [160, 20, 90]);
+  assert.deepEqual(maskRoundPair(grey, bigger, true), [grey, bigger]);
+});
+
+test('a circle and a pill are round; a card with rounded corners is not', async (t) => {
+  if (!needsChrome(t)) return;
+  const { isRound } = require('../src/pixels');
+  await page.setContent(html(`
+    <button id="arrow" style="width:42px;height:43px;border-radius:50%;border:1px solid #f38057"></button>
+    <span id="pill" style="display:inline-block;width:120px;height:40px;border-radius:999px"></span>
+    <div id="card" style="width:200px;height:120px;border-radius:12px"></div>`));
+  assert.equal(await isRound(page, '#arrow'), true);
+  assert.equal(await isRound(page, '#pill'), true);
+  assert.equal(await isRound(page, '#card'), false);
+  assert.equal(await isRound(page, '#missing'), false);
+});

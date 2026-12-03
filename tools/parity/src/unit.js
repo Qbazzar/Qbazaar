@@ -5,7 +5,7 @@ const { FOCUS_RULE, applyFocusPolicy, designedChanges, isUserAgentRing } = requi
 const { pairDescendants, isUserData } = require('./matching');
 const { compareIcon, pairIcons } = require('./icons');
 const { arabicFontRule, flagRule, flagFontRule, sameFaces, listPlaceRule } = require('./accepted');
-const { diffImages, cropOf } = require('./pixels');
+const { diffImages, cropOf, isRound, maskRoundPair } = require('./pixels');
 const path = require('path');
 const fs = require('fs');
 
@@ -264,8 +264,11 @@ class UnitComparer {
   }
 
   async pixelDiff(unit, outDir) {
-    const [a, b] = await Promise.all([cropOf(this.ref.page, unit.refSel, unit.mask), cropOf(this.target.page, unit.tgtSel, unit.mask)]);
+    let [a, b] = await Promise.all([cropOf(this.ref.page, unit.refSel, unit.mask), cropOf(this.target.page, unit.tgtSel, unit.mask)]);
     if (!a || !b) return;
+    // Two round controls (a slider's arrow over a card photo): the corners of their crops are not the control.
+    const round = await Promise.all([isRound(this.ref.page, unit.refSel), isRound(this.target.page, unit.tgtSel)]);
+    [a, b] = maskRoundPair(a, b, round[0] && round[1]);
     const slug = `${unit.name.replace(/[^\w-]+/g, '_')}-${this.base.viewport}`;
     const dir = path.join(outDir, 'diffs', this.base.page);
     fs.mkdirSync(dir, { recursive: true });
