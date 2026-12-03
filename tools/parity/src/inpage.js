@@ -281,7 +281,8 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   };
   // A language flag: the target draws SVG flags (60x40) and the reference's auth pages without auth.js keep a static
   // 15px rect in the pill; both are the owner-accepted flag difference, not a glyph to match.
-  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i]';
+  // A language pill, menu button, or a choice in a language list (a button that declares the language it picks).
+  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i], button[lang]';
   const isFlag = (svg) => {
     if (!svg.closest(LANGUAGE)) return false;
     const vb = svg.viewBox && svg.viewBox.baseVal;
@@ -338,7 +339,7 @@ async function rasteriseIcons(scope) {
     .filter((s) => !s.parentElement.closest('svg') && shown(s)).slice(0, 40);
   // A language flag (the target's 60x40 SVG flags, the reference's static rect in the auth pill) is the accepted flag
   // difference, compared by the language scenarios, not as a glyph.
-  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i]';
+  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i], button[lang]';
   const isFlag = (svg) => {
     if (!svg.closest(LANGUAGE)) return false;
     const vb = svg.viewBox && svg.viewBox.baseVal;

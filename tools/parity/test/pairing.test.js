@@ -264,3 +264,16 @@ test('the sampler reads a CSS fade on every frame: the same fade recorded twice 
   assert.equal(first.moved, true);
   assert.deepEqual(compareSequences(first, second), []);
 });
+
+test('a flag in a language list\'s choice is a flag, not a glyph, even where the list has no language name', async (t) => {
+  if (!needsChrome(t)) return;
+  const { readUnit } = require('../src/inpage');
+  const flag = '<svg viewBox="0 0 60 40" width="20" height="14"><rect width="60" height="40"/></svg>';
+  await page.setContent(html(`
+    <div id="list" role="listbox" aria-labelledby="title"><p id="title">Choose your language</p>
+      <button role="option" lang="en">${flag}<span>English</span></button><button role="option" lang="ar">${flag}<span>العربية</span></button>
+      <button id="other">${flag}<span>Share</span></button></div>`));
+  const unit = await page.evaluate(readUnit, { selector: '#list', descendants: true });
+  const icons = unit.descendants.filter((d) => d.kind === 'icon');
+  assert.deepEqual(icons.map((d) => d.flag), ['flag', 'flag', false]);
+});
