@@ -118,13 +118,42 @@ test('a language row\'s name owns the row on both sides, whether its flag is an 
 
 test('the emoji font of a prototype flag is the svg-flags difference only next to a target SVG flag', () => {
   const { flagFontRule } = require('../src/accepted');
-  const pill = { property: 'rendered-font', ref: 'DejaVu Sans + Noto Color Emoji + Poppins Medium', target: 'DejaVu Sans + Poppins Medium' };
-  assert.equal(flagFontRule(pill, true), 'svg-flags');
-  assert.equal(flagFontRule(pill, false), null);
+  const fonts = (label) => ({ label });
+  const pill = fonts('DejaVu Sans + Noto Color Emoji + Poppins Medium');
+  assert.equal(flagFontRule(pill, fonts('DejaVu Sans + Poppins Medium'), true), 'svg-flags');
+  assert.equal(flagFontRule(pill, fonts('DejaVu Sans + Poppins Medium'), false), null);
   // Any other font difference is still a finding.
-  assert.equal(flagFontRule({ ...pill, target: 'DejaVu Sans + Poppins' }, true), null);
-  assert.equal(flagFontRule({ ...pill, ref: 'DejaVu Sans + Poppins Medium', target: 'DejaVu Sans + Poppins' }, true), null);
-  assert.equal(flagFontRule({ ...pill, property: 'font-family' }, true), null);
+  assert.equal(flagFontRule(pill, fonts('DejaVu Sans + Poppins'), true), null);
+  assert.equal(flagFontRule(fonts('DejaVu Sans + Poppins Medium'), fonts('DejaVu Sans + Poppins'), true), null);
+});
+
+test('a web face is the same face on both sides when its PostScript name is, however the platform names its family', () => {
+  const { flagFontRule, sameFaces } = require('../src/accepted');
+  const face = (familyName, postScriptName, custom = true) => ({ familyName, postScriptName, custom });
+  const fonts = (...faces) => ({ label: faces.map((f) => f.familyName).sort().join(' + '), faces });
+  // The prototype's Google Fonts file and the target's own subset of Poppins Medium, read on Linux.
+  const ref = fonts(face('DejaVu Sans', 'DejaVuSans', false), face('Noto Color Emoji', 'NotoColorEmoji', false), face('Poppins', 'Poppins-Medium'));
+  const target = fonts(face('DejaVu Sans', 'DejaVuSans', false), face('Poppins Medium', 'Poppins-Medium'));
+  assert.equal(flagFontRule(ref, target, true), 'svg-flags');
+  assert.equal(sameFaces(fonts(face('Poppins', 'Poppins-Medium')), fonts(face('Poppins Medium', 'Poppins-Medium'))), true);
+  // Another weight is another face, whatever the family is called.
+  assert.equal(sameFaces(fonts(face('Poppins', 'Poppins-Regular')), fonts(face('Poppins Medium', 'Poppins-Medium'))), false);
+  // A system font is only ever the same font by its family.
+  assert.equal(sameFaces(fonts(face('Arial', 'ArialMT', false)), fonts(face('Liberation Sans', 'ArialMT', false))), false);
+  // Labels alone (no faces) compare by family, as before.
+  assert.equal(sameFaces({ label: 'Poppins' }, { label: 'Poppins' }), true);
+  assert.equal(sameFaces({ label: 'Poppins' }, { label: 'Poppins Medium' }), false);
+});
+
+test("a language list's crop and a language pill's crop are the svg-flags difference; their styles are still compared", () => {
+  const { languageList, languagePill } = require('../scenarios/dsl');
+  for (const accepted of [languageList, languagePill]) {
+    assert.equal(accepted.rule, 'svg-flags');
+    assert.deepEqual(accepted.properties, ['pixel-mismatch']);
+  }
+  const steps = require('../scenarios/auth').flatMap((s) => s.steps.map((step) => ({ id: s.id, step })));
+  const pill = steps.find(({ id, step }) => id === 'login-language-pill' && step.name === 'pill');
+  assert.equal(pill.step.what.accepted, languagePill);
 });
 
 test('a text box with a margin of its own keeps its place; only a box without one hands it to a wrapper', async (t) => {

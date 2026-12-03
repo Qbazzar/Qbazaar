@@ -78,7 +78,8 @@ class Probe {
     if (!nodeId) return null;
     const res = await this.cdp.send('CSS.getPlatformFontsForNode', { nodeId }).catch(() => null);
     if (!res || !res.fonts.length) return null;
-    return res.fonts.map((f) => f.familyName).sort().join(' + ');
+    const faces = res.fonts.map(({ familyName, postScriptName, isCustomFont }) => ({ familyName, postScriptName, custom: isCustomFont }));
+    return { label: faces.map((f) => f.familyName).sort().join(' + '), faces };
   }
 
   async sourceOf(selector, property) {

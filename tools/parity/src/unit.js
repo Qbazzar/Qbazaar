@@ -4,7 +4,7 @@ const { diffStyles, canonicalValue } = require('./compare');
 const { FOCUS_RULE, applyFocusPolicy, designedChanges, isUserAgentRing } = require('./focus');
 const { pairDescendants, isUserData } = require('./matching');
 const { compareIcon, pairIcons } = require('./icons');
-const { arabicFontRule, flagRule, flagFontRule, listPlaceRule } = require('./accepted');
+const { arabicFontRule, flagRule, flagFontRule, sameFaces, listPlaceRule } = require('./accepted');
 const { diffImages, cropOf } = require('./pixels');
 const path = require('path');
 const fs = require('fs');
@@ -139,12 +139,13 @@ class UnitComparer {
 
   async compareRenderedFont(unit, ref, target) {
     const [a, b] = await Promise.all([this.ref.renderedFonts(unit.refSel), this.target.renderedFonts(unit.tgtSel)]);
+    if (!a || !b) return;
     // An unstyled native control renders the browser's Arial: the same user-agent default diffStyles skips.
-    if (ref.native && a === 'Arial') return;
-    if (!a || !b || a === b) return;
-    const d = { property: 'rendered-font', ref: a, target: b };
+    if (ref.native && a.label === 'Arial') return;
+    if (sameFaces(a, b)) return;
+    const d = { property: 'rendered-font', ref: a.label, target: b.label };
     const targetHasFlag = (target.descendants || []).some((child) => child.flag === 'flag');
-    const rule = flagFontRule(d, targetHasFlag) || this.acceptedRule(unit.name, d, { ref, target });
+    const rule = flagFontRule(a, b, targetHasFlag) || this.acceptedRule(unit.name, d, { ref, target });
     if (rule) this.accept(rule, unit.name, 'default', d); else this.emit({ component: unit.name, ...d });
   }
 

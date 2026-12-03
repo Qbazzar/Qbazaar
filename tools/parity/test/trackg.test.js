@@ -203,7 +203,7 @@ test('Arabic text in Noto Kufi Arabic is accepted, Latin text in it is not', asy
   // Through the comparer: an Arabic language row's font is accepted, its colour is not.
   const row = (extra) => ({ rect: rect(), tag: 'button', text: 'العربية', ownText: true, ownCopy: 'العربية', styles: styles(extra), descendants: [] });
   const findings = new Findings();
-  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => font });
+  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => ({ label: font }) });
   await new UnitComparer({ ref: probe(row({ color: 'rgb(75, 75, 75)' }), 'Segoe UI'), target: probe(row({ color: 'rgb(33, 33, 33)' }), 'Noto Kufi Arabic'), findings, base: BASE })
     .compare({ name: 'text:العربية', refSel: 'a', tgtSel: 'a', icons: false, states: false, descendants: false });
   assert.deepEqual(findings.list.map((f) => f.property), ['color']);
@@ -226,7 +226,7 @@ test('a Latin text in a container that also holds Arabic is still compared, and 
   const panel = (font, rows) => ({ text: 'Choose your language English العربية', ownText: true, ownCopy: 'Choose your language', styles: styles({ 'font-family': font }), descendants: rows });
   const ref = panel('Poppins, sans-serif', [text('English', 'Poppins, sans-serif'), text('العربية', 'Segoe UI, sans-serif')]);
   const target = panel('montserrat, notoKufiArabic, sans-serif', [text('English', 'notoKufiArabic, poppins, sans-serif'), text('العربية', 'notoKufiArabic, poppins, sans-serif')]);
-  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => font });
+  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => ({ label: font }) });
   const findings = new Findings();
   await new UnitComparer({ ref: probe(ref, 'Poppins'), target: probe(target, 'Montserrat + Noto Kufi Arabic'), findings, base: BASE })
     .compare({ name: 'language-panel', refSel: 'a', tgtSel: 'a', icons: false, states: false });
