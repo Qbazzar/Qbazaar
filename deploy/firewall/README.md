@@ -25,6 +25,7 @@ systemctl daemon-reload && systemctl enable --now qbazaar-guard-firewall
 ## Rollback
 
 ```bash
-nft delete table inet qbazaar_guard
+# ExecStop deletes the qbazaar_guard table; deleting it by hand first would
+# make the stop fail and leave the unit marked failed.
 systemctl disable --now qbazaar-guard-firewall
 ```
