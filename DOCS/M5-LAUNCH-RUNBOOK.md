@@ -1,6 +1,30 @@
 # M5 launch runbook: server readiness (OPS-18.5, 18.7–18.9, 18.11–18.18)
 
-Everything here is prepared in the repo and **applied by hand by the owner**, one step at a time, on the production box (`<server-hostname>`, AlmaLinux 9, cPanel, ea-php84 FPM, MariaDB 10.11, Redis 7, Meilisearch 1.12.8, Horizon, Reverb, Next.js behind Apache, Cloudflare in front, media on R2). Nothing in this file has been run on the server.
+Everything here is prepared in the repo and **applied by hand by the owner**, one step at a time, on the production box (`<server-hostname>`, AlmaLinux 9, cPanel, ea-php84 FPM, MariaDB 10.11, Redis 7, Meilisearch 1.12.8, Horizon, Reverb, Next.js behind Apache, Cloudflare in front, media on R2). Steps were applied one at a time on 2026-12-03; see [Status](#status-2026-12-03) below for what is live and what waits.
+
+## Status (2026-12-03)
+
+**Applied on production, graceful or online, each with a backup and a rollback:**
+
+| Done | What | Step / task |
+|---|---|---|
+| S | Guard firewall: its own nft table drops public 3306 and 3000 ([deploy/firewall/](../deploy/firewall/README.md)) | OPS-18.9 |
+| A1 | Sudoers drop-in (step 2) | OPS-18.11 |
+| A2 | PHP-FPM pool, dynamic 12 workers (step 4), applied with a graceful reload | OPS-18.11 |
+| A3 | Redis queue: AOF on, `qbazaar-queue.conf` included, `vm.overcommit_memory=1` (step 5, queue half only) | OPS-18.12 |
+| A4 | MariaDB tuning and slow log (step 6): online `SET GLOBAL` plus the cnf file, **no restart** | OPS-18.13 |
+| A5 | Pulse off (step 11) | OPS-18.16 |
+| A6 | `install-ops.sh`: daily backup, Monday slow-query digest, logrotate, restore test passed (step 9) | OPS-18.7 (local only) |
+
+**Waits:**
+
+- **A8, OPcache ini (step 3):** only after a deploy shows a clean "Reloading PHP-FPM" with no warning, because it turns off timestamp checks.
+- **Batch B, needs the owner's approval and a quiet window:** the MariaDB restart (picks up `bind-address`, `innodb_log_file_size`), Meilisearch limits and snapshots (step 7), the Redis cache instance (rest of step 5), and Reverb with Apache's event MPM (step 8).
+- **Batch C, postponed by the owner:** off-site encrypted backups, Sentry, uptime monitors, real e-mail (steps 1, 9 offsite, 10).
+
+**Backups are LOCAL ONLY for now** (`BACKUP_OFFSITE` is empty). They protect against a bad change or a dropped table, not against losing the box. Until batch C, do not treat them as disaster recovery.
+
+The wording of the steps below is the original plan; where it differs from the Status above (for example step 4 now uses a reload), the Status and the repo files win.
 
 Reference for every file named here: [deploy/README.md → Server tuning and operations (M5)](../deploy/README.md#server-tuning-and-operations-m5). Conventions: `root#` runs as root; `qbazaar$` runs as `qbazaar` in `~/qbazaar/qbazaar-api`. Load the host names first: `source ~qbazaar/.qbazaar-deploy.env`.
 
@@ -106,12 +130,12 @@ root# f=/var/cpanel/userdata/qbazaar/$API_HOST.php-fpm.yaml
 root# [ -f "$f" ] && cp -p "$f" "/root/$(basename "$f").bak"
 root# install -m 644 ~qbazaar/qbazaar/deploy/php/api.php-fpm.yaml "$f"
 root# /scripts/php_fpm_config --rebuild --domain="$API_HOST"
-root# /scripts/restartsrv_apache_php_fpm
+root# systemctl reload ea-php84-php-fpm      # graceful, never a hard restart
 root# grep -E '^(pm|request_|slowlog|php_admin)' /opt/cpanel/ea-php84/root/etc/php-fpm.d/$API_HOST.conf
 ```
 
 **Check:** the pool file shows `pm = dynamic`, `pm.max_children = 12`, `pm.max_requests = 1000`, `request_terminate_timeout = 120s`, `request_slowlog_timeout = 5s` and the slowlog path. If a directive is missing or misspelled, set it in WHM → MultiPHP Manager → PHP-FPM settings for the domain instead and tell the repo. The site and `/admin` answer. A day later: `bash ~qbazaar/qbazaar/deploy/scripts/fpm-pool-size.sh` and adjust `pm_max_children`.
-**Rollback:** restore the `.bak` (or delete the file to return to cPanel's defaults), rebuild, restart as above.
+**Rollback:** restore the `.bak` (or delete the file to return to cPanel's defaults), rebuild, `systemctl reload ea-php84-php-fpm`.
 
 ## 5. Two Redis roles (OPS-18.12)
 
@@ -168,7 +192,8 @@ root# systemctl restart qbazaar-scheduler qbazaar-reverb       # chat reconnects
 root# mysql -NBe "SELECT @@innodb_buffer_pool_size, @@max_connections, @@slow_query_log, @@long_query_time" | tee /root/mariadb-before.txt
 root# install -m 644 ~qbazaar/qbazaar/deploy/mariadb/zz-qbazaar.cnf /etc/my.cnf.d/zz-qbazaar.cnf
 root# my_print_defaults --mysqld | tail -25          # our values last
-root# mysql -e "SET GLOBAL innodb_buffer_pool_size = 1280*1024*1024; SET GLOBAL max_connections = 150;
+root# sed -i 's/^innodb_buffer_pool_size=/#&/' /etc/my.cnf   # /etc/my.cnf is read AFTER my.cnf.d and would win
+root# mysql -e "SET GLOBAL innodb_buffer_pool_size = 512*1024*1024; SET GLOBAL max_connections = 150;
                 SET GLOBAL thread_cache_size = 32; SET GLOBAL table_open_cache = 2000; SET GLOBAL table_definition_cache = 1400;
                 SET GLOBAL tmp_table_size = 64*1024*1024; SET GLOBAL max_heap_table_size = 64*1024*1024;
                 SET GLOBAL innodb_io_capacity = 1000; SET GLOBAL innodb_io_capacity_max = 2000;
@@ -176,7 +201,7 @@ root# mysql -e "SET GLOBAL innodb_buffer_pool_size = 1280*1024*1024; SET GLOBAL 
                 SET GLOBAL log_slow_verbosity = 'query_plan'; SET GLOBAL slow_query_log = ON;"
 ```
 
-`innodb_log_file_size`, `innodb_log_buffer_size` and `innodb_flush_method` take effect at the next MariaDB restart; do it in a quiet hour with the API in maintenance mode (`/scripts/restartsrv_mysql`, about a minute) or leave it for the next reboot. If WHM → *Edit Database Configuration* is ever used, check it did not write conflicting values into `/etc/my.cnf`.
+`bind-address = 127.0.0.1` (in the repo file; the live file omits it until batch B), `innodb_log_file_size` (now 128M), `innodb_log_buffer_size` and `innodb_flush_method` take effect at the next MariaDB restart; do it in a quiet hour with the API in maintenance mode (`/scripts/restartsrv_mysql`, about a minute) or leave it for the next reboot. If WHM → *Edit Database Configuration* is ever used, check it did not write conflicting values into `/etc/my.cnf`.
 
 **Check:** `mysql -NBe "SHOW GLOBAL VARIABLES LIKE 'slow_query_log%'"`; after a while `/var/lib/mysql/qbazaar-slow.log` exists. The weekly digest is installed in step 9.
 **Rollback:** delete the file and `SET GLOBAL` the values from `/root/mariadb-before.txt`.
@@ -264,7 +289,7 @@ Each ends with `PASSED`. Note how long the restore took; when it is acceptable, 
 
 ## 11. Pulse off (OPS-18.16)
 
-The template now has `PULSE_ENABLED=false`, so the next `render-env.sh` run writes it. Without waiting for one: add `PULSE_ENABLED=false` to `/root/qbazaar-secrets/api.overrides.env`, run `render-env.sh`, `config:cache`, reload PHP-FPM, restart Horizon.
+Applied 2026-12-03. The template has `PULSE_ENABLED=false`. **Do not run `render-env.sh` for a one-key change:** it re-renders the whole API and web env from the current templates and can drift other keys. Append the line to `/root/qbazaar-secrets/api.overrides.env` (so later renders keep it) and the same line to the API `.env` (keep its mode and owner), then `config:cache`, `systemctl reload ea-php84-php-fpm`, restart Horizon.
 
 **Check:** `qbazaar$ php artisan tinker --execute="var_dump(config('pulse.enabled'));"` → `false`; `SELECT COUNT(*) FROM pulse_entries` stops growing. Old rows can go: `TRUNCATE pulse_entries; TRUNCATE pulse_aggregates; TRUNCATE pulse_values;`.
 **Rollback:** set it to `true` the same way.
@@ -333,5 +358,6 @@ Everything written after the dump is lost (up to a day). If `APP_KEY` changed si
 - **Memory is tight** (7.7 GB, budget in deploy/README.md). Watch `free -m` and `dmesg | grep -i oom` for a week after steps 4–7; lower `pm_max_children` or the InnoDB buffer pool first.
 - **Two copies of the Cloudflare ranges** (WHM's `includes/cloudflare.conf` for real visitor IPs, and `cloudflare-only.conf`) must stay equal when Cloudflare adds a range.
 - **Root runs repo files** (`render-env.sh`, `install-ops.sh`): review `deploy/` changes before running them; cron itself only runs the installed root-owned copies.
+- **Backups are local only** until batch C; they do not survive losing the box.
 - **Backups contain personal data:** they leave the box only through the `crypt` remote, and the local copies are root-only.
 - **Rate limits at the edge are per IP** and Qatari mobile networks share addresses; the thresholds are loose on purpose. Watch *Security → Events* for blocked real users in the first week.

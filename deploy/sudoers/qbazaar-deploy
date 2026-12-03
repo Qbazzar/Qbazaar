@@ -2,6 +2,10 @@
 # The deploy scripts restart the app's own units and reload PHP-FPM so a new
 # release replaces the cached OPcache code (deploy/php/zz-qbazaar-opcache.ini).
 #
+# Purpose: lets the deploy user (no shell as root, no password prompt) run
+# exactly four commands: restart the web, Horizon and Reverb units, and a
+# graceful reload of PHP-FPM. Nothing else, no wildcards, no arguments.
+#
 # Install (root), DOCS/M5-LAUNCH-RUNBOOK.md step 2. visudo checks the syntax
 # first, so a typo can never lock sudo out:
 #   cp -p /etc/sudoers.d/qbazaar-deploy /root/qbazaar-deploy.sudoers.bak

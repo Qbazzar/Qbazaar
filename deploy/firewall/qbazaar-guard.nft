@@ -1,0 +1,18 @@
+# QBazaar: a private firewall table for the two ports that must never be
+# public (OPS-18.9). Loaded by deploy/systemd/qbazaar-guard-firewall.service.
+#
+# MariaDB (3306) and the Next.js server (3000) listen for local clients only
+# in intent, but cPanel's firewall accepts 3306 and MariaDB still has no
+# bind-address until the next planned restart. This table drops both from
+# every non-loopback source, whatever the other tables say.
+#
+# priority -10 runs before cPanel's own input chain, so its accept rules
+# cannot let these ports through. The table is separate so cPanel / CSF
+# reloads, which rewrite their own tables, never remove it.
+table inet qbazaar_guard {
+	chain input {
+		type filter hook input priority -10; policy accept;
+		iifname "lo" accept
+		tcp dport { 3306, 3000 } drop
+	}
+}

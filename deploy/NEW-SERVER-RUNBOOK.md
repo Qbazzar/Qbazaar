@@ -78,7 +78,7 @@ The script holds no secrets. It reads the templates, the settings file and one f
 cp ~qbazaar/qbazaar/deploy/systemd/*.service /etc/systemd/system/ && systemctl daemon-reload
 systemctl enable --now meilisearch qbazaar-horizon qbazaar-reverb qbazaar-scheduler qbazaar-web
 cat > /etc/sudoers.d/qbazaar-deploy <<'EOF'
-qbazaar ALL=(root) NOPASSWD: /usr/bin/systemctl restart qbazaar-web, /usr/bin/systemctl restart qbazaar-horizon, /usr/bin/systemctl restart qbazaar-reverb
+qbazaar ALL=(root) NOPASSWD: /usr/bin/systemctl restart qbazaar-web, /usr/bin/systemctl restart qbazaar-horizon, /usr/bin/systemctl restart qbazaar-reverb, /usr/bin/systemctl reload ea-php84-php-fpm
 EOF
 chmod 440 /etc/sudoers.d/qbazaar-deploy
 ```

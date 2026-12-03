@@ -482,6 +482,15 @@
 | OPS-18.3 | Meilisearch + Horizon + Reverb as systemd services + `mod_proxy_wstunnel` for Reverb | [P0] | WebSocket connects from mobile and web |
 | OPS-18.10 | Cloudflare R2: create the bucket and access keys, and set the CORS rules for uploading | [P0] | The keys are in the production `.env` only |
 
+### Done — server tuning on production (applied 2026-12-03)
+
+> Status: ✅ done, applied by hand on the production box and mirrored in the repo ([#PRNUM](https://github.com/Qbazzar/Qbazaar/pull/PRNUM), [DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md#status-2026-12-03)). OPS-18.13: buffer pool 512M, redo log 128M, Aria 64M, slow log at 0.5 s and the Monday digest are live (online `SET GLOBAL` plus `zz-qbazaar.cnf`, no restart; `bind-address` and the new log size apply at the planned restart in batch B) · OPS-18.16: `PULSE_ENABLED=false` in production, `pulse_entries` no longer grows.
+
+| ID | Task | Priority | Acceptance criteria |
+|---|---|---|---|
+| OPS-18.13 | MySQL tuning + slow query log + a weekly query digest | [P1] | Settings documented; slow queries reviewed weekly |
+| OPS-18.16 | Pulse on Redis ingest with sampling, or disabled in production | [P1] | Monitoring adds no per-request DB writes |
+
 > Prepared in the repo (2026-11-11), not yet applied: config files, scripts and an ordered runbook with a rollback per step for OPS-18.5, 18.7, 18.8, 18.11–18.18 and the rest of 18.9 ([DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md)). Each task stays open until its runbook step has run on the server and its acceptance check passes.
 
 ### Server and runtime
@@ -503,13 +512,13 @@
 |---|---|---|---|
 | OPS-18.11 | PHP-FPM pool tuning + OPcache/realpath cache + FPM reload in the deploy script + slowlog | [P0] | Pool sized to the server's RAM; documented in deploy/; a deploy reloads FPM |
 | OPS-18.12 | Two Redis roles: queue (noeviction + AOF) and cache (LRU), phpredis instead of predis | [P0] | Cache pressure can never evict queued jobs |
-| OPS-18.13 | MySQL tuning + slow query log + a weekly query digest | [P1] | Settings documented; slow queries reviewed weekly |
 | OPS-18.14 | Reverb capacity: LimitNOFILE, a proxy that does not hold one Apache worker per socket (event MPM or ws. through Cloudflare), published reverb config | [P0] | Thousands of concurrent sockets in a load test |
 | OPS-18.15 | Meilisearch resource limits (indexing memory/threads) + daily snapshots | [P1] | Indexing cannot starve the web server; restore tested once |
-| OPS-18.16 | Pulse on Redis ingest with sampling, or disabled in production | [P1] | Monitoring adds no per-request DB writes |
 | OPS-18.17 | k6 load test on staging (100k ads, 1M media) and a capacity baseline before launch | [P0] | Report with p95 latencies and the breaking point for search, feed, chat and upload |
 | OPS-18.18 | Cloudflare cache rules for `cdn.` + rate-limit rules for expensive endpoints | [P1] | Image cache hit ratio reported; abusive bursts stopped at the edge |
 | OPS-18.9 | Move the domain to Cloudflare: DNS + proxy + SSL "Full (strict)" with an Origin Certificate + WAF and rate-limiting rules + caching static files + a custom domain for R2 images (`cdn.`) + WebSocket for Reverb + the server firewall only accepts Cloudflare IPs + real visitor IPs in Laravel (`TrustProxies`) | [P0] | The site and API go through Cloudflare; the server's IP address doesn't answer directly; the chat works; images come from `cdn.` |
+
+> Status 2026-12-03 (#PRNUM): OPS-18.7: daily backup, Monday digest and logrotate installed, restore test passed on a scratch database; backups are LOCAL ONLY, off-site encrypted copies wait for the owner (batch C), so it stays open. OPS-18.8: the readiness endpoint exists; Sentry and uptime monitors wait for the owner (batch C). OPS-18.11: sudoers, the dynamic FPM pool (12 workers, graceful reload) are live; the OPcache ini waits until a deploy shows a clean FPM reload (A8). OPS-18.12: the queue Redis has AOF and `vm.overcommit_memory=1`; the separate cache instance waits for batch B. OPS-18.14: unchanged, waits for batch B (Reverb limits, event MPM). OPS-18.15: unchanged, waits for batch B (Meilisearch limits and snapshots). Batch B needs the owner's approval and a quiet window. OPS-18.9 also gained a guard firewall that drops public 3306 and 3000.
 
 > OPS-18.9 progress (2026-10-06, #217): DNS on Cloudflare with `@`, `www` and `api` proxied; AutoSSL origin certificates for all three hosts (ready for SSL mode Full (strict) in the dashboard); the Reverb WebSocket works through Cloudflare; real visitor IPs reach Laravel (`mod_remoteip` with Cloudflare's ranges, plus `TrustProxies`). Still open: WAF and rate-limit rules, static caching, `cdn.` for R2, and the firewall that only accepts Cloudflare.
 >
