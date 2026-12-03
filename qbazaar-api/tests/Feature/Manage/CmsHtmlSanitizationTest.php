@@ -97,18 +97,18 @@ it('renders the rich editor for both languages on the page and article forms', f
 
 it('sanitizes style input when an existing page is updated', function (): void {
     $page = Page::query()->create([
-        'slug' => 'privacy',
-        'title' => ['ar' => 'الخصوصية', 'en' => 'Privacy'],
+        'slug' => 'cookies',
+        'title' => ['ar' => 'ملفات تعريف الارتباط', 'en' => 'Cookies'],
         'body' => ['ar' => '<p>قديم</p>', 'en' => ''],
         'display_order' => 0,
         'is_published' => true,
     ]);
 
     actingAs($this->admin)->put("/admin/pages/{$page->id}", [
-        'slug' => 'privacy',
+        'slug' => 'cookies',
         'display_order' => 0,
         'is_published' => '1',
-        'title_ar' => 'الخصوصية',
+        'title_ar' => 'ملفات تعريف الارتباط',
         'body_ar' => '<p style="text-align: center; background:url(x)">أ</p>',
         'body_en' => '<p style="text-align:center">b</p>',
     ])->assertRedirect(route('admin.pages.index'));

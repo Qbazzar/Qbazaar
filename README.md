@@ -35,7 +35,7 @@ Next:
 
 1. Seller reviews after a completed order (BE-20.7). The API part: a review belongs to a completed order, cash included (`POST /orders/{id}/reviews` replaces `POST /ads/{ad}/reviews`), the seller is notified (inbox, email, push), the seller's average stays exact, and an account without a password can deactivate with the emailed code. The web and app review forms follow.
 2. The owner's device check of the mobile M2 work (wallet, seller actions, promotion).
-3. App-release prep (MB-19.1, MB-19.2, MB-19.4).
+3. App-release prep (MB-19.1, MB-19.2, MB-19.4) is done in Qbazaar-mobile #33 and #305; TestFlight, Play internal testing and the store submission (MB-19.3, MB-19.5) wait for the owner's Expo, Apple and Google accounts.
 4. The M5 runbook steps, done by the owner.
 5. Payments (M7), later.
 
@@ -44,7 +44,7 @@ See [ROADMAP.md](qbazaar-contracts/ROADMAP.md) for the full picture.
 ## Progress
 
 <!-- progress:start -->
-**Current phase:** M0 Preparation and alignment · **Overall:** 82% (164/199 tasks)
+**Current phase:** M0 Preparation and alignment · **Overall:** 83% (167/199 tasks)
 
 ```text
 M0   █████████░   92% (23/25)   Preparation and alignment
@@ -54,7 +54,7 @@ M2   ███████░░░   66% (10/15)   Connecting the mobile app
 M3   ████████░░   83% (15/18)   Web on the new design
 M4   ██████████  100% (26/26)   Admin additions
 M5   ███░░░░░░░   33% (6/18)    Deployment on the new server
-M6   ░░░░░░░░░░    0% (0/5)     Releasing the mobile app
+M6   ██████░░░░   60% (3/5)     Releasing the mobile app
 M7   █░░░░░░░░░   14% (1/7)     Electronic payment and monetization
 ```
 
