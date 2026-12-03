@@ -36,9 +36,14 @@ function arabicFontRule(ownText, diff) {
 const LIST_MIN = 3;
 const placesDiffer = (r, t) => Boolean(r.place && t.place) && r.place.count >= LIST_MIN && t.place.count >= LIST_MIN && r.place.index !== t.place.index;
 
-/** The margin of a list item compared at another place in its list (counted, never dropped without a trace). */
+// The row stretches each pill to the height its place's margin leaves, and a pill (or circle) on both sides draws
+// half that height as its radius. A radius set below that is the item's own and is still compared.
+const followsPlace = (ref, target, property) => property === 'margin'
+  || (property === 'border-radius' && ref.place.round === true && target.place.round === true);
+
+/** The margin, or a pill's drawn radius, of a list item compared at another place in its list (counted, never dropped without a trace). */
 function listPlaceRule(ref, target, diff) {
-  return diff.property === 'margin' && placesDiffer(ref, target) ? 'list-place' : null;
+  return placesDiffer(ref, target) && followsPlace(ref, target, diff.property) ? 'list-place' : null;
 }
 
 /**
@@ -50,4 +55,38 @@ function flagRule(refFlag, targetFlag) {
   return refFlag || targetFlag ? 'svg-flags' : null;
 }
 
-module.exports = { ARABIC, isArabicText, arabicFontRule, flagRule, placesDiffer, listPlaceRule };
+// Linux reads a web font's family from another name record than Windows does, and the Google Fonts files the
+// prototype links name their family differently from the same subsets the target hosts: one Poppins Medium face
+// came out as "Poppins" on one side and "Poppins Medium" on the other. Its PostScript name is the face itself.
+const sameFace = (a, b) => a.familyName === b.familyName || (Boolean(a.custom && b.custom && a.postScriptName) && a.postScriptName === b.postScriptName);
+
+/** The faces that drew a text (capture.js renderedFonts); a bare label names families only. */
+const facesOf = (fonts) => fonts.faces || renderedList(fonts.label).map((familyName) => ({ familyName }));
+
+/** Both sides drew the text with the same faces, however each platform named their families. */
+function sameFaces(ref, target) {
+  const [faces, left] = [facesOf(ref), [...facesOf(target)]];
+  if (faces.length !== left.length) return false;
+  return faces.every((face) => {
+    const index = left.findIndex((other) => sameFace(face, other));
+    if (index < 0) return false;
+    left.splice(index, 1);
+    return true;
+  });
+}
+
+const EMOJI_FONT = /emoji/i;
+
+/**
+ * The fonts that drew a language pill: the prototype's emoji flag brings the emoji font in, the target's SVG flag
+ * draws no text (the svg-flags difference). Only when the target element holds an SVG flag, and every other face
+ * the reference used drew the target too, and nothing more.
+ */
+function flagFontRule(ref, target, targetHasFlag) {
+  if (!targetHasFlag) return null;
+  const faces = facesOf(ref);
+  const drawn = faces.filter((face) => !EMOJI_FONT.test(face.familyName));
+  return drawn.length < faces.length && sameFaces({ faces: drawn }, target) ? 'svg-flags' : null;
+}
+
+module.exports = { ARABIC, isArabicText, arabicFontRule, flagRule, flagFontRule, sameFaces, placesDiffer, listPlaceRule };

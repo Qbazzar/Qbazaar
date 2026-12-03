@@ -4,8 +4,8 @@ const { diffStyles, canonicalValue } = require('./compare');
 const { FOCUS_RULE, applyFocusPolicy, designedChanges, isUserAgentRing } = require('./focus');
 const { pairDescendants, isUserData } = require('./matching');
 const { compareIcon, pairIcons } = require('./icons');
-const { arabicFontRule, flagRule, listPlaceRule } = require('./accepted');
-const { diffImages, cropOf } = require('./pixels');
+const { arabicFontRule, flagRule, flagFontRule, sameFaces, listPlaceRule } = require('./accepted');
+const { diffImages, cropOf, isRound, maskRoundPair, paintOffset, alignCrop } = require('./pixels');
 const path = require('path');
 const fs = require('fs');
 
@@ -139,11 +139,13 @@ class UnitComparer {
 
   async compareRenderedFont(unit, ref, target) {
     const [a, b] = await Promise.all([this.ref.renderedFonts(unit.refSel), this.target.renderedFonts(unit.tgtSel)]);
+    if (!a || !b) return;
     // An unstyled native control renders the browser's Arial: the same user-agent default diffStyles skips.
-    if (ref.native && a === 'Arial') return;
-    if (!a || !b || a === b) return;
-    const d = { property: 'rendered-font', ref: a, target: b };
-    const rule = this.acceptedRule(unit.name, d, { ref, target });
+    if (ref.native && a.label === 'Arial') return;
+    if (sameFaces(a, b)) return;
+    const d = { property: 'rendered-font', ref: a.label, target: b.label };
+    const targetHasFlag = (target.descendants || []).some((child) => child.flag === 'flag');
+    const rule = flagFontRule(a, b, targetHasFlag) || this.acceptedRule(unit.name, d, { ref, target });
     if (rule) this.accept(rule, unit.name, 'default', d); else this.emit({ component: unit.name, ...d });
   }
 
@@ -262,8 +264,13 @@ class UnitComparer {
   }
 
   async pixelDiff(unit, outDir) {
-    const [a, b] = await Promise.all([cropOf(this.ref.page, unit.refSel, unit.mask), cropOf(this.target.page, unit.tgtSel, unit.mask)]);
+    let [a, b] = await Promise.all([cropOf(this.ref.page, unit.refSel, unit.mask), cropOf(this.target.page, unit.tgtSel, unit.mask)]);
     if (!a || !b) return;
+    const offsets = await Promise.all([paintOffset(this.ref.page, unit.refSel), paintOffset(this.target.page, unit.tgtSel)]);
+    b = alignCrop(b, ...offsets);
+    // Two round controls (a slider's arrow over a card photo): the corners of their crops are not the control.
+    const round = await Promise.all([isRound(this.ref.page, unit.refSel), isRound(this.target.page, unit.tgtSel)]);
+    [a, b] = maskRoundPair(a, b, round[0] && round[1]);
     const slug = `${unit.name.replace(/[^\w-]+/g, '_')}-${this.base.viewport}`;
     const dir = path.join(outDir, 'diffs', this.base.page);
     fs.mkdirSync(dir, { recursive: true });

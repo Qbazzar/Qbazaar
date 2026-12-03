@@ -50,6 +50,8 @@ function describeElement({ selector, roleSelector }) {
   const paintedApart = siblings.length >= 2 && siblings.every((n) => paint(n) === paint(siblings[0])) && paint(siblings[0]) !== paint(el);
   return {
     field: field ? { placeholder: norm(field.placeholder), label: norm(field.getAttribute('aria-label')) } : null,
+    // Headings or copy inside: the element is a block of content (a tab's panel), not a control.
+    content: Boolean(el.querySelector('h1, h2, h3, h4, h5, h6, p')),
     selected: ariaOn || paintedApart,
     fingerprint: el.outerHTML.slice(0, 160),
     // The prototype numbers its template nodes per layout: at another width an inventory id can name an icon.
@@ -71,8 +73,9 @@ function describeElement({ selector, roleSelector }) {
 // reference pairs with the control itself (or the box painted for a hidden one), not with the label that names it.
 // A wrapper around a field pairs with the target's box around the same field (its placeholder or name), not with
 // the bare input. A page chip pairs with a chip in the same state: the prototype's current page is 3, the target's
-// is 1, so the reference's inactive "1" is compared with an inactive target chip.
-// Returns the twin's markup for the finding note, or false.
+// is 1, so the reference's inactive "1" is compared with an inactive target chip. When the target shows no chip in
+// that state (one page of live data holds only the current chip), there is nothing like it to compare.
+// Returns the twin's markup for the finding note, null when the only twin is in another state, or false.
 function findTwin({ text, label, landmark, ordinal, centre, roleSelector, clickable, toggle, field, selected, kind }) {
   const norm = (t) => (t || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const visible = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
@@ -124,10 +127,12 @@ function findTwin({ text, label, landmark, ordinal, centre, roleSelector, clicka
   };
   const sameState = (n) => {
     if (kind !== 'pagination' || typeof selected !== 'boolean' || !n || !n.parentElement || selectedOf(n) === selected) return n;
-    return [...n.parentElement.children].find((p) => p.tagName === n.tagName && visible(p) && norm(p.innerText) && selectedOf(p) === selected) || n;
+    return [...n.parentElement.children].find((p) => p.tagName === n.tagName && visible(p) && norm(p.innerText) && selectedOf(p) === selected) || null;
   };
-  const picked = sameState(byName[0] || byField() || byPlace);
-  if (!picked) return false;
+  const candidate = byName[0] || byField() || byPlace;
+  if (!candidate) return false;
+  const picked = sameState(candidate);
+  if (!picked) return null;
   const found = toggle ? paintedBox(controlOf(picked)) : picked;
   document.querySelectorAll('[data-pgf]').forEach((n) => n.removeAttribute('data-pgf'));
   found.setAttribute('data-pgf', '1');
@@ -163,6 +168,12 @@ async function sweepElement(env, ctx, element) {
     env.warnings.push({ what: `sweep ${element.id} on ${base.page}@${base.viewport}`, reason: 'its inventory selector names an icon at this width, not the control' });
     return;
   }
+  // The seller pages' "tab selected + panel" entries name the panel the tab shows; the tabs themselves are mapped
+  // components (targets.json), and a panel paired with a tab button compares a block of copy with a label.
+  if (element.kind === 'tab' && description.content) {
+    env.warnings.push({ what: `sweep ${element.id} on ${base.page}@${base.viewport}`, reason: 'its inventory selector names the panel a tab shows (headings and copy), not the tab; the tabs are compared as mapped components' });
+    return;
+  }
   const live = await liveDataSkipReason(target.page, base.page, element.id);
   if (live) {
     ctx.skipped.push({ what: `inventory ${element.id} on ${base.page}@${base.viewport}`, reason: live });
@@ -171,6 +182,10 @@ async function sweepElement(env, ctx, element) {
   const twin = await target.page.evaluate(findTwin, { ...description, roleSelector, kind: element.kind, clickable: 'a, button, [role=button], [role=link], label, input' });
   const name = `inv:${element.id}`;
   env.swept.add(element.id);
+  if (twin === null) {
+    ctx.skipped.push({ what: `inventory ${element.id} on ${base.page}@${base.viewport}`, reason: `the target shows no ${element.kind} control in the reference's state (${description.selected ? 'current' : 'not current'}) to compare it with (live data, not a design difference)` });
+    return;
+  }
   if (!twin) {
     if (REQUIRED_KINDS.has(element.kind)) env.findings.add({ ...base, component: name, category: 'missing', severity: 'medium', property: 'missing-control', ref: `${element.kind} "${description.text || description.label}"`, target: 'no counterpart', note: element.component });
     return;
@@ -256,4 +271,4 @@ async function runSweep(env, skipped) {
   }
 }
 
-module.exports = { runSweep, findTwin, describeElement };
+module.exports = { runSweep, sweepElement, findTwin, describeElement };

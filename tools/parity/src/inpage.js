@@ -99,15 +99,25 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     return transformed ? { width: el.offsetWidth, height: el.offsetHeight } : { width: r.width, height: r.height };
   };
 
+  const CORNERS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
+  const cornerPx = (s, corner, width) => {
+    const v = s.getPropertyValue(corner).split(' ')[0];
+    return (v.endsWith('%') ? (parseFloat(v) / 100) * width : parseFloat(v)) || 0;
+  };
+
   // Percent and pill radii (9999px) both resolve to what is drawn: at most half the shorter side.
-  const radiusPx = (el, s, corners) => {
+  const radiusPx = (el, s) => {
     const r = layoutSize(el);
     const cap = Math.min(r.width, r.height) / 2;
-    return corners.map((c) => {
-      const v = s.getPropertyValue(c).split(' ')[0];
-      const px = v.endsWith('%') ? (parseFloat(v) / 100) * r.width : parseFloat(v);
-      return `${Math.round(Math.min(px || 0, cap) * 100) / 100}px`;
-    }).join(' ');
+    return CORNERS.map((c) => `${Math.round(Math.min(cornerPx(s, c, r.width), cap) * 100) / 100}px`).join(' ');
+  };
+
+  // Every corner reaches half the shorter side (a pill or a circle): the radius drawn is half the box's height.
+  const fullyRound = (el) => {
+    const r = layoutSize(el);
+    const half = Math.min(r.width, r.height) / 2;
+    const s = getComputedStyle(el);
+    return half > 0 && CORNERS.every((c) => cornerPx(s, c, r.width) >= half - 0.5);
   };
 
   // The space an element keeps around itself in its parent's flow: its margin plus the flex or grid gap that
@@ -157,15 +167,27 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     return above === null || below === null ? 'unknown' : `${Math.round(above * 100) / 100}px ${Math.round(below * 100) / 100}px`;
   };
 
+  // A <details> can slide its content open on ::details-content, the box it hides while closed, where the
+  // prototype animates the links list itself (a footer column): the content's transition is read from that box.
+  const moves = (s) => s.transitionDuration.split(',').some((d) => parseFloat(d) > 0);
+  const transitionBox = (el, s) => {
+    const details = el.parentElement;
+    if (!details || details.tagName !== 'DETAILS' || el.tagName === 'SUMMARY' || moves(s)) return s;
+    const content = getComputedStyle(details, '::details-content');
+    return moves(content) ? content : s;
+  };
+
   const styles = (el, pseudo) => {
     const s = getComputedStyle(el, pseudo || null);
     const g = (p) => canon(s.getPropertyValue(p));
+    const motion = pseudo ? s : transitionBox(el, s);
+    const gm = (p) => canon(motion.getPropertyValue(p));
     return {
       color: g('color'), 'background-color': g('background-color'), 'background-image': g('background-image'),
       'border-width': quad(s, ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width']),
       'border-style': quad(s, ['border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style']),
       'border-color': canon(quad(s, ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'])),
-      'border-radius': radiusPx(el, s, ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']),
+      'border-radius': radiusPx(el, s),
       'box-shadow': g('box-shadow'), 'outline-width': g('outline-width'), 'outline-style': g('outline-style'),
       'outline-color': g('outline-color'), 'outline-offset': g('outline-offset'),
       opacity: g('opacity'), transform: g('transform'), filter: g('filter'), cursor: g('cursor'),
@@ -178,8 +200,8 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
       'margin-space': pseudo || !inFlow(el) ? 'unknown' : spaceAround(el),
       gap: `${g('row-gap')} ${g('column-gap')}`, width: g('width'), height: g('height'),
       display: g('display'), visibility: g('visibility'), 'z-index': g('z-index'),
-      'transition-property': g('transition-property'), 'transition-duration': g('transition-duration'),
-      'transition-timing-function': g('transition-timing-function'), 'transition-delay': g('transition-delay'),
+      'transition-property': gm('transition-property'), 'transition-duration': gm('transition-duration'),
+      'transition-timing-function': gm('transition-timing-function'), 'transition-delay': gm('transition-delay'),
       'animation-name': g('animation-name'), 'animation-duration': g('animation-duration'),
       'animation-timing-function': g('animation-timing-function'), 'animation-iteration-count': g('animation-iteration-count'),
       'animation-delay': g('animation-delay'),
@@ -215,7 +237,10 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     .every((v) => parseFloat(v) === 0);
   const carrier = (el) => !el.matches(CONTROL) && !paintsBox(getComputedStyle(el)) && spaceless(getComputedStyle(el));
   // What a person reads in an element: an invisible sizer that repeats the label does not make its parent say more.
-  const shownText = (el) => norm(typeof el.innerText === 'string' ? el.innerText : el.textContent);
+  // A flag is a picture, not words: the prototype writes its language flags as emoji (regional indicator pairs) where
+  // the target draws an SVG (the svg-flags difference), so a language row's name owns the row on both sides.
+  const FLAG_EMOJI = /[\u{1F1E6}-\u{1F1FF}]/gu;
+  const shownText = (el) => norm((typeof el.innerText === 'string' ? el.innerText : el.textContent || '').replace(FLAG_EMOJI, ''));
   const ownerBox = (el, stopAt) => {
     const text = shownText(el);
     if (!text) return el;
@@ -229,22 +254,34 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   };
   // The item that keeps the box's place in its row or column: a wrapper around the box that adds only a margin (the
   // target's <li> around a city pill link carries the pill's stagger) holds the margins the reference sets on the box.
+  // A box that sets a margin toward the outside of its wrapper keeps its place itself: a start margin with nothing
+  // before it, or an end margin with nothing after it (the login divider below the text-less social tiles, the terms
+  // line above its error slot). A margin toward a sibling inside the wrapper (an auth label's 8 px above its input)
+  // spaces the two within the wrapper, which still keeps the place.
   const padless = (s) => [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].every((v) => parseFloat(v) === 0);
+  const marginsOutward = (node) => {
+    const s = getComputedStyle(node);
+    const before = parseFloat(s.marginTop) > 0 || parseFloat(s.marginInlineStart) > 0;
+    const after = parseFloat(s.marginBottom) > 0 || parseFloat(s.marginInlineEnd) > 0;
+    return (before && !node.previousElementSibling) || (after && !node.nextElementSibling);
+  };
   const flowItemOf = (owner, text, stopAt) => {
     let node = owner;
     for (let parent = node.parentElement; parent && parent !== document.body && parent !== stopAt && shownText(parent) === text
+      && !marginsOutward(node)
       && !parent.matches(CONTROL) && !paintsBox(getComputedStyle(parent)) && padless(getComputedStyle(parent)); parent = parent.parentElement) node = parent;
     return node;
   };
   const MARGIN_PROPS = ['margin', 'margin-flow', 'margin-space'];
-  // Where a box sits among the boxes of its list: a staggered row of pills sets each margin by place (accepted.js).
-  // Only the lists components.json names in placeLists do that; a box anywhere else has no place, so its margin is
-  // always compared.
-  const placeOf = (node) => {
+  // Where a box sits among the boxes of its list: a staggered row of pills sets each margin by place, and the row
+  // stretches each pill to the height that margin leaves, which is what a pill's drawn radius follows (accepted.js).
+  // Only the lists components.json names in placeLists do that; a box anywhere else has no place, so its margin and
+  // radius are always compared. `box` is the element that draws the item (its radius).
+  const placeOf = (node, box = node) => {
     const list = node.parentElement;
     if (!list || !placeLists.some((s) => list.matches(s))) return null;
     const items = [...list.children].filter((c) => c.getBoundingClientRect().width > 0);
-    return { index: items.indexOf(node), count: items.length };
+    return { index: items.indexOf(node), count: items.length, round: fullyRound(box) };
   };
   const boxView = (el, stopAt) => {
     const owner = ownerBox(el, stopAt);
@@ -252,7 +289,7 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     if (owner === el && item === el) return { place: placeOf(el) };
     const [ownerStyles, itemStyles] = [styles(owner), item === owner ? null : styles(item)];
     const pick = (p) => [p, itemStyles && MARGIN_PROPS.includes(p) ? itemStyles[p] : ownerStyles[p]];
-    return { place: placeOf(item), box: { tag: owner.tagName.toLowerCase(), rect: rectOf(owner), styles: Object.fromEntries(BOX_PROPS.map(pick)) } };
+    return { place: placeOf(item, owner), box: { tag: owner.tagName.toLowerCase(), rect: rectOf(owner), styles: Object.fromEntries(BOX_PROPS.map(pick)) } };
   };
   // Hidden on purpose: a sizer span kept invisible to reserve a combobox's width is not what a person reads.
   const hidden = (el) => getComputedStyle(el).visibility === 'hidden';
@@ -274,7 +311,8 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   };
   // A language flag: the target draws SVG flags (60x40) and the reference's auth pages without auth.js keep a static
   // 15px rect in the pill; both are the owner-accepted flag difference, not a glyph to match.
-  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i]';
+  // A language pill, menu button, or a choice in a language list (a button that declares the language it picks).
+  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i], button[lang]';
   const isFlag = (svg) => {
     if (!svg.closest(LANGUAGE)) return false;
     const vb = svg.viewBox && svg.viewBox.baseVal;
@@ -331,7 +369,7 @@ async function rasteriseIcons(scope) {
     .filter((s) => !s.parentElement.closest('svg') && shown(s)).slice(0, 40);
   // A language flag (the target's 60x40 SVG flags, the reference's static rect in the auth pill) is the accepted flag
   // difference, compared by the language scenarios, not as a glyph.
-  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i]';
+  const LANGUAGE = '.qb-lang, [aria-label^="language" i], [aria-haspopup][aria-label*="language" i], button[lang]';
   const isFlag = (svg) => {
     if (!svg.closest(LANGUAGE)) return false;
     const vb = svg.viewBox && svg.viewBox.baseVal;

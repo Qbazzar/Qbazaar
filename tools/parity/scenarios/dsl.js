@@ -41,16 +41,21 @@ function samplePng() {
  * A language list (accepted svg-flags difference): the target draws SVG flags and lists the languages it ships, each
  * in its own script, where the prototype lists nine with emoji flags. The heading is still compared; the rows are
  * counted under the accepted rule while the target lists no more of them than the reference (more is a finding).
+ * Its crop (two SVG-flag rows against nine emoji ones) is counted under the same rule; its styles are still compared.
  */
 const languageList = {
   rule: 'svg-flags',
   text: (copy) => (String(copy).match(/choose your language/i) || ['(no heading)'])[0].toLowerCase(),
   count: (refCount, targetCount) => targetCount <= refCount,
+  properties: ['pixel-mismatch'],
 };
+
+/** A language pill: an SVG flag where the prototype writes an emoji one, so only its crop is the svg-flags difference. */
+const languagePill = { rule: 'svg-flags', properties: ['pixel-mismatch'] };
 
 function scenario(definition) {
   const defaults = { viewports: [1440, 390], writes: false, login: false, steps: [] };
   return { ...defaults, ...definition };
 }
 
-module.exports = { scenario, click, clickAt, hover, type, upload, chooseFile, press, wait, scrollTo, observe, motion, expectRoute, stay, languageList };
+module.exports = { scenario, click, clickAt, hover, type, upload, chooseFile, press, wait, scrollTo, observe, motion, expectRoute, stay, languageList, languagePill };

@@ -77,12 +77,15 @@ test('a wrapper that only adds a margin keeps the box\'s place: its margin is th
 // so its margin is always compared (accepted.js listPlaceRule).
 test('a box has a place only in a list that placeLists names', async (t) => {
   if (!needsChrome(t)) return;
-  const pill = (name, margin = 0) => `<span class="qb-btn" style="margin-top:${margin}px;padding:10px 20px;background:#fff">${name}</span>`;
+  const pill = (name, margin = 0, radius = 0) => `<span class="qb-btn" style="margin-top:${margin}px;padding:10px 20px;background:#fff;border-radius:${radius}px">${name}</span>`;
   await page.setContent(html(`
-    <div id="pills" style="display:flex;gap:12px">${pill('Doha')}${pill('Lusail', 8)}${pill('Al Khor', 3)}</div>
+    <div id="pills" style="display:flex;gap:12px">${pill('Doha', 0, 32)}${pill('Lusail', 8)}${pill('Al Khor', 3, 12)}</div>
     <div id="card"><input><input><p style="margin:22px 0 4px">or continue with</p><button>Google</button></div>`));
   const listed = await page.evaluate(inpage.readUnit, { selector: '#pills', descendants: true, placeLists: ['#pills'] });
-  assert.deepEqual(textOf(listed, 't:lusail').place, { index: 1, count: 3 });
+  assert.deepEqual(textOf(listed, 't:lusail').place, { index: 1, count: 3, round: false });
+  // Stretched by the row, Doha's 32px radius reaches half its height: it is drawn fully round. Al Khor's 12px is not.
+  assert.deepEqual(textOf(listed, 't:doha').place, { index: 0, count: 3, round: true });
+  assert.equal(textOf(listed, 't:al khor').place.round, false);
   const unlisted = await page.evaluate(inpage.readUnit, { selector: '#pills', descendants: true });
   assert.equal(textOf(unlisted, 't:lusail').place, null);
   const card = await page.evaluate(inpage.readUnit, { selector: '#card', descendants: true, placeLists: ['#pills'] });

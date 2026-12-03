@@ -56,6 +56,12 @@ test('a list item at another place in its list has its margin counted under list
   assert.equal(placesDiffer({ place: { index: 0, count: 2 } }, { place: { index: 1, count: 2 } }), false);
   assert.equal(listPlaceRule(pill(1, 8), pill(2, 0), { property: 'margin' }), 'list-place');
   assert.equal(listPlaceRule(pill(1, 8), pill(2, 0), { property: 'padding' }), null);
+  // A pill drawn fully round on both sides draws half the height its place leaves; any other radius is its own.
+  const round = (index, isRound) => ({ place: { index, count: 9, round: isRound } });
+  assert.equal(listPlaceRule(round(0, true), round(1, true), { property: 'border-radius' }), 'list-place');
+  assert.equal(listPlaceRule(round(0, true), round(1, false), { property: 'border-radius' }), null);
+  assert.equal(listPlaceRule(round(1, true), round(1, true), { property: 'border-radius' }), null);
+  assert.equal(listPlaceRule(pill(1, 8), pill(2, 0), { property: 'border-radius' }), null);
   const findings = new Findings();
   const probe = (node) => unitProbe({ descendants: [node] });
   // Lusail second in the reference row, third on the target: its margin is the pattern's, counted, not dropped.
@@ -203,7 +209,7 @@ test('Arabic text in Noto Kufi Arabic is accepted, Latin text in it is not', asy
   // Through the comparer: an Arabic language row's font is accepted, its colour is not.
   const row = (extra) => ({ rect: rect(), tag: 'button', text: 'العربية', ownText: true, ownCopy: 'العربية', styles: styles(extra), descendants: [] });
   const findings = new Findings();
-  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => font });
+  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => ({ label: font }) });
   await new UnitComparer({ ref: probe(row({ color: 'rgb(75, 75, 75)' }), 'Segoe UI'), target: probe(row({ color: 'rgb(33, 33, 33)' }), 'Noto Kufi Arabic'), findings, base: BASE })
     .compare({ name: 'text:العربية', refSel: 'a', tgtSel: 'a', icons: false, states: false, descendants: false });
   assert.deepEqual(findings.list.map((f) => f.property), ['color']);
@@ -226,7 +232,7 @@ test('a Latin text in a container that also holds Arabic is still compared, and 
   const panel = (font, rows) => ({ text: 'Choose your language English العربية', ownText: true, ownCopy: 'Choose your language', styles: styles({ 'font-family': font }), descendants: rows });
   const ref = panel('Poppins, sans-serif', [text('English', 'Poppins, sans-serif'), text('العربية', 'Segoe UI, sans-serif')]);
   const target = panel('montserrat, notoKufiArabic, sans-serif', [text('English', 'notoKufiArabic, poppins, sans-serif'), text('العربية', 'notoKufiArabic, poppins, sans-serif')]);
-  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => font });
+  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => ({ label: font }) });
   const findings = new Findings();
   await new UnitComparer({ ref: probe(ref, 'Poppins'), target: probe(target, 'Montserrat + Noto Kufi Arabic'), findings, base: BASE })
     .compare({ name: 'language-panel', refSel: 'a', tgtSel: 'a', icons: false, states: false });
