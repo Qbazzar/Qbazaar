@@ -1,16 +1,11 @@
 name: Load test
 
-# The k6 load-test kit (OPS-18.17, DOCS/LOAD-TEST.md), two ways in:
-#
-# - Pull requests that touch the kit or the fixture generator: a k6 smoke run
-#   against an API booted inside the job (SQLite, a small
-#   `qbazaar:load-fixtures` data set, Meilisearch and Reverb on localhost), so
-#   the scripts, the generator and the endpoints they read are proven end to
-#   end in a few minutes.
-# - workflow_dispatch: a run against STAGING with the chosen profile. Every
-#   host in the qbazaar.qa zone and every entry of the LOAD_PROD_HOSTS
-#   repository variable is refused before k6 starts, and k6 refuses them again
-#   (tools/load/k6/lib/target.js). There is no override here.
+# A k6 smoke run on every pull request that touches the load-test kit or the
+# fixture generator (OPS-18.17, DOCS/LOAD-TEST.md): the API boots inside the
+# job (SQLite, a small `qbazaar:load-fixtures` data set, Meilisearch and Reverb
+# on localhost), so the scripts, the generator and the endpoints they read are
+# proven end to end in a few minutes. Runs against staging are in
+# load-test-staging.yml.
 on:
   pull_request:
     paths:
@@ -18,44 +13,10 @@ on:
       - '.github/workflows/load-test.yml'
       - 'qbazaar-api/app/Console/Commands/GenerateLoadFixturesCommand.php'
       - 'qbazaar-api/database/seeders/LoadTest/**'
-  workflow_dispatch:
-    inputs:
-      base_url:
-        description: 'Staging API base URL, e.g. https://api.staging.example (never production)'
-        required: true
-        type: string
-      ws_url:
-        description: 'Staging Reverb URL, e.g. wss://ws.staging.example (needed for sockets)'
-        required: false
-        type: string
-      profile:
-        description: 'Load shape'
-        required: true
-        default: smoke
-        type: choice
-        options: [smoke, load, stress, soak]
-      script:
-        description: 'What to run'
-        required: true
-        default: mix
-        type: choice
-        options: [mix, sockets, both]
-      vus:
-        description: 'mix.js peak visitors (VUS, default 200; stress climbs to 4x)'
-        required: false
-        type: string
-      sockets:
-        description: 'sockets.js peak sockets (SOCKETS, default 2000; stress climbs to 4x)'
-        required: false
-        type: string
-      reverb_key:
-        description: 'Staging REVERB_APP_KEY (public; defaults to the LOAD_TEST_REVERB_KEY variable)'
-        required: false
-        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -66,7 +27,6 @@ env:
 jobs:
   smoke:
     name: Load · k6 smoke against a local API
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -219,108 +179,3 @@ jobs:
           tail -n 80 "$RUNNER_TEMP/serve.log" || true
           tail -n 40 "$RUNNER_TEMP/reverb.log" || true
           tail -n 200 storage/logs/laravel.log || true
-
-  staging:
-    name: Load · k6 against staging
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    # A soak run holds for hours (SOAK_DURATION, 2h by default).
-    timeout-minutes: 300
-
-    defaults:
-      run:
-        shell: bash
-
-    env:
-      BASE_URL: ${{ inputs.base_url }}
-      WS_URL: ${{ inputs.ws_url }}
-      PROFILE: ${{ inputs.profile }}
-      SCRIPT: ${{ inputs.script }}
-      VUS: ${{ inputs.vus }}
-      SOCKETS: ${{ inputs.sockets }}
-      REVERB_KEY: ${{ inputs.reverb_key || vars.LOAD_TEST_REVERB_KEY }}
-      PROD_HOSTS: ${{ vars.LOAD_PROD_HOSTS }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      # The same rule as lib/target.js, before a single request: the whole
-      # qbazaar.qa zone and LOAD_PROD_HOSTS ("origin.prod.example,.prod.example") are
-      # production. Nothing here can switch it off.
-      - name: Refuse production
-        run: |
-          host_of() {
-            local rest="${1#*://}"
-            rest="${rest%%[/?#]*}"
-            rest="${rest##*@}"
-            if [[ "$rest" == \[* ]]; then rest="${rest#[}"; rest="${rest%%]*}"; else rest="${rest%%:*}"; fi
-            rest="${rest,,}"
-            while [[ "$rest" == *. ]]; do rest="${rest%.}"; done
-            printf '%s' "$rest"
-          }
-          is_production() {
-            local host="$1" entry
-            [[ "$host" == qbazaar.qa || "$host" == *.qbazaar.qa ]] && return 0
-            IFS=',' read -ra entries <<< "${PROD_HOSTS:-}"
-            for entry in "${entries[@]}"; do
-              entry="${entry//[[:space:]]/}"
-              entry="${entry,,}"
-              while [[ "$entry" == *?. ]]; do entry="${entry%.}"; done
-              [[ -z "$entry" ]] && continue
-              if [[ "$entry" == .* ]]; then
-                [[ "$host" == "${entry#.}" || "$host" == *"$entry" ]] && return 0
-              else
-                [[ "$host" == "$entry" ]] && return 0
-              fi
-            done
-            return 1
-          }
-          check() {
-            local name="$1" url="$2" schemes="$3" host
-            [[ "$url" =~ ^($schemes):// ]] || { echo "::error::$name must be a $schemes:// URL"; exit 1; }
-            host="$(host_of "$url")"
-            [[ -n "$host" ]] || { echo "::error::$name has no host"; exit 1; }
-            if is_production "$host"; then
-              echo "::error::$name points at $host, a production host. Load tests run against staging only."
-              exit 1
-            fi
-            echo "$name: $host"
-          }
-          if [[ "$SCRIPT" != sockets ]]; then check BASE_URL "$BASE_URL" 'https?'; fi
-          if [[ "$SCRIPT" != mix ]]; then
-            check WS_URL "$WS_URL" 'wss?'
-            [[ -n "$REVERB_KEY" ]] || { echo '::error::sockets.js needs reverb_key or the LOAD_TEST_REVERB_KEY variable'; exit 1; }
-          fi
-
-      # Only the variables named here reach k6; the staging account comes from
-      # optional secrets and never shows in the command line or the logs.
-      - name: k6 run
-        env:
-          LOAD_EMAIL: ${{ secrets.LOAD_TEST_EMAIL }}
-          LOAD_PASSWORD: ${{ secrets.LOAD_TEST_PASSWORD }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/k6-out" && chmod 777 "$RUNNER_TEMP/k6-out"
-          case "$SCRIPT" in
-            both) scripts='mix sockets' ;;
-            *) scripts="$SCRIPT" ;;
-          esac
-          status=0
-          for script in $scripts; do
-            docker run --rm \
-              -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
-              -e BASE_URL -e WS_URL -e PROFILE -e VUS -e SOCKETS -e REVERB_KEY -e PROD_HOSTS \
-              -e LOAD_EMAIL -e LOAD_PASSWORD \
-              "$K6_IMAGE" run --no-color --summary-export "/out/$script-summary.json" "/scripts/$script.js" \
-              | tee "$RUNNER_TEMP/k6-out/$script-summary.txt" || status=1
-          done
-          exit "$status"
-
-      - name: Upload the k6 summary
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: k6-${{ inputs.profile }}-${{ inputs.script }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/k6-out
-          if-no-files-found: ignore
-          retention-days: 90

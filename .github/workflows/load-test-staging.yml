@@ -1,0 +1,123 @@
+name: Load test (staging)
+
+# A k6 run against STAGING with the chosen profile (OPS-18.17,
+# DOCS/LOAD-TEST.md), started by hand from the Actions tab. Every host in the
+# qbazaar.qa zone and every entry of the LOAD_PROD_HOSTS repository variable is
+# refused before k6 starts, and k6 refuses them again
+# (tools/load/k6/lib/target.js). There is no override here.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Staging API base URL, e.g. https://api.staging.example (never production)'
+        required: true
+        type: string
+      ws_url:
+        description: 'Staging Reverb URL, e.g. wss://ws.staging.example (needed for sockets)'
+        required: false
+        type: string
+      profile:
+        description: 'Load shape'
+        required: true
+        default: smoke
+        type: choice
+        options: [smoke, load, stress, soak]
+      script:
+        description: 'What to run'
+        required: true
+        default: mix
+        type: choice
+        options: [mix, sockets, both]
+      vus:
+        description: 'mix.js peak visitors (VUS, default 200; stress climbs to 4x)'
+        required: false
+        type: string
+      sockets:
+        description: 'sockets.js peak sockets (SOCKETS, default 2000; stress climbs to 4x)'
+        required: false
+        type: string
+      reverb_key:
+        description: 'Staging REVERB_APP_KEY (public; defaults to the LOAD_TEST_REVERB_KEY variable)'
+        required: false
+        type: string
+
+# One run at a time: two runs at once would measure each other.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  K6_IMAGE: grafana/k6:0.54.0
+
+jobs:
+  staging:
+    name: Load · k6 against staging
+    runs-on: ubuntu-latest
+    # A soak run holds for hours (SOAK_DURATION, 2h by default).
+    timeout-minutes: 300
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      BASE_URL: ${{ inputs.base_url }}
+      WS_URL: ${{ inputs.ws_url }}
+      PROFILE: ${{ inputs.profile }}
+      SCRIPT: ${{ inputs.script }}
+      VUS: ${{ inputs.vus }}
+      SOCKETS: ${{ inputs.sockets }}
+      REVERB_KEY: ${{ inputs.reverb_key || vars.LOAD_TEST_REVERB_KEY }}
+      PROD_HOSTS: ${{ vars.LOAD_PROD_HOSTS }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # tools/load/refuse-production.sh, the shell twin of lib/target.js,
+      # before a single request: the whole qbazaar.qa zone and every
+      # LOAD_PROD_HOSTS entry are production. Nothing here switches it off.
+      - name: Refuse production
+        run: |
+          if [[ "$SCRIPT" != sockets ]]; then
+            tools/load/refuse-production.sh BASE_URL "$BASE_URL" 'https?'
+          fi
+          if [[ "$SCRIPT" != mix ]]; then
+            tools/load/refuse-production.sh WS_URL "$WS_URL" 'wss?'
+            [[ -n "$REVERB_KEY" ]] || { echo '::error::sockets.js needs reverb_key or the LOAD_TEST_REVERB_KEY variable'; exit 1; }
+          fi
+
+      # Only the variables named here reach k6; the staging account comes from
+      # optional secrets and never shows in the command line or the logs.
+      - name: k6 run
+        env:
+          LOAD_EMAIL: ${{ secrets.LOAD_TEST_EMAIL }}
+          LOAD_PASSWORD: ${{ secrets.LOAD_TEST_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/k6-out" && chmod 777 "$RUNNER_TEMP/k6-out"
+          case "$SCRIPT" in
+            both) scripts='mix sockets' ;;
+            *) scripts="$SCRIPT" ;;
+          esac
+          status=0
+          for script in $scripts; do
+            docker run --rm \
+              -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
+              -e BASE_URL -e WS_URL -e PROFILE -e VUS -e SOCKETS -e REVERB_KEY -e PROD_HOSTS \
+              -e LOAD_EMAIL -e LOAD_PASSWORD \
+              "$K6_IMAGE" run --no-color --summary-export "/out/$script-summary.json" "/scripts/$script.js" \
+              | tee "$RUNNER_TEMP/k6-out/$script-summary.txt" || status=1
+          done
+          exit "$status"
+
+      - name: Upload the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ inputs.profile }}-${{ inputs.script }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/k6-out
+          if-no-files-found: ignore
+          retention-days: 90

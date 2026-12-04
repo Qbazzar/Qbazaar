@@ -9,7 +9,7 @@ How to find the capacity of the stack before launch: the p95 latency of each cri
 | `browse.js`, `search.js`, `chat.js`, `upload.js` | `tools/load/k6/` | Arrival-rate scripts per path (feed, search, chat delivery time, photo uploads). They need pre-issued test users (section 3). |
 | `lib/target.js`, `lib/profiles.js` | `tools/load/k6/lib/` | The production guard, and the smoke / load / stress / soak shapes of `mix.js` and `sockets.js`. |
 | `qbazaar:load-fixtures` | `qbazaar-api` | Scale data for staging: 100k ads, about 1M media rows, users and sellers in proportion. |
-| Load test workflow | `.github/workflows/load-test.yml` | A smoke run on every pull request that touches the kit, and a manual run against staging. |
+| Load test workflows | `.github/workflows/load-test.yml`, `load-test-staging.yml` | A smoke run on every pull request that touches the kit; a run against staging started by hand. |
 | Baseline template | [LOAD-TEST-BASELINE.md](LOAD-TEST-BASELINE.md) | Where the numbers of a run are recorded. |
 
 ## 0. Never production
@@ -17,7 +17,7 @@ How to find the capacity of the stack before launch: the p95 latency of each cri
 A load test against production slows every real user down and can page the owner. Three locks keep it off:
 
 - **k6** (`lib/target.js`): `BASE_URL` and `WS_URL` come only from the environment, and every host in the `qbazaar.qa` zone (`qbazaar.qa`, `api.qbazaar.qa`, `cdn.`, any other subdomain) is refused before the first request, together with every entry of `PROD_HOSTS` (a comma-separated list for names or addresses the repo cannot know, such as the origin server's address; `.example.com` also covers its subdomains). `ALLOW_PRODUCTION=yes` would switch this off. **Never set it.**
-- **The workflow** refuses the same zone and the `LOAD_PROD_HOSTS` repository variable before k6 starts, and never passes `ALLOW_PRODUCTION`.
+- **The staging workflow** refuses the same zone and the `LOAD_PROD_HOSTS` repository variable before k6 starts (`tools/load/refuse-production.sh`), and never passes `ALLOW_PRODUCTION`.
 - **The generator** (`qbazaar:load-fixtures`) refuses `APP_ENV=production` and has no flag to override it.
 
 ## 1. The staging box
@@ -128,9 +128,9 @@ unset LOAD_EMAIL LOAD_PASSWORD
 
 **The older scripts** (`browse.js`, `search.js`, `chat.js`, `upload.js`) use arrival rates: `PROFILE=smoke` runs one VU, `RATE_STAGES=50:2m,200:5m` sets the ramp, and they need `USERS_FILE` (section 3); `chat.js` also `REVERB_KEY`, `SOCKETS` and `MSG_RATE`, `upload.js` `IMAGE_FILE`.
 
-**From GitHub.** Actions → Load test → Run workflow, with the staging `base_url` (and `ws_url` for sockets), a profile and a script. The summary is uploaded as an artifact. The run uses the repository variables `LOAD_PROD_HOSTS` (refused hosts) and `LOAD_TEST_REVERB_KEY`, and the optional secrets `LOAD_TEST_EMAIL` / `LOAD_TEST_PASSWORD` for the signed-in scenario. A GitHub runner has a few cores and sits far from the server: use it for smoke and moderate load runs; run stress and thousands of sockets from a VPS near staging.
+**From GitHub.** Actions → Load test (staging) → Run workflow (one run at a time), with the staging `base_url` (and `ws_url` for sockets), a profile and a script. The summary is uploaded as an artifact. The run uses the repository variables `LOAD_PROD_HOSTS` (refused hosts) and `LOAD_TEST_REVERB_KEY`, and the optional secrets `LOAD_TEST_EMAIL` / `LOAD_TEST_PASSWORD` for the signed-in scenario. A GitHub runner has a few cores and sits far from the server: use it for smoke and moderate load runs; run stress and thousands of sockets from a VPS near staging.
 
-**On every pull request** that touches the kit, the same workflow boots the API in the job (SQLite, a small `qbazaar:load-fixtures` set, Meilisearch, Reverb) and runs both scripts' smoke profile, so a broken endpoint, script or generator shows before merge.
+**On every pull request** that touches the kit, the Load test workflow boots the API in the job (SQLite, a small `qbazaar:load-fixtures` set, Meilisearch, Reverb) and runs both scripts' smoke profile, so a broken endpoint, script or generator shows before merge.
 
 ## 5. Reading the results
 

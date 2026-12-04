@@ -18,4 +18,4 @@ k6 run -e BASE_URL=https://api.staging.example -e PROFILE=smoke mix.js
 k6 run -e WS_URL=wss://ws.staging.example -e REVERB_KEY=<staging REVERB_APP_KEY> -e PROFILE=smoke sockets.js
 ```
 
-CI: `.github/workflows/ops-ci.yml` loads every script with `k6 inspect` and checks the production guard; `.github/workflows/load-test.yml` runs the smoke profile against an API booted in the job, and runs against staging on demand.
+CI: `.github/workflows/ops-ci.yml` loads every script with `k6 inspect` and checks the production guard; `.github/workflows/load-test.yml` runs the smoke profile against an API booted in the job; `load-test-staging.yml` runs a profile against staging on demand.
