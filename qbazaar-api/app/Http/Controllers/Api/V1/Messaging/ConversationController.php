@@ -82,7 +82,8 @@ class ConversationController extends Controller
         $user = $request->user();
 
         $paginator = $this->inbox->conversationsOf($user)
-            ->with(['ad.primaryImage', 'buyer.media', 'seller.media'])
+            // Only the avatar row of each person, not their business cover too.
+            ->with(['ad.primaryImage', 'buyer.avatarMedia', 'seller.avatarMedia'])
             ->paginate(self::PER_PAGE);
 
         return ConversationListResource::collection($paginator);
