@@ -171,3 +171,22 @@ jobs:
 
       - name: Rules, plan logic, apply and rollback against a mock API
         run: bash deploy/cloudflare/tests/run.sh
+
+  b4prep:
+    name: Ops · batch-b b4prep on a mock cPanel account
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: shellcheck -x -S warning deploy/tests/batch-b-b4prep.sh
+
+      # Root on a throwaway runner: the test adds the account under /home and
+      # checks what Apache's user (nobody) can and cannot read.
+      - name: b4prep, verify, rollback
+        run: |
+          command -v setfacl > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q acl; }
+          sudo env CI=true bash deploy/tests/batch-b-b4prep.sh
