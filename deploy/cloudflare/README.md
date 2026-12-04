@@ -67,9 +67,13 @@ The token needs only *Zone → Analytics → Read* on `qbazaar.qa`; the token of
 
 The workflow **Cloudflare rules** ([`.github/workflows/cloudflare-rules.yml`](../../.github/workflows/cloudflare-rules.yml)) applies `rules.json` with [`cf-rules.sh`](cf-rules.sh). It runs only by hand, only from `main` (so only reviewed rules are applied), one run at a time, and it writes only the three phases in `rules.json` (custom rules, rate limiting, cache rules) and the two tiered cache settings. Managed rules, Bot Fight Mode, DNS and SSL are not touched.
 
+Its two secrets are kept in the GitHub environment `cloudflare`, not in the repository. A job gets an environment's secrets only when it names the environment and its branch passes the environment's branch policy, which here lets only `main` in. So anyone who can push a branch still cannot run an edited copy of the workflow (one without the `main` check, say) with the token: GitHub refuses that job before its first step. The `main` check inside the workflow stays as a second lock. GitHub lists each run as a deployment to `cloudflare`; that is how it records the use of an environment, nothing else is deployed.
+
 A `PUT` on a phase replaces **every** rule in that phase, including rules made by hand in the dashboard; `plan` lists those as *remove*, and `apply` saves them in its backup first.
 
-### One-time setup (the owner)
+### One-time setup
+
+Steps 1, 2 and 4 are the owner's; step 3 needs a repository admin and comes before step 4.
 
 1. **Create the API token.** Cloudflare dashboard → *My Profile → API Tokens → Create Token → Create Custom Token*. Name it `qbazaar-github-rules`. Permissions, all *Zone*:
 
@@ -82,7 +86,12 @@ A `PUT` on a phase replaces **every** rule in that phase, including rules made b
 
    *Zone Resources:* Include → Specific zone → `qbazaar.qa`. Leave *Client IP Address Filtering* empty (GitHub's runners change address). Create it and copy it once; Cloudflare does not show it again.
 2. **Find the zone id:** the dashboard → `qbazaar.qa` → *Overview* → *API* box on the right → *Zone ID*.
-3. **Add both as repository secrets:** GitHub → the repository → *Settings → Secrets and variables → Actions → New repository secret*: `CF_API_TOKEN` (the token) and `CF_ZONE_ID` (the zone id). Paste them there and nowhere else: not in an issue, a PR, a commit or a chat.
+3. **Create the `cloudflare` environment** (a repository admin): GitHub → the repository → *Settings → Environments → New environment*, name `cloudflare` → *Configure environment*. On its page:
+   - *Deployment branches and tags*: choose **Selected branches and tags** → *Add deployment branch or tag rule* → *Ref type* **Branch**, name pattern `main` → *Add rule*. The list then holds `main` and nothing else: no other branch, no tag, no wildcard.
+   - *Deployment protection rules*: untick **Allow administrators to bypass configured protection rules** → *Save protection rules*. *Required reviewers* and *Wait timer* can stay empty; a required reviewer would make every run, `plan` included, wait for an approval.
+
+   A run of the workflow that names an environment which does not exist yet creates it, without any rule. If the workflow has run before this step, `cloudflare` is already in the list: open it and set the same two things.
+4. **Add both as secrets of that environment:** *Settings → Environments → `cloudflare` → Environment secrets → Add environment secret*: `CF_API_TOKEN` (the token) and `CF_ZONE_ID` (the zone id). **Not** under *Settings → Secrets and variables → Actions → Repository secrets*: a repository secret reaches every workflow on every branch. If they were added there earlier, delete them there. Paste them in the environment and nowhere else: not in an issue, a PR, a commit or a chat.
 
 ### Each time rules.json changes
 
