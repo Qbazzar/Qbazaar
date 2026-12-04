@@ -121,6 +121,8 @@ return [
         'max_per_day_per_phone' => 10,
         'max_per_day_per_ip' => 30,
         'verify_max_per_minute' => 5,
+        // Ceiling per address across every code check, whatever recipient it names.
+        'verify_max_per_minute_per_ip' => 30,
 
         // Per-purpose overrides of ttl_minutes / max_attempts above.
         'purposes' => [
