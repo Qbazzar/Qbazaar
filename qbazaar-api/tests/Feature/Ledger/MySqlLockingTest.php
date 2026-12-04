@@ -117,8 +117,9 @@ it('holds the ad and the order for the whole of a transition', function (): void
     app(OrderTransitionService::class)->dispute($order);
     expect($order->status)->toBe(OrderStatus::DISPUTED);
 
-    // FOR SHARE, because the order's foreign key alone already holds a shared lock on the ad.
-    expectToWaitForTheLock(fn () => $this->concurrent->selectOne('SELECT id FROM ads WHERE id = ? FOR SHARE', [$order->ad_id]));
+    // A shared lock, because the order's foreign key alone already holds one on the ad.
+    // The builder spells it LOCK IN SHARE MODE, which MariaDB accepts; FOR SHARE is MySQL 8 only.
+    expectToWaitForTheLock(fn () => $this->concurrent->table('ads')->where('id', $order->ad_id)->sharedLock()->first(['id']));
     expectToWaitForTheLock(fn () => $this->concurrent->selectOne('SELECT id FROM orders WHERE id = ? FOR UPDATE', [$order->id]));
 });
 
