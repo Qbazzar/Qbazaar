@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Account;
 
+use App\Actions\Finance\AddBankAccountAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Account\StoreBankAccountRequest;
 use App\Http\Resources\Api\V1\Account\BankAccountResource;
@@ -35,12 +36,13 @@ class BankAccountController extends Controller
 
     /**
      * POST /api/v1/account/bank-accounts — the first account always becomes the default.
+     * The owner is told by email and in the app.
      *
      * @authenticated
      */
-    public function store(StoreBankAccountRequest $request): JsonResponse
+    public function store(StoreBankAccountRequest $request, AddBankAccountAction $addBankAccount): JsonResponse
     {
-        $account = $this->bankAccounts->create(
+        $account = $addBankAccount(
             $this->user($request),
             $request->holderName(),
             $request->iban(),

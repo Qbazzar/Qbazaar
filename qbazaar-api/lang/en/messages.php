@@ -255,6 +255,11 @@ return [
             'title' => 'Withdrawal rejected',
             'body' => 'Your withdrawal of :amount QAR was rejected and the amount is back in your wallet: :reason',
         ],
+        'payout_account_added' => [
+            'title' => 'Bank account added',
+            'body' => 'A bank account ending in :last4 was added to your payouts. If this was not you, remove it, change your password and sign out of other devices.',
+            'action' => 'Review my bank accounts',
+        ],
     ],
 
     'activity_notifications' => [
