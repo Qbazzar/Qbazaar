@@ -1,3 +1,10 @@
+# cPanel's MultiPHP INI Editor writes php.ini and .user.ini into this docroot,
+# and PHP may write an error_log next to index.php. They are server settings and
+# logs, not web content.
+<FilesMatch "^(\.user\.ini|php\.ini|error_log)$">
+    Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
