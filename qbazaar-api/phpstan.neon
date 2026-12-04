@@ -42,6 +42,7 @@ parameters:
     - tests/Feature/Orders/*
     - tests/Feature/Promotions/*
     - tests/Feature/Wallet/*
+    - tests/Feature/QueryBudgets/*
     - tests/Concerns/*
     - bootstrap/cache/*
     - storage/*
