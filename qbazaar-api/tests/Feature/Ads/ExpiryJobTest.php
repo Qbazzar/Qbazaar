@@ -182,10 +182,12 @@ it('reads only ids in the sweep, with one query per batch', function (): void {
 
     DB::enableQueryLog();
     runExpiryJob();
-    $adQueries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql): bool => str_contains($sql, 'from "ads"'));
+    $grammar = DB::connection()->getQueryGrammar();
+    $fromAds = 'from ' . $grammar->wrapTable('ads');
+    $adQueries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql): bool => str_contains($sql, $fromAds));
 
     expect($adQueries)->toHaveCount(3)
-        ->and($adQueries->every(fn (string $sql): bool => str_starts_with($sql, 'select "id" from "ads"')))->toBeTrue();
+        ->and($adQueries->every(fn (string $sql): bool => str_starts_with($sql, 'select ' . $grammar->wrap('id') . ' ' . $fromAds)))->toBeTrue();
 });
 
 it('skips ads in a batch that were renewed after the sweep queued them', function (): void {

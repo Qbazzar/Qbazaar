@@ -5,6 +5,33 @@ declare(strict_types=1);
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+// The queue Redis server (noeviction + AOF), shared by `default`, `queue`
+// and `health` below so they can never point at different servers.
+$queueRedisServer = [
+    'url' => env('REDIS_URL'),
+    'host' => env('REDIS_HOST', '127.0.0.1'),
+    'username' => env('REDIS_USERNAME'),
+    'password' => env('REDIS_PASSWORD'),
+    'port' => env('REDIS_PORT', '6379'),
+    'database' => env('REDIS_DB', '0'),
+];
+
+$redisReconnectBackoff = [
+    'max_retries' => env('REDIS_MAX_RETRIES', 3),
+    'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
+    'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
+    'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+];
+
+// Without it every PHP-FPM request opens a new connection, plus AUTH and
+// SELECT, to each Redis it touches. phpredis keeps one socket per worker and
+// connection instead; Laravel still sends AUTH and SELECT on every request,
+// so a reused socket always ends up on its own database. Each persistent
+// connection needs its own persistent_id: with phpredis connection pooling
+// off, two connections sharing an id would share one socket and one SELECT.
+// REDIS_PERSISTENT=false turns it off (deploy/README.md, "Redis roles").
+$persistentRedis = (bool) env('REDIS_PERSISTENT', true);
+
 return [
 
     /*
@@ -149,38 +176,42 @@ return [
 
         'client' => env('REDIS_CLIENT', 'phpredis'),
 
+        // No global `persistent` key: the connector merges these options over
+        // each connection's own keys, so one here would override them all.
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
             'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')) . '-database-'),
-            'persistent' => env('REDIS_PERSISTENT', false),
         ],
 
+        // Request path on the queue server: sessions, cache locks and the
+        // ad-view buffer. Persistent, see $persistentRedis above.
         'default' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_DB', '0'),
-            'max_retries' => env('REDIS_MAX_RETRIES', 3),
-            'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
-            'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
-            'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+            ...$queueRedisServer,
+            ...$redisReconnectBackoff,
+            'persistent' => $persistentRedis,
+            'persistent_id' => 'default',
+        ],
+
+        // Same server and database as `default`, for queue pushes, the
+        // workers and Horizon (`horizon.use` copies it). Not persistent: the
+        // workers and Horizon keep one connection for their whole life anyway,
+        // pushes from requests are rare, and blocking pops and Horizon's
+        // transactions keep sockets of their own.
+        'queue' => [
+            ...$queueRedisServer,
+            ...$redisReconnectBackoff,
+            'persistent' => false,
         ],
 
         // Same server and database as `default`, for the admin home's probes
         // only: short timeouts and no retries so an outage fails fast. The
-        // shared connection keeps its defaults for Horizon's blocking pops.
+        // shared connections keep their defaults for Horizon's blocking pops.
         'health' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_DB', '0'),
+            ...$queueRedisServer,
             'timeout' => 1.5,
             'read_timeout' => 1.5,
             'max_retries' => 0,
+            'persistent' => false,
         ],
 
         // Production runs the cache on its own Redis server (allkeys-lru) so
@@ -194,10 +225,9 @@ return [
             'password' => env('REDIS_CACHE_PASSWORD', env('REDIS_PASSWORD')),
             'port' => env('REDIS_CACHE_PORT', env('REDIS_PORT', '6379')),
             'database' => env('REDIS_CACHE_DB', '1'),
-            'max_retries' => env('REDIS_MAX_RETRIES', 3),
-            'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
-            'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
-            'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+            ...$redisReconnectBackoff,
+            'persistent' => $persistentRedis,
+            'persistent_id' => 'cache',
         ],
 
     ],

@@ -7,14 +7,20 @@ import { ResultsFocusProvider } from '@/components/catalog/results-focus';
 import { QatarPlacesProvider } from '@/components/locations/QatarPlacesProvider';
 import { fetchPlaces, listingSeed, type SeedParams } from '@/lib/catalog-seed';
 import { resolveServerLocale } from '@/lib/i18n/server';
+import { canonicalListingPage, pagedPath, pagedTitle } from '@/lib/listing-canonical';
 import { pageMetadata } from '@/lib/page-metadata';
 import { t } from '@/lib/i18n/messages';
 import { AdsListClient } from './AdsListClient';
 
-export async function generateMetadata(): Promise<Metadata> {
-  await resolveServerLocale();
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SeedParams> }): Promise<Metadata> {
+  const [bag] = await Promise.all([searchParams, resolveServerLocale()]);
+  const page = canonicalListingPage(bag);
 
-  return pageMetadata({ title: t('ads.list.title', 'الإعلانات'), path: '/ads' });
+  return pageMetadata({
+    title: pagedTitle(t('ads.list.title', 'الإعلانات'), page),
+    description: t('brand.ads_description'),
+    path: pagedPath('/ads', page),
+  });
 }
 
 /**

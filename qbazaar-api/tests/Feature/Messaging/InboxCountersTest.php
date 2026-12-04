@@ -104,9 +104,10 @@ it('loads an inbox page with a fixed number of queries', function (): void {
     DB::enableQueryLog();
     getJson('/api/v1/conversations')->assertOk();
     $queries = collect(DB::getQueryLog())->pluck('query');
+    $grammar = DB::connection()->getQueryGrammar();
 
-    expect($queries->filter(fn (string $sql): bool => str_contains($sql, 'from "messages"')))->toBeEmpty()
-        ->and($queries->filter(fn (string $sql): bool => str_contains($sql, '"buyer_id" = ? or')))->toBeEmpty();
+    expect($queries->filter(fn (string $sql): bool => str_contains($sql, 'from ' . $grammar->wrapTable('messages'))))->toBeEmpty()
+        ->and($queries->filter(fn (string $sql): bool => str_contains($sql, $grammar->wrap('buyer_id') . ' = ? or')))->toBeEmpty();
 });
 
 it('pushes the badge total to the user channel when it changes', function (): void {
