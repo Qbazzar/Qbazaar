@@ -292,8 +292,12 @@ test_workflow() {
         and ([.jobs[].steps[] | select(.uses? // "" | startswith("actions/upload-artifact"))
               | .with["retention-days"]] == [90])' "$WORK/workflow.json" > /dev/null ||
         fail "the workflow: dispatch only, read-only token, one concurrency group, secrets only in env, 90-day backups" "$WORK/workflow.json"
+    # The secrets belong to the cloudflare environment, whose branch policy lets
+    # only main in; the step that checks the branch is the second lock.
+    jq -e 'all(.jobs[]; (.environment | if type == "object" then .name else . end) == "cloudflare")' \
+        "$WORK/workflow.json" > /dev/null || fail "every job must run in the cloudflare environment" "$WORK/workflow.json"
     grep -q 'refs/heads/main' "$WORKFLOW" || fail "the workflow must refuse branches other than main"
-    pass "the workflow runs only by hand, from main, with a read-only token and secrets kept out of scripts"
+    pass "the workflow runs only by hand, from main, in the cloudflare environment, with a read-only token and secrets kept out of scripts"
 
     grep -qF 'http_request_firewall_custom: 5, http_ratelimit: 1, http_request_cache_settings: 10' "$CF" ||
         fail "cf-rules.sh lost its Free limits"

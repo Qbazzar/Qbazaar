@@ -339,8 +339,8 @@ api_init() {
     CF_ZONE_ID="${CF_ZONE_ID:-}"
     CF_API_TOKEN="${CF_API_TOKEN//[$'\t\r\n ']/}"
     CF_ZONE_ID="${CF_ZONE_ID//[$'\t\r\n ']/}"
-    [[ -n $CF_API_TOKEN ]] || die "CF_API_TOKEN is not set: add the repository secret (deploy/cloudflare/README.md, Applying from GitHub Actions)"
-    [[ -n $CF_ZONE_ID ]] || die "CF_ZONE_ID is not set: add the repository secret (deploy/cloudflare/README.md, Applying from GitHub Actions)"
+    [[ -n $CF_API_TOKEN ]] || die "CF_API_TOKEN is not set: add it to the secrets of the cloudflare environment (deploy/cloudflare/README.md, Applying from GitHub Actions)"
+    [[ -n $CF_ZONE_ID ]] || die "CF_ZONE_ID is not set: add it to the secrets of the cloudflare environment (deploy/cloudflare/README.md, Applying from GitHub Actions)"
     [[ $CF_ZONE_ID =~ ^[A-Za-z0-9_-]+$ ]] || die "CF_ZONE_ID has characters a zone id never has"
     case $API_BASE in
         https://*) ;;
