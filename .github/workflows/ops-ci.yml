@@ -75,11 +75,42 @@ jobs:
           mkdir -p "$RUNNER_TEMP/k6"
           echo '[{"token":"t","user_id":"u","conversation_id":"c","ad_id":"a"}]' > "$RUNNER_TEMP/k6/users.json"
           printf 'not-a-real-photo' > "$RUNNER_TEMP/k6/photo.jpg"
-          for script in browse search chat upload; do
+          inspect() {
             docker run --rm -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6:/fixtures:ro" \
               grafana/k6:0.54.0 inspect \
-              -e BASE_URL=https://api.staging.invalid -e USERS_FILE=/fixtures/users.json \
-              -e REVERB_KEY=ci -e IMAGE_FILE=/fixtures/photo.jpg \
-              "/scripts/$script.js" > /dev/null
+              -e BASE_URL=https://api.staging.invalid -e WS_URL=wss://ws.staging.invalid \
+              -e USERS_FILE=/fixtures/users.json -e REVERB_KEY=ci -e IMAGE_FILE=/fixtures/photo.jpg \
+              "$@" > /dev/null
+          }
+          for script in browse search chat upload mix sockets; do
+            inspect "/scripts/$script.js"
             echo "$script.js: ok"
           done
+          # Every load profile of the journey scripts builds its options.
+          for profile in load stress soak; do
+            for script in mix sockets; do
+              inspect -e PROFILE="$profile" "/scripts/$script.js"
+              echo "$script.js ($profile): ok"
+            done
+          done
+
+      # The production guard (lib/target.js) must stop a script before its
+      # first request. A later -e wins, so these override the staging values.
+      - name: k6 refuses production
+        run: |
+          refused() {
+            output=$(docker run --rm -v "$PWD/tools/load/k6:/scripts:ro" grafana/k6:0.54.0 inspect \
+              -e BASE_URL=https://api.staging.invalid -e WS_URL=wss://ws.staging.invalid -e REVERB_KEY=ci \
+              "$@" 2>&1) && status=0 || status=$?
+            if [ "$status" -eq 0 ] || ! grep -q 'a production host' <<< "$output"; then
+              echo "Not refused: $*"
+              echo "$output"
+              exit 1
+            fi
+            echo "Refused: $*"
+          }
+          refused -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js
+          refused -e BASE_URL=https://QBazaar.QA./ /scripts/browse.js
+          refused -e WS_URL=wss://ws.qbazaar.qa /scripts/sockets.js
+          refused -e PROD_HOSTS=203.0.113.7 -e BASE_URL=http://203.0.113.7:8000 /scripts/search.js
+          refused -e ALLOW_PRODUCTION=1 -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js

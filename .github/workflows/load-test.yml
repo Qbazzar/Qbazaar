@@ -1,0 +1,326 @@
+name: Load test
+
+# The k6 load-test kit (OPS-18.17, DOCS/LOAD-TEST.md), two ways in:
+#
+# - Pull requests that touch the kit or the fixture generator: a k6 smoke run
+#   against an API booted inside the job (SQLite, a small
+#   `qbazaar:load-fixtures` data set, Meilisearch and Reverb on localhost), so
+#   the scripts, the generator and the endpoints they read are proven end to
+#   end in a few minutes.
+# - workflow_dispatch: a run against STAGING with the chosen profile. Every
+#   host in the qbazaar.qa zone and every entry of the LOAD_PROD_HOSTS
+#   repository variable is refused before k6 starts, and k6 refuses them again
+#   (tools/load/k6/lib/target.js). There is no override here.
+on:
+  pull_request:
+    paths:
+      - 'tools/load/**'
+      - '.github/workflows/load-test.yml'
+      - 'qbazaar-api/app/Console/Commands/GenerateLoadFixturesCommand.php'
+      - 'qbazaar-api/database/seeders/LoadTest/**'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Staging API base URL, e.g. https://api.staging.example (never production)'
+        required: true
+        type: string
+      ws_url:
+        description: 'Staging Reverb URL, e.g. wss://ws.staging.example (needed for sockets)'
+        required: false
+        type: string
+      profile:
+        description: 'Load shape'
+        required: true
+        default: smoke
+        type: choice
+        options: [smoke, load, stress, soak]
+      script:
+        description: 'What to run'
+        required: true
+        default: mix
+        type: choice
+        options: [mix, sockets, both]
+      vus:
+        description: 'mix.js peak visitors (VUS, default 200; stress climbs to 4x)'
+        required: false
+        type: string
+      sockets:
+        description: 'sockets.js peak sockets (SOCKETS, default 2000; stress climbs to 4x)'
+        required: false
+        type: string
+      reverb_key:
+        description: 'Staging REVERB_APP_KEY (public; defaults to the LOAD_TEST_REVERB_KEY variable)'
+        required: false
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  K6_IMAGE: grafana/k6:0.54.0
+
+jobs:
+  smoke:
+    name: Load · k6 smoke against a local API
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      meilisearch:
+        image: getmeili/meilisearch:v1.12.8
+        env:
+          MEILI_ENV: development
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700:7700
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: qbazaar-api
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, sqlite3, pcntl, posix, gd, exif, zip, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: qbazaar-api/vendor
+          key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php84-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      # A staging-like app on localhost. The rate limits go up as they would on
+      # staging (one load generator is one IP); Reverb and the test account
+      # get secrets made for this run only.
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          set_env() { sed -i "/^$1=/d" .env; printf '%s=%s\n' "$1" "$2" >> .env; }
+          set_env APP_ENV staging
+          set_env APP_DEBUG false
+          set_env APP_URL http://127.0.0.1:8000
+          set_env DB_CONNECTION sqlite
+          set_env DB_DATABASE "$PWD/database/load.sqlite"
+          set_env CACHE_STORE file
+          set_env SESSION_DRIVER array
+          set_env QUEUE_CONNECTION sync
+          set_env AD_VIEWS_BUFFER database
+          set_env BROADCAST_CONNECTION null
+          set_env MAIL_MAILER array
+          set_env SCOUT_DRIVER meilisearch
+          set_env SCOUT_QUEUE false
+          set_env SCOUT_PREFIX load_
+          set_env MEILISEARCH_HOST http://127.0.0.1:7700
+          set_env PULSE_ENABLED false
+          set_env TELESCOPE_ENABLED false
+          set_env NIGHTWATCH_ENABLED false
+          set_env API_REQUESTS_PER_MINUTE 100000
+          set_env API_GUEST_REQUESTS_PER_MINUTE 100000
+          set_env SEARCH_REQUESTS_PER_MINUTE 100000
+          set_env REVERB_APP_ID load-ci
+          set_env REVERB_APP_KEY "$(openssl rand -hex 16)"
+          set_env REVERB_APP_SECRET "$(openssl rand -hex 32)"
+          set_env REVERB_SERVER_HOST 127.0.0.1
+          set_env REVERB_SERVER_PORT 8080
+          touch database/load.sqlite
+          php artisan key:generate --force
+
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          {
+            echo "REVERB_KEY=$(sed -n 's/^REVERB_APP_KEY=//p' .env)"
+            echo "LOAD_EMAIL=test@example.com"
+            echo "LOAD_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - name: Migrate and seed the reference data
+        run: |
+          php artisan migrate --seed --force --no-interaction
+          php artisan tinker --execute='DB::table("users")->where("email", getenv("LOAD_EMAIL"))->update(["password" => Hash::make(getenv("LOAD_PASSWORD"))]);'
+
+      - name: Generate the load fixtures (small)
+        run: |
+          php artisan qbazaar:load-fixtures --ads=300 --users=60 --media-per-ad=3 --chunk=100 --no-interaction
+          # A second run must find everything in place and write nothing.
+          php artisan qbazaar:load-fixtures --ads=300 --users=60 --media-per-ad=3 --chunk=100 --no-interaction
+
+      - name: Index the listings in Meilisearch
+        run: |
+          php artisan scout:sync-index-settings --no-interaction
+          php artisan scout:import "App\Models\Ad" --no-interaction
+          for _ in $(seq 1 60); do
+            pending=$(curl -fsS 'http://127.0.0.1:7700/tasks?statuses=enqueued,processing&limit=1' | jq '.total')
+            [ "$pending" = "0" ] && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:7700/indexes/load_ads_index/stats
+
+      - name: Start the API and Reverb
+        env:
+          PHP_CLI_SERVER_WORKERS: 4
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 --no-reload > "$RUNNER_TEMP/serve.log" 2>&1 &
+          nohup php artisan reverb:start --host=127.0.0.1 --port=8080 > "$RUNNER_TEMP/reverb.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/api/v1/health > /dev/null 2>&1 && (echo > /dev/tcp/127.0.0.1/8080) 2> /dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          (echo > /dev/tcp/127.0.0.1/8080) && echo 'Reverb is listening'
+
+      # The image runs k6 as its own user, so the output folder is writable by all.
+      - name: k6 smoke · public mix and signed-in pages
+        working-directory: .
+        run: |
+          mkdir -p "$RUNNER_TEMP/k6-out" && chmod 777 "$RUNNER_TEMP/k6-out"
+          docker run --rm --network host \
+            -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
+            -e BASE_URL=http://127.0.0.1:8000 -e PROFILE=smoke -e LOAD_EMAIL -e LOAD_PASSWORD \
+            "$K6_IMAGE" run --no-color --summary-export /out/mix-summary.json /scripts/mix.js
+
+      - name: k6 smoke · Reverb sockets
+        working-directory: .
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
+            -e WS_URL=ws://127.0.0.1:8080 -e REVERB_KEY -e PROFILE=smoke \
+            "$K6_IMAGE" run --no-color --summary-export /out/sockets-summary.json /scripts/sockets.js
+
+      - name: Upload the k6 summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-smoke-summary
+          path: ${{ runner.temp }}/k6-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Server logs
+        if: failure()
+        run: |
+          tail -n 80 "$RUNNER_TEMP/serve.log" || true
+          tail -n 40 "$RUNNER_TEMP/reverb.log" || true
+          tail -n 200 storage/logs/laravel.log || true
+
+  staging:
+    name: Load · k6 against staging
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # A soak run holds for hours (SOAK_DURATION, 2h by default).
+    timeout-minutes: 300
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      BASE_URL: ${{ inputs.base_url }}
+      WS_URL: ${{ inputs.ws_url }}
+      PROFILE: ${{ inputs.profile }}
+      SCRIPT: ${{ inputs.script }}
+      VUS: ${{ inputs.vus }}
+      SOCKETS: ${{ inputs.sockets }}
+      REVERB_KEY: ${{ inputs.reverb_key || vars.LOAD_TEST_REVERB_KEY }}
+      PROD_HOSTS: ${{ vars.LOAD_PROD_HOSTS }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The same rule as lib/target.js, before a single request: the whole
+      # qbazaar.qa zone and LOAD_PROD_HOSTS ("203.0.113.7,.example.com") are
+      # production. Nothing here can switch it off.
+      - name: Refuse production
+        run: |
+          host_of() {
+            local rest="${1#*://}"
+            rest="${rest%%[/?#]*}"
+            rest="${rest##*@}"
+            if [[ "$rest" == \[* ]]; then rest="${rest#[}"; rest="${rest%%]*}"; else rest="${rest%%:*}"; fi
+            rest="${rest,,}"
+            while [[ "$rest" == *. ]]; do rest="${rest%.}"; done
+            printf '%s' "$rest"
+          }
+          is_production() {
+            local host="$1" entry
+            [[ "$host" == qbazaar.qa || "$host" == *.qbazaar.qa ]] && return 0
+            IFS=',' read -ra entries <<< "${PROD_HOSTS:-}"
+            for entry in "${entries[@]}"; do
+              entry="${entry//[[:space:]]/}"
+              entry="${entry,,}"
+              while [[ "$entry" == *?. ]]; do entry="${entry%.}"; done
+              [[ -z "$entry" ]] && continue
+              if [[ "$entry" == .* ]]; then
+                [[ "$host" == "${entry#.}" || "$host" == *"$entry" ]] && return 0
+              else
+                [[ "$host" == "$entry" ]] && return 0
+              fi
+            done
+            return 1
+          }
+          check() {
+            local name="$1" url="$2" schemes="$3" host
+            [[ "$url" =~ ^($schemes):// ]] || { echo "::error::$name must be a $schemes:// URL"; exit 1; }
+            host="$(host_of "$url")"
+            [[ -n "$host" ]] || { echo "::error::$name has no host"; exit 1; }
+            if is_production "$host"; then
+              echo "::error::$name points at $host, a production host. Load tests run against staging only."
+              exit 1
+            fi
+            echo "$name: $host"
+          }
+          if [[ "$SCRIPT" != sockets ]]; then check BASE_URL "$BASE_URL" 'https?'; fi
+          if [[ "$SCRIPT" != mix ]]; then
+            check WS_URL "$WS_URL" 'wss?'
+            [[ -n "$REVERB_KEY" ]] || { echo '::error::sockets.js needs reverb_key or the LOAD_TEST_REVERB_KEY variable'; exit 1; }
+          fi
+
+      # Only the variables named here reach k6; the staging account comes from
+      # optional secrets and never shows in the command line or the logs.
+      - name: k6 run
+        env:
+          LOAD_EMAIL: ${{ secrets.LOAD_TEST_EMAIL }}
+          LOAD_PASSWORD: ${{ secrets.LOAD_TEST_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/k6-out" && chmod 777 "$RUNNER_TEMP/k6-out"
+          case "$SCRIPT" in
+            both) scripts='mix sockets' ;;
+            *) scripts="$SCRIPT" ;;
+          esac
+          status=0
+          for script in $scripts; do
+            docker run --rm \
+              -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
+              -e BASE_URL -e WS_URL -e PROFILE -e VUS -e SOCKETS -e REVERB_KEY -e PROD_HOSTS \
+              -e LOAD_EMAIL -e LOAD_PASSWORD \
+              "$K6_IMAGE" run --no-color --summary-export "/out/$script-summary.json" "/scripts/$script.js" \
+              | tee "$RUNNER_TEMP/k6-out/$script-summary.txt" || status=1
+          done
+          exit "$status"
+
+      - name: Upload the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ inputs.profile }}-${{ inputs.script }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/k6-out
+          if-no-files-found: ignore
+          retention-days: 90
