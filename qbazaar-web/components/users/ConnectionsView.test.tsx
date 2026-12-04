@@ -4,13 +4,13 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
 vi.mock('@/lib/api/follows', () => ({ listFollows: vi.fn() }));
 vi.mock('@/lib/api/users', () => ({ getPublicProfile: vi.fn(), followUser: vi.fn(), unfollowUser: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { listFollows, type FollowListUser } from '@/lib/api/follows';
 import { followUser, getPublicProfile, unfollowUser } from '@/lib/api/users';
 import type { PublicUserProfile, User } from '@/lib/api/types';

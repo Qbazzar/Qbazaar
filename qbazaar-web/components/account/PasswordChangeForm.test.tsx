@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/api/account', () => ({ changePassword: vi.fn(), requestReauthCode: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { renderWithClient } from '@/components/orders/test-utils';

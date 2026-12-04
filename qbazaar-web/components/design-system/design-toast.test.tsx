@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { custom: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { custom: vi.fn() } }));
 
 import type { ReactElement } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { showDesignToast } from './design-toast';
 

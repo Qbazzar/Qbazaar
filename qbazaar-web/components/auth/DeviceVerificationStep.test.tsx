@@ -6,7 +6,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace }),
   useSearchParams: () => new URLSearchParams('from=/account/messages'),
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/api/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/auth')>()),
@@ -14,7 +14,7 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
   verifyNewDevice: vi.fn(),
 }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { ApiClientError, login, verifyNewDevice } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';

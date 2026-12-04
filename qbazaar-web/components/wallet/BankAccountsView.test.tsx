@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/api/wallet', () => ({ listBankAccounts: vi.fn(), addBankAccount: vi.fn(), deleteBankAccount: vi.fn() }));
 
 import type { BankAccount } from '@/lib/api/commerce-types';

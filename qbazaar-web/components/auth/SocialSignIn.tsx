@@ -1,6 +1,6 @@
 'use client';
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { AppleLoginIcon, FacebookLoginIcon, GoogleLoginIcon } from '@/components/design-system/icons';

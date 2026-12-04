@@ -8,7 +8,7 @@
  * (REVIEW_001..003) are explained in words.
  */
 import { useId, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Button } from '@/components/design-system/Button';
 import { LoaderCircleIcon, StarIcon } from '@/components/design-system/icons';

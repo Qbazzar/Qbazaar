@@ -6,7 +6,7 @@
  * with its resend countdown, and the "Resend" link that waits it out.
  */
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { requestReauthCode } from '@/lib/api/account';
 import { ApiClientError } from '@/lib/api/auth';
