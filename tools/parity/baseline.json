@@ -8,8 +8,8 @@
   "parity": {
     "task": "FE-16.17",
     "measuredOn": {
-      "run": "47078509746",
-      "head": "d9cedc35170a3e1f26d63fe86031bad88a82cdd4"
+      "run": "47309124219",
+      "head": "f614490e2f8b15929258e118b2b5ab1763568850"
     },
     "findings": {
       "d80b74b518f4": {"severity":"medium","what":"all-categories 1440 en header-icon~2 pixel-mismatch","why":"The prototype bell shows its demo user's static unread dot and a guest has no notifications; accepted until signed-in comparisons run (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
@@ -123,22 +123,13 @@
       "87d154f379ab": {"severity":"high","what":"seller-individual 1440 en flow:sellerInd.crumb.category missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "3fb231763fd5": {"severity":"high","what":"seller-individual 1440 en flow:sellerInd.crumb.product missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "f69bf7b6bf82": {"severity":"medium","what":"seller-individual 1440 en header-icon~2 pixel-mismatch","why":"The prototype bell shows its demo user's static unread dot and a guest has no notifications; accepted until signed-in comparisons run (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
-      "26199e32b827": {"severity":"medium","what":"seller-individual 1440 en inv:sellerInd.sort missing-control"},
       "10b41d21c528": {"severity":"high","what":"seller-individual 390 en flow:sellerInd.crumb.cars missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "cce388c8e787": {"severity":"high","what":"seller-individual 390 en flow:sellerInd.crumb.category missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "f105fff6ebee": {"severity":"high","what":"seller-individual 390 en flow:sellerInd.crumb.product missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
-      "f020aab9ab61": {"severity":"medium","what":"seller-individual 390 en inv:sellerInd.sort missing-control"},
       "122a04a38e6b": {"severity":"high","what":"seller-individual 744 en flow:sellerInd.crumb.cars missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "6066ac154ef0": {"severity":"high","what":"seller-individual 744 en flow:sellerInd.crumb.category missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "d19465c71562": {"severity":"high","what":"seller-individual 744 en flow:sellerInd.crumb.product missing-clickable","why":"The prototype trail belongs to one sample ad and the seller page has no ad context (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
-      "4fadebffe1ca": {"severity":"medium","what":"seller-individual 744 en inv:sellerInd.sort missing-control"},
-      "45758dc1e898": {"severity":"medium","what":"seller-organization 1440 en header-icon~2 pixel-mismatch","why":"The prototype bell shows its demo user's static unread dot and a guest has no notifications; accepted until signed-in comparisons run (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
-      "9d23e1df5308": {"severity":"medium","what":"seller-organization 1440 en inv:sellerOrg.price-input.input missing-control"},
-      "bf49f1df4823": {"severity":"medium","what":"seller-organization 1440 en inv:sellerOrg.price-input.input-2 missing-control"},
-      "3e363cd0dbfb": {"severity":"medium","what":"seller-organization 1440 en inv:sellerOrg.search-input missing-control"},
-      "e81c0fc439f0": {"severity":"medium","what":"seller-organization 1440 en inv:sellerOrg.select.all-regions missing-control"},
-      "c6644ab5a5dd": {"severity":"medium","what":"seller-organization 1440 en inv:sellerOrg.select.all-type missing-control"},
-      "1a2a50807a6c": {"severity":"medium","what":"seller-organization 1440 en text:apply filter missing-text"}
+      "45758dc1e898": {"severity":"medium","what":"seller-organization 1440 en header-icon~2 pixel-mismatch","why":"The prototype bell shows its demo user's static unread dot and a guest has no notifications; accepted until signed-in comparisons run (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."}
     }
   },
   "quality": {

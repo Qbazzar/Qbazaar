@@ -18,14 +18,22 @@ export const locationKeys = {
   qatar: () => [...locationKeys.all, 'qatar'] as const,
 };
 
-/** `initialPlaces` is the tree the page fetched on the server; it counts as fresh. */
-export function useQatarLocationsQuery(initialPlaces?: Location[]): UseQueryResult<Location[]> {
+/**
+ * `initialPlaces` is the tree the page fetched on the server; it counts as
+ * fresh. `enabled: false` waits until a field that lists the places is about
+ * to be used.
+ */
+export function useQatarLocationsQuery(
+  initialPlaces?: Location[],
+  { enabled = true }: { enabled?: boolean } = {},
+): UseQueryResult<Location[]> {
   const setQatar = useLocationsStore((s) => s.setQatar);
   const query = useQuery({
     queryKey: locationKeys.qatar(),
     queryFn: getQatarLocations,
     staleTime: DAY,
     initialData: initialPlaces,
+    enabled,
   });
 
   useEffect(() => {

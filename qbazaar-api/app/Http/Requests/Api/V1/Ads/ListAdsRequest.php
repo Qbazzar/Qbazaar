@@ -70,17 +70,7 @@ class ListAdsRequest extends FormRequest
 
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $v): void {
-            $min = $this->input('price_min');
-            $max = $this->input('price_max');
-
-            if (is_numeric($min) && is_numeric($max) && (float) $max < (float) $min) {
-                $v->errors()->add('price_max', (string) __('validation.gte.numeric', [
-                    'attribute' => 'price_max',
-                    'value' => 'price_min',
-                ]));
-            }
-        });
+        $this->validatePriceRange($validator);
     }
 
     /**
