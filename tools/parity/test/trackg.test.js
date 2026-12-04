@@ -513,13 +513,15 @@ test('an unstyled native control in Arial or its Linux twin Liberation Sans is t
 test('a covering photo stands for the reference\'s background photo, and only for it', async () => {
   const photo = 'url("https://qbazzar.github.io/Qbazaar-front/images/011f")';
   const box = (extra, coverPhoto = null) => ({ rect: rect(600, 400), tag: 'section', text: '', ownText: false, styles: styles(extra), coverPhoto, descendants: [] });
-  const run = async (ref, target) => {
+  const run = async (ref, target, states = false) => {
     const findings = new Findings();
     await new UnitComparer({ ref: unitProbe(ref), target: unitProbe(target), findings, base: BASE })
-      .compare({ name: 'product.gallery', refSel: 'a', tgtSel: 'a', icons: false, states: false, descendants: false });
+      .compare({ name: 'product.gallery', refSel: 'a', tgtSel: 'a', icons: false, states, descendants: false });
     return findings.list.map((f) => [f.property, f.target]);
   };
   assert.deepEqual(await run(box({ 'background-image': photo }), box({}, 'https://example.test/ad.webp')), []);
+  // Focused or pressed, the gallery still shows its photo.
+  assert.deepEqual(await run(box({ 'background-image': photo }), box({}, 'https://example.test/ad.webp'), ['focus-visible', 'active']), []);
   assert.deepEqual(await run(box({ 'background-image': photo }), box({})), [['background-image', 'none']]);
   // A gradient behind the reference is not a photo: a covering image does not stand for it.
   const gradient = 'linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))';

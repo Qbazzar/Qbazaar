@@ -249,7 +249,7 @@ class UnitComparer {
       const [r, t] = ownerView(...(await Promise.all([read(this.ref, unit.refSel), read(this.target, unit.tgtSel)])));
       if (!r || !t) continue;
       const [rd, td] = [withDelta(ref, r), withDelta(target, t)];
-      const diffs = diffStyles(rd.styles, td.styles, { ...this.rootOptions(unit, r, t), motion: false, transform: 'full' });
+      const diffs = diffStyles(rd.styles, withCoverPhoto(rd, td).styles, { ...this.rootOptions(unit, r, t), motion: false, transform: 'full' });
       this.emitDiffs(unit.name, state, state === 'focus-visible' ? this.focusPolicy(unit.name, diffs, ref, r) : diffs, { ref: r, target: t });
       if (full) this.compareChildren(unit, r, t, state);
       this.compareStateChange(unit, state, { ref, target }, { ref: r, target: t });
