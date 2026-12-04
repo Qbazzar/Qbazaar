@@ -23,7 +23,7 @@ const SETTLE_MS = 450;
 const CLICK_TIMEOUT_MS = 2500;
 
 // Reference page: what the element says and which kind of twin it needs.
-function describeElement({ selector, roleSelector }) {
+function describeElement({ selector, roleSelector, kind }) {
   const norm = (t) => (t || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const shown = (n) => {
     const r = n.getBoundingClientRect();
@@ -48,6 +48,13 @@ function describeElement({ selector, roleSelector }) {
   const siblings = el.parentElement ? [...el.parentElement.children].filter((n) => n !== el && n.tagName === el.tagName) : [];
   const ariaOn = ['aria-current', 'aria-selected', 'aria-pressed'].some((a) => el.getAttribute(a) && el.getAttribute(a) !== 'false');
   const paintedApart = siblings.length >= 2 && siblings.every((n) => paint(n) === paint(siblings[0])) && paint(siblings[0]) !== paint(el);
+  // A radio or checkbox the prototype draws as a bare ring inside its label, with no input: like a native one, its
+  // twin is the target's control (or the box painted for it), not the label that names it.
+  const drawnToggle = () => {
+    if (kind !== 'checkbox/radio' || el.tagName === 'INPUT' || !el.closest('label') || norm(el.textContent)) return false;
+    const s = getComputedStyle(el);
+    return box.width >= 8 && box.width <= 48 && Math.abs(box.width - box.height) <= 4 && (parseFloat(s.borderTopWidth) > 0 || s.backgroundColor !== 'rgba(0, 0, 0, 0)');
+  };
   return {
     field: field ? { placeholder: norm(field.placeholder), label: norm(field.getAttribute('aria-label')) } : null,
     // Headings or copy inside: the element is a block of content (a tab's panel), not a control.
@@ -56,7 +63,7 @@ function describeElement({ selector, roleSelector }) {
     fingerprint: el.outerHTML.slice(0, 160),
     // The prototype numbers its template nodes per layout: at another width an inventory id can name an icon.
     icon: Boolean(el.closest('svg')),
-    toggle: el.tagName === 'INPUT' && ['checkbox', 'radio'].includes(el.type),
+    toggle: (el.tagName === 'INPUT' && ['checkbox', 'radio'].includes(el.type)) || drawnToggle(),
     text: norm(el.innerText || el.value || el.placeholder).slice(0, 60) || caption.slice(0, 60),
     label: norm(el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('placeholder')),
     landmark: landmark ? landmark.tagName.toLowerCase() : 'body',
@@ -160,7 +167,7 @@ function coveredIds() {
 async function sweepElement(env, ctx, element) {
   const { reference, target, comparer, base } = ctx;
   const roleSelector = ROLE_SELECTORS[element.kind];
-  const description = await reference.page.evaluate(describeElement, { selector: element.refSelector, roleSelector });
+  const description = await reference.page.evaluate(describeElement, { selector: element.refSelector, roleSelector, kind: element.kind });
   // The inventories describe some elements twice (a wrapper and its button, a desktop and a mobile entry).
   if (!description || ctx.seen.has(description.fingerprint)) return;
   ctx.seen.add(description.fingerprint);
@@ -202,15 +209,32 @@ async function sweepElement(env, ctx, element) {
   }
   await comparer.compare({ name, refSel: '[data-pgf]', tgtSel: '[data-pgf]', states: ctx.states, icons: true, mask: [], note });
   const writes = element.kind === 'toggle/switch' && !env.config.writesAllowed;
-  if (STATE_CHANGING.has(element.kind) && !writes) await compareAfterClick(ctx, name, note);
+  if (STATE_CHANGING.has(element.kind) && !writes) await compareAfterClick(env, ctx, name, note);
 }
 
-async function compareAfterClick(ctx, name, note) {
-  const { reference, target, comparer } = ctx;
+// What a click can change on a page: its markup, the state of its form controls, the focus and the scroll position.
+function pageSignature() {
+  const markup = document.body.innerHTML;
+  let hash = 0;
+  for (let i = 0; i < markup.length; i++) hash = (hash * 31 + markup.charCodeAt(i)) | 0;
+  const controls = [...document.querySelectorAll('input, select, textarea')].map((n) => `${n.checked ? 1 : 0}${n.value}`).join('|');
+  const focused = document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : '';
+  return [markup.length, hash, controls, focused, scrollX, scrollY].join(':');
+}
+
+async function compareAfterClick(env, ctx, name, note) {
+  const { reference, target, comparer, base } = ctx;
+  const before = await reference.page.evaluate(pageSignature).catch(() => null);
   const clicks = await Promise.allSettled([reference, target].map((side) => side.page.locator('[data-pgf]').first().click({ timeout: CLICK_TIMEOUT_MS, force: true })));
   // A control that cannot be clicked on either side has no after-click state to compare.
   if (clicks.some((c) => c.status === 'rejected')) return;
   await reference.page.waitForTimeout(SETTLE_MS);
+  // A decoration the prototype gives no handler (its filter radios) shows no after-click state to compare with.
+  const after = await reference.page.evaluate(pageSignature).catch(() => null);
+  if (before && before === after) {
+    env.warnings.push({ what: `sweep ${name} on ${base.page}@${base.viewport}`, reason: 'a click changes nothing on the reference (no handler in the prototype): no after-click state to compare' });
+    return;
+  }
   comparer.stateLabel = 'after-click';
   await comparer.compare({ name, refSel: '[data-pgf]', tgtSel: '[data-pgf]', states: false, icons: false, dedupeKey: name, note });
   comparer.stateLabel = null;
@@ -271,4 +295,4 @@ async function runSweep(env, skipped) {
   }
 }
 
-module.exports = { runSweep, sweepElement, findTwin, describeElement };
+module.exports = { runSweep, sweepElement, findTwin, describeElement, pageSignature };

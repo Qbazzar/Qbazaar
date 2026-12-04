@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const inpage = require('../src/inpage');
-const { findTwin } = require('../src/sweep');
+const { findTwin, describeElement, pageSignature } = require('../src/sweep');
 const { ownerView } = require('../src/unit');
 const { diffStyles } = require('../src/compare');
 const { markComponents } = require('../src/marking');
@@ -215,6 +215,30 @@ test('sweep twins: a field wrapper pairs with the box around the same field, a p
   assert.match(await page.evaluate(findTwin, { ...base, text: '1', kind: 'pagination', selected: true }), /aria-current="page"/);
   // Without a field the bare input is still found by its role and order, as before.
   assert.match(await page.evaluate(findTwin, { ...base, roleSelector: 'input, textarea, select', kind: 'input' }), /^<input/);
+});
+
+test('sweep twins: a radio the prototype draws as a ring in its label pairs with the target's radio, not its label', async (t) => {
+  if (!needsChrome(t)) return;
+  const roleSelector = 'input[type=radio], input[type=checkbox], [role=radio], [role=checkbox], label';
+  await page.setContent(html(`
+    <aside><label id="row" style="display:flex;gap:10px;margin-bottom:12px"><span id="ring" style="width:18px;height:18px;border:1.5px solid #cbcbcb;border-radius:50%;flex-shrink:0"></span>Available</label></aside>`));
+  const ring = await page.evaluate(describeElement, { selector: '#ring', roleSelector, kind: 'checkbox/radio' });
+  assert.equal(ring.toggle, true);
+  assert.equal(ring.text, 'available');
+  // The same ring named as another kind, and the label around it, stay what they are.
+  assert.equal((await page.evaluate(describeElement, { selector: '#ring', roleSelector, kind: 'button' })).toggle, false);
+  assert.equal((await page.evaluate(describeElement, { selector: '#row', roleSelector, kind: 'checkbox/radio' })).toggle, false);
+  // A click on a ring with no handler changes nothing a person sees; a click on a native radio does.
+  const before = await page.evaluate(pageSignature);
+  await page.click('#ring');
+  assert.equal(await page.evaluate(pageSignature), before);
+  await page.setContent(html(`
+    <aside><label style="display:flex;gap:10px;margin-bottom:12px"><input type="radio" name="offer" style="appearance:none;width:18px;height:18px;margin:0;border:1.5px solid #cbcbcb;border-radius:50%">Available (15)</label></aside>`));
+  const twin = await page.evaluate(findTwin, { ...ring, roleSelector, kind: 'checkbox/radio', clickable: 'a, button, [role=button], [role=link], label, input' });
+  assert.match(twin, /^<input type="radio"/);
+  const unchecked = await page.evaluate(pageSignature);
+  await page.click('input');
+  assert.notEqual(await page.evaluate(pageSignature), unchecked);
 });
 
 test('a photo drawn as an img that covers its box is the box\'s photo; a smaller one is not', async (t) => {
