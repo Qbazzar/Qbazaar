@@ -5,9 +5,14 @@
 # docroot .htaccess, which would otherwise run "x.php.jpg".
 SetHandler None
 
-<FilesMatch "(?i)\.(php[0-9]*|phtml|phar|phps|html?|shtml|svgz?)$">
-    Require all denied
-</FilesMatch>
+# A rewrite, not Require: the Cloudflare-only <Location "/"> on the API vhost
+# is merged after .htaccess and would replace a Require written here.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule \.(php[0-9]*|phtml|phar|phps|html?|shtml|svgz?)$ - [NC,F,L]
+    # Rewrite rules here replace public/.htaccess's for /storage, so repeat its ini deny.
+    RewriteRule (^|/)(\.user\.ini|php\.ini|error_log)$ - [NC,F,L]
+</IfModule>
 
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
