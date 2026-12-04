@@ -1,0 +1,9 @@
+# QBazaar: password of the cache Redis (OPS-18.12, 127.0.0.1:6380), included
+# by /etc/redis/qbazaar-cache.conf (deploy/redis/cache.conf).
+#
+# Template only: the real file is /etc/redis/qbazaar-cache-auth.conf (root:redis,
+# 640) and is never committed. Batch B step b3 (deploy/scripts/batch-b.sh)
+# writes it from /root/qbazaar-secrets/redis_cache_password, which it generates
+# once with `openssl rand -hex 32` (umask 077) and never prints. Laravel reads
+# the same value as REDIS_CACHE_PASSWORD.
+requirepass __REDIS_CACHE_PASSWORD__

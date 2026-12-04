@@ -57,6 +57,22 @@ describe('CompanyTabs', () => {
     expect(email).toHaveAttribute('dir', 'ltr');
   });
 
+  it('puts the "Filter" trigger at the start of the row under the tabs, "Info" at its end', () => {
+    renderTabs({ filters: <button type="button">Filter</button>, business: { ...business, contact_phone: '+97455555555' } });
+
+    const filter = screen.getByRole('button', { name: 'Filter' });
+    const row = filter.parentElement as HTMLElement;
+    expect(row).toHaveClass('justify-between');
+    expect(row.lastElementChild).toHaveTextContent('Info');
+  });
+
+  it('keeps the "Filter" trigger when the company has no contact to show', () => {
+    renderTabs({ filters: <button type="button">Filter</button>, business: null });
+
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Info/ })).toBeNull();
+  });
+
   it('says when the company has not filled a tab in', async () => {
     renderTabs({ business: null, defaultTab: 'about' });
 

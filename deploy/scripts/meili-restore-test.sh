@@ -5,10 +5,10 @@
 #   meili-restore-test.sh /path/x.snapshot a given snapshot (e.g. from off-site)
 #
 # Starts a second, throwaway Meilisearch on 127.0.0.1:$MEILI_TEST_PORT from
-# the snapshot, as the meilisearch user, with half the live indexing limits,
-# then compares each index's document count with the live server and stops
-# it. The live server and its data are only read. Needs free disk about the
-# size of /var/lib/meilisearch/data.ms.
+# the snapshot, as the meilisearch user, with indexing capped like the live
+# one (512 MiB, one thread), then compares each index's document count with
+# the live server and stops it. The live server and its data are only read.
+# Needs free disk about the size of /var/lib/meilisearch/data.ms.
 #
 # The index can always be rebuilt from MariaDB (`php artisan scout:import`);
 # the snapshot only makes a restore take minutes instead of a full reindex.

@@ -1,0 +1,18 @@
+{
+    "about": "QBazaar OPS-18.14: EasyApache 4 change from MPM prefork to event, applied by deploy/scripts/batch-b.sh b4 to the box's exported current profile (ea_current_to_profile), never as a whole profile of its own. mod_ruid2 does not work with event and mod_cgi needs cgid under a threaded MPM; the vhosts run PHP through PHP-FPM, so neither is used. global_configuration is set by hand in WHM > Apache Configuration > Global Configuration after the swap (16 processes x 64 threads = 1024 workers; prefork must never get MaxRequestWorkers 1024).",
+    "profile_name": "qbazaar-mpm-event",
+    "remove": [
+        "ea-apache24-mod_mpm_prefork",
+        "ea-apache24-mod_ruid2",
+        "ea-apache24-mod_cgi"
+    ],
+    "add": [
+        "ea-apache24-mod_mpm_event",
+        "ea-apache24-mod_cgid"
+    ],
+    "global_configuration": {
+        "ServerLimit": 16,
+        "ThreadsPerChild": 64,
+        "MaxRequestWorkers": 1024
+    }
+}

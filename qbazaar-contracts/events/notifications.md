@@ -80,11 +80,18 @@ fields without breaking older clients.
 | `order.dispute_resolved` | An admin ruling; buyer and seller are told, and only about the ruling. | yes |
 | `order.review_received` | The buyer rates the seller of a completed order; the seller is told, with the stars in the body (`data.order_id`). Database + mail + push. | yes |
 | `promotion.activated`   | An admin confirms a bank-transfer promotion (a wallet purchase starts at the seller's own tap and is not announced). | yes |
-| `promotion.expired`     | The promotion's time is up. | yes |
+| `promotion.expired`     | The promotion's time is up. The body only says it ended (no call to promote again). | yes |
 | `promotion.rejected`    | An admin rejects the transfer. | yes |
 | `purchase_request.created` / `.updated` / `.accepted` / `.rejected` / `.cancelled` | A purchase request changes; the inbox row goes to the side that did not act (the buyer when the platform cancelled it because the ad was sold, expired or removed). Database only: no email, and the push is the chat push below. Queued on the notifications queue, in the recipient's language. | via chat push |
 
 FCM push only goes out when `FIREBASE_CREDENTIALS` is set and the user has a registered device token.
+
+The `promotion.*` titles and bodies only report the status, in the inbox,
+the email and the push alike: never a call to buy or to promote again,
+because they also reach the mobile app, whose store builds hide paid
+promotion. Their `data` keeps `promotion_id`, `ad_id` and `cta_url` =
+`{web}/account/promotions`; the app opens My Ads for that link while
+promotion is off.
 
 The two fan-out alerts run on the `low` queue in chunks of
 `qbazaar.notifications.fan_out_chunk` users, skip the seller, inactive
