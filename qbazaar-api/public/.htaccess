@@ -1,16 +1,16 @@
-# cPanel's MultiPHP INI Editor writes php.ini and .user.ini into this docroot,
-# and PHP may write an error_log next to index.php. They are server settings and
-# logs, not web content.
-<FilesMatch "^(\.user\.ini|php\.ini|error_log)$">
-    Require all denied
-</FilesMatch>
-
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # cPanel's MultiPHP INI Editor writes php.ini and .user.ini into this
+    # docroot, and PHP may write an error_log next to index.php: server
+    # settings and logs, not web content. A rewrite, not Require: the
+    # Cloudflare-only <Location "/"> on this vhost is merged after .htaccess
+    # and would replace a Require written here.
+    RewriteRule (^|/)(\.user\.ini|php\.ini|error_log)$ - [F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
