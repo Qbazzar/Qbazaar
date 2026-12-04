@@ -4,9 +4,10 @@
  * `GET /api/v1/users/{id}/ads`. The names are the search page's
  * (`q`, `price_min`, `price_max`, `category_slug`, `location_slug`, `sort`).
  */
-import { parseAsInteger, parseAsString, parseAsStringEnum } from 'nuqs';
+import { createParser, parseAsString, parseAsStringEnum } from 'nuqs';
 
 import type { SortMode } from '@/lib/api/types';
+import { toAsciiDigits } from '@/lib/orders/money';
 
 /** In the order of the sort menu, as in the catalog: Newest, Oldest, High Price, Low Price. */
 export const SELLER_SORTS: readonly SortMode[] = ['latest', 'oldest', 'price_desc', 'price_asc'];
@@ -16,11 +17,44 @@ export const DEFAULT_SELLER_SORT: SortMode = 'latest';
 /** The API caps `q` at 200 characters. */
 export const SELLER_KEYWORD_MAX_LENGTH = 200;
 
+/** Prices are riyals and dirhams, so a price filter keeps two decimals at most. */
+const PRICE_DECIMALS = 2;
+const PRICE_PATTERN = /^(\d*)(?:\.(\d*))?$/;
+
+/**
+ * A price filter from the URL or a price field: a non-negative number, cut to
+ * two decimals as the field cuts what is typed ("12.", ".5" and "12.345" are
+ * 12, 0.5 and 12.34). Anything else ("-5", "1e3", "") is no filter.
+ */
+export function parseSellerPrice(value: string): number | null {
+  const [, whole = '', decimals = ''] = PRICE_PATTERN.exec(value.trim()) ?? [];
+  if (whole === '' && decimals === '') return null;
+  const price = Number(`${whole || '0'}.${decimals.slice(0, PRICE_DECIMALS) || '0'}`);
+  return Number.isFinite(price) ? price : null;
+}
+
+/** A price as the URL and the price field show it: "12.5" and "1000", never "12.50" or "1000.0". */
+export function serializeSellerPrice(price: number): string {
+  return String(Number(price.toFixed(PRICE_DECIMALS)));
+}
+
+/**
+ * What a price field keeps of what is typed: digits (Arabic-Indic ones as
+ * ASCII), one decimal point ("." or the Arabic "٫", the first one counts) and
+ * two decimals at most. Anything else, a grouping comma included, is dropped.
+ */
+export function sellerPriceText(typed: string): string {
+  const [whole = '', ...decimals] = toAsciiDigits(typed).replace(/[^\d.]/g, '').split('.');
+  return decimals.length === 0 ? whole : `${whole}.${decimals.join('').slice(0, PRICE_DECIMALS)}`;
+}
+
+const parseAsSellerPrice = createParser({ parse: parseSellerPrice, serialize: serializeSellerPrice });
+
 export const sellerAdsParsers = {
   sort: parseAsStringEnum([...SELLER_SORTS]).withDefault(DEFAULT_SELLER_SORT),
   q: parseAsString.withDefault(''),
-  price_min: parseAsInteger,
-  price_max: parseAsInteger,
+  price_min: parseAsSellerPrice,
+  price_max: parseAsSellerPrice,
   category_slug: parseAsString,
   location_slug: parseAsString,
 };
