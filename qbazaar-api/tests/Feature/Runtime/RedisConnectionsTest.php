@@ -204,7 +204,7 @@ it('gives every persistent connection its own socket id and database', function 
     foreach ($persistent as $client) {
         // Laravel sends SELECT only when a database is set, and a reused
         // socket is still on the database its last user picked.
-        expect($client['persistent_id'] ?? null)->toBeString()->not->toBeEmpty()
+        expect($client['persistent_id'] ?? null)->toBeString()->toMatch('/^\S+$/')
             ->and($client['database'] ?? null)->not->toBeNull();
     }
 
