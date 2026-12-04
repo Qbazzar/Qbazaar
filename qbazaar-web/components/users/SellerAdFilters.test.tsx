@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CategoryNode, Location } from '@/lib/api/types';
@@ -26,9 +27,17 @@ function renderCard(values: SellerFilterValues = EMPTY_SELLER_FILTERS) {
   return { onApply, onReset, user: userEvent.setup() };
 }
 
+/** The card as the seller page wires it: "Apply Filter" and "Reset All" change the applied values. */
+function AppliedCard({ initial }: { initial: SellerFilterValues }) {
+  const [values, setValues] = useState(initial);
+  return <SellerFiltersCard values={values} onApply={setValues} onReset={() => setValues({ ...EMPTY_SELLER_FILTERS })} />;
+}
+
 const minPrice = () => screen.getByRole('textbox', { name: 'Minimum price (QAR)' });
 const maxPrice = () => screen.getByRole('textbox', { name: 'Maximum price (QAR)' });
+const keyword = () => screen.getByRole('textbox', { name: 'Search' });
 const applyButton = () => screen.getByRole('button', { name: 'Apply Filter' });
+const resetButton = () => screen.getByRole('button', { name: 'Reset All' });
 
 describe('SellerFiltersCard', () => {
   beforeEach(() => {
@@ -119,6 +128,58 @@ describe('SellerFiltersCard', () => {
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, price_min: 10.5, price_max: 10.75 });
   });
 
+  it('keeps the focus on "Apply Filter" once the filters apply, and restarts the draft from them', async () => {
+    const user = userEvent.setup();
+    render(<AppliedCard initial={{ ...EMPTY_SELLER_FILTERS }} />);
+    const apply = applyButton();
+
+    await user.type(keyword(), '  villa ');
+    await user.type(minPrice(), '12.50');
+    apply.focus();
+    await user.keyboard('{Enter}');
+
+    expect(keyword()).toHaveValue('villa');
+    expect(minPrice()).toHaveValue('12.5');
+    expect(applyButton()).toBe(apply);
+    expect(apply).toHaveFocus();
+  });
+
+  it('keeps the focus on "Reset All" once it clears the filters', async () => {
+    const user = userEvent.setup();
+    render(<AppliedCard initial={{ ...EMPTY_SELLER_FILTERS, q: 'villa', price_min: 100 }} />);
+    const apply = applyButton();
+    const reset = resetButton();
+
+    reset.focus();
+    await user.keyboard('{Enter}');
+
+    expect(keyword()).toHaveValue('');
+    expect(minPrice()).toHaveValue('');
+    expect(resetButton()).toBe(reset);
+    expect(reset).toHaveFocus();
+    expect(applyButton()).toBe(apply);
+  });
+
+  it('keeps the focus on "Apply Filter" when the filters change elsewhere (the back button, "Reset All" in the sheet)', async () => {
+    const user = userEvent.setup();
+    const props = { onApply: vi.fn(), onReset: vi.fn() };
+    const { rerender } = render(<SellerFiltersCard {...props} values={{ ...EMPTY_SELLER_FILTERS, q: 'villa', price_min: 100 }} />);
+    const apply = applyButton();
+
+    await user.type(maxPrice(), '50');
+    await user.click(apply);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(apply).toHaveFocus();
+    rerender(<SellerFiltersCard {...props} values={{ ...EMPTY_SELLER_FILTERS }} />);
+
+    expect(keyword()).toHaveValue('');
+    expect(minPrice()).toHaveValue('');
+    expect(maxPrice()).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(applyButton()).toBe(apply);
+    expect(apply).toHaveFocus();
+  });
+
   it('shows the applied filters and resets them with "Reset All"', async () => {
     const { onReset, user } = renderCard({ ...EMPTY_SELLER_FILTERS, q: 'villa', category_slug: 'real-estate' });
 
@@ -147,17 +208,19 @@ describe('SellerFiltersSheet', () => {
     vi.mocked(useQatarLocationsQuery).mockReturnValue({ data: cities } as never);
   });
 
-  it('opens the same form from "Filter" and closes once it is applied', async () => {
+  it('opens the same form from "Filter", closes once it is applied and gives the focus back to "Filter"', async () => {
     const onApply = vi.fn();
     const user = userEvent.setup();
     render(<SellerFiltersSheet values={{ ...EMPTY_SELLER_FILTERS }} onApply={onApply} onReset={vi.fn()} />);
+    const trigger = screen.getByRole('button', { name: 'Filter' });
 
-    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    await user.click(trigger);
     const sheet = await screen.findByRole('dialog', { name: 'Advanced Filters' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Search' }), 'villa');
     await user.click(within(sheet).getByRole('button', { name: 'Apply Filter' }));
 
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, q: 'villa' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });

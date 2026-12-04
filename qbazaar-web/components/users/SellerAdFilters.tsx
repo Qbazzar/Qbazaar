@@ -59,16 +59,27 @@ function toDraft(values: SellerFilterValues): SellerFiltersDraft {
  * The company page's "Advanced Filters" (seller-organization.html): a
  * keyword, a price range, a category ("Property Type") and a city
  * ("City / Region"). The fields are a draft until "Apply Filter" (or Enter);
- * "Reset All" clears them and the list at once.
+ * "Reset All" clears them and the list at once. The form stays mounted when
+ * new filters apply (the back button, "Reset All"), so the focus survives,
+ * and restarts its draft from them.
  */
 function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFiltersProps & { title: ReactNode }) {
   const locale = getLocale();
   const id = useId();
+  const needsLists = values.category_slug !== null || values.location_slug !== null;
   const [draft, setDraft] = useState(() => toDraft(values));
   const [rangeError, setRangeError] = useState(false);
   // The lists load once a select is about to be used, or at once when a filter already names a category or a place.
-  const [wanted, setWanted] = useState(values.category_slug !== null || values.location_slug !== null);
+  const [wanted, setWanted] = useState(needsLists);
   const want = () => setWanted(true);
+  const appliedKey = JSON.stringify(values);
+  const [draftBase, setDraftBase] = useState(appliedKey);
+  if (draftBase !== appliedKey) {
+    setDraftBase(appliedKey);
+    setDraft(toDraft(values));
+    setRangeError(false);
+    if (needsLists) setWanted(true);
+  }
   const categories = categorySelectOptions(useCategoryTreeQuery({ enabled: wanted }).data ?? [], locale);
   const cities = citySelectOptions(useQatarLocationsQuery(undefined, { enabled: wanted }).data ?? [], locale);
 
@@ -226,12 +237,7 @@ function PriceInput({ label, placeholder, value, invalid, errorId, onChange }: P
 export function SellerFiltersCard(props: SellerAdFiltersProps) {
   return (
     <section className="rounded-qb-xl border border-qb-line bg-qb-surface p-6 font-qb">
-      {/* A new set of applied values (the back button, "Reset All" in the sheet) starts a new draft. */}
-      <SellerAdFiltersForm
-        key={JSON.stringify(props.values)}
-        {...props}
-        title={<h2 className={filtersTitle}>{t('users.profile.filters.title')}</h2>}
-      />
+      <SellerAdFiltersForm {...props} title={<h2 className={filtersTitle}>{t('users.profile.filters.title')}</h2>} />
     </section>
   );
 }
