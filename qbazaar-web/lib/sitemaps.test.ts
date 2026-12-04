@@ -30,6 +30,16 @@ describe('sitemaps', () => {
     expect(xml).toContain('<loc>https://qbazaar.qa/sitemaps/ads/3.xml</loc>');
   });
 
+  it('reads chunk 1 for the index with the same cached call as the chunk file, so Next fetches it once', async () => {
+    fetchApiJson.mockResolvedValue(chunk([{ id: 'a' }], 2));
+
+    await sitemapIndexXml('ads');
+    await sitemapChunkXml('ads', 1);
+
+    expect(fetchApiJson).toHaveBeenCalledTimes(2);
+    expect(fetchApiJson.mock.calls[0]).toEqual(fetchApiJson.mock.calls[1]);
+  });
+
   it('lists the ads of a chunk with their last change', async () => {
     fetchApiJson.mockResolvedValue(chunk([
       { id: '01ad', updated_at: '2026-11-30T10:00:00+00:00' },
