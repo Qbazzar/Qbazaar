@@ -58,8 +58,10 @@ pest()->group('mariadb')->in(
     'Feature/Home/HomeRecommendedTest.php',
     'Feature/Home/SellerLocationTest.php',
     'Feature/Users/CompaniesDirectoryTest.php',
+    'Feature/Users/CompaniesDirectoryFiltersTest.php',
     'Feature/Users/UserAdsEndpointTest.php',
-    // Counters, raw CASE updates, insert-or-ignore and unique races.
+    'Feature/Users/UserAdsFiltersTest.php',
+    // Counters, raw CASE updates, insert-or-ignore, bulk inserts and unique races.
     'Feature/Ads/AdViewBufferTest.php',
     'Feature/Ads/ExpiryJobTest.php',
     'Feature/Ads/RenewEndpointTest.php',
@@ -79,6 +81,7 @@ pest()->group('mariadb')->in(
     'Feature/Messaging/HideConversationsEndpointTest.php',
     'Feature/Account/DataExportEndpointTest.php',
     'Feature/Account/DeleteAccountJobTest.php',
+    'Feature/LoadTest/LoadFixturesCommandTest.php',
     // Money and locks: ledger, wallet, orders, offers, promotions, ratings.
     'Feature/Ledger/LedgerServiceTest.php',
     'Feature/Ledger/LedgerRecipesTest.php',
