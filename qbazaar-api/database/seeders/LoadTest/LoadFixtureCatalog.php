@@ -17,7 +17,7 @@ use Database\Seeders\Demo\DemoRandom;
  * the real slugs.
  *
  * @phpstan-type FixtureCategory array{id: string, slug: string, parent_slug: string}
- * @phpstan-type FixtureDistrict array{id: string, lat: ?string, lng: ?string, name: array{ar: string, en: string}}
+ * @phpstan-type FixtureDistrict array{id: string, lat: float|string|null, lng: float|string|null, name: array{ar: string, en: string}}
  */
 final readonly class LoadFixtureCatalog
 {

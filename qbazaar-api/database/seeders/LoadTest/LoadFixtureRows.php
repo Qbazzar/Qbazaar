@@ -282,7 +282,11 @@ final readonly class LoadFixtureRows
         return $rows;
     }
 
-    private function jitter(?string $coordinate, DemoRandom $random): ?string
+    /**
+     * A few hundred metres around the district centre. SQLite hands decimals
+     * back as floats, MariaDB as strings.
+     */
+    private function jitter(float|string|null $coordinate, DemoRandom $random): ?string
     {
         if ($coordinate === null) {
             return null;
