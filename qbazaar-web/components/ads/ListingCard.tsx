@@ -9,7 +9,8 @@ import { cardHover } from '@/components/design-system/card-hover';
 import { Icon } from '@/components/design-system/Icon';
 import { LocationPinIcon } from '@/components/design-system/icons';
 import { useQatarPlace } from '@/components/locations/QatarPlacesProvider';
-import { formatAdAge, formatAdPrice, placeLabel } from '@/lib/ads/format';
+import { useImageFallback } from '@/hooks/useImageFallback';
+import { formatAdAge, formatAdPrice, photoSources, placeLabel } from '@/lib/ads/format';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -69,7 +70,7 @@ export function ListingCard({ ad, variant, favorited = false, headingLevel: Head
   const locale = getLocale();
   const place = useQatarPlace(ad.location_slug);
   const look = VARIANTS[variant];
-  const image = ad.primary_image;
+  const photo = useImageFallback(photoSources(ad.primary_image, 'medium'));
   const meta = [placeLabel(ad.location_slug, locale, place), formatAdAge(ad.published_at, locale)].filter(Boolean).join(' • ');
   const tags = look.tags ? (ad.spec_chips?.map((chip) => chip.value) ?? []) : [];
 
@@ -84,8 +85,8 @@ export function ListingCard({ ad, variant, favorited = false, headingLevel: Head
       )}
     >
       <div className={cn('relative shrink-0 overflow-hidden bg-qb-line', look.media)}>
-        {image ? (
-          <Image src={image.sizes.medium || image.url} alt="" fill sizes="(min-width: 601px) 340px, 100vw" className="object-cover" />
+        {photo.src ? (
+          <Image src={photo.src} alt="" fill sizes="(min-width: 601px) 340px, 100vw" onError={photo.onError} className="object-cover" />
         ) : (
           <span className="flex size-full items-center justify-center text-qb-micro text-qb-ink-subtle">{t('media.no_image')}</span>
         )}

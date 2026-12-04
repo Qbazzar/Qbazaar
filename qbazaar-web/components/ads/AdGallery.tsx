@@ -16,6 +16,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { ArrowLeftIcon, ArrowRightIcon, CameraCountIcon, type IconGlyph } from '@/components/design-system/icons';
+import { photoSources } from '@/lib/ads/format';
 import { formatNumber } from '@/lib/i18n/format';
 import { dirFor, getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
@@ -50,9 +51,9 @@ interface GalleryImageProps {
   index: number;
 }
 
-/** One slide's photo: the large size, then the medium one, then the original when a file is missing. */
+/** One slide's photo: the large WebP copy, the large JPEG, the medium one, then the original when a file is missing. */
 function GalleryImage({ media, alt, index }: GalleryImageProps) {
-  const { src, onError } = useImageFallback([media.sizes.large, media.sizes.medium, media.url]);
+  const { src, onError } = useImageFallback(photoSources(media, 'large'));
   if (!src) return null;
   return (
     <Image

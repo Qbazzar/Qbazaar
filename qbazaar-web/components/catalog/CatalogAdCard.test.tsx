@@ -1,5 +1,5 @@
 import type { ImgHTMLAttributes } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/image', () => ({
@@ -90,5 +90,26 @@ describe('CatalogAdCard', () => {
     expect(link.contains(favorite)).toBe(false);
     // The reference card draws the heart before the location pin.
     expect(container.querySelector('button, svg')).toBe(favorite);
+  });
+
+  it('shows the WebP copy of the photo, and the JPEG when the copy fails to load', () => {
+    const primary_image = {
+      id: '7',
+      collection: 'images',
+      url: '',
+      sizes: { thumbnail: 't.jpg', medium: 'https://cdn.qbazaar.qa/7/m.jpg', large: 'l.jpg', original_webp: 'o.webp' },
+      webp: { thumbnail: 't.webp', medium: 'https://cdn.qbazaar.qa/7/m.webp', large: 'l.webp' },
+      blurhash: null,
+      width: null,
+      height: null,
+      order: 0,
+      size_bytes: 0,
+    };
+    const { container } = render(<CatalogAdCard ad={{ ...ad, primary_image }} layout="row" />);
+    const photo = container.querySelector('img') as HTMLImageElement;
+
+    expect(photo).toHaveAttribute('src', 'https://cdn.qbazaar.qa/7/m.webp');
+    fireEvent.error(photo);
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.qbazaar.qa/7/m.jpg');
   });
 });

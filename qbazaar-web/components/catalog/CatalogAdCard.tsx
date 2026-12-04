@@ -10,7 +10,7 @@ import { cardHover } from '@/components/design-system/card-hover';
 import { Icon } from '@/components/design-system/Icon';
 import { LocationPinSlimIcon } from '@/components/design-system/icons';
 import { useQatarPlace } from '@/components/locations/QatarPlacesProvider';
-import { formatAdAge, formatAdPrice, placeLabel } from '@/lib/ads/format';
+import { formatAdAge, formatAdPrice, photoSources, placeLabel } from '@/lib/ads/format';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -192,8 +192,8 @@ function CardTitle({ ad, className }: { ad: AdSummary; className: string }) {
 
 function AdPhoto({ ad, layout, eager, priority }: { ad: AdSummary; layout: CatalogCardLayout; eager: boolean; priority: boolean }) {
   const image = ad.primary_image;
-  // A missing medium falls back to the large size, then the original (null on listings).
-  const { src: url, onError } = useImageFallback([image?.sizes.medium, image?.sizes.large, image?.url]);
+  // The WebP copy, then the JPEG medium, the large size and the original (null on listings).
+  const { src: url, onError } = useImageFallback(photoSources(image, 'medium'));
   if (!url) {
     return <span className="flex size-full items-center justify-center text-qb-micro text-qb-ink-subtle">{t('media.no_image', 'بدون صورة')}</span>;
   }

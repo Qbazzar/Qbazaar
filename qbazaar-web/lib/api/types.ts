@@ -576,6 +576,17 @@ export interface MediaSizes {
 }
 
 /**
+ * WebP copies of `thumbnail`, `medium` and `large`: the same box, about 40%
+ * lighter. Each is null until the API has rendered it; the JPEG in `sizes`
+ * is the photo to show then.
+ */
+export interface MediaWebpSizes {
+  thumbnail: string | null;
+  medium: string | null;
+  large: string | null;
+}
+
+/**
  * One image (or attachment) tied to an ad. `blurhash` is the compact preview
  * the UI decodes client-side while the full image loads. `order` is the
  * gallery sort key and is mutated by the reorder endpoint.
@@ -585,6 +596,8 @@ export interface Media {
   collection: string;
   url: string;
   sizes: MediaSizes;
+  /** Absent from API builds older than the WebP copies. */
+  webp?: MediaWebpSizes;
   blurhash: string | null;
   width: number | null;
   height: number | null;
