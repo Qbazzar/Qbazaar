@@ -222,19 +222,24 @@ function pageSignature() {
   return [markup.length, hash, controls, focused, scrollX, scrollY].join(':');
 }
 
+const clickMarked = (side) => side.page.locator('[data-pgf]').first().click({ timeout: CLICK_TIMEOUT_MS, force: true }).then(() => true, () => false);
+
 async function compareAfterClick(env, ctx, name, note) {
   const { reference, target, comparer, base } = ctx;
+  // The reference is clicked first: a decoration the prototype gives no handler (its filter radios) shows no
+  // after-click state, and its target twin stays unclicked, so a later element is not compared with a target that
+  // this click changed (a radio checked through its label row).
   const before = await reference.page.evaluate(pageSignature).catch(() => null);
-  const clicks = await Promise.allSettled([reference, target].map((side) => side.page.locator('[data-pgf]').first().click({ timeout: CLICK_TIMEOUT_MS, force: true })));
   // A control that cannot be clicked on either side has no after-click state to compare.
-  if (clicks.some((c) => c.status === 'rejected')) return;
+  if (!(await clickMarked(reference))) return;
   await reference.page.waitForTimeout(SETTLE_MS);
-  // A decoration the prototype gives no handler (its filter radios) shows no after-click state to compare with.
   const after = await reference.page.evaluate(pageSignature).catch(() => null);
   if (before && before === after) {
     env.warnings.push({ what: `sweep ${name} on ${base.page}@${base.viewport}`, reason: 'a click changes nothing on the reference (no handler in the prototype): no after-click state to compare' });
     return;
   }
+  if (!(await clickMarked(target))) return;
+  await target.page.waitForTimeout(SETTLE_MS);
   comparer.stateLabel = 'after-click';
   await comparer.compare({ name, refSel: '[data-pgf]', tgtSel: '[data-pgf]', states: false, icons: false, dedupeKey: name, note });
   comparer.stateLabel = null;
