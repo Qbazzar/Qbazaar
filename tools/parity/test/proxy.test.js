@@ -40,5 +40,26 @@ test('a failing fetch aborts the route, is counted and summarised', async () => 
     assert.equal(route.calls.abort, 1);
   }
   assert.equal(abortedCount(), 2);
-  assert.equal(proxySummaryLine(), 'proxy: 2 requests aborted');
+  assert.equal(proxySummaryLine(), 'proxy: 2 requests aborted, 2 reads retried');
+});
+
+test('a read that failed on the way is tried once more before the route is aborted', async () => {
+  resetProxyStats();
+  let calls = 0;
+  const route = makeRoute({ fetch: async () => { calls += 1; if (calls === 1) throw new Error('reset'); return { headers: () => ({}) }; } });
+  await createProxyHandler(cors)(route);
+  assert.equal(calls, 2);
+  assert.equal(route.calls.fulfill.length, 1);
+  assert.equal(abortedCount(), 0);
+  assert.equal(proxySummaryLine(), 'proxy: 0 requests aborted, 1 reads retried');
+});
+
+test('a write is never sent twice', async () => {
+  resetProxyStats();
+  let calls = 0;
+  const route = makeRoute({ method: 'POST', fetch: async () => { calls += 1; throw new Error('reset'); } });
+  await createProxyHandler(cors)(route);
+  assert.equal(calls, 1);
+  assert.equal(route.calls.abort, 1);
+  assert.equal(proxySummaryLine(), 'proxy: 1 requests aborted, 0 reads retried');
 });
