@@ -74,6 +74,18 @@ final readonly class AdFeedFilters
     }
 
     /**
+     * Whether anything narrows the list: a category, a place, a price bound or a detail filter.
+     */
+    public function narrows(): bool
+    {
+        return $this->categoryId !== null
+            || $this->locationId !== null
+            || $this->priceMin !== null
+            || $this->priceMax !== null
+            || $this->hasDetailFilters();
+    }
+
+    /**
      * Identifies the filter set, ignoring the sort, for keys of values shared per filter set.
      */
     public function fingerprint(): string

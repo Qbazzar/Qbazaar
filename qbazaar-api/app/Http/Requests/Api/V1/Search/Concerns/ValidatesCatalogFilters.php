@@ -10,6 +10,7 @@ use App\Enums\AdType;
 use App\Enums\Condition;
 use App\Enums\PriceType;
 use App\Rules\CatalogCustomFilters;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
 /**
@@ -33,6 +34,26 @@ trait ValidatesCatalogFilters
             'buy_now' => ['nullable', 'boolean'],
             'custom_fields' => ['nullable', 'array', new CatalogCustomFilters],
         ];
+    }
+
+    /**
+     * A reversed budget (max under min) is an error. The check runs only when
+     * both bounds are present: a max-only ("under 1000") or min-only filter
+     * stays valid, which a plain `gte:price_min` rule would refuse.
+     */
+    protected function validatePriceRange(Validator $validator): void
+    {
+        $validator->after(function (Validator $v): void {
+            $min = $this->input('price_min');
+            $max = $this->input('price_max');
+
+            if (is_numeric($min) && is_numeric($max) && (float) $max < (float) $min) {
+                $v->errors()->add('price_max', (string) __('validation.gte.numeric', [
+                    'attribute' => 'price_max',
+                    'value' => 'price_min',
+                ]));
+            }
+        });
     }
 
     /**
