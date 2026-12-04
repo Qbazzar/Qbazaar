@@ -31,7 +31,7 @@
 | M5 Deployment on the new server | 18 | 18 | 9 | 9 | Live on qbazaar.qa through Cloudflare (Mumbai box), images on R2 at cdn.qbazaar.qa; push-to-deploy works (#215) and the web deploy now waits for typecheck, lint, test and build; Meilisearch, Horizon and Reverb run in production, media on R2; the repo side of the rest is merged in #292 (runbook, configs, backup and restore scripts, the health/ready endpoint, k6); on 2026-12-03 the firewall guard, PHP-FPM, Redis and MariaDB tuning, Pulse off and daily local backups were applied, and OPcache on 2026-12-04 (MySQL tuning, Pulse and PHP-FPM/OPcache count as done, the rest is partly applied, see "Done — server tuning on production" below); left: off-site backups, alerts, the Redis-split finish, Reverb capacity, Meilisearch limits, WAF and rate limits, the load test, real SMS and push |
 | M6 Releasing the mobile app | 19 | 5 | 3 | 2 | Release prep done (Qbazaar-mobile #33, #305): brand icons and splash, the Arabic app name, EAS profiles with native Android and iOS builds green on CI, store listings in both languages, privacy answers, screenshots and the real privacy policy; left: TestFlight and Play internal testing, then the store submission, both on the owner's accounts |
 | M7 Electronic payment (later) | 20+ | 7 | 1 | 6 | Seller reviews after a completed order are done (#302, #303, Qbazaar-mobile #32); the rest waits for a gateway contract |
-| **Total** | | **199** | **169** | **30** | |
+| **Total** | | **199** | **170** | **29** | |
 
 ---
 
