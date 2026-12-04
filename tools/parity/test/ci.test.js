@@ -58,6 +58,20 @@ test('a finding the baseline lists is reported but passes; a new one or a worse 
   assert.equal(judgeGate([{ id: 'en-1440', report: report([{ ...finding, severity: 'low' }]) }], { baseline: lower }).passed, true);
 });
 
+test('the gate counts accepted baseline entries (those with a why) apart from the residuals', () => {
+  const known = baselineOf({
+    cccccccccccc: { severity: 'low', what: 'index 1440 en residual thing' },
+    dddddddddddd: { severity: 'low', what: 'index 1440 en accepted thing', why: 'owner decision, accepted exception' },
+  });
+  const verdict = judgeGate([{ id: 'en-1440', report: report([]) }], { baseline: known });
+  assert.match(verdict.markdown, /holds the 2 findings of/);
+  assert.match(verdict.markdown, /\*\*1 residual, 1 accepted\*\*/);
+  assert.match(verdict.markdown, /- index 1440 en accepted thing/);
+  assert.doesNotMatch(verdict.markdown, /- index 1440 en residual thing/);
+  const strict = judgeGate([{ id: 'en-1440', report: report([finding]) }], { baseline: known });
+  assert.equal(strict.passed, false);
+});
+
 test('the gate names the baseline findings a run no longer found', () => {
   const verdict = judgeGate([{ id: 'en-1440', report: report([]) }], { baseline: baselineOf({ cccccccccccc: { severity: 'low', what: 'x' } }) });
   assert.equal(verdict.passed, true);
@@ -72,6 +86,18 @@ test('the baseline script keeps one finding per line, sorted, and the quality se
   const text = formatBaseline({ about: ['a'], parity: { task: 'FE-16.17', findings }, quality: { floors: { category: 73 } } });
   assert.match(text, /\n {6}"aaaaaaaaaaaa": \{"severity":"high","what":"index 1440 en header color"\},\n {6}"dddddddddddd": /);
   assert.deepEqual(JSON.parse(text).quality, { floors: { category: 73 } });
+});
+
+test('a baseline refresh keeps the why of an accepted entry and drops an id no run found with its why', () => {
+  const previous = {
+    aaaaaaaaaaaa: { severity: 'high', what: 'old', why: 'owner decision' },
+    eeeeeeeeeeee: { severity: 'low', what: 'gone', why: 'owner decision' },
+  };
+  const refreshed = baselineFindings([report([finding, { ...finding, id: 'dddddddddddd', page: 'search' }])], previous);
+  assert.equal(refreshed.aaaaaaaaaaaa.why, 'owner decision');
+  assert.equal(refreshed.aaaaaaaaaaaa.what, 'index 1440 en header color');
+  assert.equal('why' in refreshed.dddddddddddd, false);
+  assert.equal('eeeeeeeeeeee' in refreshed, false);
 });
 
 test('the design palette reads every declared colour as lowercase #rrggbb', () => {

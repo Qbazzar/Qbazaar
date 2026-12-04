@@ -24,7 +24,10 @@
 # Applies at the next PLANNED restart (batch B, owner approval, quiet window).
 # The server running on 2026-12-03 was NOT given this line, so a surprise
 # restart cannot change how it listens; the app and the guard firewall
-# (deploy/firewall/) already keep 3306 local.
+# (deploy/firewall/) already keep 3306 local. Batch B step b1
+# (deploy/scripts/batch-b.sh) installs this file whole and restarts MariaDB
+# with the API in maintenance mode; it refuses if bind-address is already set
+# anywhere MariaDB reads.
 bind-address = 127.0.0.1
 
 # The working set (ads, media, messages, users) fits; raise it with the data.
