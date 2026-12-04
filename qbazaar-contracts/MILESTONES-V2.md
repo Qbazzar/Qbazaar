@@ -545,6 +545,8 @@
 ### Open
 
 > MB-19.3 and MB-19.5 need the owner's Expo, Apple Developer and Google Play accounts (`eas init`, the App Store Connect and Play Console apps, the Play service account key in EAS). Paid ad promotion and Apple's in-app purchase rule: decided by the owner on 2026-12-03, hide it in the store builds. [Qbazaar-mobile #35](https://github.com/Qbazzar/Qbazaar-mobile/pull/35) adds the build switch `EXPO_PUBLIC_PAID_PROMOTION` (on only in development builds), hides every promotion entry point and guards its routes and links. Turn it on in a store build only once promotion is sold through Apple in-app purchase and Google Play Billing; see the mobile release README.
+>
+> #317: the server's promotion notices (push, inbox and email) only report the status now; the expired notice no longer asks the seller to promote again.
 
 | ID | Task | Priority | Acceptance criteria |
 |---|---|---|---|
