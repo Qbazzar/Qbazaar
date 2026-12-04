@@ -89,6 +89,12 @@ return [
             'refresh_per_minute_per_ip' => 120,
             'email_links_per_hour' => 3,
         ],
+
+        // Shared with the web app's server (same variable there): it marks
+        // the refreshes that server makes for browsers, so the visitor address
+        // it forwards counts instead of its own (TrustWebAppClientAddress).
+        // Unset means no forwarded address is trusted.
+        'web_proxy_key' => (string) env('QBAZAAR_WEB_PROXY_KEY', ''),
     ],
 
     // The env overrides exist for the staging load test (DOCS/LOAD-TEST.md):
@@ -115,6 +121,8 @@ return [
         'max_per_day_per_phone' => 10,
         'max_per_day_per_ip' => 30,
         'verify_max_per_minute' => 5,
+        // Ceiling per address across every code check, whatever recipient it names.
+        'verify_max_per_minute_per_ip' => 30,
 
         // Per-purpose overrides of ttl_minutes / max_attempts above.
         'purposes' => [

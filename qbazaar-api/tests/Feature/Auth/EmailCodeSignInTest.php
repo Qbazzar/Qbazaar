@@ -229,15 +229,34 @@ describe('POST /auth/email-otp/verify', function (): void {
             ->assertJsonValidationErrors(['phone', 'account_type', 'accepted_terms'], 'error.details');
     });
 
-    it('rejects a phone that another account already uses', function (): void {
+    it('tells only the owner of the code that a phone is taken, and keeps the code', function (): void {
         User::factory()->create(['phone' => '+97455123456']);
+        $code = issueEmailCode('new@example.qa');
+
+        postJson('/api/v1/auth/email-otp/verify', ['email' => 'new@example.qa', 'code' => '000000', ...signUpDetails()])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'AUTH_005');
+
+        postJson('/api/v1/auth/email-otp/verify', ['email' => 'new@example.qa', 'code' => $code, ...signUpDetails()])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'AUTH_008');
 
         postJson('/api/v1/auth/email-otp/verify', [
             'email' => 'new@example.qa',
-            'code' => '123456',
-            ...signUpDetails(),
-        ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['phone'], 'error.details');
+            'code' => $code,
+            ...signUpDetails(['phone' => '+97455654321']),
+        ])->assertCreated();
+    });
+
+    it('caps code checks from one address whatever email they name', function (): void {
+        config(['qbazaar.otp.verify_max_per_minute_per_ip' => 2]);
+
+        foreach (['a', 'b'] as $name) {
+            postJson('/api/v1/auth/email-otp/verify', ['email' => "{$name}@example.qa", 'code' => '000000'])->assertStatus(422);
+        }
+
+        postJson('/api/v1/auth/email-otp/verify', ['email' => 'c@example.qa', 'code' => '000000'])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
     });
 });

@@ -12,6 +12,10 @@ use Illuminate\Validation\Rule;
  * Passwordless and social sign-in double as sign-up: the client sends the
  * new account's details only when the server answered AUTH_011. Sending any
  * one of them makes the whole set required.
+ *
+ * Whether the phone is taken is not checked here: the actions answer AUTH_008
+ * only after the email code or the provider token is proven, so these
+ * endpoints cannot be used to test which numbers have an account.
  */
 trait AcceptsRegistrationDetails
 {
@@ -26,7 +30,7 @@ trait AcceptsRegistrationDetails
 
         return [
             'full_name' => ['required', 'string', 'min:' . (int) config('qbazaar.auth.full_name_min_length'), 'max:' . (int) config('qbazaar.auth.full_name_max_length')],
-            'phone' => ['required', 'string', 'regex:' . config('qbazaar.phone_regex'), 'unique:users,phone'],
+            'phone' => ['required', 'string', 'regex:' . config('qbazaar.phone_regex')],
             'account_type' => ['required', Rule::in([
                 AccountType::PRIVATE_INDIVIDUAL->value,
                 AccountType::BUSINESS->value,

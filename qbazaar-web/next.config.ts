@@ -5,12 +5,30 @@ import withBundleAnalyzer from "@next/bundle-analyzer";
 // component and cannot export metadata, so the header covers these paths.
 const PRIVATE_PATHS = ["/account/:path*", "/checkout/:path*", "/post-ad", "/impersonate"];
 
+// Browser protections on every response. The policy limits framing, <base>
+// and plugins only: a script policy needs a per-request nonce, which would
+// turn every statically rendered page dynamic. Browsers ignore HSTS over
+// plain HTTP, so local development is unaffected.
+export const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Location stays available to the site itself for the "near me" search.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async headers() {
-    return PRIVATE_PATHS.map((source) => ({
-      source,
-      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-    }));
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      ...PRIVATE_PATHS.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
+    ];
   },
   images: {
     // Disabled until the production storage host (S3/CDN/Laravel /storage) is

@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Exceptions\ErrorCode;
 use App\Models\BankAccount;
 use App\Models\User;
+use App\Notifications\Finance\PayoutAccountAddedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\ManagesMoney;
 
 uses(RefreshDatabase::class, ManagesMoney::class);
@@ -85,4 +87,29 @@ it('hides other users\' accounts', function (): void {
         ->assertJsonPath('error.code', ErrorCode::BANK_ACCOUNT_NOT_FOUND->value);
 
     expect(BankAccount::query()->count())->toBe(1);
+});
+
+it('tells the owner each time a payout account is added, showing only the last four characters', function (): void {
+    Notification::fake();
+
+    $this->addBankAccount($this->seller)->assertCreated();
+
+    Notification::assertSentTo(
+        $this->seller,
+        PayoutAccountAddedNotification::class,
+        function (PayoutAccountAddedNotification $notification, array $channels): bool {
+            $data = $notification->toArray($this->seller);
+
+            return in_array('mail', $channels, true)
+                && in_array('database', $channels, true)
+                && $data['category'] === 'security.payout_account_added'
+                && $data['record_id'] === BankAccount::query()->sole()->id
+                && str_contains((string) $data['body'], 'DEFG')
+                && ! str_contains((string) $data['body'], 'DOHB');
+        },
+    );
+
+    $this->addBankAccount($this->seller)->assertStatus(422);
+
+    Notification::assertSentToTimes($this->seller, PayoutAccountAddedNotification::class, 1);
 });

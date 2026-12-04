@@ -111,7 +111,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perDay((int) config('qbazaar.otp.max_per_day_per_phone'))->by('otp-phone:' . self::recipientKey($r)),
             Limit::perDay((int) config('qbazaar.otp.max_per_day_per_ip'))->by('otp-ip:' . $r->ip()),
         ]);
-        RateLimiter::for('otp-verify', fn (Request $r) => Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute'))->by('otp-verify:' . $r->ip() . '|' . self::recipientKey($r)));
+        // The recipient is the caller's choice, so the address also gets a ceiling of its own.
+        RateLimiter::for('otp-verify', fn (Request $r) => [
+            Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute'))->by('otp-verify:' . $r->ip() . '|' . self::recipientKey($r)),
+            Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute_per_ip'))->by('otp-verify-ip:' . $r->ip()),
+        ]);
         RateLimiter::for('conversations', fn (Request $r) => [
             Limit::perMinute((int) config('qbazaar.messaging.new_conversations_per_minute'))->by('conversations:' . (optional($r->user())->id ?: $r->ip())),
             Limit::perDay((int) config('qbazaar.messaging.new_conversations_per_day'))->by('conversations-day:' . (optional($r->user())->id ?: $r->ip())),

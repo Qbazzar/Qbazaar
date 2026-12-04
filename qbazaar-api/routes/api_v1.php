@@ -79,6 +79,7 @@ use App\Http\Middleware\ApiResponseWrapper;
 use App\Http\Middleware\EnsureApiDocsEnabled;
 use App\Http\Middleware\EnsurePasswordLoginEnabled;
 use App\Http\Middleware\ThrottleHealthProbe;
+use App\Http\Middleware\TrustWebAppClientAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
@@ -161,7 +162,7 @@ Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
         ->name('logout');
 
     Route::post('/refresh', RefreshTokenController::class)
-        ->middleware('throttle:refresh')
+        ->middleware([TrustWebAppClientAddress::class, 'throttle:refresh'])
         ->name('refresh');
 
     // OTP — phone verification (Wave 2)
