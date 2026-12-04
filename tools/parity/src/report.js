@@ -62,8 +62,19 @@ function acceptedSection(accepted) {
   return `## Accepted differences\n\nCounted once for the whole run, not reported per element.\n\n${table(['rule', 'occurrences', 'pages', 'why'], rows)}`;
 }
 
+// Findings of the first capture that a second capture of the same unit did not find again (the confirmation pass).
+function unconfirmedSection(unconfirmed) {
+  if (!unconfirmed || !unconfirmed.length) return '';
+  const rows = unconfirmed.map((f) => [f.severity, f.category, f.page, f.viewport, f.component, f.property || '', cell(f.ref), cell(f.target), f.id]);
+  return `## Not reproduced (dropped)
+
+New findings that a second capture of their page, width and phase did not find again: live data or timing, not the code. They are not counted above.
+
+${table(['sev', 'category', 'page', 'vp', 'component', 'property', 'reference', 'target', 'id'], rows)}`;
+}
+
 function buildMarkdown(result) {
-  const { meta, findings, skipped, referenceOnly, coverage, accepted } = result;
+  const { meta, findings, skipped, referenceOnly, coverage, accepted, unconfirmed } = result;
   const pages = [...new Set(findings.map((f) => f.page))];
   const bySeverity = count(findings, (f) => f.severity);
   const byCategory = count(findings, (f) => f.category);
@@ -76,6 +87,7 @@ function buildMarkdown(result) {
     '## Most repeated differences',
     recurringPatterns(findings),
     acceptedSection(accepted),
+    unconfirmedSection(unconfirmed),
     '## By page',
     totalsByPage(findings, pages),
     coverage && coverage.length ? `## Inventory coverage

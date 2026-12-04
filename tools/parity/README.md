@@ -43,6 +43,7 @@ await open(await context.newPage(), 'https://qbazaar.qa/');
 | `--only id,id,flows` | all | restrict scenarios by id; `flows` selects the navigation flows |
 | `--api <origin>` | `https://api.qbazaar.qa` | the API origin a local target calls; the CORS harness answers for it |
 | `--verbose` | off | per-component timings and scenario observation counts |
+| `--confirm <baseline.json>` | off | the confirmation pass (CI): the units with findings the baseline does not list are captured once more and only the findings both captures share are reported; the others go to `unconfirmed` in `report.json` |
 
 The exit code is 1 when there are findings, 2 when the run itself broke.
 
@@ -144,7 +145,8 @@ How a fix agent should use it:
 
 ```
 src/        config, browser, capture (CDP), inpage (browser-side code), matching, compare, unit, motion, icons,
-            iconLibrary, pixels, scenarios, flows, rtl, audit (page orchestrator), report, cli
+            iconLibrary, pixels, scenarios, flows, rtl, audit (page orchestrator), report, cli,
+            referenceScripts (the prototype's CDN scripts from the run's cache), confirm + recapture (the confirmation pass)
 src/a11y/   the FE-16.7 axe, RTL and Lighthouse audit (see "Accessibility and Lighthouse audit")
 scenarios/  behaviour scenarios + dsl.js
 spec/       trimmed reference behaviour inventories, one file per stream (scripts/import-spec.js regenerates them)
@@ -306,7 +308,7 @@ harness lets it read the production API.
   are listed per page and width with their node count. Drop an entry when its task fixes it: the summaries name the baseline findings
   a run no longer found and the pages that reached 90. After a fix, or once the demo-account secrets bring the signed-in pages in,
   refresh the parity findings from the run's `parity-report` artifact with
-  `npm run baseline -- --run <run id> --head <sha> <parity-report dir>` (a refresh keeps the `why` of the entries that are still found). Delete the file and the `--baseline` flags of the workflow
+  `npm run baseline -- --run <run id> --head <sha> <parity-report dir>` (a refresh keeps the `why` of the entries that are still found). Delete the file and the `--baseline` and `--confirm` flags of the workflow
   to make both checks strict. One axe entry is not a residual: the owner keeps the home carousel dots as the design draws them
   (target-size, 9 px dots 7 px apart), so that entry stays when FE-16.7 closes and must move with the checks if the file goes.
   Parity entries work the same way: one with a `why` is an accepted exception (owner decision 2026-12-04), not a residual, and
@@ -317,4 +319,18 @@ harness lets it read the production API.
   them) are accepted, each while both colours are in `qbazaar-web/styles/design-tokens.css` (the owner keeps the exact design colours,
   never darkened). The job summary lists every accepted pair with its node count. Any other pair blocks, even one of two design
   tokens, like every other serious rule.
+- **Stability** (the gate used to fail now and then on pull requests that did not touch the page, and pass on a re-run):
+  - The prototype's `engine.js` loads React from unpkg.com in `<head>`. When the CDN answered late, the prototype's own
+    DOMContentLoaded scripts (`mobilemenu.js`, `photos.js`) edited the raw template before the engine compiled it, every
+    `data-dc-tpl` number after the edit moved by a few, and the inventory selectors named other nodes (the category title, filters
+    and list cards at 1440 and 390, the parent-category cards at 744: up to 58 findings at once). The reference contexts now answer
+    those two scripts from a copy fetched once per run (`src/referenceScripts.js`), so React is always there first, as on a fast CDN.
+  - The web reads the live API, so a slow or failed answer empties a list (the all-categories cards). A failed read through the
+    CORS harness is tried once more (writes never are), and each leg runs with `--confirm baseline.json`: the page, width and phase
+    (page audit, scenario, flows, inventory sweep) of every new finding is captured once more, and only the findings both captures
+    share fail the check. The dropped ones are listed in the job summary and in `report.json` (`unconfirmed`). A real regression
+    is in both captures. More than 10 units with new findings is a change across the site: they are not captured again and every
+    new finding counts. A second capture that breaks proves nothing, so its findings count too.
+  - A scenario observation waits for the page's finite CSS animations and transitions (at most 1.5 s), so a dialog is not read
+    while it fades in.
 - Read a run's reports with `gh run download <run-id> --repo Qbazzar/Qbazaar`.

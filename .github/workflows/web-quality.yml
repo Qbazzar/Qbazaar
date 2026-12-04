@@ -54,6 +54,9 @@ jobs:
         run: npm test
 
       # Signed-in pages need the demo account. Without both secrets the gate lists them under "Skipped".
+      # --confirm: a finding outside the baseline is captured once more (its page, width and phase) and reported only
+      # when the second capture finds it too; live API data and the prototype's load order put a finding in one capture,
+      # a regression is in both (tools/parity/src/confirm.js). The dropped ones are listed in the gate summary.
       - name: Run the parity gate
         working-directory: tools/parity
         env:
@@ -66,7 +69,7 @@ jobs:
           if [ -n "$QB_DEMO_EMAIL" ] && [ -n "$QB_DEMO_PASSWORD" ]; then demo="with the demo account"; else demo="without the demo account (secrets not set): signed-in pages are skipped"; fi
           echo "Running the gate $demo"
           set +e
-          npm run gate -- --target "$TARGET" --reference "$REFERENCE" --locale "$LEG_LOCALE" --viewports "$LEG_VIEWPORTS" --out "$LEG_OUT"
+          npm run gate -- --target "$TARGET" --reference "$REFERENCE" --locale "$LEG_LOCALE" --viewports "$LEG_VIEWPORTS" --out "$LEG_OUT" --confirm baseline.json
           code=$?
           set -e
           echo "### Parity gate leg ${{ matrix.leg.name }}: exit $code (0 clean, 1 findings, 2 the run broke), $demo" >> "$GITHUB_STEP_SUMMARY"

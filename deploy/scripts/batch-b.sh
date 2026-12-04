@@ -4,10 +4,10 @@
 # approved batch B, in the announced window of DOCS/M5-LAUNCH-RUNBOOK.md
 # "Batch B".
 #
-#   batch-b.sh preflight                        read-only state of everything below
-#   batch-b.sh b1|b2|b3|b4|b5 [--apply]         one step; without --apply it only prints
-#   batch-b.sh verify b1|b2|b3|b4|b5            the step's checks (read-only)
-#   batch-b.sh rollback b1|b2|b3|b4|b5 [--apply] [--from DIR]
+#   batch-b.sh preflight                          read-only state of everything below
+#   batch-b.sh b1|b2|b3|b4prep|b4|b5 [--apply]    one step; without --apply it only prints
+#   batch-b.sh verify b1|b2|b3|b4prep|b4|b5       the step's checks (read-only)
+#   batch-b.sh rollback b1|b2|b3|b4prep|b4|b5 [--apply] [--from DIR]
 #
 #   b1  MariaDB restart for bind-address=127.0.0.1, the aria/key buffers and the
 #       128M redo log (deploy/mariadb/zz-qbazaar.cnf); API in maintenance ~1 min
@@ -15,9 +15,11 @@
 #       (deploy/meilisearch/limits.toml, deploy/systemd/meilisearch.service)
 #   b3  Redis cache instance on 6380 (deploy/redis/, redis-cache.service) and
 #       Laravel's cache store moved to it; --skip-reverb when b4 follows
-#   b4  Reverb unit (LimitNOFILE, Nice) and Apache prefork -> event through
-#       EasyApache 4 (deploy/apache/ea4-mpm-event.json); the three WHM numbers
-#       are set by hand afterwards
+#   b4prep  a day before b4, no restart: POSIX ACLs let Apache's own user
+#       (nobody) read the docroots, and nothing else, so b4 can drop mod_ruid2
+#   b4  Reverb unit (LimitNOFILE, Nice), Apache prefork -> event through
+#       EasyApache 4 (deploy/apache/ea4-mpm-event.json) and the event worker
+#       numbers in cPanel's pre-VirtualHost include
 #   b5  a day later: empty the old cache (db 1 of the queue Redis) and run the
 #       first Meilisearch snapshot restore test
 #
@@ -44,6 +46,7 @@ FPM_SERVICE="${FPM_SERVICE:-ea-php84-php-fpm}"
 OPS_LIB_DIR="${OPS_LIB_DIR:-/usr/local/lib/qbazaar-ops}"
 API_DIR="$REPO_DIR/qbazaar-api"
 API_ENV="$API_DIR/.env"
+WEB_ENV="$REPO_DIR/qbazaar-web/.env.production"
 
 MARIADB_CNF=/etc/my.cnf.d/zz-qbazaar.cnf
 CPANEL_MY_CNF=/etc/my.cnf
@@ -57,11 +60,18 @@ CACHE_AUTH_CONF=/etc/redis/qbazaar-cache-auth.conf
 CACHE_UNIT=/etc/systemd/system/redis-cache.service
 CACHE_PASSWORD_FILE="$SECRETS_DIR/redis_cache_password"
 REVERB_UNIT=/etc/systemd/system/qbazaar-reverb.service
-HTTPD_CONF=/etc/apache2/conf/httpd.conf
-APACHE_LOCAL_CONF=/var/cpanel/conf/apache/local
+# The cPanel paths can be moved for deploy/tests/batch-b-b4prep.sh.
+HTTPD_CONF="${HTTPD_CONF:-/etc/apache2/conf/httpd.conf}"
+APACHE_INCLUDES_DIR="${APACHE_INCLUDES_DIR:-/etc/apache2/conf.d/includes}"
+CPANEL_USERDATA_DIR="${CPANEL_USERDATA_DIR:-/var/cpanel/userdata}"
+# WHM > Include Editor > "Pre VirtualHost Include", all versions.
+MPM_INCLUDE="$APACHE_INCLUDES_DIR/pre_virtualhost_global.conf"
+MPM_DIRECTIVES='ServerLimit|ThreadsPerChild|ThreadLimit|MaxRequestWorkers|MaxClients'
+MPM_BEGIN='# BEGIN QBazaar OPS-18.14: event MPM workers (deploy/scripts/batch-b.sh b4)'
+MPM_END='# END QBazaar OPS-18.14'
 EA4_DELTA="$DEPLOY_DIR/apache/ea4-mpm-event.json"
-EA_CURRENT_TO_PROFILE=/usr/local/bin/ea_current_to_profile
-EA_INSTALL_PROFILE=/usr/local/bin/ea_install_profile
+EA_CURRENT_TO_PROFILE="${EA_CURRENT_TO_PROFILE:-/usr/local/bin/ea_current_to_profile}"
+EA_INSTALL_PROFILE="${EA_INSTALL_PROFILE:-/usr/local/bin/ea_install_profile}"
 
 APPLY=0
 SKIP_REVERB=0
@@ -166,7 +176,14 @@ show_changes() {
 # --- backups -------------------------------------------------------------------
 
 start_run() {
-    RUN_DIR="$BACKUP_ROOT/$1-$(date -u +%Y%m%dT%H%M%SZ)"
+    local stamp
+    stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    # One run per second, so the names tell which run came first.
+    while ((APPLY)) && compgen -G "$BACKUP_ROOT/*-$stamp" > /dev/null; do
+        sleep 1
+        stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    done
+    RUN_DIR="$BACKUP_ROOT/$1-$stamp"
     if ((APPLY)); then
         install -d -m 700 -o root -g root "$BACKUP_ROOT" "$RUN_DIR"
         exec > >(tee -a "$RUN_DIR/run.log") 2>&1
@@ -574,6 +591,314 @@ rollback_b3() {
     log "$CACHE_PASSWORD_FILE stays: a later b3 reuses it"
 }
 
+# --- Apache's own user and the docroots (b4prep) --------------------------------
+#
+# With mod_ruid2 Apache reads each site's files as the account; after b4 it
+# reads them as its own user (User in httpd.conf, nobody). b4prep gives that
+# user POSIX ACL entries of its own, so no "other" bit is widened:
+#   trees      each vhost docroot and the uploads behind public/storage:
+#              read (rX) on everything, and the same as default ACL, so files
+#              a deploy recreates (git reset, a rebuilt public/build) or the
+#              app writes (uploads) inherit it
+#   enter-only every directory between the home and a tree: enter (x), never
+#              list, and a default ACL that denies new entries
+#   denied     every other entry of those directories (.env, .git, vendor,
+#              storage/logs, qbazaar-web, ...): an explicit "---" entry, which
+#              wins over the other bits
+# Each vhost docroot also gets the group and mode cPanel FileProtect sets
+# without mod_ruid2 (Apache's group, 0750), so a later FileProtect run changes
+# nothing; one before b4 (group back to the account) leaves the ACLs.
+
+PREP_USER=""
+PREP_GROUP=""
+PREP_DOCROOTS=()
+PREP_TREES=()
+PREP_TRAVERSE=()
+PREP_DENIED=()
+
+contains() {
+    local item="$1" entry
+    shift
+    for entry in "$@"; do
+        [[ "$entry" == "$item" ]] && return 0
+    done
+    return 1
+}
+
+add_unique() {
+    local -n list="$1"
+    contains "$2" "${list[@]}" || list+=("$2")
+}
+
+# The directories strictly between HOME and DIR, outermost first.
+dirs_between() {
+    local home="$1" dir
+    local -a between=()
+    dir="$(dirname "$2")"
+    while [[ "$dir" != "$home" ]]; do
+        [[ "$dir" == "$home"/* ]] || die "$2 is not inside $home"
+        between=("$dir" "${between[@]}")
+        dir="$(dirname "$dir")"
+    done
+    if ((${#between[@]})); then printf '%s\n' "${between[@]}"; fi
+}
+
+# b4prep only opens real directories of the deploy user inside its home.
+require_own_dir() {
+    [[ -d "$1" && ! -L "$1" ]] || die "$1 is not a directory"
+    [[ "$1" == "$2"/* ]] || die "$1 is outside $2: b4prep only opens directories in the account's home"
+    [[ "$(find "$1" -maxdepth 0 -printf '%u')" == "$DEPLOY_USER" ]] || die "$1 is not owned by $DEPLOY_USER"
+}
+
+plan_docroot_access() {
+    local home host root link target dir child
+    PREP_USER="$(apache_user)"
+    [[ -n "$PREP_USER" ]] || die "no User line in $HTTPD_CONF"
+    id -u "$PREP_USER" > /dev/null 2>&1 || die "Apache's user $PREP_USER does not exist"
+    PREP_GROUP="$(apache_group)"
+    PREP_GROUP="${PREP_GROUP:-$(id -gn "$PREP_USER")}"
+    home="$(home_of "$DEPLOY_USER")"
+    PREP_DOCROOTS=() PREP_TREES=() PREP_TRAVERSE=() PREP_DENIED=()
+    for host in "$API_HOST" "$WEB_HOST"; do
+        [[ -n "$host" ]] || continue
+        root="$(docroot_of "$host")"
+        [[ -n "$root" ]] || die "no documentroot for $host in $CPANEL_USERDATA_DIR/$DEPLOY_USER/"
+        require_own_dir "$root" "$home"
+        add_unique PREP_DOCROOTS "$root"
+        add_unique PREP_TREES "$root"
+        link="$root/storage"
+        [[ -L "$link" ]] || continue
+        target="$(readlink -f -- "$link")"
+        [[ "$target" == "$root"/* ]] && continue
+        require_own_dir "$target" "$home"
+        add_unique PREP_TREES "$target"
+    done
+    ((${#PREP_DOCROOTS[@]})) || die "API_HOST and WEB_HOST are empty in $DEPLOY_ENV_FILE"
+    for root in "${PREP_TREES[@]}"; do
+        while IFS= read -r dir; do
+            add_unique PREP_TRAVERSE "$dir"
+        done < <(dirs_between "$home" "$root")
+    done
+    for dir in "${PREP_TRAVERSE[@]}"; do
+        # AllowOverride is on from / down, so Apache opens a .htaccess in every
+        # directory of the path; a denied one would turn into a 403.
+        [[ ! -e "$dir/.htaccess" ]] || die "Apache reads $dir/.htaccess on every request and b4prep would deny it: move its rules into the docroot first"
+        while IFS= read -r -d '' child; do
+            contains "$child" "${PREP_TRAVERSE[@]}" "${PREP_TREES[@]}" && continue
+            if [[ -L "$child" ]]; then
+                log "skipped the link $child: a link has no ACL; its target keeps its own permissions"
+                continue
+            fi
+            PREP_DENIED+=("$child")
+        done < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 | sort -z)
+    done
+}
+
+show_docroot_plan() {
+    log "Apache's user $PREP_USER, group $PREP_GROUP"
+    log "read, also for new files: ${PREP_TREES[*]}"
+    log "enter only: ${PREP_TRAVERSE[*]}"
+    log "closed to $PREP_USER: ${PREP_DENIED[*]}"
+    log "group $PREP_GROUP and mode 750, as cPanel FileProtect sets them: ${PREP_DOCROOTS[*]}"
+    warn_unopened_docroots
+}
+
+# b4prep opens the API_HOST and WEB_HOST docroots only; Apache could not
+# serve any other docroot of the account after b4.
+warn_unopened_docroots() {
+    local root tree others=""
+    while IFS= read -r root; do
+        for tree in "${PREP_TREES[@]}"; do
+            [[ "$root" == "$tree" || "$root" == "$tree"/* ]] && continue 2
+        done
+        others+=" $root"
+    done < <(awk -F': *' '$1 == "documentroot" { sub(/\/+$/, "", $2); print $2 }' "$CPANEL_USERDATA_DIR/$DEPLOY_USER"/* 2> /dev/null | sort -u)
+    [[ -z "$others" ]] || log "WARN: other docroots of $DEPLOY_USER stay closed to $PREP_USER, so Apache cannot serve them after b4:$others"
+}
+
+# The rollback's source: owner, group, mode and ACLs of every path b4prep
+# touches, in getfacl's format for setfacl --restore; a list to read.
+save_docroot_access() {
+    local dir="$1"
+    local -a single=("${PREP_TRAVERSE[@]}" "${PREP_DENIED[@]}")
+    {
+        if ((${#single[@]})); then getfacl --absolute-names -- "${single[@]}"; fi
+        getfacl --absolute-names -R -P -- "${PREP_TREES[@]}"
+    } > "$dir/acl-before.txt"
+    find "${PREP_DOCROOTS[@]}" "${PREP_TRAVERSE[@]}" -maxdepth 0 -printf '%m %u %g %p\n' > "$dir/stat-before.txt"
+}
+
+default_acl_has() {
+    getfacl -d -p -- "$1" 2> /dev/null \
+        | awk -v entry="$2" '{ sub(/[ \t].*/, ""); sub(/^default:/, "") } $0 == entry { found = 1 } END { exit !found }'
+}
+
+# Named ACL entries on the touched paths that b4prep did not write. setfacl -m
+# recalculates the mask, and the mask caps every named entry, so adding
+# Apache's entry would widen them to what they ask for.
+foreign_acl_entries() {
+    local -a single=("${PREP_TRAVERSE[@]}" "${PREP_DENIED[@]}")
+    {
+        if ((${#single[@]})); then getfacl --absolute-names --skip-base -- "${single[@]}"; fi
+        getfacl --absolute-names --skip-base -R -P -- "${PREP_TREES[@]}"
+    } 2> /dev/null | awk -v own="user:$PREP_USER:" '
+        /^# file: / { file = substr($0, 9); next }
+        /^#/ || NF == 0 { next }
+        { entry = $1; sub(/^default:/, "", entry) }
+        entry ~ /^(user|group|other|mask)::/ || index(entry, own) == 1 { next }
+        { print file ": " $1 }'
+}
+
+# A file Apache would serve from DIR: a plain name first, else any file.
+sample_file() {
+    local file
+    file="$(find "$1" -maxdepth 4 -type f ! -name '.*' -print -quit 2> /dev/null || true)"
+    [[ -n "$file" ]] || file="$(find "$1" -maxdepth 4 -type f -print -quit 2> /dev/null || true)"
+    printf '%s\n' "$file"
+}
+
+# The denied entries Apache's user can still open (none, once b4prep ran).
+open_denied_entries() {
+    local path
+    for path in "${PREP_DENIED[@]}"; do
+        if user_test "$PREP_USER" -r "$path" || user_test "$PREP_USER" -x "$path"; then
+            printf '%s ' "$path"
+        fi
+    done
+}
+
+step_b4prep() {
+    local home path foreign
+    require_commands setfacl getfacl setpriv find sort
+    plan_docroot_access
+    home="$(home_of "$DEPLOY_USER")"
+    user_test "$PREP_USER" -x "$home" \
+        || die "Apache's user ($PREP_USER) cannot enter $home; cPanel FileProtect sets it to 0711 and b4prep leaves home directories alone"
+    foreign="$(foreign_acl_entries | head -n 20 || true)"
+    [[ -z "$foreign" ]] || die "b4prep would widen ACL entries it did not write (setfacl recalculates the mask that caps them); review and remove them first (setfacl -x), the first ones:"$'\n'"$foreign"
+    show_docroot_plan
+
+    start_run b4prep
+    run save_docroot_access "$RUN_DIR"
+    for path in "${PREP_DOCROOTS[@]}"; do
+        run chgrp -- "$PREP_GROUP" "$path"
+        run chmod 750 -- "$path"
+    done
+    # Read before enter: nothing outside the trees is reachable at any point.
+    for path in "${PREP_TREES[@]}"; do
+        run setfacl -R -P -m "u:$PREP_USER:rX,d:u:$PREP_USER:rX" -- "$path"
+    done
+    for path in "${PREP_DENIED[@]}"; do
+        run setfacl -m "u:$PREP_USER:---" -- "$path"
+    done
+    for path in "${PREP_TRAVERSE[@]}"; do
+        run setfacl -m "u:$PREP_USER:--x,d:u:$PREP_USER:---" -- "$path"
+    done
+    if ((APPLY)); then verify_b4prep; fi
+}
+
+verify_b4prep() {
+    local home path sample open now
+    plan_docroot_access
+    home="$(home_of "$DEPLOY_USER")"
+    log "verify b4prep (what Apache's user $PREP_USER can read)"
+    check "$PREP_USER can enter $home" user_test "$PREP_USER" -x "$home"
+    for path in "${PREP_TRAVERSE[@]}"; do
+        check "$PREP_USER can enter $path" user_test "$PREP_USER" -x "$path"
+        check "$PREP_USER cannot list $path" not_user_test "$PREP_USER" -r "$path"
+        check "new entries of $path are closed to $PREP_USER (default ACL)" default_acl_has "$path" "user:$PREP_USER:---"
+    done
+    for path in "${PREP_TREES[@]}"; do
+        check "$PREP_USER can list $path" user_test "$PREP_USER" -r "$path" -a -x "$path"
+        check "new files in $path are readable by $PREP_USER (default ACL)" default_acl_has "$path" "user:$PREP_USER:r-x"
+        sample="$(sample_file "$path")"
+        if [[ -n "$sample" ]]; then
+            check "$PREP_USER can read $sample" user_test "$PREP_USER" -r "$sample"
+        else
+            log "  note  $path holds no file to try"
+        fi
+    done
+    for path in "${PREP_DOCROOTS[@]}"; do
+        now="$(group_and_mode "$path")"
+        check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$now" "$PREP_GROUP 750"
+        if [[ "$now" != "$PREP_GROUP 750" ]]; then
+            log "  $path is now: $now"
+            getfacl -p -- "$path" 2>&1 | sed "s/^/        /"
+        fi
+    done
+    for path in "$API_ENV" "$WEB_ENV" "$REPO_DIR/.git/config" "$API_DIR/storage/logs" "$API_DIR/vendor" "$API_DIR/bootstrap/cache"; do
+        [[ -e "$path" ]] || continue
+        check "$PREP_USER cannot read $path" not_user_test "$PREP_USER" -r "$path"
+    done
+    open="$(open_denied_entries)"
+    check "the other ${#PREP_DENIED[@]} entries on the way are closed to $PREP_USER" equals "$open" ""
+    [[ -z "$open" ]] || log "  open to $PREP_USER: $open"
+    finish_checks b4prep
+}
+
+# The backup taken before the first b4prep run since the last rollback: a
+# re-run is allowed, and its own backup already holds b4prep's entries.
+b4prep_backup_dir() {
+    local dir="$FROM_DIR" since
+    if [[ -z "$dir" ]]; then
+        since="$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'rollback-b4prep-*' -printf '%f\n' 2> /dev/null | sed 's/^rollback-//' | sort | tail -n 1 || true)"
+        dir="$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'b4prep-*' -printf '%f\n' 2> /dev/null | sort | awk -v since="$since" '$0 > since' | head -n 1 || true)"
+        [[ -z "$dir" ]] || dir="$BACKUP_ROOT/$dir"
+    fi
+    [[ -n "$dir" && -s "$dir/acl-before.txt" ]] \
+        || die "no b4prep backup under $BACKUP_ROOT since the last rollback: only an --apply run of b4prep makes one (or pass --from DIR)"
+    printf '%s\n' "$dir"
+}
+
+# setfacl --restore goes on past a path that no longer exists (one a deploy
+# removed since) and exits 1 at the end; any other error fails the rollback.
+restore_acls() {
+    local errors status=0
+    errors="$(LC_ALL=C setfacl --restore="$1" 2>&1 > /dev/null)" || status=$?
+    ((status)) || return 0
+    if grep -qv 'No such file or directory' <<< "$errors"; then
+        printf '%s\n' "$errors" >&2
+        return 1
+    fi
+    log "setfacl skipped $(grep -c . <<< "$errors") path(s) removed since b4prep"
+}
+
+rollback_b4prep() {
+    local from path mode group
+    require_commands setfacl getfacl
+    apache_module_loaded ruid2_module \
+        || die "mod_ruid2 is not loaded, so Apache reads the docroots through b4prep's ACLs: roll back b4 first (batch-b.sh rollback b4 --apply)"
+    from="$(b4prep_backup_dir)"
+    plan_docroot_access
+    start_run rollback-b4prep
+    run save_docroot_access "$RUN_DIR"
+    # First the ACLs go (setfacl -b keeps what the owner and the group could
+    # do), also from files made since b4prep, which inherited the default
+    # ACLs; then every path that existed gets its saved state back exactly.
+    for path in "${PREP_TRAVERSE[@]}"; do
+        run setfacl -b -- "$path"
+    done
+    for path in "${PREP_DENIED[@]}"; do
+        # b4prep gives no closed entry a default ACL: one that has it was made
+        # since in an enter-only directory, and so was everything in it.
+        if default_acl_has "$path" "user:$PREP_USER:---"; then
+            run setfacl -R -P -b -- "$path"
+        else
+            run setfacl -b -- "$path"
+        fi
+    done
+    for path in "${PREP_TREES[@]}"; do
+        run setfacl -R -P -b -- "$path"
+    done
+    run restore_acls "$from/acl-before.txt"
+    while read -r mode _ group path; do
+        contains "$path" "${PREP_DOCROOTS[@]}" || continue
+        run chgrp -- "$group" "$path"
+        run chmod "$mode" -- "$path"
+    done < "$from/stat-before.txt"
+    log "b4 refuses again until b4prep runs: batch-b.sh verify b4prep now fails on purpose"
+}
+
 # --- Reverb and Apache ---------------------------------------------------------
 
 reverb_pid() { systemctl show -p MainPID --value qbazaar-reverb 2> /dev/null || true; }
@@ -585,16 +910,113 @@ current_mpm() { httpd -V 2> /dev/null | awk -F': *' '/Server MPM/ { print $2 }' 
 apache_modules() { httpd -M 2> /dev/null | awk '{ print $1 }' || true; }
 apache_module_loaded() { grep -x "$1" <<< "$(apache_modules)" > /dev/null; }
 apache_module_absent() { ! apache_module_loaded "$1"; }
-httpd_directive_is() { grep -Eq "^[[:space:]]*$1[[:space:]]+$2([[:space:]]|$)" "$HTTPD_CONF"; }
 apache_user() { awk '$1 == "User" { print $2; exit }' "$HTTPD_CONF" 2> /dev/null || true; }
-docroot_of() { awk -F': *' '$1 == "documentroot" { print $2; exit }' "/var/cpanel/userdata/$DEPLOY_USER/$1" 2> /dev/null || true; }
+apache_group() { awk '$1 == "Group" { print $2; exit }' "$HTTPD_CONF" 2> /dev/null || true; }
+docroot_of() {
+    local root
+    root="$(awk -F': *' '$1 == "documentroot" { print $2; exit }' "$CPANEL_USERDATA_DIR/$DEPLOY_USER/$1" 2> /dev/null || true)"
+    printf '%s\n' "${root%/}"
+}
+home_of() { getent passwd "$1" | cut -d: -f6; }
 as_user() {
     local user="$1"
     shift
-    setpriv --reuid="$user" --regid="$(id -g "$user")" --init-groups -- "$@"
+    (cd / && setpriv --reuid="$user" --regid="$(id -g "$user")" --init-groups -- "$@")
 }
+# `test` as USER. Bash's own test asks the kernel, so ACL entries count; a
+# test binary may only compare the mode bits (uutils coreutils does).
+user_test() {
+    local user="$1"
+    shift
+    as_user "$user" bash -c 'test "$@"' test "$@"
+}
+not_user_test() { ! user_test "$@"; }
+# "<group> <mode>", e.g. "nobody 750", the same whichever coreutils.
+group_and_mode() { find "$1" -maxdepth 0 -printf '%g %m\n'; }
 
 global_numbers() { jq -r '.global_configuration | to_entries | map("\(.key) \(.value)") | join(", ")' "$EA4_DELTA"; }
+threads_per_child() { jq -r '.global_configuration.ThreadsPerChild' "$EA4_DELTA"; }
+
+# The event worker numbers as a block for cPanel's pre-VirtualHost include.
+# httpd.conf includes that file after the ServerLimit and MaxRequestWorkers
+# lines cPanel writes from WHM's Global Configuration, and Apache keeps the
+# last value it reads, so these win and survive /scripts/rebuildhttpdconf and
+# EasyApache updates. <IfModule> keeps them away from prefork, where 1024
+# workers would be 1024 processes.
+mpm_block() {
+    printf '%s\n' "$MPM_BEGIN" '<IfModule mpm_event_module>'
+    jq -r '.global_configuration | to_entries[] | "    \(.key) \(.value)"' "$EA4_DELTA"
+    printf '%s\n' '</IfModule>' "$MPM_END"
+}
+
+mpm_block_present() { grep -qxF "$MPM_BEGIN" "$MPM_INCLUDE" 2> /dev/null; }
+httpd_includes_mpm_file() { grep -qF "Include \"$MPM_INCLUDE\"" "$HTTPD_CONF" 2> /dev/null; }
+sets_mpm_numbers() { grep -Eqi "^[[:space:]]*($MPM_DIRECTIVES)[[:space:]]" "$1" 2> /dev/null; }
+
+append_mpm_block() {
+    [[ -e "$MPM_INCLUDE" ]] || install -D -m 644 -o root -g root /dev/null "$MPM_INCLUDE"
+    [[ ! -s "$MPM_INCLUDE" || -z "$(tail -c 1 "$MPM_INCLUDE")" ]] || printf '\n' >> "$MPM_INCLUDE"
+    mpm_block >> "$MPM_INCLUDE"
+}
+
+# The include must be the last word on the numbers: refuse when it already
+# holds numbers of its own, or when a file Apache reads after it sets them.
+refuse_mpm_overrides() {
+    local file
+    if ! mpm_block_present && sets_mpm_numbers "$MPM_INCLUDE"; then
+        die "$MPM_INCLUDE already sets worker numbers: put $(global_numbers) there by hand (WHM > Include Editor)"
+    fi
+    for file in pre_virtualhost_2.conf post_virtualhost_global.conf post_virtualhost_2.conf; do
+        if sets_mpm_numbers "$APACHE_INCLUDES_DIR/$file"; then
+            die "$APACHE_INCLUDES_DIR/$file is read after $MPM_INCLUDE and sets worker numbers, which would win"
+        fi
+    done
+}
+
+apache_server_root() {
+    local root
+    root="$(awk '$1 == "ServerRoot" { gsub(/"/, "", $2); print $2; exit }' "$HTTPD_CONF" 2> /dev/null || true)"
+    printf '%s\n' "${root:-/etc/apache2}"
+}
+
+# Every value of a directive in the order Apache reads it: httpd.conf and the
+# files its Include lines pull in. <IfModule> is not evaluated; of the worker
+# numbers only the block above sits in one.
+apache_directive_values() {
+    local name="${1,,}" file="${2:-$HTTPD_CONF}" depth="${3:-0}" line pattern included
+    local -a words
+    ((depth < 8)) || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        read -r -a words <<< "$line"
+        ((${#words[@]} >= 2)) || continue
+        case "${words[0],,}" in
+            include | includeoptional)
+                pattern="${words[1]//\"/}"
+                [[ "$pattern" == /* ]] || pattern="$(apache_server_root)/$pattern"
+                while IFS= read -r included; do
+                    if [[ -f "$included" ]]; then
+                        apache_directive_values "$1" "$included" $((depth + 1))
+                    fi
+                done < <(compgen -G "$pattern" || true)
+                ;;
+            "$name") printf '%s\n' "${words[1]}" ;;
+        esac
+    done < "$file"
+}
+
+apache_effective() { apache_directive_values "$1" | tail -n 1; }
+
+# An event child runs ThreadsPerChild workers plus its listener and main thread.
+apache_child_threads() { ps -C httpd -o user=,nlwp= 2> /dev/null | awk '$1 != "root" && $2 > max { max = $2 } END { print max + 0 }' || true; }
+apache_children_exceed() { (($(apache_child_threads) > $1)); }
+
+# configtest prints a warning when the numbers do not fit together (Apache
+# then lowers MaxRequestWorkers on its own).
+mpm_numbers_fit() {
+    local output
+    output="$(apachectl -t 2>&1 || true)"
+    ! grep -Eqi "($MPM_DIRECTIVES)" <<< "$output"
+}
 
 # mod_php, suPHP and mpm-itk need prefork: with one loaded, event breaks PHP.
 refuse_prefork_only_modules() {
@@ -613,22 +1035,34 @@ refuse_unreadable_docroots() {
         [[ -n "$host" ]] || continue
         root="$(docroot_of "$host")"
         if [[ -z "$root" ]]; then
-            log "WARN: no documentroot for $host in /var/cpanel/userdata/$DEPLOY_USER/"
+            log "WARN: no documentroot for $host in $CPANEL_USERDATA_DIR/$DEPLOY_USER/"
             continue
         fi
         checked=$((checked + 1))
-        as_user "$user" test -x "$root" \
-            || die "Apache's user ($user) cannot enter $root; today only mod_ruid2 hides that. Fix the permissions (or cPanel fileprotect) before b4"
+        user_test "$user" -x "$root" \
+            || die "Apache's user ($user) cannot enter $root; today only mod_ruid2 hides that. Run batch-b.sh b4prep --apply first"
         for dir in "$root" "$root/build" "$root/storage"; do
             [[ -d "$dir" ]] || continue
             sample="$(find -L "$dir" -maxdepth 3 -type f ! -name '.*' -print -quit 2> /dev/null || true)"
             [[ -n "$sample" ]] || continue
-            as_user "$user" test -r "$sample" \
-                || die "Apache's user ($user) cannot read $sample; today only mod_ruid2 hides that. Fix the permissions before b4"
+            user_test "$user" -r "$sample" \
+                || die "Apache's user ($user) cannot read $sample; today only mod_ruid2 hides that. Run batch-b.sh b4prep --apply first"
             log "$user can read $sample"
         done
     done
-    ((checked)) || die "found no docroot to check for API_HOST/WEB_HOST in /var/cpanel/userdata/$DEPLOY_USER/; b4 does not swap the MPM unchecked"
+    ((checked)) || die "found no docroot to check for API_HOST/WEB_HOST in $CPANEL_USERDATA_DIR/$DEPLOY_USER/; b4 does not swap the MPM unchecked"
+}
+
+# b4prep closes these to Apache's user; anything that opens one stops b4.
+refuse_readable_secrets() {
+    local user path
+    user="$(apache_user)"
+    for path in "$API_ENV" "$WEB_ENV" "$REPO_DIR/.git/config"; do
+        [[ -e "$path" ]] || continue
+        if user_test "$user" -r "$path"; then
+            die "Apache's user ($user) can read $path; batch-b.sh b4prep --apply closes it. Run batch-b.sh verify b4prep"
+        fi
+    done
 }
 
 build_event_profile() {
@@ -646,53 +1080,73 @@ show_profile_change() {
     diff <(jq -r '.pkgs[]' "$1" | sort) <(jq -r '.pkgs[]' "$2" | sort) || true
 }
 
+# A full stop and start: a graceful restart keeps the old ServerLimit.
+restart_apache() { run /scripts/restartsrv_httpd --restart --hard; }
+
 step_b4() {
-    local swap_mpm=1 accounts
-    require_commands httpd apachectl jq ss setpriv
+    local swap_mpm=1 add_block=1 accounts
+    require_commands httpd apachectl jq ss setpriv ps
     [[ -f "$EA4_DELTA" ]] || die "missing $EA4_DELTA"
+    refuse_mpm_overrides
+    if mpm_block_present; then
+        add_block=0
+        log "$MPM_INCLUDE already holds the worker block"
+    fi
     if [[ "$(current_mpm)" == event ]]; then
         swap_mpm=0
-        log "Apache already runs the event MPM: b4 only installs the Reverb unit"
+        log "Apache already runs the event MPM: b4 installs the Reverb unit and the worker block only"
     else
         [[ -x "$EA_CURRENT_TO_PROFILE" && -x "$EA_INSTALL_PROFILE" ]] \
             || die "EasyApache 4 tools not found ($EA_CURRENT_TO_PROFILE, $EA_INSTALL_PROFILE)"
         refuse_prefork_only_modules
         refuse_unreadable_docroots
+        refuse_readable_secrets
         accounts="$(find /var/cpanel/users -mindepth 1 -maxdepth 1 -printf '%f ' 2> /dev/null || true)"
         log "cPanel accounts on this box (none may rely on mod_ruid2 or mod_php): ${accounts:-none}"
     fi
     show_changes "$REVERB_UNIT" "$DEPLOY_DIR/systemd/qbazaar-reverb.service"
+    if ((add_block)); then
+        log "block for $MPM_INCLUDE (WHM > Include Editor > Pre VirtualHost Include):"
+        mpm_block
+    fi
 
     start_run b4
     backup_file "$REVERB_UNIT"
     backup_file "$HTTPD_CONF"
-    backup_file "$APACHE_LOCAL_CONF"
+    backup_file "$MPM_INCLUDE"
 
     run install -m 644 -o root -g root "$DEPLOY_DIR/systemd/qbazaar-reverb.service" "$REVERB_UNIT"
     run systemctl daemon-reload
     run systemctl restart qbazaar-reverb
     run wait_for 30 reverb_listening
 
+    # The block goes in first, so the event MPM starts with its numbers.
+    # httpd.conf only includes the file if it existed at the last rebuild.
+    if ((add_block)); then
+        run append_mpm_block
+        if ! httpd_includes_mpm_file; then
+            run /scripts/rebuildhttpdconf
+        fi
+    fi
     if ((swap_mpm)); then
         # The exported profile is also the rollback target.
         run "$EA_CURRENT_TO_PROFILE" "--output=$RUN_DIR/ea4-before.json"
         run build_event_profile "$RUN_DIR/ea4-before.json" "$RUN_DIR/ea4-event.json"
         run show_profile_change "$RUN_DIR/ea4-before.json" "$RUN_DIR/ea4-event.json"
         run "$EA_INSTALL_PROFILE" --install "$RUN_DIR/ea4-event.json"
+    fi
+    if ((swap_mpm || add_block)); then
         run apachectl configtest
-        run /scripts/restartsrv_httpd
+        restart_apache
         run wait_for 60 ready
     fi
-    log "Next, by hand: WHM > Apache Configuration > Global Configuration: $(global_numbers); Save. Then: batch-b.sh verify b4"
-    if ((APPLY)); then
-        log "verify b4 (Reverb and the MPM; the WHM numbers come after)"
-        verify_b4_without_numbers
-        show_readiness
-        finish_checks b4
-    fi
+    if ((APPLY)); then verify_b4; fi
 }
 
-verify_b4_without_numbers() {
+verify_b4() {
+    local name value threads
+    threads="$(threads_per_child)"
+    log "verify b4 (Reverb and Apache)"
     check "qbazaar-reverb is active" systemctl is-active --quiet qbazaar-reverb
     check "Reverb listens on 127.0.0.1:8080" reverb_listening
     check "Reverb open files limit is 65535" equals "$(reverb_limit)" 65535
@@ -702,16 +1156,14 @@ verify_b4_without_numbers() {
     check "mod_cgi is not loaded" apache_module_absent cgi_module
     check "mod_cgid is loaded" apache_module_loaded cgid_module
     check "apachectl configtest passes" apachectl configtest
-    check "readiness ok" ready
-}
-
-verify_b4() {
-    local name value
-    log "verify b4 (Reverb and Apache)"
-    verify_b4_without_numbers
+    check "$MPM_INCLUDE holds the worker block" mpm_block_present
+    check "httpd.conf includes $MPM_INCLUDE" httpd_includes_mpm_file
     while read -r name value; do
-        check "$name $value in $HTTPD_CONF (WHM Global Configuration)" httpd_directive_is "$name" "$value"
+        check "the last $name Apache reads is $value" equals "$(apache_effective "$name")" "$value"
     done < <(jq -r '.global_configuration | to_entries[] | "\(.key) \(.value)"' "$EA4_DELTA")
+    check "configtest has no warning about the worker numbers" mpm_numbers_fit
+    check "Apache children run $threads worker threads each" apache_children_exceed "$threads"
+    check "readiness ok" ready
     show_readiness
     finish_checks b4
 }
@@ -721,21 +1173,21 @@ rollback_b4() {
     from="$(step_backup_dir b4)"
     start_run rollback-b4
     backup_file "$REVERB_UNIT"
-    backup_file "$APACHE_LOCAL_CONF"
+    backup_file "$MPM_INCLUDE"
     restore_file "$REVERB_UNIT" "$from"
     run systemctl daemon-reload
     run systemctl restart qbazaar-reverb
+    # The worker block only applies under event, so its order against the
+    # profile does not matter; it goes first all the same.
+    restore_file "$MPM_INCLUDE" "$from"
+    run /scripts/rebuildhttpdconf
     if [[ -f "$from/ea4-before.json" ]]; then
-        # The WHM numbers go back first: prefork must never start with
-        # MaxRequestWorkers 1024, one process each.
-        restore_file "$APACHE_LOCAL_CONF" "$from"
-        run /scripts/rebuildhttpdconf
         run "$EA_INSTALL_PROFILE" --install "$from/ea4-before.json"
-        run apachectl configtest
-        run /scripts/restartsrv_httpd
     else
         log "$from has no EasyApache profile: that run did not change the MPM"
     fi
+    run apachectl configtest
+    restart_apache
     run wait_for 60 ready
 }
 
@@ -797,7 +1249,11 @@ preflight() {
     printf '  Redis cache keys in the API .env: %s\n' \
         "$(grep -Eo '^REDIS_CACHE_(HOST|PORT|PASSWORD)=' "$API_ENV" 2> /dev/null | paste -sd' ' - || true)"
     printf '  Apache MPM: %s; Reverb open files %s, nice %s\n' "$(current_mpm)" "$(reverb_limit)" "$(reverb_nice)"
+    printf '  Apache user %s can enter the API docroot (b4prep): %s; worker block in %s: %s\n' "$(apache_user)" \
+        "$(yes_no user_test "$(apache_user)" -x "$(docroot_of "$API_HOST")")" "$MPM_INCLUDE" "$(yes_no mpm_block_present)"
 }
+
+yes_no() { if "$@" > /dev/null 2>&1; then echo yes; else echo no; fi; }
 
 main() {
     local action="" step=""
@@ -829,12 +1285,12 @@ main() {
     done
 
     case "$action" in
-        b[1-5])
+        b[1-5] | b4prep)
             [[ -z "$step" ]] || die "unexpected argument: $step"
             step="$action"
             action=step
             ;;
-        verify | rollback) [[ "$step" =~ ^b[1-5]$ ]] || die "$action needs a step, b1 to b5" ;;
+        verify | rollback) [[ "$step" =~ ^(b[1-5]|b4prep)$ ]] || die "$action needs a step: b1, b2, b3, b4prep, b4 or b5" ;;
         preflight) [[ -z "$step" ]] || die "unexpected argument: $step" ;;
         "")
             usage
@@ -860,4 +1316,7 @@ main() {
     esac
 }
 
-main "$@"
+# deploy/tests/batch-b-b4prep.sh sources the script to test single functions.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

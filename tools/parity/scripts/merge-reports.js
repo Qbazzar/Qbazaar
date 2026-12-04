@@ -35,17 +35,19 @@ function mergeAccepted(runs) {
 
 function merge(runs) {
   const findings = new Map();
+  const unconfirmed = new Map();
   const skipped = new Map();
   const compared = [];
   for (const run of runs) {
     run.findings.forEach((f) => findings.set(f.id, f));
+    (run.unconfirmed || []).forEach((f) => unconfirmed.set(f.id, f));
     run.skipped.forEach((s) => skipped.set(`${s.what}|${s.reason}`, s));
     compared.push(...(run.compared || []));
   }
   const last = runs[runs.length - 1];
   // Chunks may each cover one width (the CI legs), so the merged run lists every width any chunk covered.
   const viewports = [...new Set(runs.flatMap((r) => r.meta.viewports || []))].sort((a, b) => b - a);
-  return { meta: { ...last.meta, viewports, runs: runs.length }, findings: [...findings.values()], accepted: mergeAccepted(runs), skipped: [...skipped.values()], referenceOnly: last.referenceOnly, compared, coverage: mergeCoverage(runs) };
+  return { meta: { ...last.meta, viewports, runs: runs.length }, findings: [...findings.values()], unconfirmed: [...unconfirmed.values()], accepted: mergeAccepted(runs), skipped: [...skipped.values()], referenceOnly: last.referenceOnly, compared, coverage: mergeCoverage(runs) };
 }
 
 /** Merges run directories into outDir (report.json, report.md, diffs/); returns the merged totals. */

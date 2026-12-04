@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const { buildConfig } = require('./config');
 const { createProxyHandler } = require('./proxy');
+const { serveReferenceScripts } = require('./referenceScripts');
 
 const FREEZE_CSS = '*{caret-color:transparent !important}';
 
@@ -44,6 +45,8 @@ async function newContext(browser, config, { width, height }, { side, storageSta
     // Without the cookie the site answers in Arabic (its default locale).
     await context.addCookies([{ name: 'NEXT_LOCALE', value: locale, url: config.target }]);
     if (config.localTarget) await proxyApiWithCors(context, config);
+  } else {
+    await serveReferenceScripts(context);
   }
   await context.addInitScript((css) => {
     const style = document.createElement('style');
