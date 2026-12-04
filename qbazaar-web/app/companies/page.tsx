@@ -9,7 +9,14 @@ import { Icon } from '@/components/design-system/Icon';
 import { Building2Icon } from '@/components/design-system/icons';
 import { Pagination } from '@/components/design-system/Pagination';
 import type { Company } from '@/lib/api/types';
-import { companiesApiPath, companiesHref, readCompaniesParams, type CompaniesParams } from '@/lib/companies/directory';
+import {
+  ALL_COMPANIES,
+  companiesApiPath,
+  companiesHref,
+  narrowsCompanies,
+  readCompaniesParams,
+  type CompaniesParams,
+} from '@/lib/companies/directory';
 import { formatNumber } from '@/lib/i18n/format';
 import type { Locale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
@@ -22,7 +29,7 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** The unfiltered pages are worth caching; a search is one visitor's question. */
+/** The unfiltered pages are worth caching; a search or a filter is one visitor's question. */
 const DIRECTORY_REVALIDATE_SECONDS = 300;
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -30,9 +37,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   return pageMetadata({
     title: t('companies.title'),
     description: t('companies.subtitle'),
-    path: companiesHref({ query: '', page: params.page }),
-    // Search results are thin, ever-changing pages: keep them out of the index.
-    robots: params.query ? { index: false, follow: true } : undefined,
+    path: companiesHref({ ...ALL_COMPANIES, page: params.page }),
+    // Search and filter results are thin, ever-changing pages: keep them out of the index.
+    robots: narrowsCompanies(params) ? { index: false, follow: true } : undefined,
   });
 }
 
@@ -47,7 +54,7 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
   const params = readCompaniesParams(await searchParams);
   const [locale, result] = await Promise.all([
     resolveServerLocale(),
-    fetchApiPage<Company>(companiesApiPath(params), params.query ? 0 : DIRECTORY_REVALIDATE_SECONDS),
+    fetchApiPage<Company>(companiesApiPath(params), narrowsCompanies(params) ? 0 : DIRECTORY_REVALIDATE_SECONDS),
   ]);
   const total = result?.meta.total ?? 0;
 
@@ -71,7 +78,7 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
             <p className="mt-4 text-qb-body-sm leading-[1.55] text-qb-ink-subtle qb-desktop:text-qb-body-lg">{t('companies.subtitle')}</p>
           </div>
           <div className="mt-[34px]">
-            <CompanySearchForm query={params.query} />
+            <CompanySearchForm params={params} />
           </div>
         </section>
 
@@ -96,12 +103,11 @@ interface CompanyResultsProps {
 
 function CompanyResults({ companies, params, lastPage, locale }: CompanyResultsProps) {
   if (companies.length === 0) {
-    const filtered = Boolean(params.query) || params.page > 1;
+    const filtered = narrowsCompanies(params) || params.page > 1;
     return (
       <EmptyState
         icon={<Icon icon={Building2Icon} size="lg" />}
-        title={params.query ? t('companies.no_results_title', { query: params.query }) : t('companies.empty_title')}
-        description={params.query ? t('companies.no_results_body') : undefined}
+        {...emptyCopy(params)}
         action={
           filtered ? (
             <Link href="/companies" className={buttonVariants({ variant: 'secondary' })}>
@@ -137,4 +143,11 @@ function CompanyResults({ companies, params, lastPage, locale }: CompanyResultsP
       />
     </>
   );
+}
+
+/** What an empty page says: the words searched for first, then the filters, else the directory is just empty. */
+function emptyCopy({ query, category, location }: CompaniesParams): { title: string; description?: string } {
+  if (query) return { title: t('companies.no_results_title', { query }), description: t('companies.no_results_body') };
+  if (category || location) return { title: t('companies.no_filtered_results_title'), description: t('companies.no_filtered_results_body') };
+  return { title: t('companies.empty_title') };
 }
