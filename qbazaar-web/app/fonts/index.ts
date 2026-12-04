@@ -1,7 +1,7 @@
 import localFont from 'next/font/local';
 
 /*
- * Self-hosted faces (the Google Fonts subsets, SIL Open Font License 1.1), so
+ * Self-hosted faces (the Google Fonts subsets and the Noto Kufi Arabic release, SIL Open Font License 1.1), so
  * the build downloads nothing.
  *
  * next/font names each family after its const (`poppins`, its metric-matched
@@ -10,10 +10,9 @@ import localFont from 'next/font/local';
  * declaring that name as its font-family. lib/fonts.test.ts checks these
  * names against the stacks in styles/design-tokens.css.
  *
- * New design: the families and weights Qbazaar-front uses. Poppins carries
- * every page's text and is preloaded; the rest load where they are used.
- * Noto Kufi Arabic is not a next/font face: app/fonts/arabic.ts declares it so
- * the root layout can preload it on Arabic pages only.
+ * New design: the families and weights Qbazaar-front uses. Poppins and the
+ * Arabic body weight carry every page's text and are preloaded; the rest load
+ * where they are used.
  */
 const poppins = localFont({
   src: [
@@ -32,6 +31,15 @@ const poppinsBold = localFont({
   variable: '--font-poppins-bold',
   preload: false,
   adjustFontFallback: false,
+});
+
+// One variable file (wght 100-900, Arabic blocks only) serves every Arabic weight, so Arabic pages
+// download a single font and Latin letters and digits keep falling through to Poppins. Next can only
+// preload per layout, not per locale, so English pages carry this preload too (about 110 KB).
+const notoKufiArabic = localFont({
+  src: './noto-kufi-arabic-variable.woff2',
+  weight: '100 900',
+  variable: '--font-noto-kufi-arabic',
 });
 
 const montserrat = localFont({
@@ -73,6 +81,7 @@ const geistMono = localFont({
 export const fontVariables = [
   poppins,
   poppinsBold,
+  notoKufiArabic,
   montserrat,
   storyScript,
   dancingScript,

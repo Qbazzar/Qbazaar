@@ -14,7 +14,7 @@ const messages = (lang) => JSON.parse(readFileSync(`i18n/${lang}.json`, 'utf8'))
 
 const page = (lang) => `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><style>
 @font-face { font-family: Poppins; font-weight: 600; src: url(${url('app/fonts/poppins-latin-600.woff2')}); }
-@font-face { font-family: 'Noto Kufi Arabic'; font-weight: 100 900; src: url(${url('public/fonts/noto-kufi-arabic-variable.d830749c.woff2')}); }
+@font-face { font-family: 'Noto Kufi Arabic'; font-weight: 100 900; src: url(${url('app/fonts/noto-kufi-arabic-variable.woff2')}); }
 body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; background: #fff; border-bottom: 28px solid #f38057;
   display: flex; flex-direction: column; align-items: center; justify-content: center; }
 img { width: 760px; display: block; }

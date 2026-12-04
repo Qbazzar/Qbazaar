@@ -1,12 +1,8 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { ARABIC_FONT_FAMILY, ARABIC_FONT_URL, arabicFontFace } from '@/app/fonts/arabic';
-
 const fontsDir = join(__dirname, '..', 'app', 'fonts');
-const publicDir = join(__dirname, '..', 'public');
 const fontsTs = readFileSync(join(fontsDir, 'index.ts'), 'utf8');
 const tokensCss = readFileSync(join(__dirname, '..', 'styles', 'design-tokens.css'), 'utf8');
 
@@ -24,8 +20,8 @@ const calls: FontCall[] = [...fontsTs.matchAll(/const (\w+) = localFont\(\{([\s\
   files: [...body.matchAll(/'\.\/([^']+\.woff2)'/g)].map((match) => match[1]),
 }));
 
-/** Families as next/font names them (the const, unless the call declares another face's name), and the Arabic face. */
-const families = new Set([...calls.filter((call) => !call.declaredFamily).map((call) => call.name), ARABIC_FONT_FAMILY]);
+/** Families as next/font names them: the const, unless the call declares another face's name. */
+const families = new Set(calls.filter((call) => !call.declaredFamily).map((call) => call.name));
 const fallbacks = new Set(calls.filter((call) => !call.declaredFamily && call.hasFallback).map((call) => `${call.name} Fallback`));
 
 const qbStacks = [...tokensCss.matchAll(/--(font-qb[\w-]*): ([^;]+);/g)].map(([, token, stack]) => ({
@@ -80,34 +76,13 @@ describe('Arabic typography', () => {
     }
   });
 
-  it('serves Noto Kufi Arabic as one variable file named after its content', () => {
-    const file = join(publicDir, ARABIC_FONT_URL);
-    expect(existsSync(file)).toBe(true);
-    const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
-    // A changed file needs a new name: next.config.ts lets browsers keep this URL for a year.
-    expect(ARABIC_FONT_URL).toContain(`.${digest.slice(0, 8)}.woff2`);
-    expect(existsSync(join(publicDir, 'fonts', 'OFL-NotoKufiArabic.txt'))).toBe(true);
-    expect(fontsTs).not.toContain('noto-kufi');
-  });
-
-  it('declares every Arabic weight and glyph of the file on both languages, and its spaces on Arabic pages only', () => {
-    const arabicBlocks = ['U+0600-06FF', 'U+0750-077F', 'U+08A0-08FF', 'U+200C-200F', 'U+FB50-FDFF', 'U+FE70-FEFF'];
-    for (const locale of ['ar', 'en'] as const) {
-      const face = arabicFontFace(locale);
-      expect(face, locale).toContain(`font-family:${ARABIC_FONT_FAMILY};`);
-      expect(face, locale).toContain(`url(${ARABIC_FONT_URL})`);
-      expect(face, locale).toContain('font-weight:100 900;');
-      expect(face, locale).toContain('font-display:swap;');
-      for (const block of arabicBlocks) expect(face, `${locale} ${block}`).toContain(block);
-    }
-    expect(arabicFontFace('ar')).toContain('unicode-range:U+0020, U+00A0, ');
-    expect(arabicFontFace('en')).not.toMatch(/U\+0020|U\+00A0/);
-  });
-
-  it('preloads Noto Kufi Arabic on Arabic pages only', () => {
-    const layout = readFileSync(join(__dirname, '..', 'app', 'layout.tsx'), 'utf8');
-    expect(layout).toMatch(/if \(arabic\) preload\(ARABIC_FONT_URL, \{ as: 'font', type: 'font\/woff2', crossOrigin: '' \}\);/);
-    expect(layout).toContain("const arabic = locale === 'ar';");
+  it('loads Noto Kufi Arabic as one preloaded variable file covering weights 400-700', () => {
+    const noto = fontsTs.match(/const notoKufiArabic = localFont\(\{([\s\S]*?)\n\}\);/)?.[1] ?? '';
+    expect(noto).toContain("'./noto-kufi-arabic-variable.woff2'");
+    expect(noto).toContain("weight: '100 900'");
+    expect(noto).not.toContain('preload: false');
+    expect(noto).not.toContain('adjustFontFallback: false');
+    expect(existsSync(join(fontsDir, 'OFL-NotoKufiArabic.txt'))).toBe(true);
   });
 
   it('no longer ships IBM Plex Sans Arabic', () => {

@@ -5,23 +5,12 @@ import withBundleAnalyzer from "@next/bundle-analyzer";
 // component and cannot export metadata, so the header covers these paths.
 const PRIVATE_PATHS = ["/account/:path*", "/checkout/:path*", "/post-ad", "/impersonate"];
 
-// public/fonts names each file after its content (app/fonts/arabic.ts), so a
-// changed file gets a new URL and the old one can be cached for a year, as
-// next/font's own files are.
-const FONT_CACHE_HEADERS = {
-  source: "/fonts/:file([^/]+\\.woff2)",
-  headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-};
-
 const nextConfig: NextConfig = {
   async headers() {
-    return [
-      ...PRIVATE_PATHS.map((source) => ({
-        source,
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      })),
-      FONT_CACHE_HEADERS,
-    ];
+    return PRIVATE_PATHS.map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }));
   },
   images: {
     // Disabled until the production storage host (S3/CDN/Laravel /storage) is
