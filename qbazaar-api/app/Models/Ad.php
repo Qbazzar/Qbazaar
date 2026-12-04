@@ -14,6 +14,7 @@ use App\Enums\OfferStatus;
 use App\Enums\PriceType;
 use App\Enums\PromotionType;
 use App\Enums\UserStatus;
+use App\Enums\WebpConversion;
 use App\Http\Resources\Api\V1\Media\MediaResource;
 use App\Services\Catalog\CategoryHierarchy;
 use App\Services\Catalog\LocationHierarchy;
@@ -95,6 +96,18 @@ class Ad extends Model implements HasMedia
         'title', 'description', 'category_id', 'location_id', 'user_id', 'latitude', 'longitude',
         'price', 'price_type', 'condition', 'ad_type', 'shipping', 'quantity', 'seller_type', 'postal_code', 'status',
         'reserved_at', 'published_at', 'views_count', 'custom_fields', 'deleted_at', 'promotion_rank',
+    ];
+
+    /**
+     * Fit and box side of each JPEG photo size. {@see WebpConversion} adds a
+     * WebP copy of each one.
+     *
+     * @var array<string, array{Fit, int}>
+     */
+    private const PHOTO_SIZES = [
+        'thumbnail' => [Fit::Crop, 200],
+        'medium' => [Fit::Contain, 640],
+        'large' => [Fit::Contain, 1024],
     ];
 
     protected $table = 'ads';
@@ -552,20 +565,23 @@ class Ad extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('thumbnail')
-            ->queued()
-            ->performOnCollections('images')
-            ->fit(Fit::Crop, 200, 200);
+        foreach (self::PHOTO_SIZES as $size => [$fit, $side]) {
+            $this->addMediaConversion($size)
+                ->queued()
+                ->performOnCollections('images')
+                ->fit($fit, $side, $side);
+        }
 
-        $this->addMediaConversion('medium')
-            ->queued()
-            ->performOnCollections('images')
-            ->fit(Fit::Contain, 640, 640);
+        foreach (WebpConversion::cases() as $copy) {
+            [$fit, $side] = self::PHOTO_SIZES[$copy->size()];
 
-        $this->addMediaConversion('large')
-            ->queued()
-            ->performOnCollections('images')
-            ->fit(Fit::Contain, 1024, 1024);
+            $this->addMediaConversion($copy->value)
+                ->queued()
+                ->performOnCollections('images')
+                ->fit($fit, $side, $side)
+                ->format('webp')
+                ->quality(WebpConversion::QUALITY);
+        }
 
         $this->addMediaConversion('original_webp')
             ->queued()

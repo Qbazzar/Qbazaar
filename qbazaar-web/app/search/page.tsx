@@ -1,13 +1,14 @@
 /**
- * `/search` — server-component shell. The client island reads the URL, so it
- * sits in a Suspense boundary whose fallback has the page's frame. The first
- * page of results is fetched here and seeded into the island's query.
+ * `/search` — server-component shell. The first page of results is fetched
+ * here and seeded into the client island's query. The page reads its search
+ * params, so it renders per request and the island needs no Suspense boundary
+ * for `useSearchParams`. Without one the results are part of the first HTML
+ * instead of streaming in after it, where React holds a boundary's reveal for
+ * up to 300 ms.
  */
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { HydrationBoundary } from '@tanstack/react-query';
 
-import { CatalogPageSkeleton } from '@/components/catalog/CatalogPageSkeleton';
 import { ResultsFocusProvider } from '@/components/catalog/results-focus';
 import { QatarPlacesProvider } from '@/components/locations/QatarPlacesProvider';
 import { fetchPlaces, searchSeed, type SeedParams } from '@/lib/catalog-seed';
@@ -32,14 +33,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   // The first page of results comes with the HTML; the client island reads the same query from the seed.
   const [seed, places] = await Promise.all([searchSeed(bag, locale), fetchPlaces()]);
   return (
-    <Suspense fallback={<CatalogPageSkeleton title={t('search.title', 'نتائج البحث')} />}>
-      <QatarPlacesProvider places={places ?? undefined}>
-        <HydrationBoundary state={seed}>
-          <ResultsFocusProvider>
-            <SearchClient />
-          </ResultsFocusProvider>
-        </HydrationBoundary>
-      </QatarPlacesProvider>
-    </Suspense>
+    <QatarPlacesProvider places={places ?? undefined}>
+      <HydrationBoundary state={seed}>
+        <ResultsFocusProvider>
+          <SearchClient />
+        </ResultsFocusProvider>
+      </HydrationBoundary>
+    </QatarPlacesProvider>
   );
 }

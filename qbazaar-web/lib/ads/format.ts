@@ -39,3 +39,14 @@ export function adOfferPrice(ad: Pick<Ad, 'price' | 'price_type'>): number | nul
 export function publicImageUrl(media: Pick<Media, 'url'> & { sizes?: Partial<Media['sizes']> }): string {
   return media.sizes?.large || media.url;
 }
+
+/**
+ * The files to try for a photo shown at one size, best first: its WebP copy,
+ * the JPEG, the other size, then the original. `useImageFallback` moves down
+ * the list when a file fails to load, e.g. a copy still missing at the CDN.
+ */
+export function photoSources(media: Media | null | undefined, size: 'medium' | 'large'): Array<string | null | undefined> {
+  if (!media) return [];
+  const other = size === 'medium' ? 'large' : 'medium';
+  return [media.webp?.[size], media.sizes[size], media.sizes[other], media.url];
+}

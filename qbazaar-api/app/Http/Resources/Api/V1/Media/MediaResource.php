@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1\Media;
 
+use App\Enums\WebpConversion;
 use App\Services\Media\MediaStorage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,6 +23,9 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *  - `sizes` always carries the four conversion keys as plain public URLs.
  *    If a conversion hasn't generated yet (job lag), we fall back to the
  *    signed original URL so the frontend never sees an empty string.
+ *  - `webp` holds WebP copies of thumbnail, medium and large (same box and
+ *    fit, about 40% lighter), each null until generated. Clients that show
+ *    WebP try it first and keep `sizes` as the fallback.
  *  - `blurhash` is null while ProcessAdImagesJob is queued; clients should
  *    treat it as optional metadata.
  *  - `width` / `height` are populated by the same job; null in the meantime.
@@ -52,6 +56,7 @@ class MediaResource extends JsonResource
             'collection' => $this->resource->collection_name,
             'url' => $this->includeOriginal ? $storage->signedOriginalUrl($this->resource) : null,
             'sizes' => $sizes,
+            'webp' => $this->webpSizes($storage),
             'blurhash' => $this->resource->getCustomProperty('blurhash'),
             'width' => $this->resource->getCustomProperty('width'),
             'height' => $this->resource->getCustomProperty('height'),
@@ -83,5 +88,23 @@ class MediaResource extends JsonResource
         }
 
         return $sizes;
+    }
+
+    /**
+     * Keyed like `sizes`. No fallback here: until a copy exists its JPEG in
+     * `sizes` is the photo to show.
+     *
+     * @return array<string, string|null>
+     */
+    private function webpSizes(MediaStorage $storage): array
+    {
+        $webp = [];
+        foreach (WebpConversion::cases() as $copy) {
+            $webp[$copy->size()] = $this->resource->hasGeneratedConversion($copy->value)
+                ? $storage->conversionUrl($this->resource, $copy->value)
+                : null;
+        }
+
+        return $webp;
     }
 }

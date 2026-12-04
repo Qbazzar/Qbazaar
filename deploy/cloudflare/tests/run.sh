@@ -407,7 +407,21 @@ test_api_flow() {
     rm "$WORK/a/backup.json"
     expect_fail "rollback with another token" "$out" cf CF_API_TOKEN=another-token rollback "$WORK/a"
     contains "$out" "cannot decrypt the backup"
+    [[ ! -e $WORK/a/backup.json ]] || fail "a failed decryption left a backup.json behind" "$out"
     pass "a backup needs the token it was made with"
+
+    # About once in 256, a wrong key passes the padding check and yields
+    # garbage: those bytes must fail as a decryption too, not at a later step.
+    mkdir -p "$WORK/g/artifact"
+    head -c 4096 /dev/urandom | CF_API_TOKEN="$TOKEN" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+        -pass env:CF_API_TOKEN -out "$WORK/g/artifact/cloudflare-backup.json.enc"
+    expect_fail "rollback from bytes that decrypt to garbage" "$out" cf rollback "$WORK/g"
+    contains "$out" "cannot decrypt the backup"
+    lacks "$out" "is not a backup made by cf-rules.sh"
+    [[ ! -e $WORK/g/backup.json ]] || fail "garbage from a decryption was kept as backup.json" "$out"
+    expect_ok "rollback with the right token after a failed one" "$out" cf rollback "$WORK/a"
+    contains "$out" "rollback: done"
+    pass "garbage from a wrong key counts as a failed decryption; the right token still works after it"
 
     # A hand-made rule with a private value survives apply + rollback, and is never printed.
     hand_made='{"description": "Hand-made bypass", "action": "skip", "action_parameters": {"ruleset": "current"},

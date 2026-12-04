@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setClientLocale } from '@/lib/i18n/locale';
 
-import { formatAdAge, formatAdPrice, placeLabel } from './format';
+import type { Media } from '@/lib/api/types';
+
+import { formatAdAge, formatAdPrice, photoSources, placeLabel } from './format';
 
 describe('formatAdPrice', () => {
   beforeEach(() => setClientLocale('en'));
@@ -56,5 +58,31 @@ describe('placeLabel', () => {
   it('falls back to the slug as words', () => {
     expect(placeLabel('al-wakrah', 'en')).toBe('al wakrah');
     expect(placeLabel('al-wakrah', 'en', null)).toBe('al wakrah');
+  });
+});
+
+describe('photoSources', () => {
+  const photo: Media = {
+    id: '1',
+    collection: 'images',
+    url: 'https://api.qbazaar.qa/original',
+    sizes: { thumbnail: 't.jpg', medium: 'm.jpg', large: 'l.jpg', original_webp: 'o.webp' },
+    webp: { thumbnail: 't.webp', medium: 'm.webp', large: 'l.webp' },
+    blurhash: null,
+    width: null,
+    height: null,
+    order: 0,
+    size_bytes: 0,
+  };
+
+  it('tries the WebP copy first, then the JPEG of that size, the other size and the original', () => {
+    expect(photoSources(photo, 'medium')).toEqual(['m.webp', 'm.jpg', 'l.jpg', 'https://api.qbazaar.qa/original']);
+    expect(photoSources(photo, 'large')).toEqual(['l.webp', 'l.jpg', 'm.jpg', 'https://api.qbazaar.qa/original']);
+  });
+
+  it('starts with the JPEG while the copy is missing or the API does not list copies', () => {
+    expect(photoSources({ ...photo, webp: { thumbnail: null, medium: null, large: null } }, 'medium')[1]).toBe('m.jpg');
+    expect(photoSources({ ...photo, webp: undefined }, 'medium').filter(Boolean)[0]).toBe('m.jpg');
+    expect(photoSources(null, 'medium')).toEqual([]);
   });
 });

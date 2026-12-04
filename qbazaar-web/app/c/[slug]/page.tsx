@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { HydrationBoundary } from '@tanstack/react-query';
 
@@ -12,7 +11,6 @@ import { pageMetadata } from '@/lib/page-metadata';
 import { fetchApiData } from '@/lib/seo';
 import { findCategoryPath } from '@/store/categories';
 import { CategoryJsonLd } from '@/components/seo/CategoryJsonLd';
-import { CatalogPageSkeleton } from '@/components/catalog/CatalogPageSkeleton';
 import { resolveCategoryPath } from '@/components/catalog/resolved-category';
 import { ResultsFocusProvider } from '@/components/catalog/results-focus';
 import { QatarPlacesProvider } from '@/components/locations/QatarPlacesProvider';
@@ -51,7 +49,10 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
  * Category page — `/c/{slug}`. The server resolves the category for the
  * title, the breadcrumb JSON-LD and the first paint of the header; the
  * listing itself is a client island over the existing queries, seeded with
- * the first page of results so the first HTML already holds the cards.
+ * the first page of results so the first HTML already holds the cards. The
+ * page renders per request, so the island needs no Suspense boundary for
+ * `useSearchParams`; without one the cards are in the first HTML instead of
+ * streaming in after it, where React holds a boundary's reveal for up to 300 ms.
  */
 export default async function CategoryDetailPage({ params, searchParams }: PageProps) {
   const [{ slug }, bag, locale] = await Promise.all([params, searchParams, resolveServerLocale()]);
@@ -63,15 +64,13 @@ export default async function CategoryDetailPage({ params, searchParams }: PageP
   return (
     <>
       <CategoryJsonLd slug={slug} category={category} seed={seed} />
-      <Suspense fallback={<CatalogPageSkeleton title={category?.trail.at(-1)?.name} />}>
-        <QatarPlacesProvider places={places ?? undefined}>
-          <HydrationBoundary state={seed}>
-            <ResultsFocusProvider>
-              <CategoryDetailClient slug={slug} initial={category} />
-            </ResultsFocusProvider>
-          </HydrationBoundary>
-        </QatarPlacesProvider>
-      </Suspense>
+      <QatarPlacesProvider places={places ?? undefined}>
+        <HydrationBoundary state={seed}>
+          <ResultsFocusProvider>
+            <CategoryDetailClient slug={slug} initial={category} />
+          </ResultsFocusProvider>
+        </HydrationBoundary>
+      </QatarPlacesProvider>
     </>
   );
 }
