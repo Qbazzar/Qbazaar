@@ -647,7 +647,7 @@ dirs_between() {
 require_own_dir() {
     [[ -d "$1" && ! -L "$1" ]] || die "$1 is not a directory"
     [[ "$1" == "$2"/* ]] || die "$1 is outside $2: b4prep only opens directories in the account's home"
-    [[ "$(stat -c %U -- "$1")" == "$DEPLOY_USER" ]] || die "$1 is not owned by $DEPLOY_USER"
+    [[ "$(find "$1" -maxdepth 0 -printf '%u')" == "$DEPLOY_USER" ]] || die "$1 is not owned by $DEPLOY_USER"
 }
 
 plan_docroot_access() {
@@ -717,7 +717,7 @@ warn_unopened_docroots() {
 }
 
 # The rollback's source: owner, group, mode and ACLs of every path b4prep
-# touches, in getfacl's format for setfacl --restore; a stat list to read.
+# touches, in getfacl's format for setfacl --restore; a list to read.
 save_docroot_access() {
     local dir="$1"
     local -a single=("${PREP_TRAVERSE[@]}" "${PREP_DENIED[@]}")
@@ -725,7 +725,7 @@ save_docroot_access() {
         if ((${#single[@]})); then getfacl --absolute-names -- "${single[@]}"; fi
         getfacl --absolute-names -R -P -- "${PREP_TREES[@]}"
     } > "$dir/acl-before.txt"
-    stat -c '%a %U %G %n' -- "${PREP_DOCROOTS[@]}" "${PREP_TRAVERSE[@]}" > "$dir/stat-before.txt"
+    find "${PREP_DOCROOTS[@]}" "${PREP_TRAVERSE[@]}" -maxdepth 0 -printf '%m %u %g %p\n' > "$dir/stat-before.txt"
 }
 
 default_acl_has() {
@@ -745,7 +745,7 @@ sample_file() {
 open_denied_entries() {
     local path
     for path in "${PREP_DENIED[@]}"; do
-        if as_user "$PREP_USER" test -r "$path" || as_user "$PREP_USER" test -x "$path"; then
+        if user_test "$PREP_USER" -r "$path" || user_test "$PREP_USER" -x "$path"; then
             printf '%s ' "$path"
         fi
     done
@@ -753,10 +753,10 @@ open_denied_entries() {
 
 step_b4prep() {
     local home path
-    require_commands setfacl getfacl setpriv find sort stat
+    require_commands setfacl getfacl setpriv find sort
     plan_docroot_access
     home="$(home_of "$DEPLOY_USER")"
-    as_user "$PREP_USER" test -x "$home" \
+    user_test "$PREP_USER" -x "$home" \
         || die "Apache's user ($PREP_USER) cannot enter $home; cPanel FileProtect sets it to 0711 and b4prep leaves home directories alone"
     show_docroot_plan
 
@@ -784,28 +784,28 @@ verify_b4prep() {
     plan_docroot_access
     home="$(home_of "$DEPLOY_USER")"
     log "verify b4prep (what Apache's user $PREP_USER can read)"
-    check "$PREP_USER can enter $home" as_user "$PREP_USER" test -x "$home"
+    check "$PREP_USER can enter $home" user_test "$PREP_USER" -x "$home"
     for path in "${PREP_TRAVERSE[@]}"; do
-        check "$PREP_USER can enter $path" as_user "$PREP_USER" test -x "$path"
-        check "$PREP_USER cannot list $path" not_as_user "$PREP_USER" test -r "$path"
+        check "$PREP_USER can enter $path" user_test "$PREP_USER" -x "$path"
+        check "$PREP_USER cannot list $path" not_user_test "$PREP_USER" -r "$path"
         check "new entries of $path are closed to $PREP_USER (default ACL)" default_acl_has "$path" "user:$PREP_USER:---"
     done
     for path in "${PREP_TREES[@]}"; do
-        check "$PREP_USER can list $path" as_user "$PREP_USER" test -r "$path" -a -x "$path"
+        check "$PREP_USER can list $path" user_test "$PREP_USER" -r "$path" -a -x "$path"
         check "new files in $path are readable by $PREP_USER (default ACL)" default_acl_has "$path" "user:$PREP_USER:r-x"
         sample="$(sample_file "$path")"
         if [[ -n "$sample" ]]; then
-            check "$PREP_USER can read $sample" as_user "$PREP_USER" test -r "$sample"
+            check "$PREP_USER can read $sample" user_test "$PREP_USER" -r "$sample"
         else
             log "  note  $path holds no file to try"
         fi
     done
     for path in "${PREP_DOCROOTS[@]}"; do
-        check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$(stat -c '%G %a' -- "$path")" "$PREP_GROUP 750"
+        check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$(group_and_mode "$path")" "$PREP_GROUP 750"
     done
     for path in "$API_ENV" "$WEB_ENV" "$REPO_DIR/.git/config" "$API_DIR/storage/logs" "$API_DIR/vendor" "$API_DIR/bootstrap/cache"; do
         [[ -e "$path" ]] || continue
-        check "$PREP_USER cannot read $path" not_as_user "$PREP_USER" test -r "$path"
+        check "$PREP_USER cannot read $path" not_user_test "$PREP_USER" -r "$path"
     done
     open="$(open_denied_entries)"
     check "the other ${#PREP_DENIED[@]} entries on the way are closed to $PREP_USER" equals "$open" ""
@@ -898,9 +898,18 @@ home_of() { getent passwd "$1" | cut -d: -f6; }
 as_user() {
     local user="$1"
     shift
-    setpriv --reuid="$user" --regid="$(id -g "$user")" --init-groups -- "$@"
+    (cd / && setpriv --reuid="$user" --regid="$(id -g "$user")" --init-groups -- "$@")
 }
-not_as_user() { ! as_user "$@"; }
+# `test` as USER. Bash's own test asks the kernel, so ACL entries count; a
+# test binary may only compare the mode bits (uutils coreutils does).
+user_test() {
+    local user="$1"
+    shift
+    as_user "$user" bash -c 'test "$@"' test "$@"
+}
+not_user_test() { ! user_test "$@"; }
+# "<group> <mode>", e.g. "nobody 750", the same whichever coreutils.
+group_and_mode() { find "$1" -maxdepth 0 -printf '%g %m\n'; }
 
 global_numbers() { jq -r '.global_configuration | to_entries | map("\(.key) \(.value)") | join(", ")' "$EA4_DELTA"; }
 threads_per_child() { jq -r '.global_configuration.ThreadsPerChild' "$EA4_DELTA"; }
@@ -1007,13 +1016,13 @@ refuse_unreadable_docroots() {
             continue
         fi
         checked=$((checked + 1))
-        as_user "$user" test -x "$root" \
+        user_test "$user" -x "$root" \
             || die "Apache's user ($user) cannot enter $root; today only mod_ruid2 hides that. Run batch-b.sh b4prep --apply first"
         for dir in "$root" "$root/build" "$root/storage"; do
             [[ -d "$dir" ]] || continue
             sample="$(find -L "$dir" -maxdepth 3 -type f ! -name '.*' -print -quit 2> /dev/null || true)"
             [[ -n "$sample" ]] || continue
-            as_user "$user" test -r "$sample" \
+            user_test "$user" -r "$sample" \
                 || die "Apache's user ($user) cannot read $sample; today only mod_ruid2 hides that. Run batch-b.sh b4prep --apply first"
             log "$user can read $sample"
         done
@@ -1027,7 +1036,7 @@ refuse_readable_secrets() {
     user="$(apache_user)"
     for path in "$API_ENV" "$WEB_ENV" "$REPO_DIR/.git/config"; do
         [[ -e "$path" ]] || continue
-        if as_user "$user" test -r "$path"; then
+        if user_test "$user" -r "$path"; then
             die "Apache's user ($user) can read $path; batch-b.sh b4prep --apply closes it. Run batch-b.sh verify b4prep"
         fi
     done
@@ -1218,7 +1227,7 @@ preflight() {
         "$(grep -Eo '^REDIS_CACHE_(HOST|PORT|PASSWORD)=' "$API_ENV" 2> /dev/null | paste -sd' ' - || true)"
     printf '  Apache MPM: %s; Reverb open files %s, nice %s\n' "$(current_mpm)" "$(reverb_limit)" "$(reverb_nice)"
     printf '  Apache user %s can enter the API docroot (b4prep): %s; worker block in %s: %s\n' "$(apache_user)" \
-        "$(yes_no as_user "$(apache_user)" test -x "$(docroot_of "$API_HOST")")" "$MPM_INCLUDE" "$(yes_no mpm_block_present)"
+        "$(yes_no user_test "$(apache_user)" -x "$(docroot_of "$API_HOST")")" "$MPM_INCLUDE" "$(yes_no mpm_block_present)"
 }
 
 yes_no() { if "$@" > /dev/null 2>&1; then echo yes; else echo no; fi; }

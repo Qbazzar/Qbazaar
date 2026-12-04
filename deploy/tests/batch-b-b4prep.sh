@@ -89,6 +89,7 @@ cannot_list() {
 }
 
 acl_dump() { getfacl -R -P -p -- "$ROOT_DIR" "$HTML"; }
+group_and_mode() { find "$1" -maxdepth 0 -printf '%g %m\n'; }
 
 same_as_start() {
     acl_dump > "$WORK/acl-now.txt"
@@ -221,8 +222,8 @@ test_open_and_closed() {
     cannot_list "$API"
     cannot_list "$API/storage"
     cannot_list "$API/storage/app"
-    [[ "$(stat -c '%G %a' "$API/public")" == "$APACHE_GROUP 750" ]] || fail "API docroot group and mode"
-    [[ "$(stat -c '%G %a' "$HTML")" == "$APACHE_GROUP 750" ]] || fail "public_html group and mode"
+    [[ "$(group_and_mode "$API/public")" == "$APACHE_GROUP 750" ]] || fail "API docroot: $(group_and_mode "$API/public")"
+    [[ "$(group_and_mode "$HTML")" == "$APACHE_GROUP 750" ]] || fail "public_html: $(group_and_mode "$HTML")"
     pass "both docroots are group $APACHE_GROUP, mode 750"
 }
 
@@ -298,7 +299,7 @@ test_later_files() {
     [[ -z "$(getfacl -R -P -p --skip-base -- "$ROOT_DIR" "$HTML" 2> /dev/null)" ]] \
         || { getfacl -R -P -p --skip-base -- "$ROOT_DIR" "$HTML"; fail "ACL entries are left after the rollback"; }
     pass "no ACL entry is left after the rollback, also on files made since b4prep"
-    [[ "$(stat -c '%G %a' "$HTML")" == "$OWNER 750" ]] || fail "public_html did not get its group back"
+    [[ "$(group_and_mode "$HTML")" == "$OWNER 750" ]] || fail "public_html did not get its group back: $(group_and_mode "$HTML")"
     pass "public_html has its group back"
 }
 
