@@ -3,8 +3,8 @@
 /**
  * The company page's "Ads / About us / Legal Info" tabs
  * (seller-organization.html): one white segmented bar at every width, the
- * active tab orange. Below 1001 px an "Info" trigger under the bar opens the
- * company's contact card as a bottom sheet.
+ * active tab orange. Below 1001 px a "Filter" trigger (start) and an "Info"
+ * trigger (end) under the bar open the side cards as bottom sheets.
  */
 import type { ReactNode } from 'react';
 
@@ -31,11 +31,15 @@ interface CompanyTabsProps {
   defaultTab: CompanyTab;
   /** The ads grid. */
   ads: ReactNode;
+  /** The "Filter" trigger of the ads' bottom sheet, shown below 1001 px. */
+  filters?: ReactNode;
 }
 
 const panelCard = 'rounded-qb-xl border border-qb-line bg-qb-surface p-[clamp(24px,3vw,34px)]';
 
-export function CompanyTabs({ business, adsCount, locale, defaultTab, ads }: CompanyTabsProps) {
+export function CompanyTabs({ business, adsCount, locale, defaultTab, ads, filters }: CompanyTabsProps) {
+  const contacts = hasCompanyContacts(business);
+
   return (
     <Tabs defaultValue={defaultTab}>
       <TabList className="flex-nowrap gap-2 rounded-[14px] border border-qb-line bg-qb-surface p-2 qb-desktop:gap-2">
@@ -44,9 +48,10 @@ export function CompanyTabs({ business, adsCount, locale, defaultTab, ads }: Com
         <CompanyTabTrigger value="legal">{t('users.profile.tabs.legal')}</CompanyTabTrigger>
       </TabList>
 
-      {hasCompanyContacts(business) ? (
-        <div className="mx-0.5 mt-7 mb-3.5 flex justify-end qb-desktop:hidden">
-          <CompanyInfoSheet business={business} locale={locale} />
+      {filters || contacts ? (
+        <div className={cn('mx-0.5 mt-7 mb-3.5 flex qb-desktop:hidden', filters ? 'justify-between' : 'justify-end')}>
+          {filters}
+          {contacts ? <CompanyInfoSheet business={business} locale={locale} /> : null}
         </div>
       ) : null}
 
