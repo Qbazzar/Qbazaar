@@ -1,6 +1,6 @@
 import type { ImgHTMLAttributes } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/image', () => ({
   default: ({ fill, ...props }: ImgHTMLAttributes<HTMLImageElement> & { fill?: boolean }) => <img data-fill={fill} {...props} />,
@@ -34,6 +34,22 @@ const ad: AdSummary = {
     { key: 'fuel', label: 'Fuel', value: 'Diesel' },
   ],
   promotion: 'premium',
+};
+
+const withPhoto: AdSummary = {
+  ...ad,
+  primary_image: {
+    id: '7',
+    collection: 'images',
+    url: '',
+    sizes: { thumbnail: 't.jpg', medium: 'https://cdn.qbazaar.qa/7/m.jpg', large: 'l.jpg', original_webp: 'o.webp' },
+    webp: { thumbnail: 't.webp', medium: 'https://cdn.qbazaar.qa/7/m.webp', large: 'l.webp' },
+    blurhash: null,
+    width: null,
+    height: null,
+    order: 0,
+    size_bytes: 0,
+  },
 };
 
 describe('CatalogAdCard', () => {
@@ -93,23 +109,53 @@ describe('CatalogAdCard', () => {
   });
 
   it('shows the WebP copy of the photo, and the JPEG when the copy fails to load', () => {
-    const primary_image = {
-      id: '7',
-      collection: 'images',
-      url: '',
-      sizes: { thumbnail: 't.jpg', medium: 'https://cdn.qbazaar.qa/7/m.jpg', large: 'l.jpg', original_webp: 'o.webp' },
-      webp: { thumbnail: 't.webp', medium: 'https://cdn.qbazaar.qa/7/m.webp', large: 'l.webp' },
-      blurhash: null,
-      width: null,
-      height: null,
-      order: 0,
-      size_bytes: 0,
-    };
-    const { container } = render(<CatalogAdCard ad={{ ...ad, primary_image }} layout="row" />);
+    const { container } = render(<CatalogAdCard ad={withPhoto} layout="row" />);
     const photo = container.querySelector('img') as HTMLImageElement;
 
     expect(photo).toHaveAttribute('src', 'https://cdn.qbazaar.qa/7/m.webp');
     fireEvent.error(photo);
     expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.qbazaar.qa/7/m.jpg');
+  });
+
+  describe('a photo below the fold on phones', () => {
+    let observers: Array<{ callback: IntersectionObserverCallback; options?: IntersectionObserverInit }>;
+
+    beforeEach(() => {
+      observers = [];
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+            observers.push({ callback, options });
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('stays hidden on phones, where a lazy image that is not displayed is not fetched, until the card nears the viewport', () => {
+      const { container } = render(<CatalogAdCard ad={withPhoto} layout="row" deferPhoto />);
+      const photo = () => container.querySelector('img') as HTMLImageElement;
+
+      expect(photo()).toHaveClass('hidden', 'qb-tablet:block', 'object-cover');
+      expect(photo()).toHaveAttribute('loading', 'lazy');
+      expect(observers).toHaveLength(1);
+      expect(observers[0].options?.rootMargin).toBe('200px');
+
+      act(() => observers[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+
+      expect(photo()).not.toHaveClass('hidden');
+      expect(photo()).toHaveClass('object-cover');
+    });
+
+    it('leaves the first cards alone', () => {
+      const { container } = render(<CatalogAdCard ad={withPhoto} layout="row" eager priority />);
+
+      expect(container.querySelector('img')).not.toHaveClass('hidden');
+      expect(container.querySelector('img')).toHaveAttribute('loading', 'eager');
+      expect(observers).toHaveLength(0);
+    });
   });
 });

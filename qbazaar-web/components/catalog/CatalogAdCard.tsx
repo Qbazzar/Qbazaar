@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { useImageFallback } from '@/hooks/useImageFallback';
+import { useOnceVisible } from '@/hooks/useOnceVisible';
 import { FavoriteButton } from '@/components/ads/FavoriteButton';
 import { Badge, Chip } from '@/components/design-system/Badge';
 import { cardHover } from '@/components/design-system/card-hover';
@@ -33,8 +34,17 @@ interface CatalogAdCardProps {
   eager?: boolean;
   /** The card whose photo is the page's LCP: fetched ahead of everything else. */
   priority?: boolean;
+  /**
+   * A card below the fold on phones. There its photo is left out of the first
+   * paint and loads once the card comes within `PHOTO_MARGIN` of the viewport:
+   * Chrome's own lazy margin (1,250 px and more) would fetch it alongside the
+   * LCP photo. Wider screens keep the native lazy loading.
+   */
+  deferPhoto?: boolean;
   className?: string;
 }
+
+const PHOTO_MARGIN = '200px';
 
 const IMAGE_SIZES: Record<CatalogCardLayout, string> = {
   row: '(min-width: 1001px) 341px, (min-width: 601px) 245px, 100vw',
@@ -108,8 +118,9 @@ const LAYOUTS = {
  * over the card, so the card is one tab stop; the favourite sits above it on
  * the photo, which leads the DOM as in the reference.
  */
-export function CatalogAdCard({ ad, layout, eager = false, priority = false, className }: CatalogAdCardProps) {
+export function CatalogAdCard({ ad, layout, eager = false, priority = false, deferPhoto = false, className }: CatalogAdCardProps) {
   const locale = getLocale();
+  const [mediaRef, nearViewport] = useOnceVisible<HTMLDivElement>(PHOTO_MARGIN, !deferPhoto);
   const place = useQatarPlace(ad.location_slug);
   const styles = LAYOUTS[layout];
   const hasInlinePrice = layout !== 'tile';
@@ -122,8 +133,8 @@ export function CatalogAdCard({ ad, layout, eager = false, priority = false, cla
   return (
     <article className={cn(card, styles.card, className)}>
       {/* The photo and its heart come first, as in the reference card: the heart is the first tab stop and its icon precedes the pin. */}
-      <div className={cn('relative shrink-0 overflow-hidden bg-qb-line', styles.media)}>
-        <AdPhoto ad={ad} layout={layout} eager={eager} priority={priority} />
+      <div ref={mediaRef} className={cn('relative shrink-0 overflow-hidden bg-qb-line', styles.media)}>
+        <AdPhoto ad={ad} layout={layout} eager={eager} priority={priority} phoneDeferred={!nearViewport} />
         {hasInlinePrice ? (
           <RowPhotoTag price={price} promoted={layout === 'row' && Boolean(ad.promotion)} gridFromDesktop={gridFromDesktop} />
         ) : (
@@ -190,7 +201,16 @@ function CardTitle({ ad, className }: { ad: AdSummary; className: string }) {
   );
 }
 
-function AdPhoto({ ad, layout, eager, priority }: { ad: AdSummary; layout: CatalogCardLayout; eager: boolean; priority: boolean }) {
+interface AdPhotoProps {
+  ad: AdSummary;
+  layout: CatalogCardLayout;
+  eager: boolean;
+  priority: boolean;
+  /** Hidden below the tablet width, where a lazy image that is not displayed is not fetched. */
+  phoneDeferred: boolean;
+}
+
+function AdPhoto({ ad, layout, eager, priority, phoneDeferred }: AdPhotoProps) {
   const image = ad.primary_image;
   // The WebP copy, then the JPEG medium, the large size and the original (null on listings).
   const { src: url, onError } = useImageFallback(photoSources(image, 'medium'));
@@ -206,7 +226,7 @@ function AdPhoto({ ad, layout, eager, priority }: { ad: AdSummary; layout: Catal
       loading={eager || priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : undefined}
       onError={onError}
-      className="object-cover"
+      className={cn('object-cover', phoneDeferred && 'hidden qb-tablet:block')}
     />
   );
 }
