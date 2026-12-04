@@ -7,7 +7,9 @@
  * - The textarea auto-resizes up to 6 rows then scrolls internally.
  * - The send button is disabled while a message is in-flight to prevent
  *   accidental duplicates (the optimistic insert already shows on screen).
- * - The camera tile before the field sends a photo (the composer of messages.html).
+ * - The camera tile before the field sends a photo (the composer of messages.html),
+ *   re-encoded in the browser first like the ad photos, so camera data and
+ *   location never reach the other party.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -23,6 +25,7 @@ import { OfferComposer } from './OfferComposer';
 import { PhoneVerificationNotice } from '@/components/auth/PhoneVerificationNotice';
 import { useAuth } from '@/hooks/useAuth';
 import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
+import { preparePhoto } from '@/lib/images/prepare-photo';
 
 interface Props {
   conversationId: string;
@@ -38,11 +41,23 @@ const LINE_HEIGHT_PX = 22; // matches the 15 px text's normal leading
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
+/** A fresh JPEG drawn from the photo, or null when the browser cannot read it. */
+async function photoForUpload(file: File): Promise<File | null> {
+  try {
+    const { blob } = await preparePhoto(file);
+    return new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
 export function ChatInput({ conversationId, viewerRole, onTyping }: Props) {
   const [body, setBody] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const mutation = useSendMessageMutation();
   const photoMutation = useSendImageMessageMutation();
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const photoBusy = preparingPhoto || photoMutation.isPending;
   const { user } = useAuth();
 
   // Auto-grow the textarea up to MAX_ROWS lines, then enable internal scroll.
@@ -96,8 +111,13 @@ export function ChatInput({ conversationId, viewerRole, onTyping }: Props) {
     if (!file) return;
     if (!PHOTO_TYPES.includes(file.type)) return void toast.error(t('account.avatar.errors.type'));
     if (file.size > MAX_PHOTO_BYTES) return void toast.error(t('messaging.photo_too_large'));
+    setPreparingPhoto(true);
+    const image = await photoForUpload(file);
+    setPreparingPhoto(false);
+    // The original is never sent: it would carry what the re-encode removes.
+    if (!image) return void toast.error(t('post_ad.photos.failed_process'));
     try {
-      await photoMutation.mutateAsync({ conversationId, image: file });
+      await photoMutation.mutateAsync({ conversationId, image });
     } catch (err) {
       if (!isPhoneNotVerifiedError(err)) toast.error(apiErrorMessage(err));
     }
@@ -114,18 +134,18 @@ export function ChatInput({ conversationId, viewerRole, onTyping }: Props) {
       <label
         className={cn(
           'qb-motion flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-qb-lg bg-qb-fill-strong text-qb-ink-subtle hover:brightness-[.96] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-qb-brand-active',
-          photoMutation.isPending && 'pointer-events-none opacity-60',
+          photoBusy && 'pointer-events-none opacity-60',
         )}
       >
         <input
           type="file"
           accept={PHOTO_TYPES.join(',')}
           onChange={(event) => void onPickPhoto(event)}
-          disabled={photoMutation.isPending}
+          disabled={photoBusy}
           aria-label={t('messaging.attach_photo')}
           className="sr-only"
         />
-        {photoMutation.isPending ? (
+        {photoBusy ? (
           <LoaderCircleIcon className="size-5 animate-spin" aria-hidden="true" />
         ) : (
           <CameraAttachIcon className="size-5" strokeWidth={1.6} aria-hidden="true" />

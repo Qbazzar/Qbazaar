@@ -21,7 +21,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class AuditAdminMutations
 {
-    private const REDACTED_INPUT = ['_token', '_method', 'password', 'password_confirmation', 'current_password', 'code', 'recovery_code'];
+    // The integration form carries third-party credentials. Its actions already
+    // audit every change by key, so none of its input is copied here.
+    private const REDACTED_INPUT = [
+        '_token', '_method', 'password', 'password_confirmation', 'current_password', 'code', 'recovery_code',
+        'integrations', 'integrations_clear',
+    ];
 
     private const MAX_VALUE_LENGTH = 500;
 

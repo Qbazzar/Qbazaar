@@ -9,6 +9,7 @@ use App\Mail\IntegrationTestMail;
 use App\Models\DeviceToken;
 use App\Models\IntegrationSettingRow;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
 use App\Services\Push\PushConfiguration;
 use App\Services\Settings\IntegrationConfigApplier;
 use App\Services\Settings\IntegrationSettings;
@@ -174,6 +175,35 @@ it('audits integration changes by key without any value', function (): void {
 
     expect($logs->pluck('properties')->map->toArray()->all())->toContain(['key' => 'email_api_key', 'action' => 'set'], ['key' => 'contact_phone', 'action' => 'set']);
     expect(json_encode($logs->toArray()))->not->toContain(SECRET_KEY_VALUE)->not->toContain('97444000000');
+});
+
+it('keeps credential values out of the admin request log', function (): void {
+    actingAs($this->admin)->put('/admin/settings', settingsWith(
+        ['email_api_key' => SECRET_KEY_VALUE, 'contact_phone' => '+97444000000'],
+        ['integrations_clear' => ['sms_auth_token' => '1']],
+    ))->assertRedirect('/admin/settings');
+
+    $input = Activity::query()->where('log_name', AdminAuditLogger::LOG_NAME)->sole()->properties['input'];
+
+    expect($input)->not->toHaveKey('integrations')
+        ->not->toHaveKey('integrations_clear')
+        ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain(SECRET_KEY_VALUE);
+});
+
+it('removes credential input from admin request log entries written before', function (): void {
+    activity(AdminAuditLogger::LOG_NAME)->causedBy($this->admin)->event('admin.settings.update')->withProperties([
+        'input' => ['site_name' => 'QBazaar', 'integrations' => ['email_api_key' => SECRET_KEY_VALUE], 'integrations_clear' => ['sms_auth_token' => '1']],
+        'ip' => '127.0.0.1',
+    ])->log('admin.settings.update');
+    activity(AdminAuditLogger::LOG_NAME)->causedBy($this->admin)->withProperties(['input' => ['reason' => 'fraud']])->log('admin.users.suspend');
+
+    $migration = require database_path('migrations/2026_12_04_3_000001_scrub_integration_input_from_admin_audit_log.php');
+    $migration->up();
+
+    expect(Activity::query()->where('description', 'admin.settings.update')->sole()->properties->toArray())
+        ->toBe(['input' => ['site_name' => 'QBazaar'], 'ip' => '127.0.0.1'])
+        ->and(Activity::query()->where('description', 'admin.users.suspend')->sole()->properties->toArray())
+        ->toBe(['input' => ['reason' => 'fraud']]);
 });
 
 it('validates contact, key and credential formats', function (array $input, string $field): void {

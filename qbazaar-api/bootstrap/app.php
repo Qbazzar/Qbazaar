@@ -12,7 +12,9 @@ use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\Idempotent;
 use App\Http\Middleware\LocaleMiddleware;
+use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\TrackClient;
+use App\Http\Middleware\TrustWebAppClientAddress;
 use App\Http\Middleware\VerifyTurnstile;
 use App\Jobs\Ads\ExpireOldAdsJob;
 use App\Jobs\Ads\FlushAdViewCountsJob;
@@ -234,9 +236,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // hoists throttles above it whatever the route's own order is.
         $middleware->prependToPriorityList(ThrottleRequests::class, Idempotent::class);
 
+        // The web server's refreshes have to count against the visitor's
+        // address, so the forwarded one is applied before any throttle.
+        $middleware->prependToPriorityList(ThrottleRequests::class, TrustWebAppClientAddress::class);
+
         // Proxies come from config/trustedproxy.php. Forwarded Host and Port are
         // not trusted: Cloudflare passes a client's own values through.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
+        $middleware->append(SetSecurityHeaders::class);
 
         // API group — every /api/v1/* request runs through these in order
         $middleware->api(prepend: [

@@ -18,7 +18,8 @@ use App\Services\Auth\SignInResult;
  *
  * An unknown address without sign-up details gets AUTH_011 only after the
  * code checks out, and the code is left unspent so the client can come back
- * with the details and the same code.
+ * with the details and the same code. A phone number already in use gets
+ * AUTH_008 the same way: only after the code, which stays unspent.
  */
 class VerifyEmailSignInCodeAction
 {
@@ -45,6 +46,14 @@ class VerifyEmailSignInCodeAction
             $this->otpService->verify($email, $code, OtpPurpose::EMAIL_SIGN_IN, consume: false);
 
             throw new DomainException(ErrorCode::AUTH_REGISTRATION_REQUIRED, details: ['email' => $email]);
+        }
+
+        if ($user === null) {
+            $this->otpService->verify($email, $code, OtpPurpose::EMAIL_SIGN_IN, consume: false);
+
+            if (User::query()->withTrashed()->where('phone', $registration['phone'])->exists()) {
+                throw new DomainException(ErrorCode::AUTH_PHONE_EXISTS);
+            }
         }
 
         $this->otpService->verify($email, $code, OtpPurpose::EMAIL_SIGN_IN);

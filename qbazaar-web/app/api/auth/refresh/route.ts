@@ -6,8 +6,14 @@
  * with the new refresh token, and returns ONLY the new access token to the
  * client. The refresh token itself never crosses the JS boundary.
  * Responds 204 when the visitor has no refresh cookie.
+ *
+ * Only the site's own pages may call it, and a cookie that is not shaped like
+ * a refresh token is dropped without reaching the API. The upstream call
+ * carries the visitor's browser and address (auth-route-guards), so the
+ * API's per-IP limit and the sessions list see the visitor, not this server.
  */
 import { NextResponse, type NextRequest } from 'next/server';
+import { forwardedClientHeaders, isRefreshTokenShape, isSameOriginRequest } from '@/lib/api/auth-route-guards';
 import {
   REFRESH_COOKIE_NAME,
   getUpstreamApiUrl,
@@ -30,6 +36,10 @@ interface UpstreamAuthResponse {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  if (!isSameOriginRequest(req)) {
+    return errorResponse(403, 'FORBIDDEN', 'errors.forbidden', 'Cross-site request refused');
+  }
+
   const refreshToken = readRefreshCookie(req);
   if (!refreshToken) {
     // Anonymous visitor: nothing to restore. 204 (not 401) keeps the
@@ -37,9 +47,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return new NextResponse(null, { status: 204 });
   }
 
+  if (!isRefreshTokenShape(refreshToken)) {
+    const res = errorResponse(401, 'AUTH_010', 'errors.auth.token_invalid', 'Malformed refresh token');
+    res.cookies.set(REFRESH_COOKIE_NAME, '', refreshCookieOptions(0));
+    return res;
+  }
+
   const upstream = await fetch(`${getUpstreamApiUrl()}/api/v1/auth/refresh`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...forwardedClientHeaders(req) },
     body: JSON.stringify({ refresh_token: refreshToken }),
     cache: 'no-store',
   }).catch(() => null);
@@ -68,18 +84,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const json = (await upstream.json()) as UpstreamAuthResponse;
   const tokens = json.data?.tokens;
   if (!tokens?.access_token || !tokens.refresh_token) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: {
-          code: 'AUTH_010',
-          message_key: 'errors.auth.token_invalid',
-          message: 'Malformed refresh response',
-          details: null,
-        },
-      },
-      { status: 502 },
-    );
+    return errorResponse(502, 'AUTH_010', 'errors.auth.token_invalid', 'Malformed refresh response');
   }
 
   const res = NextResponse.json({
@@ -99,4 +104,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     refreshCookieOptions(isSessionOnly(req) ? 'session' : undefined),
   );
   return res;
+}
+
+function errorResponse(status: number, code: string, messageKey: string, message: string): NextResponse {
+  return NextResponse.json(
+    { success: false, error: { code, message_key: messageKey, message, details: null } },
+    { status },
+  );
 }

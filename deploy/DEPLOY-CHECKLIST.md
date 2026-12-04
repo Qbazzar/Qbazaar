@@ -51,6 +51,7 @@ Values that must hold in production:
 | `AUTH_PASSWORD_LOGIN_ENABLED` | `true` | The web signs in with passwords; `false` locks everyone out |
 | Web `NEXT_PUBLIC_APP_URL` | `https://$WEB_HOST` | Canonical, OG and sitemap URLs. `NEXT_PUBLIC_*` is compiled in, so a change needs a web deploy |
 | Web `QBAZAAR_API_URL` | *(unset, not empty)* | An empty value counts as set |
+| `QBAZAAR_WEB_PROXY_KEY`, API and web | the same value in both (`render-env.sh` generates it) | Without it the web refreshes every browser's session from the server's one address, and the API's per-IP refresh limit signs web visitors out under load |
 
 Switches that stay off until their credentials exist (R2, Turnstile, new-device check, Google/Apple sign-in, Twilio) are in the templates; turn each on only with its own PR. While Twilio is empty the phone OTP code only goes to `storage/logs/laravel.log`, and `phone.verified` gates publishing, chatting and offers.
 

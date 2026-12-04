@@ -9,6 +9,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\PersonalAccessToken;
 
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\withServerVariables;
@@ -97,5 +98,49 @@ describe('proxies', function (): void {
 
         postJson('/api/v1/auth/login', ['identifier' => 'a@example.qa', 'password' => 'wrong'], ['X-Forwarded-For' => '203.0.113.7'])->assertStatus(401);
         postJson('/api/v1/auth/login', ['identifier' => 'b@example.qa', 'password' => 'wrong'], ['X-Forwarded-For' => '203.0.113.8'])->assertStatus(401);
+    });
+});
+
+describe('refreshes made by the web app server', function (): void {
+    beforeEach(function (): void {
+        config(['qbazaar.auth.web_proxy_key' => 'web-proxy-test-key']);
+        withServerVariables(['REMOTE_ADDR' => '198.51.100.5']);
+    });
+
+    it('counts each visitor the web server forwards on its own', function (): void {
+        config(['qbazaar.auth.rate_limits.refresh_per_minute_per_ip' => 1]);
+        $from = fn (string $ip): array => ['X-Web-Proxy-Key' => 'web-proxy-test-key', 'X-Web-Client-IP' => $ip];
+
+        postJson('/api/v1/auth/refresh', ['refresh_token' => 'rt_01aaaaaaaaaaaaaaaaaaaaaaaa1'], $from('203.0.113.7'))->assertStatus(401);
+        postJson('/api/v1/auth/refresh', ['refresh_token' => 'rt_01bbbbbbbbbbbbbbbbbbbbbbbb1'], $from('203.0.113.8'))->assertStatus(401);
+        postJson('/api/v1/auth/refresh', ['refresh_token' => 'rt_01cccccccccccccccccccccccc1'], $from('203.0.113.7'))->assertStatus(429);
+    });
+
+    it('ignores a forwarded address without the shared key', function (string $configured, string $presented): void {
+        config([
+            'qbazaar.auth.rate_limits.refresh_per_minute_per_ip' => 1,
+            'qbazaar.auth.web_proxy_key' => $configured,
+        ]);
+        $from = fn (string $ip): array => ['X-Web-Proxy-Key' => $presented, 'X-Web-Client-IP' => $ip];
+
+        postJson('/api/v1/auth/refresh', ['refresh_token' => 'rt_01aaaaaaaaaaaaaaaaaaaaaaaa1'], $from('203.0.113.7'))->assertStatus(401);
+        postJson('/api/v1/auth/refresh', ['refresh_token' => 'rt_01bbbbbbbbbbbbbbbbbbbbbbbb1'], $from('203.0.113.8'))->assertStatus(429);
+    })->with([
+        'wrong key' => ['web-proxy-test-key', 'guessed-key'],
+        'no key configured' => ['', ''],
+    ]);
+
+    it('records the visitor address and browser on the rotated session', function (): void {
+        $raw = app(RefreshTokenService::class)->issue(User::factory()->create())->refreshToken;
+
+        postJson('/api/v1/auth/refresh', ['refresh_token' => $raw], [
+            'X-Web-Proxy-Key' => 'web-proxy-test-key',
+            'X-Web-Client-IP' => '203.0.113.9',
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
+        ])->assertOk();
+
+        $session = PersonalAccessToken::query()->where('ip_address', '203.0.113.9')->sole();
+
+        expect($session->device_label)->toBe('web / Chrome');
     });
 });

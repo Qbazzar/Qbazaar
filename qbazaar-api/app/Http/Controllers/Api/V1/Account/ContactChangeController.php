@@ -16,6 +16,7 @@ use App\Http\Requests\Api\V1\Account\ConfirmPhoneChangeRequest;
 use App\Http\Resources\Api\V1\Account\AccountProfileResource;
 use App\Models\User;
 use App\Services\Account\ReauthCodeService;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -69,17 +70,29 @@ class ContactChangeController extends Controller
     }
 
     /**
-     * Opened from the link in the email. Browsers are redirected to the web
-     * app's result page; JSON clients get the updated profile or an error.
+     * Opened from the link in the email. The change needs a session of the
+     * same account: a browser without one goes to the web app, which signs
+     * the visitor in and repeats the call. Otherwise browsers are redirected
+     * to the result page; JSON clients get the updated profile or an error.
      *
-     * @unauthenticated
+     * @authenticated
      */
     public function confirmEmailChange(Request $request, ConfirmEmailChangeAction $action): Response
     {
         $wantsHtml = ! $request->expectsJson();
+        $viewer = $request->user('sanctum');
+
+        if (! $viewer instanceof User) {
+            if ($wantsHtml) {
+                return $this->redirectToConfirmPage($request);
+            }
+
+            throw new AuthenticationException;
+        }
 
         try {
             $user = $action->execute(
+                $viewer,
                 (string) $request->query('user'),
                 (string) $request->query('email'),
                 (string) $request->query('from'),
@@ -142,5 +155,16 @@ class ContactChangeController extends Controller
         $webBase = rtrim((string) config('qbazaar.web_url'), '/');
 
         return redirect()->away($webBase . '/account/email-change/result?status=' . urlencode($status));
+    }
+
+    /**
+     * The raw query string is passed on untouched: the signature covers it
+     * byte for byte, and the web page sends it back as it arrived.
+     */
+    private function redirectToConfirmPage(Request $request): Response
+    {
+        $webBase = rtrim((string) config('qbazaar.web_url'), '/');
+
+        return redirect()->away($webBase . '/account/email-change/confirm?' . (string) $request->server->get('QUERY_STRING'));
     }
 }

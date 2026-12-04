@@ -10,8 +10,13 @@
  * direct call to the upstream auth endpoint, which is why the client briefly
  * holds it before handing it over — that one-shot is unavoidable. From that
  * moment on, no JS code ever touches the refresh token again.
+ *
+ * Both verbs answer only the site's own pages (403 otherwise), and POST takes
+ * only a JSON body (415) holding a token shaped like a refresh token (400), so
+ * another site cannot plant its own session cookie or end the visitor's.
  */
 import { NextResponse, type NextRequest } from 'next/server';
+import { hasJsonBody, isRefreshTokenShape, isSameOriginRequest } from '@/lib/api/auth-route-guards';
 import {
   REFRESH_COOKIE_NAME,
   SESSION_ONLY_COOKIE_NAME,
@@ -19,24 +24,35 @@ import {
 } from '@/lib/api/refresh-cookie';
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  let body: { refresh_token?: unknown; remember?: unknown } = {};
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ success: false }, { status: 403 });
+  }
+  if (!hasJsonBody(req)) {
+    return NextResponse.json({ success: false }, { status: 415 });
+  }
+
+  let body: { refresh_token?: unknown; remember?: unknown } | null = null;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ success: false }, { status: 400 });
   }
-  const refreshToken = body.refresh_token;
-  if (typeof refreshToken !== 'string' || refreshToken.length === 0) {
+  const refreshToken = body?.refresh_token;
+  if (!isRefreshTokenShape(refreshToken)) {
     return NextResponse.json({ success: false }, { status: 400 });
   }
-  const sessionOnly = body.remember === false;
+  const sessionOnly = body?.remember === false;
   const res = NextResponse.json({ success: true, data: { saved: true } });
   res.cookies.set(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions(sessionOnly ? 'session' : undefined));
   res.cookies.set(SESSION_ONLY_COOKIE_NAME, sessionOnly ? '1' : '', refreshCookieOptions(sessionOnly ? 'session' : 0));
   return res;
 }
 
-export async function DELETE(): Promise<NextResponse> {
+export async function DELETE(req: NextRequest): Promise<NextResponse> {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ success: false }, { status: 403 });
+  }
+
   const res = NextResponse.json({ success: true, data: { cleared: true } });
   res.cookies.set(REFRESH_COOKIE_NAME, '', refreshCookieOptions(0));
   res.cookies.set(SESSION_ONLY_COOKIE_NAME, '', refreshCookieOptions(0));

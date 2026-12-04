@@ -6,8 +6,8 @@
 #   - the server settings file ~qbazaar/.qbazaar-deploy.env (hosts, paths)
 #   - one file per secret in $SECRETS_DIR (root, 700). db_password,
 #     redis_password and meili_master_key are written while installing MariaDB,
-#     Redis and Meilisearch; app_key, reverb_app_key and reverb_app_secret are
-#     generated here on the first run and reused afterwards.
+#     Redis and Meilisearch; app_key, reverb_app_key, reverb_app_secret and
+#     web_proxy_key are generated here on the first run and reused afterwards.
 #   - optional $SECRETS_DIR/api.overrides.env and web.overrides.env (KEY=VALUE
 #     lines applied last, e.g. R2 or mail credentials once they exist).
 #
@@ -122,6 +122,7 @@ render_api_services() {
     set_kv "$out" TURNSTILE_ENABLED false
     set_kv "$out" AUTH_NEW_DEVICE_CHECK_ENABLED false
     set_kv "$out" AUTH_PASSWORD_LOGIN_ENABLED true
+    set_kv "$out" QBAZAAR_WEB_PROXY_KEY "$(secret web_proxy_key)"
     set_kv "$out" MEDIA_DISK public
     set_kv "$out" MEDIA_PUBLIC_DISK public
     apply_overrides "$out" "$SECRETS_DIR/api.overrides.env"
@@ -137,6 +138,7 @@ render_web() {
     set_kv "$out" NEXT_PUBLIC_REVERB_HOST "$API_HOST"
     set_kv "$out" NEXT_PUBLIC_REVERB_PORT "$port"
     set_kv "$out" NEXT_PUBLIC_REVERB_SCHEME "$([[ $port == 443 ]] && echo https || echo http)"
+    set_kv "$out" QBAZAAR_WEB_PROXY_KEY "$(secret web_proxy_key)"
     apply_overrides "$out" "$SECRETS_DIR/web.overrides.env"
 }
 
@@ -160,6 +162,7 @@ main() {
     ensure_secret app_key 'echo "base64:$(openssl rand -base64 32)"'
     ensure_secret reverb_app_key 'openssl rand -hex 16'
     ensure_secret reverb_app_secret 'openssl rand -hex 32'
+    ensure_secret web_proxy_key 'openssl rand -hex 32'
     install_env "$REPO_DIR/qbazaar-api/.env" render_api
     install_env "$REPO_DIR/qbazaar-web/.env.production" render_web
 }
