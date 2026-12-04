@@ -11,7 +11,7 @@
  */
 import { api } from './client';
 import { ApiClientError } from './auth';
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import type { SavedAddress } from './commerce-types';
 import type {
   AccountProfile,

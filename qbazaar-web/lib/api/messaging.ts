@@ -6,7 +6,7 @@
  * dance are inherited. All errors are normalised into `ApiClientError` so
  * the UI can switch on stable `MessagingErrorCode` values.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type {

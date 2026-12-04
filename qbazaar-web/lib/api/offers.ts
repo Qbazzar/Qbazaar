@@ -12,7 +12,7 @@
  * through `normaliseOffer`, which coerces it to a `number` for the old offer
  * bubble; `counterOffer`, used by the order-cycle cards, keeps the string.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type { DealOffer } from './commerce-types';

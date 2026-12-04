@@ -9,7 +9,7 @@
 import type { Locale } from '@/lib/i18n/locale';
 import { api } from './client';
 import { ApiClientError } from './auth';
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import type {
   AdSummary,
   ErrorEnvelope,

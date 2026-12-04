@@ -5,7 +5,7 @@
  * privacy, contact — surfaced under `/p/{slug}`. Bodies are bilingual
  * markdown rendered through `MarkdownContent`.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type {

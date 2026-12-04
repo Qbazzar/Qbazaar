@@ -5,7 +5,7 @@
  * axios so the dropzone can render a real progress bar. Reorder + delete are
  * plain JSON / 204 endpoints.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type { ErrorEnvelope, Media, SuccessEnvelope } from './types';

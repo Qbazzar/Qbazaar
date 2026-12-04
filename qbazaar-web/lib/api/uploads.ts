@@ -8,7 +8,7 @@
  *
  * Contract source of truth: `qbazaar-contracts/openapi/v1.yaml` (BE-2.12).
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type {
