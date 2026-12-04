@@ -409,8 +409,10 @@ it('reports every unreachable dependency instead of hanging or failing', functio
 it('leaves the shared redis and disk configuration without probe timeouts', function (): void {
     expect(config('database.redis.default.timeout'))->toBeNull()
         ->and(config('database.redis.default.read_timeout'))->toBeNull()
+        ->and(config('database.redis.queue.timeout'))->toBeNull()
+        ->and(config('database.redis.queue.read_timeout'))->toBeNull()
         ->and(config('filesystems.disks.r2.http'))->toBeNull()
-        ->and(config('queue.connections.redis.connection'))->toBe('default')
+        ->and(config('queue.connections.redis.connection'))->toBe('queue')
         ->and(config('database.redis.health.read_timeout'))->toBeLessThanOrEqual(2);
 });
 
