@@ -132,7 +132,16 @@ def validation_errors:
 
 def put_body($phase): {rules: [.[$phase][] | strip_comments]};
 
-def restore_body($phase): {rules: [(.phases[$phase].rules // [])[] | del(.id, .version, .last_updated)]};
+# The rule fields a PUT takes (Rulesets API, the rule object). A rule read back
+# also carries fields the server sets (id, version, last_updated, categories,
+# and any the API adds later); they are not the request's to send, so a
+# restore keeps only this list, whatever the API returns.
+def writable_rule_keys:
+  ["action", "action_parameters", "description", "enabled", "exposed_credential_check",
+   "expression", "logging", "ratelimit", "ref"];
+
+def restore_body($phase):
+  {rules: [(.phases[$phase].rules // [])[] | with_entries(select(.key | IN(writable_rule_keys[])))]};
 
 def with_enabled: if has("enabled") then . else .enabled = true end;
 
@@ -339,8 +348,8 @@ api_init() {
     CF_ZONE_ID="${CF_ZONE_ID:-}"
     CF_API_TOKEN="${CF_API_TOKEN//[$'\t\r\n ']/}"
     CF_ZONE_ID="${CF_ZONE_ID//[$'\t\r\n ']/}"
-    [[ -n $CF_API_TOKEN ]] || die "CF_API_TOKEN is not set: add the repository secret (deploy/cloudflare/README.md, Applying from GitHub Actions)"
-    [[ -n $CF_ZONE_ID ]] || die "CF_ZONE_ID is not set: add the repository secret (deploy/cloudflare/README.md, Applying from GitHub Actions)"
+    [[ -n $CF_API_TOKEN ]] || die "CF_API_TOKEN is not set: add it to the secrets of the cloudflare environment (deploy/cloudflare/README.md, Applying from GitHub Actions)"
+    [[ -n $CF_ZONE_ID ]] || die "CF_ZONE_ID is not set: add it to the secrets of the cloudflare environment (deploy/cloudflare/README.md, Applying from GitHub Actions)"
     [[ $CF_ZONE_ID =~ ^[A-Za-z0-9_-]+$ ]] || die "CF_ZONE_ID has characters a zone id never has"
     case $API_BASE in
         https://*) ;;
