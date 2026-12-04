@@ -1,5 +1,5 @@
 import { readdirSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET as getAasa } from '@/app/.well-known/apple-app-site-association/route';
 import { GET as getAssetLinks } from '@/app/.well-known/assetlinks.json/route';
@@ -71,9 +71,9 @@ describe('assetlinks.json', () => {
 
 describe('middleware / proxy', () => {
   it('has no middleware or proxy file that could touch /.well-known', () => {
-    const root = fileURLToPath(new URL('../', import.meta.url));
+    const root = process.cwd();
     const files = readdirSync(root).filter((f) => /^(middleware|proxy)\.[cm]?[jt]s$/.test(f));
-    const src = existsSync(`${root}src`) ? readdirSync(`${root}src`).filter((f) => /^(middleware|proxy)\./.test(f)) : [];
+    const src = existsSync(join(root, 'src')) ? readdirSync(join(root, 'src')).filter((f) => /^(middleware|proxy)\./.test(f)) : [];
     expect([...files, ...src]).toEqual([]);
   });
 });
