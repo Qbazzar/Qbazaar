@@ -425,7 +425,7 @@ test('a live-data component is a warning while the target lists no items, and a 
 });
 
 // The product page's "Another Ads From Seller" row lists the seller's other live ads; the target leaves an empty row out.
-test('a live list's heading is a warning while the target lists none of its items, and a finding once it lists some', async () => {
+test('a live list\'s heading is a warning while the target lists none of its items, and a finding once it lists some', async () => {
   const { reportUnmatchedTexts } = require('../src/audit');
   const pageDef = selectPages({ pages: ['product'], viewports: [{ width: 1440 }] })[0];
   const rows = [{ key: 'another ads from seller', text: 'Another Ads From Seller', tag: 'h2', interactive: false }, { key: 'description', text: 'Description', tag: 'h3', interactive: false }];

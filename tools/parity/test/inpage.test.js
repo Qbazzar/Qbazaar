@@ -217,7 +217,7 @@ test('sweep twins: a field wrapper pairs with the box around the same field, a p
   assert.match(await page.evaluate(findTwin, { ...base, roleSelector: 'input, textarea, select', kind: 'input' }), /^<input/);
 });
 
-test('sweep twins: a radio the prototype draws as a ring in its label pairs with the target's radio, not its label', async (t) => {
+test('sweep twins: a radio the prototype draws as a ring in its label pairs with the target\'s radio, not its label', async (t) => {
   if (!needsChrome(t)) return;
   const roleSelector = 'input[type=radio], input[type=checkbox], [role=radio], [role=checkbox], label';
   await page.setContent(html(`
