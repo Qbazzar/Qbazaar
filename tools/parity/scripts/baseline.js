@@ -22,10 +22,17 @@ function reportFiles(paths) {
 const describe = (f) => [f.page, f.viewport, f.locale, f.component, f.property || f.note].join(' ');
 const order = (a, b) => describe(a).localeCompare(describe(b));
 
-/** The findings of the reports, keyed by their stable id, in page order so a refresh diffs line by line. */
-function baselineFindings(reports) {
+/**
+ * The findings of the reports, keyed by their stable id, in page order so a refresh diffs line by line. `previous` is
+ * the findings of the baseline being refreshed: an accepted exception keeps its "why"; an id no run found drops with it.
+ */
+function baselineFindings(reports, previous = {}) {
   const findings = reports.flatMap((report) => report.findings).sort(order);
-  return Object.fromEntries(findings.map((f) => [f.id, { severity: f.severity, what: describe(f) }]));
+  return Object.fromEntries(findings.map((f) => [f.id, {
+    severity: f.severity,
+    what: describe(f),
+    ...(previous[f.id]?.why && { why: previous[f.id].why }),
+  }]));
 }
 
 // One finding per line: the file stays readable and a refresh shows which findings came and went.
@@ -45,7 +52,7 @@ function main(argv) {
   const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const reports = reportFiles(paths).map((report) => JSON.parse(fs.readFileSync(report, 'utf8')));
   if (!reports.length) throw new Error(`no report.json under ${paths.join(', ')}`);
-  const parity = { ...current.parity, measuredOn: { run: String(args.run), head: String(args.head) }, findings: baselineFindings(reports) };
+  const parity = { ...current.parity, measuredOn: { run: String(args.run), head: String(args.head) }, findings: baselineFindings(reports, current.parity?.findings) };
   fs.writeFileSync(file, formatBaseline({ ...current, parity }));
   console.log(`${file}: ${Object.keys(parity.findings).length} parity findings of run ${args.run}`);
 }

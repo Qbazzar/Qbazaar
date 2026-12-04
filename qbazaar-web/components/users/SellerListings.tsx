@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * A seller's active ads, newest first, 20 at a time with the peach "Loading
- * More Ads" button while more are left. Private sellers list them as rows
- * (seller-individual.html), companies as a grid of 230 px cards, three
- * across on desktop (seller-organization.html, polish.css).
+ * A seller's active ads, newest first unless sorted, 20 at a time with the
+ * peach "Loading More Ads" button while more are left. Private sellers list
+ * them as rows (seller-individual.html), companies as a grid of 230 px cards,
+ * three across on desktop (seller-organization.html, polish.css).
  */
 import { useEffect, useRef } from 'react';
 
@@ -16,6 +16,7 @@ import { LoaderCircleIcon, PackageOpenIcon } from '@/components/design-system/ic
 import { t } from '@/lib/i18n/messages';
 import { useQatarLocationsQuery } from '@/lib/queries/locations';
 import { useUserAdsQuery } from '@/lib/queries/users';
+import type { SellerAdsQuery } from '@/lib/users/seller-ads-filters';
 import { cn } from '@/lib/utils';
 
 import { loadMoreButton } from './load-more';
@@ -25,6 +26,10 @@ interface SellerListingsProps {
   userId: string;
   sellerName: string;
   layout: 'rows' | 'grid';
+  /** The sort and filters of the page's URL. */
+  query?: SellerAdsQuery;
+  /** True when the filters narrow the list, so an empty one says so rather than "no active ads". */
+  filtered?: boolean;
 }
 
 const listClassName = {
@@ -44,8 +49,8 @@ const headingLevel = { rows: 'h3', grid: 'h2' } as const;
 // The design capitalises the button differently on the two pages: "Loading more Ads" / "Loading More Ads".
 const loadMoreLabel = { rows: 'users.profile.load_more_rows', grid: 'users.profile.load_more' } as const;
 
-export function SellerListings({ userId, sellerName, layout }: SellerListingsProps) {
-  const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useUserAdsQuery(userId);
+export function SellerListings({ userId, sellerName, layout, query, filtered = false }: SellerListingsProps) {
+  const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useUserAdsQuery(userId, query);
   const listRef = useRef<HTMLUListElement>(null);
   const focusIndex = useRef<number | null>(null);
   // Cards name their place from the locations tree in the store.
@@ -94,8 +99,8 @@ export function SellerListings({ userId, sellerName, layout }: SellerListingsPro
       <EmptyState
         headingLevel={headingLevel[layout]}
         icon={<Icon icon={PackageOpenIcon} size="lg" />}
-        title={t('users.profile.ads_empty_title')}
-        description={t('users.profile.ads_empty_body', { name: sellerName })}
+        title={filtered ? t('users.profile.filters.empty_title') : t('users.profile.ads_empty_title')}
+        description={filtered ? t('users.profile.filters.empty_body') : t('users.profile.ads_empty_body', { name: sellerName })}
         className={cn(cardVariants({ large: true, padding: 'none' }))}
       />
     );

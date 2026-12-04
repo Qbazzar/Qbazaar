@@ -1,25 +1,16 @@
 // Shared settings for the QBazaar k6 scripts (OPS-18.17).
 //
 // Everything comes from environment variables (`k6 run -e KEY=value`), so no
-// host, token or key is ever written into the repo. See ../README.md.
+// host, token or key is ever written into the repo. BASE_URL goes through the
+// production guard in target.js. See DOCS/LOAD-TEST.md.
 
 import { SharedArray } from 'k6/data';
 import exec from 'k6/execution';
+import { targetUrl } from './target.js';
 
-if (!__ENV.BASE_URL) {
-  throw new Error('Set BASE_URL to the staging API, e.g. -e BASE_URL=https://api.staging.example');
-}
+export const BASE_URL = targetUrl('BASE_URL', 'https://api.staging.example');
 
-export const BASE_URL = __ENV.BASE_URL.replace(/\/+$/, '');
-
-// A load test against production would page the owner and skew real users'
-// latency. It needs an explicit, deliberate override. (k6 has no URL class.)
-const HOST = BASE_URL.replace(/^[a-z]+:\/\//i, '').replace(/^[^/@]*@/, '').split(/[/:?#]/)[0];
-if (/(^|\.)qbazaar\.qa\.?$/i.test(HOST) && __ENV.ALLOW_PRODUCTION !== '1') {
-  throw new Error(`${BASE_URL} looks like production; point BASE_URL at staging (or set ALLOW_PRODUCTION=1 on purpose).`);
-}
-
-// Pre-issued staging users (README "Test users"): a JSON array of
+// Pre-issued staging users (DOCS/LOAD-TEST.md, "Test users"): a JSON array of
 // { token, user_id, conversation_id?, ad_id? }. Loaded once, shared by all VUs.
 export const users = new SharedArray('users', () => (__ENV.USERS_FILE ? JSON.parse(open(__ENV.USERS_FILE)) : []));
 
@@ -34,7 +25,7 @@ export function requireUsers(field) {
     }
   }
   if (usable.length === 0) {
-    throw new Error(`USERS_FILE must list users${field ? ` with "${field}"` : ''}; see tools/load/k6/README.md`);
+    throw new Error(`USERS_FILE must list users${field ? ` with "${field}"` : ''}; see DOCS/LOAD-TEST.md`);
   }
   return usable;
 }
