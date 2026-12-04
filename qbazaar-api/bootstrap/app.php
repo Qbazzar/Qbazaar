@@ -12,6 +12,7 @@ use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\Idempotent;
 use App\Http\Middleware\LocaleMiddleware;
+use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\TrackClient;
 use App\Http\Middleware\TrustWebAppClientAddress;
 use App\Http\Middleware\VerifyTurnstile;
@@ -242,6 +243,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Proxies come from config/trustedproxy.php. Forwarded Host and Port are
         // not trusted: Cloudflare passes a client's own values through.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
+        $middleware->append(SetSecurityHeaders::class);
 
         // API group — every /api/v1/* request runs through these in order
         $middleware->api(prepend: [

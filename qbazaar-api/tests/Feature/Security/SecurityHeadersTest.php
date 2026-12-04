@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Middleware\SetSecurityHeaders;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\withoutVite;
+
+uses(RefreshDatabase::class);
+
+it('sends the baseline protections with API responses', function (): void {
+    $response = getJson('/api/v1/health')->assertOk();
+
+    expect($response->headers->get('X-Content-Type-Options'))->toBe('nosniff')
+        ->and($response->headers->get('Referrer-Policy'))->toBe('strict-origin-when-cross-origin')
+        ->and($response->headers->get('Strict-Transport-Security'))->toBeNull();
+});
+
+it('lets only the API host itself frame the admin pages', function (): void {
+    withoutVite();
+
+    $response = get('/admin/login')->assertOk();
+
+    expect($response->headers->get('X-Frame-Options'))->toBe('SAMEORIGIN')
+        ->and($response->headers->get('Content-Security-Policy'))->toBe("frame-ancestors 'self'")
+        ->and($response->headers->get('X-Content-Type-Options'))->toBe('nosniff')
+        ->and($response->headers->get('Referrer-Policy'))->toBe('strict-origin-when-cross-origin');
+});
+
+it('tells browsers to stay on HTTPS once a request arrives over it', function (): void {
+    $response = getJson('https://localhost/api/v1/health')->assertOk();
+
+    expect($response->headers->get('Strict-Transport-Security'))->toBe(SetSecurityHeaders::HSTS);
+});
