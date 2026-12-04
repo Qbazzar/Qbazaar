@@ -7,6 +7,7 @@ namespace App\Services\Users;
 use App\Data\Users\CompanyDirectoryFilters;
 use App\Enums\AccountType;
 use App\Enums\UserStatus;
+use App\Models\Ad;
 use App\Models\User;
 use App\Services\Business\FeaturedCompanies;
 use App\Services\Catalog\CategoryHierarchy;
@@ -123,6 +124,7 @@ class CompanyDirectory
     private function withAdIn(Builder $query, CompanyDirectoryFilters $filters): Builder
     {
         return $query->whereHas('ads', function (Builder $ads) use ($filters): void {
+            /** @var Builder<Ad> $ads */
             $ads->active();
 
             if ($filters->categoryId !== null) {
