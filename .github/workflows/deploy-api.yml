@@ -9,6 +9,10 @@ on:
       - '.github/workflows/deploy-api.yml'
   workflow_dispatch: {}
 
+# One run per side at a time. The API and web runs may overlap; the lock on the
+# server (deploy/scripts/common.sh) keeps them from using git at the same time.
+# Not one group for both: a run waiting in a shared group is replaced by the
+# next run of either side, so a release of the other side would never deploy.
 concurrency:
   group: deploy-api
   cancel-in-progress: false
@@ -36,9 +40,15 @@ jobs:
           key:      ${{ secrets.DEPLOY_SSH_KEY }}
           port:     ${{ secrets.DEPLOY_PORT }}
           script_stop: true
+          # The API and web deploys share one clone. This step brings only deploy/
+          # to the release, so the script that runs is the new one; the script
+          # then moves its own tree and never qbazaar-web/ (deploy/README.md "One
+          # clone, two trees"). Git runs under the lock the scripts take too. Keep
+          # one command per line: script_stop adds an exit check after each line.
           script: |
             set -euo pipefail
             cd "$HOME/qbazaar"
-            git fetch origin --prune
-            git reset --hard origin/production
-            bash deploy/scripts/deploy-api.sh
+            flock -o -w 300 .git/qbazaar-deploy.lock git fetch origin --prune
+            DEPLOY_SHA=$(git rev-parse --verify 'origin/production^{commit}')
+            flock -o -w 300 .git/qbazaar-deploy.lock git restore --source="$DEPLOY_SHA" --staged --worktree -- deploy
+            DEPLOY_SHA="$DEPLOY_SHA" bash deploy/scripts/deploy-api.sh

@@ -17,8 +17,8 @@ Promote with `git switch production && git merge --ff-only main && git push orig
 
 | Workflow | Runs when | Does |
 |----------|-----------|------|
-| `deploy-api.yml` | Push to `production` touching `qbazaar-api/**`, `deploy/**` or the workflow | Runs `ci.yml` first; if it passes, SSH → `deploy/scripts/deploy-api.sh` |
-| `deploy-web.yml` | Push to `production` touching `qbazaar-web/**`, `deploy/**` or the workflow | SSH → `deploy/scripts/deploy-web.sh` (no CI gate: `web-ci.yml` checks pull requests and `main`, not the deploy) |
+| `deploy-api.yml` | Push to `production` touching `qbazaar-api/**`, `deploy/**` or the workflow | Runs `ci.yml` first; if it passes, SSH → `deploy/` to the release → `deploy/scripts/deploy-api.sh` |
+| `deploy-web.yml` | Push to `production` touching `qbazaar-web/**`, `deploy/**` or the workflow | Runs `web-ci.yml` first; if it passes, SSH → `deploy/` to the release → `deploy/scripts/deploy-web.sh` |
 
 Changes that only touch `qbazaar-contracts/`, `DOCS/` or the READMEs don't deploy.
 
@@ -51,9 +51,38 @@ The deploy scripts read it (an explicit environment variable wins, e.g. `HEALTH_
 
 ## What the deploy scripts do
 
-**`deploy-api.sh`:** reset the clone to `origin/production` → maintenance mode → `composer install --no-dev` → `npm install && npm run build` (Tailwind assets for `/admin`) → `migrate --force` → rebuild config/route/view/event caches → reload PHP-FPM (`FPM_SERVICE`, default `ea-php84-php-fpm`; see [PHP-FPM and OPcache](#php-fpm-and-opcache)) → `storage:link` if missing → restart `qbazaar-horizon` and `qbazaar-reverb` → leave maintenance mode → health probe on `/api/v1/health` (fails the deploy if not 200).
+**Both workflows**, before the script: fetch, then bring only `deploy/` to the tip of `production`, so the script that runs is the release's own, and pass that commit to it as `DEPLOY_SHA`.
 
-**`deploy-web.sh`:** reset to `origin/production` → `npm ci` → `next build` → restart `qbazaar-web` → probe `http://127.0.0.1:3000/`.
+**`deploy-api.sh`:** move HEAD and every path except `qbazaar-web/` to the release ([One clone, two trees](#one-clone-two-trees)) → maintenance mode → `composer install --no-dev` → `npm install && npm run build` (Tailwind assets for `/admin`) → `migrate --force` → rebuild config/route/view/event caches → reload PHP-FPM (`FPM_SERVICE`, default `ea-php84-php-fpm`; see [PHP-FPM and OPcache](#php-fpm-and-opcache)) → `storage:link` if missing → restart `qbazaar-horizon` and `qbazaar-reverb` → leave maintenance mode → health probe on `/api/v1/health` (fails the deploy if not 200) → `refs/deployed/api`.
+
+**`deploy-web.sh`:** move `qbazaar-web/` (and nothing else) to the release → `npm ci` → `next build` → restart `qbazaar-web` → probe `http://127.0.0.1:3000/` → `refs/deployed/web`.
+
+Run by hand without `DEPLOY_SHA`, a script fetches and takes the tip of `origin/production` itself ([Manual deploy](#manual-deploy-if-actions-is-down)).
+
+### One clone, two trees
+
+Both deploys use the one clone at `/home/qbazaar/qbazaar`: the API docroot, the Horizon, Reverb and scheduler units, `qbazaar-web.service` and the root ops scripts all point into it. Until December 2026 each deploy ran `git reset --hard origin/production` on the whole clone, so a web deploy could put new API code on disk without the API's Composer, migration and cache steps (the 2026-10-11 incident: the API job died on an SSH timeout, the web job's reset broke `/ads`), and a push touching both trees ran two `git` processes on one `.git`. OPcache with `validate_timestamps=0` only hides such a gap until the next PHP-FPM reload. Now each side moves only its own tree:
+
+- **Web:** `git restore --source=<release> --staged --worktree -- qbazaar-web`. Files the release deleted go too; HEAD does not move.
+- **API:** `git reset --soft <release>`, then the same `restore` for `. ':(exclude)qbazaar-web'`. HEAD is always the API's release, and `deploy/`, `qbazaar-contracts/` and the rest follow it.
+- Untracked files (`.env`, `.env.production`, `vendor/`, `node_modules/`, `.next/`, `storage/`) are never touched. A hand edit of a tracked file is overwritten by the next deploy of its side, as before.
+- **One git at a time:** every git command that writes, in the scripts and in the workflows' SSH step, takes `flock` on `.git/qbazaar-deploy.lock` and holds it for git only, so the two deploys can still build at the same time. A deploy that waits more than `DEPLOY_LOCK_WAIT` seconds (300) for it fails with "Another deploy held ..."; re-run it. The GitHub concurrency groups stay one per side: in a group shared by both, a waiting run is replaced by the next run of either side, so a release of the other side would never deploy.
+- **A failed deploy** leaves its own tree at the new release and the other side as it was; re-run the failed side.
+
+What runs on each side:
+
+```bash
+cd ~/qbazaar
+git for-each-ref refs/deployed --format='%(refname:lstrip=2) %(objectname:short) %(subject)'
+git reflog --date=iso refs/deployed/web -5    # the last five web deploys; same for api
+git status --short                            # empty when both sides run one release, else what differs from the API's release (HEAD)
+```
+
+`refs/deployed/<side>` moves only when that side's deploy finished, probe included. To put one side back on an earlier release, run its script with that commit: `DEPLOY_SHA=<full commit id> bash deploy/scripts/deploy-web.sh` (for the API, read [DEPLOY-CHECKLIST.md §8](DEPLOY-CHECKLIST.md#8-rollback) first: migrations do not roll back with the code).
+
+**Never run `git pull`, `git reset --hard` or `git checkout <branch>` in `~/qbazaar` by hand:** they move both trees at once, which is the failure above. Use the scripts.
+
+A second checkout for the web, or release directories with a symlink, would keep the trees apart too, but each needs a one-time root change (the web unit's paths, the env file's place in `render-env.sh` and `backup.sh`, another 1.1 GB of `node_modules`), and release directories cannot hold the API (its docroot, the ACLs on `qbazaar-api/public`, the worker units). Path restores in the one clone need no server change.
 
 Both scripts source `scripts/common.sh`, which reads the server settings file (below) and puts the `ea-php84` CLI and `/usr/local/bin` (Composer, npm 11) first on `PATH`. The `qbazaar` user may restart only `qbazaar-web`, `qbazaar-horizon` and `qbazaar-reverb`, and reload `ea-php84-php-fpm`, through the sudoers drop-in [`sudoers/qbazaar-deploy`](sudoers/qbazaar-deploy).
 
@@ -92,7 +121,7 @@ Apache includes for both vhosts are in `deploy/apache/` (install steps are in ea
 - API: copy `env.production.template` to `qbazaar-api/.env` on the server and fill every `__FILL_ME__`. Search must stay on `SCOUT_DRIVER=meilisearch` with `SCOUT_QUEUE=true`.
 - Web: copy `web.env.production.template` to `qbazaar-web/.env.production`. `NEXT_PUBLIC_*` values are compiled in, so a change needs a web deploy, not just a restart.
 
-Both files are gitignored and survive the `git reset --hard` the scripts do.
+Both files are gitignored, so no deploy touches them (the scripts restore tracked files only).
 
 App links (MB-15.13): the web serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` from `APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` and `ANDROID_SHA256_CERT_FINGERPRINTS` in `qbazaar-web/.env.production` (names only here; see `web.env.production.template`). They are read at request time, so a restart of the web service is enough. Each file answers 404 until its values are set.
 
@@ -324,7 +353,7 @@ Each open WebSocket costs Reverb one file descriptor, and costs Apache one worke
 - Apache must run the `event` MPM (`httpd -V | grep -i mpm`; WHM → EasyApache 4) with `MaxRequestWorkers` above the expected sockets plus the normal HTTP load: `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024`. Threads cost little memory; the risk of a low value is that sockets take every worker and HTTP requests queue. Batch B step b4 makes the swap from [`apache/ea4-mpm-event.json`](apache/ea4-mpm-event.json): the box's current EasyApache 4 profile minus `mod_mpm_prefork`, `mod_ruid2` and `mod_cgi`, plus `mod_mpm_event` and `mod_cgid`.
   - The three numbers go into `/etc/apache2/conf.d/includes/pre_virtualhost_global.conf` (WHM → Include Editor → Pre VirtualHost Include), inside `<IfModule mpm_event_module>`. cPanel's httpd.conf includes that file after the `ServerLimit` and `MaxRequestWorkers` it writes from WHM → Apache Configuration → Global Configuration, and Apache keeps the last value it reads, so the include wins and survives `rebuildhttpdconf` and EasyApache updates. The Global Configuration page cannot hold them: it has no `ThreadsPerChild` field. b4 refuses when a file read after the include sets them too.
   - Without `mod_ruid2` Apache reads static files as its own user (`nobody`). Step b4prep, a day before b4, gives `nobody` POSIX ACL entries: read on the API and web docroots and the uploads behind `public/storage` (with a default ACL, so files a deploy or an upload creates later inherit it), enter-only on the directories on the way, and an explicit deny on every other entry there, `.env`, `.git`, `vendor` and `storage/logs` included. No mode bit is widened. b4prep refuses when a path already carries ACL entries it did not write, because the ACL mask that setfacl recalculates would widen them. b4 refuses until `nobody` can read both docroots and cannot read the env files or `.git/config`.
-  - A deploy cannot undo b4prep: files that `git reset --hard`, `npm install` and the Vite build create inherit the default ACLs, `storage:link` only adds the link, and `deploy-api.sh` and `deploy-web.sh` change no owner, group or mode. A new API `.env` from `render-env.sh` inherits the deny as well. If the checkout or a docroot moves, run `batch-b.sh b4prep --apply` and `batch-b.sh verify b4prep` again.
+  - A deploy cannot undo b4prep: files that the deploys' `git restore`, `npm install` and the Vite build create inherit the default ACLs, `storage:link` only adds the link, and `deploy-api.sh` and `deploy-web.sh` change no owner, group or mode. A new API `.env` from `render-env.sh` inherits the deny as well. If the checkout or a docroot moves, run `batch-b.sh b4prep --apply` and `batch-b.sh verify b4prep` again.
 - If the load test shows Apache as the limit, move the sockets off it: a `ws.` host proxied by Cloudflare to Reverb on its own TLS port (an Origin Rule sends edge port 443 to, say, 8443; Reverb serves the Cloudflare Origin Certificate; only Cloudflare may reach that port). The web and mobile clients then use `ws.` as `REVERB_HOST`.
 - [`config/reverb.php`](../qbazaar-api/config/reverb.php) is published, every value env-driven: `REVERB_APP_MAX_CONNECTIONS` (unset = no cap; never set it empty), `REVERB_APP_ACTIVITY_TIMEOUT` (30), `REVERB_APP_PING_INTERVAL` (60), `REVERB_APP_MAX_MESSAGE_SIZE` and `REVERB_MAX_REQUEST_SIZE` (10 000 bytes), `REVERB_ALLOWED_ORIGINS` (`*`; a narrower list refuses clients that send no `Origin` header, which may include the mobile app, so test it first).
 
@@ -380,10 +409,14 @@ Off-site copies go through rclone to a **`crypt`** remote (the script refuses an
 ## Manual deploy (if Actions is down)
 
 ```bash
-ssh qbazaar@<SERVER_IPV4> "cd ~/qbazaar && bash deploy/scripts/deploy-api.sh"   # or deploy-web.sh
+ssh qbazaar@<SERVER_IPV4>
+cd ~/qbazaar
+flock -o .git/qbazaar-deploy.lock git fetch origin --prune
+flock -o .git/qbazaar-deploy.lock git restore --source=origin/production --staged --worktree -- deploy
+bash deploy/scripts/deploy-api.sh    # or deploy-web.sh
 ```
 
-The scripts fetch and reset to `origin/production` themselves.
+The two `flock` lines do what the workflows do first: they bring the deploy scripts, and nothing else, to `origin/production`. Each script then fetches and moves only its own tree ([One clone, two trees](#one-clone-two-trees)).
 
 ## Folder layout
 
@@ -399,7 +432,8 @@ deploy/
 ├── scripts/                        deploy-api.sh, deploy-web.sh (run by the workflows), common.sh, render-env.sh (root, writes both .env files);
 │                                   root ops: install-ops.sh, backup.sh, restore-test.sh, meili-restore-test.sh, mysql-slow-digest.sh, fpm-pool-size.sh, ops-common.sh;
 │                                   batch-b.sh (server batch B, one step at a time)
-├── tests/                          batch-b-b4prep.sh (ops-ci, root on a throwaway runner: b4prep on a mock cPanel account)
+├── tests/                          tree-split.sh (Ops CI: each deploy moves only its own tree, git under the lock);
+│                                   batch-b-b4prep.sh (Ops CI, root on a throwaway runner: b4prep on a mock cPanel account)
 ├── systemd/                        horizon, reverb, scheduler, web, meilisearch, redis-cache, qbazaar-guard-firewall units
 ├── apache/                         web.include.conf (WEB_HOST), api.include.conf (API_HOST), cloudflare-only.conf (both),
 │                                   ea4-mpm-event.json (EasyApache 4 prefork -> event delta)

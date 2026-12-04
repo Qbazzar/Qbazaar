@@ -9,7 +9,8 @@
 #   3. the defaults below, which match the current production server
 #
 # Keys: API_HOST, WEB_HOST, REPO_DIR, PHP_BIN_DIR, DEPLOY_BRANCH, HEALTH_HOST,
-# HEALTH_URL, FPM_SERVICE. See deploy/README.md "Server settings file".
+# HEALTH_URL, FPM_SERVICE, DEPLOY_LOCK_WAIT. See deploy/README.md "Server
+# settings file". The workflows also pass DEPLOY_SHA, the commit to deploy.
 
 load_deploy_env() {
     local file="${DEPLOY_ENV_FILE:-$HOME/.qbazaar-deploy.env}" key value
@@ -37,10 +38,62 @@ export PATH="$PHP_BIN_DIR:/usr/local/bin:$PATH"
 
 log() { printf '\n\033[1;36m> %s\033[0m\n' "$*"; }
 
-reset_to_branch() {
-    cd "$REPO_DIR"
-    log "Fetching origin"
-    git fetch origin --prune
-    log "Resetting to origin/$BRANCH"
-    git reset --hard "origin/$BRANCH"
+# --- one clone, two trees --------------------------------------------------------
+# The API and web deploys share the clone at $REPO_DIR and may run at the same
+# time. Each one brings only its own tree to the release (deploy/README.md "One
+# clone, two trees"): a web deploy never writes under qbazaar-api/ and an API
+# deploy never writes under qbazaar-web/, so a failed deploy of one side never
+# leaves the other side's new code on disk without its build steps.
+
+# Every git command that writes runs under this lock, so the two deploys never
+# race on .git (index.lock); the workflows take the same file. It is held for
+# git only, never for a build. `flock -o`: a `git gc --auto` that git leaves
+# running in the background does not keep holding it.
+DEPLOY_LOCK="$REPO_DIR/.git/qbazaar-deploy.lock"
+DEPLOY_LOCK_WAIT="${DEPLOY_LOCK_WAIT:-300}"
+LOCK_TIMEOUT_STATUS=75
+
+git_locked() {
+    local status=0
+    flock -o -E "$LOCK_TIMEOUT_STATUS" -w "$DEPLOY_LOCK_WAIT" "$DEPLOY_LOCK" git -C "$REPO_DIR" "$@" || status=$?
+    if ((status == LOCK_TIMEOUT_STATUS)); then
+        echo "Another deploy held $DEPLOY_LOCK for ${DEPLOY_LOCK_WAIT}s; re-run this deploy." >&2
+    fi
+    return "$status"
+}
+
+# Prints the commit to deploy: DEPLOY_SHA when the workflow passes it (it has
+# fetched and put deploy/ at that commit), otherwise the tip of origin/$BRANCH.
+release_sha() {
+    local ref="origin/$BRANCH"
+    if [[ -n "${DEPLOY_SHA:-}" ]]; then
+        [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "DEPLOY_SHA must be a full commit id, got '$DEPLOY_SHA'" >&2; return 1; }
+        ref="$DEPLOY_SHA"
+    else
+        git_locked fetch origin --prune >&2
+    fi
+    git -C "$REPO_DIR" rev-parse --verify --quiet "$ref^{commit}" || { echo "No commit $ref in $REPO_DIR" >&2; return 1; }
+}
+
+# The web tree only. HEAD stays on the API's release, so between a web and an
+# API deploy `git status` lists qbazaar-web/ as the staged difference.
+sync_web_tree() {
+    log "qbazaar-web/ -> $1"
+    git_locked restore --source="$1" --staged --worktree -- qbazaar-web
+}
+
+# HEAD and every path except qbazaar-web/ (deploy/ included). `restore` deletes
+# the files the release removed, but only inside its pathspec; like `reset
+# --hard` it leaves untracked files (.env, vendor/, storage/) alone.
+sync_api_tree() {
+    log "HEAD and everything but qbazaar-web/ -> $1"
+    git_locked reset --soft "$1"
+    git_locked restore --source="$1" --staged --worktree -- . ':(exclude)qbazaar-web'
+}
+
+# What runs per side: refs/deployed/api and refs/deployed/web point at the last
+# release whose deploy finished, with a reflog of every earlier one.
+mark_deployed() {
+    git_locked update-ref --create-reflog -m "deploy $1" "refs/deployed/$1" "$2"
+    log "refs/deployed/$1 -> $2"
 }

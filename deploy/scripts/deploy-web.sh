@@ -2,9 +2,12 @@
 # QBazaar — Web (Next.js) deploy (WHM/cPanel VPS, cPanel user `qbazaar`)
 #
 # Invoked by .github/workflows/deploy-web.yml over SSH as the deploy user.
-# Builds in place, then restarts the qbazaar-web systemd unit (the sudoers
-# drop-in permits the restart). Reads qbazaar-web/.env.production (untracked,
-# survives `git reset` because it's gitignored). Settings: see common.sh.
+# Brings only qbazaar-web/ to the release (the clone is shared with the API
+# deploy, which keeps HEAD and every other path: common.sh, deploy/README.md
+# "One clone, two trees"), builds in place, then restarts the qbazaar-web
+# systemd unit (the sudoers drop-in permits the restart). Reads
+# qbazaar-web/.env.production (gitignored, so no deploy touches it). Settings:
+# see common.sh.
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -15,7 +18,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 WEB_DIR="$REPO_DIR/qbazaar-web"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/}"
 
-reset_to_branch
+RELEASE_SHA="$(release_sha)"
+log "Web release $RELEASE_SHA"
+sync_web_tree "$RELEASE_SHA"
 
 cd "$WEB_DIR"
 
@@ -39,4 +44,5 @@ if [[ "$STATUS" != "200" && "$STATUS" != "307" && "$STATUS" != "308" ]]; then
     exit 1
 fi
 
+mark_deployed web "$RELEASE_SHA"
 log "Web deploy complete."
