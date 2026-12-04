@@ -20,6 +20,7 @@ use App\Services\Ledger\LedgerReconciler;
 use App\Support\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -156,11 +157,23 @@ it('detects a cached balance that no longer matches its entries', function (): v
         ->and($report->accountMismatches[0]['code'])->toBe('platform:revenue');
 });
 
-it('detects an entry with both sides or neither side set', function (string $debit, string $credit): void {
+dataset('entries without exactly one side', [
+    'both sides' => ['5.00', '5.00'],
+    'neither side' => ['0.00', '0.00'],
+]);
+
+function commissionDebitEntryId(): string
+{
     $seller = User::factory()->create();
     $order = Order::factory()->make(['id' => (string) Str::ulid(), 'ad_id' => null, 'buyer_id' => null, 'seller_id' => $seller->id, 'commission_amount' => '5.00']);
-    $entryId = app(LedgerRecipes::class)->chargeCommission($order, LedgerActor::system())?->entries
+
+    return app(LedgerRecipes::class)->chargeCommission($order, LedgerActor::system())?->entries
         ->firstOrFail(fn (LedgerEntry $entry): bool => Money::isPositive($entry->debit))->id;
+}
+
+// SQLite has no ledger_entries_one_side CHECK, so the reconciler is the only guard there.
+it('detects an entry with both sides or neither side set', function (string $debit, string $credit): void {
+    $entryId = commissionDebitEntryId();
 
     DB::table('ledger_entries')->where('id', $entryId)->update(['debit' => $debit, 'credit' => $credit]);
 
@@ -168,10 +181,16 @@ it('detects an entry with both sides or neither side set', function (string $deb
 
     expect($report->malformedEntryIds)->toBe([$entryId])
         ->and($report->isClean())->toBeFalse();
-})->with([
-    'both sides' => ['5.00', '5.00'],
-    'neither side' => ['0.00', '0.00'],
-]);
+})->with('entries without exactly one side')
+    ->skip(fn (): bool => DB::getDriverName() === 'mysql', 'The CHECK constraint refuses such an entry on MySQL and MariaDB.');
+
+it('refuses an entry with both sides or neither side set on MySQL and MariaDB', function (string $debit, string $credit): void {
+    $entryId = commissionDebitEntryId();
+
+    expect(fn () => DB::table('ledger_entries')->where('id', $entryId)->update(['debit' => $debit, 'credit' => $credit]))
+        ->toThrow(QueryException::class, 'ledger_entries_one_side');
+})->with('entries without exactly one side')
+    ->skip(fn (): bool => DB::getDriverName() !== 'mysql', 'Only the MySQL and MariaDB schema carries the CHECK constraint.');
 
 it('runs on the low queue once at a time', function (): void {
     $job = new ReconcileLedgerJob;

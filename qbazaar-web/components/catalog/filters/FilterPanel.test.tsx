@@ -118,7 +118,8 @@ describe('FilterPanel', () => {
     const title = screen.getByText('Filter');
 
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
-    expect(title).toHaveClass('rounded-qb-md', 'border', 'font-semibold');
+    expect(title).toHaveClass('rounded-qb-md', 'border', 'font-medium');
+    expect(title).not.toHaveClass('font-semibold');
     expect(title.querySelector('svg')).not.toBeNull();
   });
 

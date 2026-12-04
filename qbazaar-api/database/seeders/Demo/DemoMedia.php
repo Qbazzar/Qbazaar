@@ -74,7 +74,8 @@ final class DemoMedia
      */
     public function syncDesignPhotos(Ad $ad, array $imageKeys): bool
     {
-        if ($this->designKeysOf($ad->getMedia('images')) === $imageKeys) {
+        // Loaded explicitly: callers walk lists of ads and accounts, where a lazy read is refused.
+        if ($this->designKeysOf($ad->loadMissing('media')->getMedia('images')) === $imageKeys) {
             return false;
         }
 
@@ -87,7 +88,7 @@ final class DemoMedia
 
     public function syncAvatar(User $user, string $imageKey): bool
     {
-        if ($user->getFirstMedia('avatar')?->getCustomProperty(self::DESIGN_PROPERTY) === $imageKey) {
+        if ($user->loadMissing('media')->getFirstMedia('avatar')?->getCustomProperty(self::DESIGN_PROPERTY) === $imageKey) {
             return false;
         }
 
@@ -100,7 +101,7 @@ final class DemoMedia
 
     public function syncCover(User $user, string $imageKey): bool
     {
-        if ($user->getFirstMedia(User::BUSINESS_COVER_COLLECTION)?->getCustomProperty(self::DESIGN_PROPERTY) === $imageKey) {
+        if ($user->loadMissing('media')->getFirstMedia(User::BUSINESS_COVER_COLLECTION)?->getCustomProperty(self::DESIGN_PROPERTY) === $imageKey) {
             return false;
         }
 
