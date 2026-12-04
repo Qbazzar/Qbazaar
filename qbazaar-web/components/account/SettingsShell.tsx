@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { pageGutter } from '@/components/design-system/page-gutter';
+import { compactPageTitle } from '@/components/design-system/page-title';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -24,7 +25,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={cn('mx-auto max-w-[1440px] py-[clamp(20px,4vw,40px)] font-qb text-qb-ink', pageGutter)}>
-      <h1 className="mb-6 text-[clamp(28px,4vw,40px)] leading-[normal] font-semibold tracking-normal">
+      <h1 className={cn('mb-6', compactPageTitle)}>
         {t('account.nav.settings')}
       </h1>
       <div className="flex items-start gap-6 qb-desktop:flex-wrap">

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Breadcrumb } from '@/components/design-system/Breadcrumb';
 import { pageGutter } from '@/components/design-system/page-gutter';
+import { compactPageTitle, pageTitle } from '@/components/design-system/page-title';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -16,9 +17,6 @@ export interface AccountPageProps {
   titleClassName?: string;
   className?: string;
 }
-
-/** The clamp(28–40 px) title of the saved searches and the settings screen. */
-export const compactTitleClass = 'text-[clamp(28px,4vw,40px)]';
 
 /** Width, gutters and vertical padding of the full-width account pages (`clamp(20px, 4vw, 40px)`). */
 export const accountPageClass = cn(
@@ -39,14 +37,7 @@ export function AccountPage({ title, actions, children, variant = 'page', titleC
       )}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         {/* The line height goes last: tailwind-merge drops a `leading-*` that comes before a font-size class. */}
-        <h1
-          className={cn(
-            'font-semibold tracking-normal text-qb-ink',
-            isAccount ? compactTitleClass : 'text-[clamp(30px,5vw,48px)]',
-            titleClassName,
-            'leading-[normal]',
-          )}
-        >
+        <h1 className={cn(isAccount ? compactPageTitle : pageTitle, titleClassName, 'leading-[normal]')}>
           {title}
         </h1>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

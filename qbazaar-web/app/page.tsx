@@ -67,7 +67,7 @@ export default async function HomePage() {
           list="recommended"
           id="home-recommended"
           title={t('home.sections.recommended_title', 'مختارة لك')}
-          subtitle={t('home.sections.recommended_sub', 'عروض منتقاة قريبة منك')}
+          subtitle={t('home.sections.recommended_sub', 'عروض جديدة نُشرت خلال آخر 24 ساعة')}
           initialFeed={feed}
         />
         <HomeRecentlyViewed />

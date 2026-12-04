@@ -16,6 +16,7 @@ import { Pager } from '@/components/account/Pager';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { HeartIcon } from '@/components/design-system/icons';
+import { compactPageTitle } from '@/components/design-system/page-title';
 import { useQatarLocationsQuery } from '@/lib/queries/locations';
 import { useClearFavoritesMutation, useFavoritesQuery } from '@/lib/queries/favorites';
 import { t } from '@/lib/i18n/messages';
@@ -45,7 +46,7 @@ export default function FavoritesPage() {
   return (
     <div className="mx-auto w-full max-w-[1440px] px-qb-gutter py-[clamp(20px,4vw,40px)] font-qb text-qb-ink">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[clamp(28px,4vw,40px)] leading-[normal] font-semibold tracking-normal text-qb-ink">{t('favorites.wishlist_title')}</h1>
+        <h1 className={compactPageTitle}>{t('favorites.wishlist_title')}</h1>
         {ads.length ? (
           <button
             type="button"

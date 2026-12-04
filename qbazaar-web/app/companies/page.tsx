@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/design-system/EmptyState';
 import { Icon } from '@/components/design-system/Icon';
 import { Building2Icon } from '@/components/design-system/icons';
 import { Pagination } from '@/components/design-system/Pagination';
+import { pageTitle } from '@/components/design-system/page-title';
 import type { Company } from '@/lib/api/types';
 import {
   ALL_COMPANIES,
@@ -61,7 +62,7 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
   return (
     <main className="bg-qb-page pb-16 font-qb text-qb-ink">
       <div className="mx-auto max-w-[1440px] px-qb-gutter pt-[clamp(20px,4vw,40px)]">
-        <h1 className="mb-[clamp(30px,6vw,70px)] text-[clamp(30px,5vw,48px)] leading-[normal] font-semibold tracking-normal text-qb-ink">
+        <h1 className={`mb-[clamp(30px,6vw,70px)] ${pageTitle}`}>
           {t('companies.title')}
         </h1>
         {/* Present in every state, so a new search's count is read out when the results change in place. */}
