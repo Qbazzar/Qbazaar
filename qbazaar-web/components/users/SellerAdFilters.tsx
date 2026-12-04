@@ -11,7 +11,7 @@ import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { useCategoryTreeQuery } from '@/lib/queries/categories';
 import { useQatarLocationsQuery } from '@/lib/queries/locations';
-import { SELLER_KEYWORD_MAX_LENGTH } from '@/lib/users/seller-ads-filters';
+import { parseSellerPrice, SELLER_KEYWORD_MAX_LENGTH, sellerPriceText, serializeSellerPrice } from '@/lib/users/seller-ads-filters';
 import { categorySelectOptions, citySelectOptions } from '@/lib/users/taxonomy-options';
 import { cn } from '@/lib/utils';
 
@@ -43,10 +43,16 @@ const choiceField = cn('flex w-full cursor-auto items-center justify-between gap
 /** "Advanced Filters": 18 px at 600 in #212121, as the "Info" card's title. */
 const filtersTitle = cn(companyInfoTitle, 'mb-0');
 
-/** Digits only: a price is a whole number of riyals. */
-function parsePrice(raw: string): number | null {
-  const digits = raw.replace(/\D/g, '');
-  return digits === '' ? null : Number(digits);
+/** The form's draft keeps the prices as typed, so "12." can be on its way to "12.5". */
+interface SellerFiltersDraft extends Omit<SellerFilterValues, 'price_min' | 'price_max'> {
+  price_min: string;
+  price_max: string;
+}
+
+const priceText = (price: number | null) => (price === null ? '' : serializeSellerPrice(price));
+
+function toDraft(values: SellerFilterValues): SellerFiltersDraft {
+  return { ...values, price_min: priceText(values.price_min), price_max: priceText(values.price_max) };
 }
 
 /**
@@ -58,7 +64,7 @@ function parsePrice(raw: string): number | null {
 function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFiltersProps & { title: ReactNode }) {
   const locale = getLocale();
   const id = useId();
-  const [draft, setDraft] = useState(values);
+  const [draft, setDraft] = useState(() => toDraft(values));
   const [rangeError, setRangeError] = useState(false);
   // The lists load once a select is about to be used, or at once when a filter already names a category or a place.
   const [wanted, setWanted] = useState(values.category_slug !== null || values.location_slug !== null);
@@ -66,18 +72,20 @@ function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFilter
   const categories = categorySelectOptions(useCategoryTreeQuery({ enabled: wanted }).data ?? [], locale);
   const cities = citySelectOptions(useQatarLocationsQuery(undefined, { enabled: wanted }).data ?? [], locale);
 
-  const patch = (next: Partial<SellerFilterValues>) => {
+  const patch = (next: Partial<SellerFiltersDraft>) => {
     setDraft((current) => ({ ...current, ...next }));
     setRangeError(false);
   };
 
   const apply = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (draft.price_min !== null && draft.price_max !== null && draft.price_max < draft.price_min) {
+    const priceMin = parseSellerPrice(draft.price_min);
+    const priceMax = parseSellerPrice(draft.price_max);
+    if (priceMin !== null && priceMax !== null && priceMax < priceMin) {
       setRangeError(true);
       return;
     }
-    onApply({ ...draft, q: draft.q.trim() });
+    onApply({ ...draft, q: draft.q.trim(), price_min: priceMin, price_max: priceMax });
   };
 
   return (
@@ -189,10 +197,10 @@ function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFilter
 interface PriceInputProps {
   label: string;
   placeholder: string;
-  value: number | null;
+  value: string;
   invalid: boolean;
   errorId: string;
-  onChange: (price: number | null) => void;
+  onChange: (price: string) => void;
 }
 
 function PriceInput({ label, placeholder, value, invalid, errorId, onChange }: PriceInputProps) {
@@ -200,14 +208,14 @@ function PriceInput({ label, placeholder, value, invalid, errorId, onChange }: P
     <span className={cn('flex min-w-0 flex-1 rounded-qb-md', focusWithin)}>
       <input
         type="text"
-        inputMode="numeric"
+        inputMode="decimal"
         autoComplete="off"
         aria-label={label}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}
         placeholder={placeholder}
-        value={value ?? ''}
-        onChange={(event) => onChange(parsePrice(event.target.value))}
+        value={value}
+        onChange={(event) => onChange(sellerPriceText(event.target.value))}
         className={cn('w-full min-w-0 bg-qb-surface', fieldBox, typedText)}
       />
     </span>

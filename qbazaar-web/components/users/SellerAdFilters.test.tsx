@@ -28,6 +28,7 @@ function renderCard(values: SellerFilterValues = EMPTY_SELLER_FILTERS) {
 
 const minPrice = () => screen.getByRole('textbox', { name: 'Minimum price (QAR)' });
 const maxPrice = () => screen.getByRole('textbox', { name: 'Maximum price (QAR)' });
+const applyButton = () => screen.getByRole('button', { name: 'Apply Filter' });
 
 describe('SellerFiltersCard', () => {
   beforeEach(() => {
@@ -59,12 +60,31 @@ describe('SellerFiltersCard', () => {
     });
   });
 
-  it('keeps the digits of a price only', async () => {
+  it('keeps the digits and one decimal point of a price, two decimals at most', async () => {
     const { user } = renderCard();
 
-    await user.type(minPrice(), '1,2a5');
+    await user.type(minPrice(), '1,2a5.5x.07');
 
-    expect(minPrice()).toHaveValue('125');
+    expect(minPrice()).toHaveValue('125.50');
+  });
+
+  it('applies decimal prices, typed in Arabic-Indic digits too', async () => {
+    const { onApply, user } = renderCard();
+
+    await user.type(minPrice(), '١٢٫٥');
+    await user.type(maxPrice(), '99.999');
+    expect(minPrice()).toHaveValue('12.5');
+    expect(maxPrice()).toHaveValue('99.99');
+    await user.click(applyButton());
+
+    expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, price_min: 12.5, price_max: 99.99 });
+  });
+
+  it('shows an applied decimal price without a trailing zero', () => {
+    renderCard({ ...EMPTY_SELLER_FILTERS, price_min: 12.5, price_max: 1000 });
+
+    expect(minPrice()).toHaveValue('12.5');
+    expect(maxPrice()).toHaveValue('1000');
   });
 
   it('refuses a maximum under the minimum until a price changes', async () => {
@@ -80,6 +100,23 @@ describe('SellerFiltersCard', () => {
 
     await user.type(maxPrice(), '0');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('compares decimal prices when it refuses a reversed range', async () => {
+    const { onApply, user } = renderCard();
+
+    await user.type(minPrice(), '10.5');
+    await user.type(maxPrice(), '10.25');
+    await user.click(applyButton());
+
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    await user.clear(maxPrice());
+    await user.type(maxPrice(), '10.75');
+    await user.click(applyButton());
+
+    expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, price_min: 10.5, price_max: 10.75 });
   });
 
   it('shows the applied filters and resets them with "Reset All"', async () => {
