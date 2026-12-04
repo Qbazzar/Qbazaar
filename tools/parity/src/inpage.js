@@ -68,7 +68,14 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     const key = [s.fontFamily, s.fontSize, s.fontWeight, s.fontStyle].join('|');
     if (!lineHeights.has(key)) {
       const probe = document.createElement('div');
-      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;line-height:normal;padding:0;border:0;margin:0;font-family:${s.fontFamily};font-size:${s.fontSize};font-weight:${s.fontWeight};font-style:${s.fontStyle}`;
+      // !important, because the prototype restyles elements by their style attribute ([style*="font-size: 30px"]
+      // { font-size: 28px !important } in polish.css) and the probe's attribute names the font it measures: a
+      // 30 px title read as 28 px, 42 px instead of 46.
+      const declarations = {
+        position: 'absolute', visibility: 'hidden', 'white-space': 'nowrap', 'line-height': 'normal', padding: '0', border: '0', margin: '0',
+        'font-family': s.fontFamily, 'font-size': s.fontSize, 'font-weight': s.fontWeight, 'font-style': s.fontStyle,
+      };
+      Object.entries(declarations).forEach(([name, value]) => probe.style.setProperty(name, value, 'important'));
       probe.textContent = 'Hg';
       document.body.appendChild(probe);
       lineHeights.set(key, `${Math.round(probe.getBoundingClientRect().height * 100) / 100}px`);

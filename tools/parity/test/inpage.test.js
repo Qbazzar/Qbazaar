@@ -268,3 +268,15 @@ test('a modal card alone in an animated fixed overlay moves with the overlay\'s 
   const tile = await page.evaluate(inpage.readUnit, { selector: '#tile', descendants: false });
   assert.equal(tile.styles['animation-name'], 'none');
 });
+
+test('a normal line height is read in the element\'s own font, even where the page restyles the probe by its style attribute', async (t) => {
+  if (!needsChrome(t)) return;
+  // The prototype's polish.css has no 30px style: anything whose style attribute says 30px is drawn at 28px.
+  await page.setContent(html(`
+    <style>[style*="font-size: 30px"] { font-size: 28px !important; } .title { margin: 0; font-size: 30px; line-height: normal; }</style>
+    <h1 id="title" class="title">Cars</h1>`));
+  const unit = await page.evaluate(inpage.readUnit, { selector: '#title', descendants: false });
+  const drawn = await page.evaluate(() => `${Math.round(document.getElementById('title').getBoundingClientRect().height * 100) / 100}px`);
+  assert.equal(unit.styles['font-size'], '30px');
+  assert.equal(unit.styles['line-height'], drawn);
+});
