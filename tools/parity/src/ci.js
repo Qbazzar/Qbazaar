@@ -96,12 +96,27 @@ function signedInLine(rows, demoAccount) {
     + '`QB_DEMO_EMAIL` and `QB_DEMO_PASSWORD` are not set, so the gate ran the public pages only; they run once both secrets exist.';
 }
 
+/** Baseline entries with a "why" are owner-accepted exceptions; the others are residuals the task still has to fix. */
+function countBaseline(findings) {
+  const entries = Object.values(findings);
+  const accepted = entries.filter((entry) => entry.why);
+  return { total: entries.length, accepted: accepted.map((entry) => entry.what), residuals: entries.length - accepted.length };
+}
+
+function acceptedLines(accepted) {
+  if (!accepted.length) return [];
+  return ['', 'Accepted exceptions (an owner decision with its reason in the baseline; they stay when FE-16.17 closes):', bulletList(accepted)];
+}
+
 function gateBaselineLines(split, known) {
-  const total = Object.keys(known.findings).length;
+  const { total, accepted, residuals } = countBaseline(known.findings);
   if (!total) return [];
   return [
     `Baseline: \`tools/parity/baseline.json\` holds the ${total} findings of ${measuredOnText(known.parityMeasuredOn)} (FE-16.17 is open). `
       + 'They are reported here and do not fail the check; a finding outside it, or one at a higher severity, does.',
+    '',
+    `**${residuals} ${residuals === 1 ? 'residual' : 'residuals'}, ${accepted.length} accepted**: FE-16.17 can close when the residuals reach 0.`,
+    ...acceptedLines(accepted),
     ...(split.gone.length ? ['', `**${split.gone.length} baseline findings were not found in this run**: once they stay fixed, drop them with \`npm run baseline\` (tools/parity/README.md, CI).`] : []),
     '',
   ];
