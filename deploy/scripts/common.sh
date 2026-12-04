@@ -53,13 +53,18 @@ DEPLOY_LOCK="$REPO_DIR/.git/qbazaar-deploy.lock"
 DEPLOY_LOCK_WAIT="${DEPLOY_LOCK_WAIT:-300}"
 LOCK_TIMEOUT_STATUS=75
 
-git_locked() {
+# deploy_locked CMD...: runs CMD under one hold of the lock.
+deploy_locked() {
     local status=0
-    flock -o -E "$LOCK_TIMEOUT_STATUS" -w "$DEPLOY_LOCK_WAIT" "$DEPLOY_LOCK" git -C "$REPO_DIR" "$@" || status=$?
+    flock -o -E "$LOCK_TIMEOUT_STATUS" -w "$DEPLOY_LOCK_WAIT" "$DEPLOY_LOCK" "$@" || status=$?
     if ((status == LOCK_TIMEOUT_STATUS)); then
         echo "Another deploy held $DEPLOY_LOCK for ${DEPLOY_LOCK_WAIT}s; re-run this deploy." >&2
     fi
     return "$status"
+}
+
+git_locked() {
+    deploy_locked git -C "$REPO_DIR" "$@"
 }
 
 # Prints the commit to deploy: DEPLOY_SHA when the workflow passes it (it has
@@ -84,11 +89,14 @@ sync_web_tree() {
 
 # HEAD and every path except qbazaar-web/ (deploy/ included). `restore` deletes
 # the files the release removed, but only inside its pathspec; like `reset
-# --hard` it leaves untracked files (.env, vendor/, storage/) alone.
+# --hard` it leaves untracked files (.env, vendor/, storage/) alone. Both steps
+# share one hold of the lock, so a web deploy never runs between them and finds
+# HEAD moved with the index only partly updated.
 sync_api_tree() {
     log "HEAD and everything but qbazaar-web/ -> $1"
-    git_locked reset --soft "$1"
-    git_locked restore --source="$1" --staged --worktree -- . ':(exclude)qbazaar-web'
+    # shellcheck disable=SC2016 # $1 and $2 belong to the inner bash
+    deploy_locked bash -c 'git -C "$1" reset --soft "$2" &&
+        git -C "$1" restore --source="$2" --staged --worktree -- . ":(exclude)qbazaar-web"' _ "$REPO_DIR" "$1"
 }
 
 # What runs per side: refs/deployed/api and refs/deployed/web point at the last

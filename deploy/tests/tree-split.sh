@@ -118,7 +118,16 @@ git_locked fetch -q origin --prune
 printf 'hand edit\n' > "$REPO_DIR/qbazaar-api/app.php"
 printf 'hand edit\n' > "$REPO_DIR/qbazaar-web/new.tsx"
 sha="$(DEPLOY_SHA="$C" release_sha)"
+# Counts the lock acquisitions: reset --soft and restore must share one, so a
+# web deploy cannot slip in between them.
+flock_calls=0
+flock() {
+    flock_calls=$((flock_calls + 1))
+    command flock "$@"
+}
 sync_api_tree "$sha"
+unset -f flock
+((flock_calls == 1)) || fail "an API deploy took the deploy lock $flock_calls times, expected once for both git steps"
 expect_file qbazaar-api/app.php a3
 expect_absent qbazaar-api/old.php
 expect_file qbazaar-api/new.php a2
@@ -128,7 +137,7 @@ expect_file qbazaar-web/new.tsx 'hand edit'
 expect_head "$C"
 [[ -z "$(changed . ':(exclude)qbazaar-web')" ]] || fail "after an API deploy, paths outside qbazaar-web/ should match HEAD"
 [[ -n "$(changed qbazaar-web)" ]] || fail "git status should show the web tree behind HEAD"
-pass "an API deploy changes HEAD and everything but qbazaar-web/, hand edits in its tree included"
+pass "an API deploy changes HEAD and everything but qbazaar-web/ in one hold of the lock, hand edits in its tree included"
 
 sync_web_tree "$C"
 expect_file qbazaar-web/page.tsx w3

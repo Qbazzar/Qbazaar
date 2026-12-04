@@ -289,6 +289,7 @@ test_later_files() {
     cannot_read "$ROOT_DIR/tools/new/run.sh"
     cannot_read "$ROOT_DIR/NOTES.md"
     must_pass verify b4prep
+    test_moved_in_file
 
     fake_apache event mpm_event_module cgid_module
     must_refuse "roll back b4 first" rollback b4prep
@@ -303,6 +304,24 @@ test_later_files() {
     pass "no ACL entry is left after the rollback, also on files made since b4prep"
     [[ "$(group_and_mode "$HTML")" == "$OWNER 750" ]] || fail "public_html did not get its group back: $(group_and_mode "$HTML")"
     pass "public_html has its group back"
+}
+
+# A file moved into a tree keeps its own mode and gets no default ACL entry
+# (those come only with open and mkdir), so Apache would answer 403 for it:
+# verify must name it, and the runbook's setfacl line must fix it.
+test_moved_in_file() {
+    local moved="$API/public/build/assets/moved.css"
+    runuser -u "$OWNER" -- bash -c "umask 077; echo 'body{}' > '$HOME_DIR/moved.css'; mv '$HOME_DIR/moved.css' '$moved'"
+    [[ "$(find "$moved" -maxdepth 0 -printf '%m')" == 600 && -z "$(getfacl -p --skip-base -- "$moved" 2> /dev/null)" ]] \
+        || fail "the moved file should be mode 600 with no ACL entry"
+    cannot_read "$moved"
+    must_refuse "check(s) failed" verify b4prep
+    grep -qF "$moved" "$OUT" || { show_output; fail "verify b4prep does not name the file moved in"; }
+    pass "verify b4prep names a file moved in with mode 0600"
+    setfacl -m u:nobody:rX "$moved"
+    can_read "$moved"
+    must_pass verify b4prep
+    rm -f "$moved"
 }
 
 # The worker block wins over WHM's numbers and refuses a later override.

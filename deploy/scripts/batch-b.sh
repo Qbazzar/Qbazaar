@@ -749,12 +749,23 @@ foreign_acl_entries() {
         { print file ": " $1 }'
 }
 
-# A file Apache would serve from DIR: a plain name first, else any file.
-sample_file() {
-    local file
-    file="$(find "$1" -maxdepth 4 -type f ! -name '.*' -print -quit 2> /dev/null || true)"
-    [[ -n "$file" ]] || file="$(find "$1" -maxdepth 4 -type f -print -quit 2> /dev/null || true)"
-    printf '%s\n' "$file"
+# The files in the trees Apache's user cannot read, the first few by name
+# (none, once b4prep ran). Default ACL entries reach only files made in place
+# (open, mkdir): a file moved in from elsewhere keeps its own mode and gets no
+# entry, and Apache answers 403 for it. One find, one setpriv and bash's own
+# test (so ACL entries count) for every file, the uploads included.
+UNREADABLE_SHOWN=5
+unreadable_tree_files() {
+    find "${PREP_TREES[@]}" -type f -print0 \
+        | as_user "$PREP_USER" bash -c '
+            count=0
+            while IFS= read -r -d "" file; do
+                [[ -r "$file" ]] && continue
+                count=$((count + 1))
+                ((count > $1)) || printf "%s\n" "$file"
+            done
+            ((count <= $1)) || printf "(and %d more)\n" "$((count - $1))"' unreadable-tree-files "$UNREADABLE_SHOWN" \
+        || echo "(the walk as $PREP_USER failed)"
 }
 
 # The denied entries Apache's user can still open (none, once b4prep ran).
@@ -798,7 +809,7 @@ step_b4prep() {
 }
 
 verify_b4prep() {
-    local home path sample open now
+    local home path open now unreadable
     plan_docroot_access
     home="$(home_of "$DEPLOY_USER")"
     log "verify b4prep (what Apache's user $PREP_USER can read)"
@@ -811,13 +822,13 @@ verify_b4prep() {
     for path in "${PREP_TREES[@]}"; do
         check "$PREP_USER can list $path" user_test "$PREP_USER" -r "$path" -a -x "$path"
         check "new files in $path are readable by $PREP_USER (default ACL)" default_acl_has "$path" "user:$PREP_USER:r-x"
-        sample="$(sample_file "$path")"
-        if [[ -n "$sample" ]]; then
-            check "$PREP_USER can read $sample" user_test "$PREP_USER" -r "$sample"
-        else
-            log "  note  $path holds no file to try"
-        fi
     done
+    unreadable="$(unreadable_tree_files)"
+    check "$PREP_USER can read every file in ${PREP_TREES[*]}" equals "$unreadable" ""
+    if [[ -n "$unreadable" ]]; then
+        log "  not readable by $PREP_USER (a file moved in keeps its own mode): setfacl -m u:$PREP_USER:rX <file>, or batch-b.sh b4prep --apply"
+        sed 's/^/        /' <<< "$unreadable"
+    fi
     for path in "${PREP_DOCROOTS[@]}"; do
         now="$(group_and_mode "$path")"
         check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$now" "$PREP_GROUP 750"

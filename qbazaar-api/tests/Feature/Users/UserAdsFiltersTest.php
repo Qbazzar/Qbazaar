@@ -108,6 +108,20 @@ it('refuses a reversed price range and malformed filters', function (string $que
     'long keyword' => ['?q=' . str_repeat('a', 201), 'q'],
 ]);
 
+it('takes a price bound up to the ad price cap and refuses one above it', function (string $field): void {
+    $cap = (int) config('qbazaar.ads.price_max');
+    $ad = ($this->listAd)(['price' => $cap]);
+    $url = '/api/v1/users/' . $this->seller->id . '/ads?' . $field . '=';
+
+    expect(($this->idsOf)('?' . $field . '=' . $cap))->toBe([$ad->id]);
+
+    foreach ([(string) ($cap + 1), '1e22', str_repeat('9', 22)] as $aboveCap) {
+        getJson($url . $aboveCap)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors([$field], 'error.details');
+    }
+})->with(['price_min', 'price_max']);
+
 it('ignores the parameters it does not filter on', function (): void {
     $ad = ($this->listAd)([]);
 

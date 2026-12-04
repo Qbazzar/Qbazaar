@@ -77,6 +77,17 @@ describe('SellerFiltersCard', () => {
     expect(minPrice()).toHaveValue('125.50');
   });
 
+  it('stops a price at the ad price cap instead of sending "1e+22"', async () => {
+    const { onApply, user } = renderCard();
+
+    await user.type(maxPrice(), '9'.repeat(22));
+    expect(maxPrice()).toHaveValue('9999999');
+    await user.type(maxPrice(), '.99');
+    await user.click(applyButton());
+
+    expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, price_max: 9_999_999 });
+  });
+
   it('applies decimal prices, typed in Arabic-Indic digits too', async () => {
     const { onApply, user } = renderCard();
 

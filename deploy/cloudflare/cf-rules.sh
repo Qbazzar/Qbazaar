@@ -524,13 +524,20 @@ restore_settings() {
     return "$status"
 }
 
+# Needs api_init first (WORK_DIR, the token in the environment).
 load_backup() {
-    local dir=$1
+    local dir=$1 plain="$WORK_DIR/backup-plain.json"
     if [[ ! -s $dir/$BACKUP_FILE ]]; then
         [[ -s $dir/artifact/$BACKUP_ENC ]] || die "no backup in $dir (expected $BACKUP_FILE or artifact/$BACKUP_ENC)"
-        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CF_API_TOKEN \
-            -in "$dir/artifact/$BACKUP_ENC" -out "$dir/$BACKUP_FILE" 2> /dev/null ||
+        # A wrong key passes the CBC padding check about once in 256 and yields
+        # garbage, so only bytes that read as JSON count as decrypted. Nothing
+        # lands in $dir on a failure, so a run with the right token decrypts again.
+        if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CF_API_TOKEN \
+            -in "$dir/artifact/$BACKUP_ENC" -out "$plain" 2> /dev/null ||
+            ! jq -e . "$plain" > /dev/null 2>&1; then
             die "cannot decrypt the backup: it was made with another CF_API_TOKEN (README, Rollback)"
+        fi
+        mv "$plain" "$dir/$BACKUP_FILE"
     fi
     jq -e '.format == 1 and (.phases | type == "object") and (.settings | type == "object")' "$dir/$BACKUP_FILE" > /dev/null 2>&1 ||
         die "$dir/$BACKUP_FILE is not a backup made by cf-rules.sh"

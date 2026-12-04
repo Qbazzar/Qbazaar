@@ -19,8 +19,8 @@ use Illuminate\Validation\Rule;
  *
  * @queryParam sort string `latest|oldest|price_asc|price_desc`. Defaults to `latest`.
  * @queryParam q string Optional keyword (≤200 chars), every word in the title or description.
- * @queryParam price_min number Optional minimum price.
- * @queryParam price_max number Optional maximum price.
+ * @queryParam price_min number Optional minimum price, up to the ad price cap.
+ * @queryParam price_max number Optional maximum price, up to the ad price cap.
  * @queryParam category_id string Optional ULID; the category and everything under it.
  * @queryParam category_slug string Optional slug, resolved to category_id.
  * @queryParam location_id string Optional ULID; the place and everything under it.
@@ -52,8 +52,8 @@ class ListUserAdsRequest extends FormRequest
     {
         return [
             'q' => ['nullable', 'string', 'max:200'],
-            'price_min' => ['nullable', 'numeric', 'min:0'],
-            'price_max' => ['nullable', 'numeric', 'min:0'],
+            'price_min' => ['nullable', ...$this->priceBoundRules()],
+            'price_max' => ['nullable', ...$this->priceBoundRules()],
             'category_id' => ['nullable', 'ulid'],
             'category_slug' => ['nullable', 'string', 'max:120'],
             'location_id' => ['nullable', 'ulid'],
@@ -61,6 +61,17 @@ class ListUserAdsRequest extends FormRequest
             'sort' => ['nullable', Rule::enum(AdSort::class)->only(self::SORTS)],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
+    }
+
+    /**
+     * A bound runs up to the ad price cap: no ad costs more, and the seller
+     * page's price fields stop there.
+     *
+     * @return list<string>
+     */
+    private function priceBoundRules(): array
+    {
+        return ['numeric', 'min:0', 'max:' . (int) config('qbazaar.ads.price_max')];
     }
 
     public function withValidator(Validator $validator): void

@@ -6,6 +6,7 @@ import {
   parseSellerPrice,
   sellerAdsParsers,
   sellerAdsQuery,
+  SELLER_PRICE_MAX,
   sellerPriceText,
   serializeSellerPrice,
   type SellerAdsState,
@@ -64,9 +65,26 @@ describe('parseSellerPrice', () => {
   });
 
   it('is no filter for anything else', () => {
-    for (const value of ['', '.', '-5', '1e3', '12,5', 'abc', '0x10', '9'.repeat(400)]) {
+    for (const value of ['', '.', '-5', '1e3', '12,5', 'abc', '0x10']) {
       expect(parseSellerPrice(value)).toBeNull();
     }
+  });
+
+  it('caps a price at the ad price cap, so a long run of digits never becomes "1e+22"', () => {
+    expect(SELLER_PRICE_MAX).toBe(9_999_999);
+    expect(parseSellerPrice('9999999')).toBe(SELLER_PRICE_MAX);
+    expect(parseSellerPrice('9999999.99')).toBe(SELLER_PRICE_MAX);
+    expect(parseSellerPrice('10000000')).toBe(SELLER_PRICE_MAX);
+    expect(parseSellerPrice('9'.repeat(22))).toBe(SELLER_PRICE_MAX);
+    expect(parseSellerPrice('9'.repeat(400))).toBe(SELLER_PRICE_MAX);
+    expect(parseSellerPrice('9999998.5')).toBe(9999998.5);
+  });
+
+  it('round-trips a capped price through the URL as plain digits', () => {
+    const price = sellerAdsParsers.price_max.parse('9'.repeat(22));
+
+    expect(sellerAdsParsers.price_max.serialize(price as number)).toBe('9999999');
+    expect(sellerAdsQuery(state({ price_max: price }))).toEqual({ price_max: SELLER_PRICE_MAX });
   });
 });
 
@@ -98,6 +116,16 @@ describe('sellerPriceText', () => {
     expect(sellerPriceText('12.')).toBe('12.');
     expect(sellerPriceText('QAR -5')).toBe('5');
     expect(sellerPriceText('abc')).toBe('');
+  });
+
+  it('keeps as many whole digits as the ad price cap has, leading zeros left out, and the decimals', () => {
+    expect(sellerPriceText('9'.repeat(22))).toBe('9999999');
+    expect(sellerPriceText(`${'9'.repeat(22)}.75`)).toBe('9999999.75');
+    expect(sellerPriceText('123456789.5')).toBe('1234567.5');
+    expect(sellerPriceText('00000001234')).toBe('1234');
+    expect(sellerPriceText('0')).toBe('0');
+    expect(sellerPriceText('00.5')).toBe('0.5');
+    expect(sellerPriceText('.5')).toBe('.5');
   });
 
   it('turns Arabic-Indic and Persian digits and the Arabic decimal mark into ASCII', () => {
