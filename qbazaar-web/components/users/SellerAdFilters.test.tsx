@@ -46,14 +46,14 @@ describe('SellerFiltersCard', () => {
     vi.mocked(useQatarLocationsQuery).mockReturnValue({ data: cities } as never);
   });
 
-  it('applies the keyword, the price range, the type and the region together', async () => {
+  it('applies the keyword, the price range, the category and the region together', async () => {
     const { onApply, user } = renderCard();
 
     expect(screen.getByRole('search', { name: 'Advanced Filters' })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Search' }), '  sea view ');
     await user.type(minPrice(), '1000');
     await user.type(maxPrice(), '5000');
-    await user.click(screen.getByRole('combobox', { name: /^Property Type/ }));
+    await user.click(screen.getByRole('combobox', { name: /^Category/ }));
     await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Villas' }));
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     await user.click(screen.getByRole('combobox', { name: /^City \/ Region/ }));
@@ -195,7 +195,7 @@ describe('SellerFiltersCard', () => {
     const { onReset, user } = renderCard({ ...EMPTY_SELLER_FILTERS, q: 'villa', category_slug: 'real-estate' });
 
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('villa');
-    expect(screen.getByRole('combobox', { name: /^Property Type/ })).toHaveTextContent('Real Estate');
+    expect(screen.getByRole('combobox', { name: /^Category/ })).toHaveTextContent('Real Estate');
     await user.click(screen.getByRole('button', { name: 'Reset All' }));
 
     expect(onReset).toHaveBeenCalledTimes(1);
@@ -205,7 +205,7 @@ describe('SellerFiltersCard', () => {
     renderCard();
 
     expect(vi.mocked(useCategoryTreeQuery)).toHaveBeenLastCalledWith({ enabled: false });
-    fireEvent.focus(screen.getByRole('combobox', { name: /^Property Type/ }));
+    fireEvent.focus(screen.getByRole('combobox', { name: /^Category/ }));
 
     await waitFor(() => expect(vi.mocked(useCategoryTreeQuery)).toHaveBeenLastCalledWith({ enabled: true }));
     expect(vi.mocked(useQatarLocationsQuery)).toHaveBeenLastCalledWith(undefined, { enabled: true });

@@ -759,10 +759,11 @@
       },
       "filters": {
         "title": "فلاتر متقدمة",
-        "search_placeholder": "ابحث في العقارات..",
+        "search_placeholder": "ابحث في الإعلانات..",
         "price_range": "نطاق السعر",
         "currency": "(ر.ق)",
-        "type": "نوع العقار",
+        "category": "القسم",
+        "all_categories": "كل الأقسام",
         "region": "المدينة / المنطقة",
         "all_regions": "كل المناطق",
         "empty_title": "لا توجد إعلانات تطابق هذه الفلاتر",
