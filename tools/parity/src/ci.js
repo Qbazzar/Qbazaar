@@ -122,15 +122,45 @@ function gateBaselineLines(split, known) {
   ];
 }
 
+const FINDING_HEADERS = ['page', 'locale', 'width', 'component', 'property', 'severity', 'reference', 'target', 'id'];
+const findingRow = (f) => [f.page, f.locale, f.viewport, f.component, f.property || f.note, f.severity, f.ref, f.target, f.id];
+
+/** What the legs' confirmation passes did (report.confirmation): units captured again, findings kept and dropped. */
+function confirmationLines(reports) {
+  const passes = reports.map((report) => report.confirmation).filter(Boolean);
+  const sum = (key) => passes.reduce((total, pass) => total + (pass[key] || 0), 0);
+  if (!sum('fresh')) return [];
+  const inconclusive = passes.flatMap((pass) => pass.inconclusive || []);
+  const strict = passes.map((pass) => pass.skippedReason).filter(Boolean);
+  return [
+    `Confirmation pass: ${sum('fresh')} new findings in ${sum('units')} units; ${sum('recaptured')} units captured again, `
+      + `${sum('dropped')} findings not reproduced (dropped).`
+      + (inconclusive.length ? ` ${inconclusive.length} second captures broke, so their findings count: ${inconclusive.map((i) => i.unit).join(', ')}.` : '')
+      + (strict.length ? ` Not captured again: ${strict.join('; ')}.` : ''),
+    '',
+  ];
+}
+
+function unconfirmedLines(unconfirmed) {
+  if (!unconfirmed.length) return [];
+  return [
+    '### Not reproduced on a second capture (dropped: they do not fail the check)',
+    '',
+    'Each leg captures the page, width and phase of a new finding once more; these were not there the second time (live API data, '
+      + 'the prototype\'s load order, a busy runner). A real regression is in both captures and stays under "New findings".',
+    '',
+    table(FINDING_HEADERS, unconfirmed.slice(0, TABLE_ROWS).map(findingRow)),
+    unconfirmed.length > TABLE_ROWS ? `\n… and ${unconfirmed.length - TABLE_ROWS} more in the \`parity-report\` artifact.` : '',
+    '',
+  ];
+}
+
 function newFindingsLines(fresh) {
   if (!fresh.length) return [];
   return [
     '### New findings (they fail the check)',
     '',
-    table(
-      ['page', 'locale', 'width', 'component', 'property', 'severity', 'reference', 'target', 'id'],
-      fresh.slice(0, TABLE_ROWS).map((f) => [f.page, f.locale, f.viewport, f.component, f.property || f.note, f.severity, f.ref, f.target, f.id]),
-    ),
+    table(FINDING_HEADERS, fresh.slice(0, TABLE_ROWS).map(findingRow)),
     fresh.length > TABLE_ROWS ? `\n… and ${fresh.length - TABLE_ROWS} more in the \`parity-report\` artifact.` : '',
     '',
   ];
@@ -148,6 +178,7 @@ function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
   const split = splitFindings(findings, known.findings);
   const broken = rows.filter((row) => row.broken).map((row) => row.id);
   const pages = findingsByPage(findings);
+  const unconfirmed = reports.flatMap((report) => report.unconfirmed || []);
   const markdown = [
     '## Web · Parity gate',
     '',
@@ -158,7 +189,9 @@ function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
     '',
     signedInLine(rows, demoAccount),
     '',
+    ...confirmationLines(reports),
     ...newFindingsLines(split.fresh),
+    ...unconfirmedLines(unconfirmed),
     pages.length ? '### Findings by page' : '',
     pages.length ? table(['page', 'locale', ...CATEGORIES, 'total'], pages.slice(0, TABLE_ROWS).map((p) => [p.page, p.locale, ...CATEGORIES.map((c) => p[c]), p.total])) : '',
     '',
@@ -168,7 +201,7 @@ function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
     '',
     'The full reports (report.json, report.md, diff PNGs) are in the `parity-report` artifact.',
   ].join('\n');
-  return { passed: !split.fresh.length && !broken.length, findings: findings.length, fresh: split.fresh.length, known: split.known.length, gone: split.gone, broken, markdown };
+  return { passed: !split.fresh.length && !broken.length, findings: findings.length, fresh: split.fresh.length, known: split.known.length, gone: split.gone, broken, dropped: unconfirmed.length, markdown };
 }
 
 // ------------------------------------------------------------------------------------------------- axe
