@@ -1,5 +1,6 @@
 import type { ImgHTMLAttributes } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/image', () => ({
@@ -166,6 +167,19 @@ describe('CatalogAdCard', () => {
       expect(container.querySelector('img')).not.toHaveClass('hidden');
       expect(container.querySelector('img')).toHaveAttribute('loading', 'eager');
       expect(photoObservers()).toHaveLength(0);
+    });
+
+    it('keeps a JPEG copy in a <noscript> for phones without JavaScript, where nothing would unhide the photo', () => {
+      const html = renderToString(<CatalogAdCard ad={withPhoto} layout="row" deferPhoto />);
+      const fallback = /<noscript>(.*?)<\/noscript>/.exec(html)?.[1] ?? '';
+
+      expect(fallback).toContain('src="https://cdn.qbazaar.qa/7/m.jpg"');
+      expect(fallback).toContain('loading="lazy"');
+      expect(fallback).toContain('qb-tablet:hidden');
+    });
+
+    it('adds no <noscript> copy to the first cards', () => {
+      expect(renderToString(<CatalogAdCard ad={withPhoto} layout="row" eager priority />)).not.toContain('<noscript');
     });
   });
 });
