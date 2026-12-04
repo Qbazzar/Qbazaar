@@ -72,15 +72,15 @@ Skip this for a release that adds no queue, supervisor or job-constructor change
 git fetch origin && git switch production && git merge --ff-only origin/main && git push origin production
 ```
 
-A push that touches both `qbazaar-api/**` and `qbazaar-web/**` starts **both workflows at once**, and they share one clone on the server. Watch with `gh run watch`.
+A push that touches both `qbazaar-api/**` and `qbazaar-web/**` starts **both workflows at once**. They share one clone on the server, but each moves only its own tree and git runs under one lock ([One clone, two trees](README.md#one-clone-two-trees)). Watch with `gh run watch`.
 
 | Workflow | Does on the server | Not done, do by hand |
 |---|---|---|
-| `deploy-web.yml` (no CI gate, starts at once) | `git reset --hard origin/production` → `npm ci` → `next build` → `restart qbazaar-web` → probe `127.0.0.1:3000` | `.env.production` edits |
-| `deploy-api.yml` (runs `ci.yml` first, a few minutes) | reset → `artisan down` → `composer install --no-dev` → `npm install && npm run build` (admin CSS) → **`migrate --force`** → caches → `storage:link` if missing → `restart qbazaar-horizon` and `qbazaar-reverb` → `artisan up` → probe `/api/v1/health` | seeders, Scout settings and import, `ANALYZE`, `.env`, Apache, systemd (§5, §6) |
+| `deploy-web.yml` (runs `web-ci.yml` first) | `qbazaar-web/` only to the release → `npm ci` → `next build` → `restart qbazaar-web` → probe `127.0.0.1:3000` | `.env.production` edits |
+| `deploy-api.yml` (runs `ci.yml` first, a few minutes) | HEAD and all but `qbazaar-web/` to the release → `artisan down` → `composer install --no-dev` → `npm install && npm run build` (admin CSS) → **`migrate --force`** → caches → `storage:link` if missing → `restart qbazaar-horizon` and `qbazaar-reverb` → `artisan up` → probe `/api/v1/health` | seeders, Scout settings and import, `ANALYZE`, `.env`, Apache, systemd (§5, §6) |
 
 - The new web runs against the old API for a few minutes; pages that call new endpoints may error until the API job finishes.
-- **Because both jobs share one clone and the Next build is not re-entrant, a web failure with Next's "another build is running" (or an `index.lock` error) is fixed by re-running `deploy-web`:** `gh workflow run deploy-web.yml --ref production`.
+- **A failed job leaves only its own side behind:** the other side's files are untouched, so re-run just the failed one (`gh workflow run deploy-api.yml --ref production`, or `deploy-web.yml`). The same goes for a job that gave up waiting for the other's git lock ("Another deploy held ...").
 - `next build` and the API's `npm run build` can overlap; on a 7.5 GB box that is fine, but check `free -h` if a build is killed.
 
 ### B. Manual path: big backfills, or Actions down
@@ -92,12 +92,15 @@ gh workflow disable deploy-api.yml && gh workflow disable deploy-web.yml   # so 
 git switch production && git merge --ff-only origin/main && git push origin production
 ssh qbazaar@<OLD_SERVER_IPV4>
 tmux new -s deploy
-cd ~/qbazaar && bash deploy/scripts/deploy-api.sh && bash deploy/scripts/deploy-web.sh
+cd ~/qbazaar
+flock -o .git/qbazaar-deploy.lock git fetch origin --prune
+flock -o .git/qbazaar-deploy.lock git restore --source=origin/production --staged --worktree -- deploy
+bash deploy/scripts/deploy-api.sh && bash deploy/scripts/deploy-web.sh
 # afterwards, from your machine:
 gh workflow enable deploy-api.yml && gh workflow enable deploy-web.yml
 ```
 
-The scripts fetch and reset to `origin/production` themselves. A failure leaves maintenance mode off (the `EXIT` trap runs `artisan up`), so go straight to §8 if `migrate` failed.
+The two `flock` lines bring the deploy scripts to `origin/production`, as the workflows do; each script then fetches and moves only its own tree. A failure leaves maintenance mode off (the `EXIT` trap runs `artisan up`), so go straight to §8 if `migrate` failed.
 
 ## 5. Post-deploy commands (`qbazaar$`)
 

@@ -1,14 +1,16 @@
 name: Ops CI
 
 # Lints what runs on the server or against it: the deploy and ops shell
-# scripts, the Cloudflare rules file and the k6 load-test scripts. Kept out of
-# ci.yml so it never gates an API deploy.
+# scripts, the deploy workflows' SSH steps, the Cloudflare rules file and the
+# k6 load-test scripts. Kept out of ci.yml so it never gates an API deploy.
 on:
   pull_request:
     paths:
       - 'deploy/**'
       - 'tools/load/**'
       - '.github/workflows/ops-ci.yml'
+      - '.github/workflows/deploy-api.yml'
+      - '.github/workflows/deploy-web.yml'
       - '.github/workflows/cloudflare-rules.yml'
   push:
     branches: [main, develop]
@@ -16,6 +18,8 @@ on:
       - 'deploy/**'
       - 'tools/load/**'
       - '.github/workflows/ops-ci.yml'
+      - '.github/workflows/deploy-api.yml'
+      - '.github/workflows/deploy-web.yml'
       - '.github/workflows/cloudflare-rules.yml'
 
 concurrency:
@@ -44,10 +48,18 @@ jobs:
             deploy/scripts/deploy-api.sh deploy/scripts/deploy-web.sh deploy/scripts/render-env.sh \
             deploy/scripts/backup.sh deploy/scripts/restore-test.sh deploy/scripts/meili-restore-test.sh \
             deploy/scripts/mysql-slow-digest.sh deploy/scripts/fpm-pool-size.sh deploy/scripts/install-ops.sh \
-            deploy/scripts/batch-b.sh deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh
+            deploy/scripts/batch-b.sh deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh \
+            deploy/tests/tree-split.sh
 
       - name: Bash syntax
-        run: for f in deploy/scripts/*.sh deploy/cloudflare/*.sh tools/load/*.sh; do bash -n "$f"; done
+        run: for f in deploy/scripts/*.sh deploy/tests/*.sh deploy/cloudflare/*.sh tools/load/*.sh; do bash -n "$f"; done
+
+      # The API and web deploys share one clone: each must move only its own
+      # tree, and git must run under the deploy lock (deploy/README.md "One
+      # clone, two trees"). Runs the workflows' SSH lines and common.sh on a
+      # throwaway clone.
+      - name: Deploy tree split
+        run: bash deploy/tests/tree-split.sh
 
       # The staging load-test workflow refuses production with this script
       # before k6 starts (lib/target.js refuses again inside k6).
@@ -171,3 +183,22 @@ jobs:
 
       - name: Rules, plan logic, apply and rollback against a mock API
         run: bash deploy/cloudflare/tests/run.sh
+
+  b4prep:
+    name: Ops · batch-b b4prep on a mock cPanel account
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: shellcheck -x -S warning deploy/tests/batch-b-b4prep.sh
+
+      # Root on a throwaway runner: the test adds the account under /home and
+      # checks what Apache's user (nobody) can and cannot read.
+      - name: b4prep, verify, rollback
+        run: |
+          command -v setfacl > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q acl; }
+          sudo env CI=true bash deploy/tests/batch-b-b4prep.sh

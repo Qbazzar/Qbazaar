@@ -4,7 +4,9 @@
 # Invoked by .github/workflows/deploy-api.yml over SSH as the deploy user.
 # Hosts, paths and the PHP binary come from common.sh (env, then
 # ~/.qbazaar-deploy.env, then defaults). Assumes:
-#  - Repo clone at $REPO_DIR (tracks origin/production)
+#  - Repo clone at $REPO_DIR (tracks origin/production), shared with the web
+#    deploy: this script brings HEAD and every path but qbazaar-web/ to the
+#    release (common.sh, deploy/README.md "One clone, two trees")
 #  - The API_HOST docroot points at qbazaar-api/public (cPanel)
 #  - PHP 8.4 CLI + Composer; MySQL, Redis and Meilisearch running
 #  - systemd units qbazaar-horizon / qbazaar-reverb exist, and the deploy user
@@ -20,7 +22,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 API_DIR="$REPO_DIR/qbazaar-api"
 HEALTH_HOST="${HEALTH_HOST:-$API_HOST}"
 
-reset_to_branch
+RELEASE_SHA="$(release_sha)"
+log "API release $RELEASE_SHA"
+sync_api_tree "$RELEASE_SHA"
 
 cd "$API_DIR"
 
@@ -132,4 +136,5 @@ if [[ "$HEALTH" != "200" ]]; then
     exit 1
 fi
 
+mark_deployed api "$RELEASE_SHA"
 log "API deploy complete."

@@ -81,6 +81,19 @@ async function runStepWithRetry(side, step) {
   }
 }
 
+// A dialog can still be fading in when an observation reads it (a busy runner draws fewer frames: the share modal read
+// at opacity 0.87). Every finite CSS animation and transition finishes first, within a bound; endless ones (a spinner,
+// an autoplay slider) are left running. Motion itself is measured by the motion steps, not here.
+const ANIMATIONS_MAX_MS = 1500;
+async function animationsDone(page) {
+  await page.evaluate((maxMs) => {
+    const finite = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && Number.isFinite(a.effect.getComputedTiming().endTime));
+    if (!finite.length) return null;
+    const done = Promise.all(finite.map((a) => a.finished.catch(() => null)));
+    return Promise.race([done, new Promise((resolve) => { setTimeout(resolve, maxMs); })]).then(() => null);
+  }, ANIMATIONS_MAX_MS).catch(() => {});
+}
+
 // Marks the first visible match so later reads and crops address the same element.
 async function mark(side, step, markName) {
   const selector = step.selector[SIDE_KEY[side.name]];
@@ -176,6 +189,7 @@ class ScenarioRun {
   async observeOnce(step, { recheck }) {
     const markName = `${this.definition.id}-${step.name}`;
     const markBoth = async () => [await mark(this.sides.reference, step, markName), await mark(this.sides.target, step, markName)];
+    await Promise.all([this.sides.reference.page, this.sides.target.page].map(animationsDone));
     let [ref, target] = await markBoth();
     if (recheck && Boolean(ref.count) !== Boolean(target.count)) {
       await this.settle();
