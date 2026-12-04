@@ -803,7 +803,10 @@ verify_b4prep() {
     for path in "${PREP_DOCROOTS[@]}"; do
         now="$(group_and_mode "$path")"
         check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$now" "$PREP_GROUP 750"
-        [[ "$now" == "$PREP_GROUP 750" ]] || log "  $path is now: $now"
+        if [[ "$now" != "$PREP_GROUP 750" ]]; then
+            log "  $path is now: $now"
+            getfacl -p -- "$path" 2>&1 | sed "s/^/        /"
+        fi
     done
     for path in "$API_ENV" "$WEB_ENV" "$REPO_DIR/.git/config" "$API_DIR/storage/logs" "$API_DIR/vendor" "$API_DIR/bootstrap/cache"; do
         [[ -e "$path" ]] || continue

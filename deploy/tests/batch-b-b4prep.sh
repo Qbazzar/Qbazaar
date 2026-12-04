@@ -345,6 +345,7 @@ for tool in stat find chgrp; do
 done
 mock_server
 acl_dump > "$WORK/acl-start.txt"
+getfacl -p -- "$API/public" "$HTML"
 test_before
 test_apply_and_rollback
 test_later_files
