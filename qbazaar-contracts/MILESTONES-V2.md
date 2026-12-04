@@ -527,6 +527,8 @@
 > OPS-18.9 progress (2026-10-06, #217): DNS on Cloudflare with `@`, `www` and `api` proxied; AutoSSL origin certificates for all three hosts (ready for SSL mode Full (strict) in the dashboard); the Reverb WebSocket works through Cloudflare; real visitor IPs reach Laravel (`mod_remoteip` with Cloudflare's ranges, plus `TrustProxies`). Still open: WAF and rate-limit rules, static caching, `cdn.` for R2, and the firewall that only accepts Cloudflare.
 >
 > Update (2026-10-14): SSL mode is Full (strict) and `cdn.qbazaar.qa` serves R2 media. Still open on OPS-18.9: the WAF and rate-limit rules, static caching and the firewall that only accepts Cloudflare.
+>
+> OPS-18.18 / OPS-18.9 (2026-12-04): the rules in `deploy/cloudflare/rules.json` can now be applied without the dashboard: the manual workflow *Cloudflare rules* (`plan`, `apply` with a 90-day encrypted backup and a read-back check, `rollback`), tested in Ops CI against a mock of the API. Nothing is applied yet: it waits for the owner to create the API token and add the secrets `CF_API_TOKEN` and `CF_ZONE_ID` (deploy/cloudflare/README.md, Applying from GitHub Actions).
 
 ## Sprint 19 — M6 Releasing the mobile app
 

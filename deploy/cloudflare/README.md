@@ -5,6 +5,8 @@ The zone `qbazaar.qa` is on Cloudflare with `@`, `www` and `api` proxied, SSL mo
 | File | What |
 |---|---|
 | [`rules.json`](rules.json) | Every rule, grouped by Rulesets API phase. The source of truth: change it here first, then in Cloudflare. |
+| [`cf-rules.sh`](cf-rules.sh) | Plans, backs up, applies and rolls back `rules.json` through the Rulesets API; run by the *Cloudflare rules* workflow ([below](#applying-from-github-actions)). |
+| [`tests/`](tests/) | Its CI tests (Ops CI): `rules.json` against the Free limits, the plan logic, and every mode against a mock of the API. No credentials. |
 | [`cache-hit-ratio.sh`](cache-hit-ratio.sh) | Edge cache hit ratio for a host over the last 24 h (GraphQL Analytics API). |
 | [`../apache/cloudflare-only.conf`](../apache/cloudflare-only.conf) | The origin side: Apache answers only Cloudflare's addresses. |
 
@@ -12,7 +14,7 @@ The order to apply them, with rollback for each step, is in [DOCS/M5-LAUNCH-RUNB
 
 ## Plan limits
 
-The rules are written to fit the **Free** plan; the Pro-only rules live apart in the `pro_only` section of `rules.json`, which the `jq` commands below never read, so the Free-plan `PUT` body stays valid.
+The rules are written to fit the **Free** plan; the Pro-only rules live apart in the `pro_only` section of `rules.json`, which `cf-rules.sh` never sends, so the Free-plan `PUT` body stays valid. `cf-rules.sh` refuses to plan or apply when a phase has more rules than the Free column allows, when the rate limiting rule counts anything but the IP over 10 s or tests anything but the path, and when a rule uses the *Log* action (Enterprise only).
 
 | | Free | Pro |
 |---|---|---|
@@ -29,7 +31,7 @@ Check the current numbers on the zone's *Security → WAF* page before applying:
 
 1. **Block probes** for paths this stack never serves: any `.php` other than Laravel's `/index.php`, `/.env*`, `/.git*`, `/vendor/`, `/wp-*`, `/xmlrpc*`, on all three hosts. Bots try these by the thousand; blocking them at the edge keeps them out of PHP-FPM and the logs.
 2. **Media host is read-only:** anything but `GET`, `HEAD` and `OPTIONS` on `cdn.` is blocked.
-3. **Admin panel challenge (optional, off):** a managed challenge on `/admin` from outside the listed countries. Start it in *Log* mode for a week; a challenge in the middle of an admin session can break the panel's background requests until the page reloads.
+3. **Admin panel challenge (optional, off):** a managed challenge on `/admin` from outside the listed countries. Start it in *Log* mode for a week where the plan has that action (Enterprise only; on Free, turn it on and watch *Security → Events*); a challenge in the middle of an admin session can break the panel's background requests until the page reloads.
 
 Also on this page:
 
@@ -38,9 +40,9 @@ Also on this page:
 
 ### Rate limiting rule (*Security → WAF → Rate limiting rules*)
 
-Free allows one rule, so it guards the endpoints whose abuse costs money: `/api/v1/auth/*` (sign-in, sign-up, password reset and the SMS and e-mail codes), 40 requests per 10 seconds per IP, blocked for 10 seconds. `/api/v1/auth/refresh` is left out: the web server refreshes the session of every browser from its own address, so an edge limit per IP would sign every web visitor out at once; Laravel limits refresh per token and per visitor address (the web server forwards it with `QBAZAAR_WEB_PROXY_KEY`). On Free the expression may only test the path (not the host or the method); that is enough here, because only the API serves `/api/v1/auth/` and every route under it but the two e-mail link checks is a `POST`. Laravel's own limits (`throttle:auth`, `throttle:otp`, per account and per IP) stay the precise layer; this one only stops floods before they reach PHP. Mobile carriers in Qatar put many users behind one address (CGNAT), so the edge threshold is deliberately loose. On launch day set the rule's action to *Log* first and look at the *Security events* for a day before switching it to *Block*; a threshold that hits real users is worse than none.
+Free allows one rule, so it guards the endpoints whose abuse costs money: `/api/v1/auth/*` (sign-in, sign-up, password reset and the SMS and e-mail codes), 40 requests per 10 seconds per IP, blocked for 10 seconds. `/api/v1/auth/refresh` is left out: the web server refreshes the session of every browser from its own address, so an edge limit per IP would sign every web visitor out at once; Laravel limits refresh per token and per visitor address (the web server forwards it with `QBAZAAR_WEB_PROXY_KEY`). On Free the expression may only test the path (not the host or the method); that is enough here, because only the API serves `/api/v1/auth/` and every route under it but the two e-mail link checks is a `POST`. Laravel's own limits (`throttle:auth`, `throttle:otp`, per account and per IP) stay the precise layer; this one only stops floods before they reach PHP. Mobile carriers in Qatar put many users behind one address (CGNAT), so the edge threshold is deliberately loose. The *Log* action that would let it watch before blocking is Enterprise-only, so on Free the first day runs with this loose threshold: look at *Security → Events* during that day, and if real users are blocked, roll back (or set `"enabled": false` in `rules.json` and apply); a threshold that hits real users is worse than none.
 
-With Pro, take the rule from the `pro_only.http_ratelimit` section of `rules.json`, add it to the `http_ratelimit` array (a `PUT` replaces the whole phase, so send both rules together) and enable it: search and image uploads, 100 requests per minute per IP.
+With Pro, take the rule from the `pro_only.http_ratelimit` section of `rules.json`, add it to the `http_ratelimit` array (a `PUT` replaces the whole phase, so send both rules together) and enable it: search and image uploads, 100 requests per minute per IP. In the same change, raise the Free checks in `cf-rules.sh` (`free_limit` and `free_plan_errors`) to the Pro column, or it will refuse the file.
 
 ### Cache rules (*Caching → Cache Rules*)
 
@@ -59,22 +61,48 @@ CF_API_TOKEN=... CF_ZONE_ID=... bash deploy/cloudflare/cache-hit-ratio.sh       
 CF_API_TOKEN=... CF_ZONE_ID=... bash deploy/cloudflare/cache-hit-ratio.sh qbazaar.qa
 ```
 
-Create the token under *My Profile → API Tokens* with only *Zone → Analytics → Read* on `qbazaar.qa`, and pass it in the environment; never save it in the repo or in shell history files. The dashboard shows the same number under *Caching → Overview*.
+The token needs only *Zone → Analytics → Read* on `qbazaar.qa`; the token of the workflow below has it too. Pass it in the environment; never save it in the repo or in shell history files. The dashboard shows the same number under *Caching → Overview*.
 
-## Applying with the API instead of the dashboard
+## Applying from GitHub Actions
 
-A `PUT` on a phase entrypoint replaces **every** rule in that phase, including ones added by hand. Save the current state first, and keep the file outside the repo:
+The workflow **Cloudflare rules** ([`.github/workflows/cloudflare-rules.yml`](../../.github/workflows/cloudflare-rules.yml)) applies `rules.json` with [`cf-rules.sh`](cf-rules.sh). It runs only by hand, only from `main` (so only reviewed rules are applied), one run at a time, and it writes only the three phases in `rules.json` (custom rules, rate limiting, cache rules) and the two tiered cache settings. Managed rules, Bot Fight Mode, DNS and SSL are not touched.
+
+A `PUT` on a phase replaces **every** rule in that phase, including rules made by hand in the dashboard; `plan` lists those as *remove*, and `apply` saves them in its backup first.
+
+### One-time setup (the owner)
+
+1. **Create the API token.** Cloudflare dashboard → *My Profile → API Tokens → Create Token → Create Custom Token*. Name it `qbazaar-github-rules`. Permissions, all *Zone*:
+
+   | Permission | Level | Used for |
+   |---|---|---|
+   | Zone WAF | Edit | custom rules (`http_request_firewall_custom`) and the rate limiting rule (`http_ratelimit`) |
+   | Cache Rules | Edit | cache rules (`http_request_cache_settings`) |
+   | Zone Settings | Edit | Tiered Cache and Smart Tiered Cache |
+   | Analytics | Read | `cache-hit-ratio.sh` (optional) |
+
+   *Zone Resources:* Include → Specific zone → `qbazaar.qa`. Leave *Client IP Address Filtering* empty (GitHub's runners change address). Create it and copy it once; Cloudflare does not show it again.
+2. **Find the zone id:** the dashboard → `qbazaar.qa` → *Overview* → *API* box on the right → *Zone ID*.
+3. **Add both as repository secrets:** GitHub → the repository → *Settings → Secrets and variables → Actions → New repository secret*: `CF_API_TOKEN` (the token) and `CF_ZONE_ID` (the zone id). Paste them there and nowhere else: not in an issue, a PR, a commit or a chat.
+
+### Each time rules.json changes
+
+1. Change `rules.json` in a PR; Ops CI checks it against the Free limits. Merge it.
+2. *Actions → Cloudflare rules → Run workflow*, branch `main`, mode **plan**. It changes nothing. Read the log or the run's summary: rule by rule *add*, *change* (with the field names and the new value from `rules.json`), *remove*, *same*, a note when the order changes, and the tiered cache settings. Live rules that are not in `rules.json` are named only: the logs of a public repository are public, so their expressions are never printed.
+3. Run it again with mode **apply**. It prints the plan once more, saves the zone as it is (the artifact `cloudflare-backup-<run id>`, kept 90 days), then replaces each phase in turn and reads it back. If a phase is refused or does not read back as sent, that phase is put back from the backup at once and the run fails; the log names the phases already applied before it. Last it turns on Tiered Cache and Smart Tiered Cache the same way.
+4. Check the site as in step 12 of the [runbook](../../DOCS/M5-LAUNCH-RUNBOOK.md#12-cloudflare-rules-ops-1818-ops-189).
+5. A day later, the hit ratio: `bash deploy/cloudflare/cache-hit-ratio.sh` (media above 90%).
+
+### Rollback
+
+*Run workflow*, mode **rollback**, `apply_run_id` = the id of the apply run (the number at the end of its URL, `…/actions/runs/<id>`). It puts back every phase and both settings from that run's backup and reads them back. It saves its own backup first, so a rollback can be undone the same way with its own run id. A single rule can also be switched off faster in the dashboard; the next `plan` shows it as *change*.
+
+The backup is encrypted with the token (AES-256, key from PBKDF2), because anyone signed in to GitHub can download the artifacts of a public repository, and whoever holds the token can read the zone anyway. So a backup can only be put back with the token it was made with: after rotating the token, older backups cannot be read, and the next apply makes a fresh one. To read a backup yourself, download the artifact and, in a shell that keeps no history of it:
 
 ```bash
-for phase in http_request_firewall_custom http_ratelimit http_request_cache_settings; do
-  curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" \
-    "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/rulesets/phases/$phase/entrypoint" > "cf-$phase-before.json" || echo "$phase: no rules yet"
-done
-
-phase=http_request_cache_settings
-jq --arg p "$phase" '{ rules: [.[$p][] | del(._comment)] }' deploy/cloudflare/rules.json |
-  curl -fsS -X PUT -H "Authorization: Bearer $CF_API_TOKEN" -H 'Content-Type: application/json' \
-    --data @- "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/rulesets/phases/$phase/entrypoint"
+read -rs CF_API_TOKEN && export CF_API_TOKEN
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CF_API_TOKEN -in cloudflare-backup.json.enc | jq .
 ```
 
-This token needs *Zone WAF Edit* and *Cache Rules Edit*; revoke it afterwards. Rollback: `PUT` the saved `rules` array back.
+### Without GitHub Actions
+
+`cf-rules.sh` runs anywhere with bash, curl, jq and openssl, with the same two values in the environment, read so they stay out of the shell history (`read -rs CF_API_TOKEN; read -rs CF_ZONE_ID; export CF_API_TOKEN CF_ZONE_ID`): `plan`, `backup DIR`, `apply DIR` (needs the backup in `DIR`) and `rollback DIR`. Its header lists the offline commands (`validate`, `body`, `diff`) that need no credentials.
