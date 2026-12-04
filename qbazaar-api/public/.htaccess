@@ -10,7 +10,7 @@
     # settings and logs, not web content. A rewrite, not Require: the
     # Cloudflare-only <Location "/"> on this vhost is merged after .htaccess
     # and would replace a Require written here.
-    RewriteRule (^|/)(\.user\.ini|php\.ini|error_log)$ - [F,L]
+    RewriteRule (^|/)(\.user\.ini|php\.ini|error_log)$ - [NC,F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
