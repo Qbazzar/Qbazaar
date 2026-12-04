@@ -61,7 +61,7 @@
       "submitting": "Signing you in…",
       "no_account": "You didn't have an account?",
       "go_to_register": "Signup",
-      "success": "Signed in",
+      "success": "Welcome back to Q Bazaar!",
       "deactivated_notice": "Your account is deactivated. Sign in to reactivate it.",
       "deleted_notice": "Your account is scheduled for deletion. Sign in within 30 days to cancel.",
       "remember": "Remember me"
@@ -481,7 +481,7 @@
       "crop_confirm": "Save Photo",
       "crop_cancel": "Cancel",
       "uploading": "Uploading…",
-      "uploaded": "Profile photo updated",
+      "uploaded": "Your profile photo has been updated successfully.",
       "upload_failed": "Couldn't upload your photo, please try again",
       "errors": {
         "type": "Use a JPG, PNG, or WEBP file",
@@ -572,8 +572,8 @@
       "postal_code_placeholder": "XXXXX",
       "city": "City",
       "city_placeholder": "ex: Doha",
-      "saved": "Address saved",
-      "deleted": "Address deleted",
+      "saved": "Delivery address saved.",
+      "deleted": "Delivery address deleted.",
       "edit_one": "Edit {address}",
       "delete_one": "Delete {address}",
       "delete_confirm_title": "Delete this address?",
@@ -851,7 +851,7 @@
       "discover_accent": "Categories",
       "discover_text": "Browse through different categories and quickly find what you need in one place.",
       "search_label": "Search categories",
-      "search_placeholder": "Search categories…",
+      "search_placeholder": "Search categories...",
       "search_submit": "Search",
       "crumb": "Category"
     },
@@ -1197,7 +1197,7 @@
       "categories_sub": "Explore top items in your area",
       "view_all": "View All",
       "recommended_title": "Recommended for you",
-      "recommended_sub": "Hand-picked deals near you",
+      "recommended_sub": "Fresh deals posted in the last 24 hours",
       "companies_title": "Featured Companies",
       "companies_sub": "Find trusted businesses near you.",
       "best_selling_title": "Best Selling",
@@ -1722,7 +1722,7 @@
       "reserved": "This item is reserved for another buyer at the moment.",
       "back_to_ad": "Back to the ad",
       "request_sent": "Request sent. You'll find it in your chat with the seller.",
-      "offer_sent": "Offer sent. You'll find it in your chat with the seller."
+      "offer_sent": "Your offer has been sent to the seller."
     },
     "checkout": {
       "title": "Checkout",
@@ -1992,7 +1992,7 @@
       "no_accounts": "Add a bank account (IBAN) to receive withdrawals.",
       "add_account": "Add a payout account",
       "submit": "Request withdrawal",
-      "toast": "Withdrawal requested. Finance will transfer it to your bank.",
+      "toast": "Withdrawal request submitted.",
       "cap": "You can withdraw at most {amount}.",
       "history_title": "Your withdrawals",
       "empty": "No withdrawals yet.",

@@ -97,7 +97,7 @@ export function CategoryIndex({ page: requestedPage }: { page: number }) {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('catalog.index.search_placeholder', 'ابحث في الأقسام…')}
+            placeholder={t('catalog.index.search_placeholder', 'ابحث في الأقسام...')}
             autoComplete="off"
             className="w-full min-w-0 bg-transparent px-0.5 py-px font-qb text-qb-body text-qb-ink outline-none placeholder:text-qb-ink-muted [&::-webkit-search-cancel-button]:hidden"
           />
