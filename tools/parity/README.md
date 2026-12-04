@@ -306,7 +306,7 @@ harness lets it read the production API.
   are listed per page and width with their node count. Drop an entry when its task fixes it: the summaries name the baseline findings
   a run no longer found and the pages that reached 90. After a fix, or once the demo-account secrets bring the signed-in pages in,
   refresh the parity findings from the run's `parity-report` artifact with
-  `npm run baseline -- --run <run id> --head <sha> <parity-report dir>`. Delete the file and the `--baseline` flags of the workflow
+  `npm run baseline -- --run <run id> --head <sha> <parity-report dir>` (a refresh keeps the `why` of the entries that are still found). Delete the file and the `--baseline` flags of the workflow
   to make both checks strict. One axe entry is not a residual: the owner keeps the home carousel dots as the design draws them
   (target-size, 9 px dots 7 px apart), so that entry stays when FE-16.7 closes and must move with the checks if the file goes.
   Parity entries work the same way: one with a `why` is an accepted exception (owner decision 2026-12-04), not a residual, and

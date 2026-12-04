@@ -115,7 +115,7 @@ function gateBaselineLines(split, known) {
     `Baseline: \`tools/parity/baseline.json\` holds the ${total} findings of ${measuredOnText(known.parityMeasuredOn)} (FE-16.17 is open). `
       + 'They are reported here and do not fail the check; a finding outside it, or one at a higher severity, does.',
     '',
-    `**${residuals} residuals, ${accepted.length} accepted**: FE-16.17 can close when the residuals reach 0.`,
+    `**${residuals} ${residuals === 1 ? 'residual' : 'residuals'}, ${accepted.length} accepted**: FE-16.17 can close when the residuals reach 0.`,
     ...acceptedLines(accepted),
     ...(split.gone.length ? ['', `**${split.gone.length} baseline findings were not found in this run**: once they stay fixed, drop them with \`npm run baseline\` (tools/parity/README.md, CI).`] : []),
     '',
