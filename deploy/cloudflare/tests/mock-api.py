@@ -15,6 +15,7 @@ Environment:
   MOCK_ZONE        the only zone id accepted (default test-zone)
   MOCK_FAIL_PUT    a phase whose first PUT is rejected with 400
   MOCK_DRIFT_PUT   a phase whose first PUT stores a different expression
+  MOCK_FORBID_PUT  a phase whose every PUT answers 403 (the token lacks that permission)
   MOCK_429_ONCE    "1": the first API call answers 429 with Retry-After: 1
 """
 
@@ -140,6 +141,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.ok(zone.phases[phase])
         if method != "PUT":
             return self.fail(405, 10405, "method not allowed")
+        if os.environ.get("MOCK_FORBID_PUT") == phase:
+            return self.fail(403, 10000, "Authentication error")
         if not isinstance(body, dict) or not isinstance(body.get("rules"), list):
             return self.fail(400, 20021, "the body needs a rules array")
         for rule in body["rules"]:

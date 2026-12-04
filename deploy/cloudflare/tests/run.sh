@@ -218,6 +218,14 @@ test_plan_logic() {
     done
     pass "applied zone: every rule is the same and verify passes (server fields, default enabled, nested defaults)"
 
+    live_like_rules http_ratelimit | jq '.result.rules[0].ratelimit.characteristics |= reverse' > "$WORK/live.json"
+    "$CF" verify http_ratelimit "$WORK/live.json" > "$WORK/verify.txt" 2>&1 ||
+        fail "characteristics returned in another order" "$WORK/verify.txt"
+    jq '.result.rules[0].ratelimit.characteristics = ["ip.src"]' "$WORK/live.json" > "$WORK/fewer.json"
+    expect_fail "verify with a characteristic missing" "$WORK/verify.txt" "$CF" verify http_ratelimit "$WORK/fewer.json"
+    contains "$WORK/verify.txt" "differs in: ratelimit"
+    pass "lists of plain values compare as sets: another order is the same, a missing item is not"
+
     # Drift: rule 0 edited by hand, rule 1 deleted, a hand-made rule added
     # whose expression holds a private value.
     live_like_rules http_request_firewall_custom | jq '
@@ -439,6 +447,18 @@ test_api_flow() {
     state | jq -e '.phases.http_request_cache_settings.rules | length == 1 and .[0].description == "Old cache rule"' > /dev/null ||
         fail "a drifted PUT: the cache phase was not restored" "$out"
     pass "a phase that does not verify is put back and the run fails"
+
+    # The token lacks the permission for one phase: nothing changed there.
+    start_mock '{}' MOCK_FORBID_PUT=http_request_cache_settings
+    expect_ok "backup before a forbidden PUT" "$out" cf backup "$WORK/e"
+    expect_fail "apply with a forbidden PUT" "$out" cf apply "$WORK/e"
+    contains "$out" "lacks a permission"
+    contains "$out" "the API refused the PUT, so http_request_cache_settings is unchanged"
+    contains "$out" "already applied: http_request_firewall_custom http_ratelimit"
+    lacks "$out" "RESTORE FAILED"
+    state | jq -e '.phases | has("http_request_cache_settings") | not' > /dev/null ||
+        fail "a forbidden PUT changed the phase" "$out"
+    pass "a PUT refused for lack of permission reports the phase as unchanged"
 
     # Errors: the token and the zone id never reach the output.
     start_mock '{}'

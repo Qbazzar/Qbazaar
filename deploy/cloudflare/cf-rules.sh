@@ -138,16 +138,18 @@ def with_enabled: if has("enabled") then . else .enabled = true end;
 
 # True when every value of the wanted rule is in the live one. Live rules also
 # carry server fields (id, version, last_updated, an automatic ref) and may add
-# defaults inside nested objects; arrays must match item by item.
+# defaults inside nested objects. Lists of plain values (such as the rate
+# limit's characteristics) are sets, the API may return them in another order;
+# other arrays must match item by item.
 def covers($have):
   if type == "object" then
     if ($have | type) == "object"
     then [to_entries[] | .key as $k | .value | covers($have[$k])] | all
     else false end
   elif type == "array" then
-    if ($have | type) == "array" and length == ($have | length)
-    then [range(0; length) as $i | .[$i] | covers($have[$i])] | all
-    else false end
+    if ($have | type) != "array" or length != ($have | length) then false
+    elif all(.[]; type != "object" and type != "array") then sort == ($have | sort)
+    else [range(0; length) as $i | .[$i] | covers($have[$i])] | all end
   else . == $have end;
 
 def extra_live_settings($w; $l):
@@ -600,21 +602,30 @@ cmd_backup() {
 }
 
 cmd_apply() {
-    local dir=$1 phase name done_phases=()
+    local dir=$1 phase name put_status done_phases=()
     validate
     api_init
     load_backup "$dir"
     for phase in "${PHASES[@]}"; do
         phase_body "$phase" > "$WORK_DIR/want.json"
         echo "$phase: replacing it with the $(jq '.rules | length' "$WORK_DIR/want.json") rule(s) of rules.json"
-        if put_phase "$phase" "$WORK_DIR/want.json" && verify_phase "$phase" "$WORK_DIR/want.json"; then
-            echo "  $phase: live matches rules.json"
-            done_phases+=("$phase")
-            continue
+        put_status=""
+        if put_phase "$phase" "$WORK_DIR/want.json"; then
+            if verify_phase "$phase" "$WORK_DIR/want.json"; then
+                echo "  $phase: live matches rules.json"
+                done_phases+=("$phase")
+                continue
+            fi
+        else
+            put_status=$HTTP_STATUS
         fi
         echo "error: $phase failed; putting it back from the backup" >&2
-        restore_phase "$dir" "$phase" ||
+        if ! restore_phase "$dir" "$phase"; then
+            # A PUT the API refused (4xx) changed nothing.
+            [[ $put_status != 4?? ]] ||
+                die "the API refused the PUT, so $phase is unchanged (putting it back failed too, see above); already applied: ${done_phases[*]:-none}."
             die "RESTORE FAILED: $phase is in an unknown state. Run this workflow with mode rollback and this run's id, or check the zone's dashboard."
+        fi
         die "$phase is back as it was; already applied: ${done_phases[*]:-none}. Fix rules.json and plan again, or roll back with this run's id."
     done
     echo "tiered cache: turning on Smart Tiered Cache"
