@@ -100,15 +100,18 @@ describe('seeds when the API fails', () => {
 describe('searchSeed caching', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  async function initFor(bag: Record<string, string>): Promise<RequestInit & { next?: { revalidate?: number } }> {
+  type SeedInit = RequestInit & { next?: { revalidate?: number } };
+
+  async function initFor(bag: Record<string, string>): Promise<SeedInit> {
     const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 500 })));
     vi.stubGlobal('fetch', fetchMock);
     await searchSeed(bag, 'en');
-    return (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    return (fetchMock.mock.calls[0] as unknown as [string, SeedInit])[1];
   }
 
   it('keeps the plain search page for a minute, as a category listing', async () => {
-    for (const bag of [{}, { page: '1', sort: 'latest', view: 'list' }]) {
+    const plainBags: Record<string, string>[] = [{}, { page: '1', sort: 'latest', view: 'list' }];
+    for (const bag of plainBags) {
       const init = await initFor(bag);
       expect(init.next).toEqual({ revalidate: 60 });
       expect(init.cache).toBeUndefined();
