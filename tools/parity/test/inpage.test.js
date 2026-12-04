@@ -6,6 +6,7 @@ const inpage = require('../src/inpage');
 const { findTwin } = require('../src/sweep');
 const { ownerView } = require('../src/unit');
 const { diffStyles } = require('../src/compare');
+const { markComponents } = require('../src/marking');
 
 let browser = null;
 let page = null;
@@ -131,6 +132,20 @@ test('an invisible sizer is not a text: the combobox reads its visible label', a
   assert.equal(unit.textCarrier.styles['font-size'], '20px');
 });
 
+test('a screen-reader-only title is not a text: the visible heading with the same copy keeps the first key', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <div id="sheet" role="dialog">
+      <h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Filter</h2>
+      <p style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)"><span>Close the filter</span></p>
+      <span style="display:inline-block;padding:10px 18px;border:1px solid #ededed;border-radius:10px;font-size:24px">Filter</span>
+    </div>`));
+  const unit = await page.evaluate(inpage.readUnit, { selector: '#sheet', descendants: true });
+  const filters = unit.descendants.filter((d) => d.key.startsWith('t:filter#'));
+  assert.deepEqual(filters.map((d) => [d.key, d.styles['font-size']]), [['t:filter#0', '24px']]);
+  assert.ok(!unit.descendants.some((d) => d.key.startsWith('t:close the filter')));
+});
+
 // The arabic-font rule reads the text an element writes itself (accepted.js), never the text of its descendants.
 test('own copy: a container reports its own text, its rows theirs, a label carrier the text it writes', async (t) => {
   if (!needsChrome(t)) return;
@@ -174,6 +189,16 @@ test('a closed sheet pinned below the screen holds no text a person reads', asyn
   assert.ok(!keys.includes('apply filter'));
 });
 
+test('a component inside a closed sheet pinned below the screen is not marked; one on the screen is', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <main><aside id="side">Price</aside></main>
+    <div style="position:fixed;left:0;right:0;top:0;transform:translateY(120vh)"><aside id="sheet">Price</aside></div>
+    <div style="position:fixed;left:0;right:0;bottom:0"><nav id="bar">Home</nav></div>`));
+  const found = await markComponents(page, [{ name: 'sheet', selector: '#sheet' }, { name: 'side', selector: '#side' }, { name: 'bar', selector: '#bar' }]);
+  assert.deepEqual(found.map((f) => f.id), ['side~0', 'bar~0']);
+});
+
 test('sweep twins: a field wrapper pairs with the box around the same field, a page chip with one in its state', async (t) => {
   if (!needsChrome(t)) return;
   await page.setContent(html(`
@@ -190,4 +215,32 @@ test('sweep twins: a field wrapper pairs with the box around the same field, a p
   assert.match(await page.evaluate(findTwin, { ...base, text: '1', kind: 'pagination', selected: true }), /aria-current="page"/);
   // Without a field the bare input is still found by its role and order, as before.
   assert.match(await page.evaluate(findTwin, { ...base, roleSelector: 'input, textarea, select', kind: 'input' }), /^<input/);
+});
+
+test('a photo drawn as an img that covers its box is the box\'s photo; a smaller one is not', async (t) => {
+  if (!needsChrome(t)) return;
+  const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+  await page.setContent(html(`
+    <section id="gallery" style="position:relative;width:600px;height:400px;overflow:hidden;background:#ededed">
+      <div style="display:flex;height:100%"><div style="position:relative;flex:0 0 100%"><img src="${pixel}" style="position:absolute;inset:0;width:100%;height:100%"></div>
+      <div style="position:relative;flex:0 0 100%"><img src="${pixel}" style="position:absolute;inset:0;width:100%;height:100%"></div></div>
+    </section>
+    <article id="card" style="width:300px;height:400px"><img src="${pixel}" style="display:block;width:300px;height:200px"><h3>Car</h3></article>`));
+  const gallery = await page.evaluate(inpage.readUnit, { selector: '#gallery', descendants: false });
+  assert.match(gallery.coverPhoto, /^data:image\/gif/);
+  const card = await page.evaluate(inpage.readUnit, { selector: '#card', descendants: false });
+  assert.equal(card.coverPhoto, null);
+});
+
+test('a modal card alone in an animated fixed overlay moves with the overlay\'s animation; a card beside others does not', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <style>@keyframes qbFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }</style>
+    <div style="position:fixed;inset:0;display:flex;animation:qbFade .2s ease"><div id="card" style="background:#fff;padding:28px">Share this ad</div></div>
+    <main style="animation:qbFade .2s ease"><div><article id="tile">Car</article><article>Bike</article></div></main>`));
+  const card = await page.evaluate(inpage.readUnit, { selector: '#card', descendants: false });
+  assert.equal(card.styles['animation-name'], 'qbFade');
+  assert.equal(card.styles['animation-duration'], '0.2s');
+  const tile = await page.evaluate(inpage.readUnit, { selector: '#tile', descendants: false });
+  assert.equal(tile.styles['animation-name'], 'none');
 });

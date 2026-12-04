@@ -473,3 +473,35 @@ test('a signed-in page bounced to /login signs in again once; a failed sign-in i
     Probe.attach = saved.attach;
   }
 });
+
+// A native button the prototype leaves unstyled draws the browser's Arial; on the Linux runner that is Liberation Sans.
+test('an unstyled native control in Arial or its Linux twin Liberation Sans is the browser default, a styled text is not', async () => {
+  const button = (native) => ({ rect: rect(), tag: 'button', native, text: 'Filter', ownText: true, ownCopy: 'Filter', styles: styles(), descendants: [] });
+  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => ({ label: font }) });
+  const run = async (native, refFont) => {
+    const findings = new Findings();
+    await new UnitComparer({ ref: probe(button(native), refFont), target: probe(button(null), 'Poppins SemiBold'), findings, base: BASE })
+      .compare({ name: 'inv:ca.filterTrigger', refSel: 'a', tgtSel: 'a', icons: false, states: false, descendants: false });
+    return findings.list.map((f) => [f.property, f.ref, f.target]);
+  };
+  assert.deepEqual(await run('control', 'Arial'), []);
+  assert.deepEqual(await run('control', 'Liberation Sans'), []);
+  assert.deepEqual(await run(null, 'Liberation Sans'), [['rendered-font', 'Liberation Sans', 'Poppins SemiBold']]);
+});
+
+// The prototype paints the ad photo as the gallery's background (.qb-ph); the target draws a covering <img>.
+test('a covering photo stands for the reference\'s background photo, and only for it', async () => {
+  const photo = 'url("https://qbazzar.github.io/Qbazaar-front/images/011f")';
+  const box = (extra, coverPhoto = null) => ({ rect: rect(600, 400), tag: 'section', text: '', ownText: false, styles: styles(extra), coverPhoto, descendants: [] });
+  const run = async (ref, target) => {
+    const findings = new Findings();
+    await new UnitComparer({ ref: unitProbe(ref), target: unitProbe(target), findings, base: BASE })
+      .compare({ name: 'product.gallery', refSel: 'a', tgtSel: 'a', icons: false, states: false, descendants: false });
+    return findings.list.map((f) => [f.property, f.target]);
+  };
+  assert.deepEqual(await run(box({ 'background-image': photo }), box({}, 'https://example.test/ad.webp')), []);
+  assert.deepEqual(await run(box({ 'background-image': photo }), box({})), [['background-image', 'none']]);
+  // A gradient behind the reference is not a photo: a covering image does not stand for it.
+  const gradient = 'linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))';
+  assert.deepEqual(await run(box({ 'background-image': gradient }), box({}, 'https://example.test/ad.webp')), [['background-image', 'none']]);
+});
