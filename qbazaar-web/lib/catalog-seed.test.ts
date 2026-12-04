@@ -97,6 +97,37 @@ describe('seeds when the API fails', () => {
   });
 });
 
+describe('searchSeed caching', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function initFor(bag: Record<string, string>): Promise<RequestInit & { next?: { revalidate?: number } }> {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 500 })));
+    vi.stubGlobal('fetch', fetchMock);
+    await searchSeed(bag, 'en');
+    return (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+  }
+
+  it('keeps the plain search page for a minute, as a category listing', async () => {
+    for (const bag of [{}, { page: '1', sort: 'latest', view: 'list' }]) {
+      const init = await initFor(bag);
+      expect(init.next).toEqual({ revalidate: 60 });
+      expect(init.cache).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ['a keyword', { q: 'car' }],
+    ['a category', { category_slug: 'cars' }],
+    ['a place', { location_slug: 'doha' }],
+    ['another page', { page: '2' }],
+    ['another sort', { sort: 'price_asc' }],
+  ])('asks the API afresh for %s', async (_, bag) => {
+    const init = await initFor(bag);
+    expect(init.cache).toBe('no-store');
+    expect(init.next).toBeUndefined();
+  });
+});
+
 describe('searchSeed of a search that finds nothing', () => {
   afterEach(() => vi.unstubAllGlobals());
 
