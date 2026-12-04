@@ -4,7 +4,10 @@
     "tagline": "سوق قطر الودود للإعلانات المبوبة",
     "description": "بِع واشترِ واكتشف ما حولك في قطر.",
     "category_description": "تصفّح إعلانات {name} في قطر على QBazaar.",
-    "seller_description": "{name} على QBazaar: إعلانات وعروض من بائع في قطر."
+    "seller_description": "{name} على QBazaar: إعلانات وعروض من بائع في قطر.",
+    "paged_title": "{title} – صفحة {page}",
+    "ads_description": "تصفّح أحدث الإعلانات في قطر على QBazaar: سيارات وعقارات وإلكترونيات والمزيد.",
+    "categories_description": "كل أقسام QBazaar في مكان واحد: اعثر على ما تحتاجه في قطر."
   },
   "common": {
     "loading": "جاري التحميل…",
