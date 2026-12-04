@@ -23,6 +23,14 @@ use Illuminate\Support\Facades\Cache;
  * Ads run oldest published first on ads_status_seller_published_idx, so a
  * new ad lands in the last chunk and the earlier ones stay mostly the same.
  *
+ * Chunks are offset pages, each cached on its own clock, not one snapshot:
+ * when an ad leaves the list (sold, expired, removed) between two chunk
+ * rebuilds, the rows after it shift back one place, so an entry at a chunk
+ * edge can be missing from both files or listed in two until the later chunk
+ * is rebuilt, a cache period or two. A sitemap is a crawl hint, so that is
+ * accepted: keyset paging would name each chunk file by its first key, which
+ * the sitemap index cannot know without reading every row first.
+ *
  * @phpstan-type SitemapEntry array{id: string, updated_at: string}
  * @phpstan-type SitemapChunk array{data: array<int, SitemapEntry>, meta: array{current_page: int, last_page: int, per_page: int, total: int}}
  */
