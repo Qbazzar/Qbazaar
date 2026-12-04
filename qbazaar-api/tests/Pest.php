@@ -40,6 +40,8 @@ pest()->group('mariadb')->in(
     'Feature/Search/CatalogFiltersTest.php',
     'Feature/Search/CatalogFilterOperationsTest.php',
     'Feature/Search/SearchCollectionDriverTest.php',
+    'Feature/Search/SearchDriverGuardTest.php',
+    'Feature/Search/SearchEngineFacetsTest.php',
     'Feature/Search/GeoAndPopularitySearchTest.php',
     'Feature/Search/SavedSearchesTest.php',
     'Feature/Ads/AdIndexEndpointTest.php',
