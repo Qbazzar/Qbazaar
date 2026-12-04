@@ -4,6 +4,7 @@ import { buttonVariants } from '@/components/design-system/Button';
 import { cn } from '@/lib/utils';
 
 import { fontVariables } from './fonts';
+import { arabicFontFace } from './fonts/arabic';
 import './globals.css';
 
 /**
@@ -15,6 +16,9 @@ import './globals.css';
 export default function GlobalError({ unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
   return (
     <html lang="ar" dir="rtl" className={fontVariables}>
+      <head>
+        <style>{arabicFontFace('ar')}</style>
+      </head>
       <body className="flex min-h-svh items-center justify-center bg-qb-page p-4 font-qb text-qb-ink">
         <title>حدث خطأ ما · Something went wrong</title>
         <main className="w-full max-w-[538px] rounded-qb-2xl border border-qb-line bg-qb-surface px-6 py-10 text-center shadow-qb-card">
