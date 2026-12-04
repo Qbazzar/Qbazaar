@@ -339,6 +339,10 @@ test_htaccess_on_the_way() {
     rm -f "$API/.htaccess"
 }
 
+# Which coreutils and findutils the runner has (Ubuntu 26.04: uutils).
+for tool in stat find chgrp; do
+    echo "$tool: $("$tool" --version 2>&1 | head -n 1)"
+done
 mock_server
 acl_dump > "$WORK/acl-start.txt"
 test_before

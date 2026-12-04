@@ -780,7 +780,7 @@ step_b4prep() {
 }
 
 verify_b4prep() {
-    local home path sample open
+    local home path sample open now
     plan_docroot_access
     home="$(home_of "$DEPLOY_USER")"
     log "verify b4prep (what Apache's user $PREP_USER can read)"
@@ -801,7 +801,9 @@ verify_b4prep() {
         fi
     done
     for path in "${PREP_DOCROOTS[@]}"; do
-        check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$(group_and_mode "$path")" "$PREP_GROUP 750"
+        now="$(group_and_mode "$path")"
+        check "$path is group $PREP_GROUP, mode 750 (cPanel FileProtect)" equals "$now" "$PREP_GROUP 750"
+        [[ "$now" == "$PREP_GROUP 750" ]] || log "  $path is now: $now"
     done
     for path in "$API_ENV" "$WEB_ENV" "$REPO_DIR/.git/config" "$API_DIR/storage/logs" "$API_DIR/vendor" "$API_DIR/bootstrap/cache"; do
         [[ -e "$path" ]] || continue
