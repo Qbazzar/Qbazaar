@@ -92,7 +92,8 @@ it('serves the counts from the cache between changes', function (): void {
     DB::enableQueryLog();
     getJson('/api/v1/categories/tree')->assertOk();
 
-    $adQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], '"ads"'));
+    $ads = DB::connection()->getQueryGrammar()->wrapTable('ads');
+    $adQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], $ads));
     expect($adQueries)->toBeEmpty();
 });
 

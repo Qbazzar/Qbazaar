@@ -21,7 +21,7 @@ class HomeController extends Controller
      * The payload is the same for every visitor of a language, so it is
      * served whole from {@see HomeFeedCache}, which the catalog warmer
      * refreshes every couple of minutes. The viewer's favourite flags are
-     * laid over the cached cards.
+     * laid over the cached cards of both rails with one lookup.
      *
      * @unauthenticated
      */
@@ -29,10 +29,11 @@ class HomeController extends Controller
     {
         $payload = $homeFeed->get();
 
-        $viewer = $this->viewer($request);
-        $payload['recommended'] = $favorites->overlay($viewer, $payload['recommended']);
-        $payload['best_selling'] = $favorites->overlay($viewer, $payload['best_selling']);
+        $rails = $favorites->overlayLists($this->viewer($request), [
+            'recommended' => $payload['recommended'],
+            'best_selling' => $payload['best_selling'],
+        ]);
 
-        return response()->json($payload);
+        return response()->json(array_replace($payload, $rails));
     }
 }

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchApiData, fetchApiPage } from './seo';
+import { fetchApiData, fetchApiJson, fetchApiPage } from './seo';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -41,6 +41,30 @@ describe('fetchApiData', () => {
     timeout.abort(new DOMException('The operation timed out.', 'TimeoutError'));
 
     await expect(pending).resolves.toBeNull();
+  });
+});
+
+describe('fetchApiJson', () => {
+  it('keeps a timed copy in the Next data cache, so the same URL is fetched once per period', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: true, data: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchApiJson('/api/v1/sitemap/ads?page=1', 3600);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/v1\/sitemap\/ads\?page=1$/);
+    expect(init).toMatchObject({ next: { revalidate: 3600 } });
+    expect(init).not.toHaveProperty('cache');
+  });
+
+  it('skips the data cache only when asked to', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: true, data: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchApiJson('/api/v1/ads', 'no-store');
+
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: 'no-store' });
+    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty('next');
   });
 });
 

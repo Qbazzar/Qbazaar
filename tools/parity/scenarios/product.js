@@ -12,8 +12,9 @@ const MODAL = { ref: 'div[style*="z-index: 90"] > div', target: '[role=dialog]' 
 const TOAST = { ref: 'div[style*="rgb(234, 255, 247)"]', target: '[role=status]:not(.sr-only)' };
 // The first reason of both report forms (assets/app.js reportReasons).
 const REASON_FRAUD = { ref: 'div[style*="z-index: 90"] label:has-text("Fraud or scam")', target: '[role=dialog] label:has-text("Fraud or scam")' };
-// The share link is the ad's own address (data): a sample id in the prototype, the live ad's on the target.
-const AD_LINK = 'qbazaar\\.qa/\\S+';
+// The share link is the ad's own address (data): a sample id in the prototype, the live ad's on the target, whose
+// host is the site it runs on (qbazaar.qa in production, the local server on CI).
+const AD_LINK = '(?:qbazaar\\.qa|localhost:\\d+|127\\.0\\.0\\.1:\\d+)/\\S+';
 // The photo count is data (22 sample photos, the live ad's own); the counter's place in the set is the behaviour.
 const counterPlace = (text) => text.replace(/(\d+) ?\/ ?(\d+)/, (match, at, of) => (at === '1' ? 'first' : at === of ? 'last' : `#${at}`));
 
@@ -89,6 +90,8 @@ module.exports = [
     id: 'product-modal-motion',
     page: 'product',
     viewports: [1440],
+    // A guest who presses Report Ad is sent to sign in (ReportButton): the dialog opens for a signed-in person.
+    login: true,
     steps: [motion('report-open', MODAL, click(REPORT), 600)],
   }),
 ];

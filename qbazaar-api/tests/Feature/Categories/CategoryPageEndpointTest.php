@@ -120,7 +120,8 @@ it('serves repeat visits from the shared cache without querying ads', function (
     getJson('/api/v1/categories/vehicles')->assertOk();
     DB::disableQueryLog();
 
-    $adQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], '"ads"'));
+    $ads = DB::connection()->getQueryGrammar()->wrapTable('ads');
+    $adQueries = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], $ads));
 
     expect($adQueries)->toBe([]);
 });

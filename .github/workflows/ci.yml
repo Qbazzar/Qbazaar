@@ -62,21 +62,25 @@ jobs:
       - name: Pest
         run: vendor/bin/pest --colors=always
 
-  api-mysql:
-    name: API · MySQL locking
+  # Production runs MariaDB 10.11 through the `mysql` driver; the job above runs on
+  # SQLite, which accepts SQL MariaDB rejects. This job runs the `mariadb` group
+  # (raw SQL, facets, filters, JSON, dates, money) and the `mysql` group (row locks)
+  # on the same server. Groups and how a test joins them: qbazaar-api/DEV-SETUP.md §5.
+  api-mariadb:
+    name: API · MariaDB
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     services:
-      mysql:
-        image: mysql:8.4
+      mariadb:
+        image: mariadb:10.11
         env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: qbazaar_test
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: qbazaar_test
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -92,12 +96,33 @@ jobs:
       DB_DATABASE: qbazaar_test
       DB_USERNAME: root
       DB_PASSWORD: ''
+      # Artisan reads .env, which points at Redis and Meilisearch; these match phpunit.xml.
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SCOUT_DRIVER: collection
+      PULSE_ENABLED: 'false'
+      TELESCOPE_ENABLED: 'false'
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # A pull request that leaves the API alone keeps a green check without the run.
+      - name: Check for API changes
+        id: scope
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && git diff --quiet HEAD^1 HEAD -- qbazaar-api .github/workflows/ci.yml; then
+            echo "No change under qbazaar-api/; skipping the MariaDB suite."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up PHP 8.4
+        if: steps.scope.outputs.run == 'true'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -106,6 +131,7 @@ jobs:
           tools: composer:v2
 
       - name: Cache Composer packages
+        if: steps.scope.outputs.run == 'true'
         uses: actions/cache@v4
         with:
           path: qbazaar-api/vendor
@@ -114,12 +140,32 @@ jobs:
             ${{ runner.os }}-php84-
 
       - name: Install Composer dependencies
+        if: steps.scope.outputs.run == 'true'
         run: composer install --prefer-dist --no-progress --no-interaction
 
-      - name: Prepare .env
+      - name: Prepare .env and the database
+        if: steps.scope.outputs.run == 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
+          mysql --protocol=tcp -h "$DB_HOST" -u "$DB_USERNAME" -e "ALTER DATABASE \`$DB_DATABASE\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; SELECT VERSION();"
 
-      - name: Pest (row locks on a real InnoDB)
+      - name: Run every migration
+        id: migrate
+        if: steps.scope.outputs.run == 'true'
+        run: php artisan migrate:fresh --force
+
+      - name: Roll every migration back
+        if: steps.scope.outputs.run == 'true'
+        run: php artisan migrate:reset --force
+
+      # The test steps run even when a rollback failed, so one push shows every result.
+      - name: Pest (mariadb group)
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: vendor/bin/pest --group=mariadb --colors=always
+
+      # A process of its own: the lock tests commit rows and truncate tables,
+      # which the transaction-wrapped tests above must not see.
+      - name: Pest (mysql group, row locks)
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
         run: vendor/bin/pest --group=mysql --colors=always

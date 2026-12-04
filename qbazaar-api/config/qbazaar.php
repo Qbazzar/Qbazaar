@@ -232,6 +232,20 @@ return [
         'category_page_cache_seconds' => 120,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sitemaps — the ad and company URLs the web lists for crawlers
+    |--------------------------------------------------------------------------
+    | One chunk is one sitemap file of the web: far below the 50,000 URLs a
+    | sitemap may hold, and small enough for the web's fetch cache (2 MB).
+    */
+    'sitemap' => [
+        'chunk_size' => 5000,
+        'cache_seconds' => 3600,
+        // 1000 chunks of 5000 cover five million ads; deeper pages are a 422.
+        'max_page' => 1000,
+    ],
+
     'cards' => [
         // The one-line description and the spec chips shown on listing cards.
         'summary_length' => 120,

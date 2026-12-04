@@ -25,7 +25,7 @@ interface OptionListProps {
  * does not react to the pointer; once chosen it is an orange ring round an orange dot.
  */
 const radio = [
-  'size-[18px] shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-qb-radio bg-qb-surface',
+  'size-[18px] shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-qb-radio bg-transparent',
   'checked:border-qb-brand checked:bg-qb-brand checked:shadow-[inset_0_0_0_2px_var(--color-qb-surface)]',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qb-brand-active focus-visible:outline-solid',
 ].join(' ');

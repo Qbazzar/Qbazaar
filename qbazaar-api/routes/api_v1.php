@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Reviews\ReviewController;
 use App\Http\Controllers\Api\V1\Search\SavedSearchController;
 use App\Http\Controllers\Api\V1\Search\SearchController;
+use App\Http\Controllers\Api\V1\Seo\SitemapController;
 use App\Http\Controllers\Api\V1\Support\SupportController;
 use App\Http\Controllers\Api\V1\Uploads\AvatarUploadController;
 use App\Http\Controllers\Api\V1\Uploads\RemoveAvatarController;
@@ -703,6 +704,12 @@ Route::prefix('users')
 Route::get('/companies', CompanyController::class)
     ->middleware('throttle:api')
     ->name('api.v1.companies.index');
+
+// Sitemap chunks — ids and last changes of the public ad and company pages (cached an hour).
+Route::prefix('sitemap')->name('api.v1.sitemap.')->middleware('throttle:api')->group(function (): void {
+    Route::get('/ads', [SitemapController::class, 'ads'])->name('ads');
+    Route::get('/companies', [SitemapController::class, 'companies'])->name('companies');
+});
 
 // ── Sprint 12 — CMS Pages (public, 1h cached) ──────────────────────────────
 Route::get('/settings/public', PublicSettingsController::class)->middleware('throttle:api')->name('api.v1.settings.public');
