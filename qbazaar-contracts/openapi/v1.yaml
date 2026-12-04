@@ -3774,10 +3774,13 @@ paths:
       tags: [Users]
       summary: Public list of a user's active ads
       description: |
-        Active ads only, latest published first, 20 per page. `meta.total` is
-        the seller's stored count of active ads. Send the Bearer token to get
-        `is_favorited` for the caller. A user who is not active is a 404
-        (`USER_NOT_FOUND`).
+        Active ads only, 20 per page, latest published first unless `sort`
+        says otherwise (FE-16.17: the private seller's "Newest" menu and the
+        company page's "Advanced Filters"). Unfiltered, `meta.total` is the
+        seller's stored count of active ads; with a filter set it counts the
+        matching ads. A category or location slug that names nothing is
+        ignored, as on search. Send the Bearer token to get `is_favorited` for
+        the caller. A user who is not active is a 404 (`USER_NOT_FOUND`).
       operationId: usersAds
       security: [{}, {bearerAuth: []}]
       parameters:
@@ -3786,6 +3789,14 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/ULID'
+        - { name: sort, in: query, schema: { type: string, enum: [latest, oldest, price_asc, price_desc], default: latest } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Every word must appear in the title or the description. }
+        - { name: price_min, in: query, schema: { type: number, minimum: 0 } }
+        - { name: price_max, in: query, schema: { type: number, minimum: 0 }, description: Must not be below `price_min`. }
+        - { name: category_id, in: query, schema: { $ref: '#/components/schemas/ULID' }, description: Matches the category and all categories under it. }
+        - { name: category_slug, in: query, schema: { type: string, maxLength: 120 }, description: Resolved to `category_id`. }
+        - { name: location_id, in: query, schema: { $ref: '#/components/schemas/ULID' }, description: Matches the location and all places under it. }
+        - { name: location_slug, in: query, schema: { type: string, maxLength: 120 }, description: Resolved to `location_id`. }
         - name: page
           in: query
           schema:
@@ -3801,6 +3812,8 @@ paths:
                 $ref: '#/components/schemas/PaginatedAdSummaryEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
 
@@ -3813,11 +3826,18 @@ paths:
         (`is_featured`), then the rest most followed first; pages run across
         both as one list. Send the Bearer token to get `is_following` for the
         caller; guests always get false. `q` matches the business name or the
-        account name, featured matches first.
+        account name, featured matches first. A category or a location keeps
+        the companies with at least one active ad in it or under it (the
+        search bar's "Choose Category" and "Location", FE-16.17); with both,
+        one ad must match both. A slug that names nothing is ignored.
       operationId: companiesIndex
       security: [{}, {bearerAuth: []}]
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: category_id, in: query, schema: { $ref: '#/components/schemas/ULID' } }
+        - { name: category_slug, in: query, schema: { type: string, maxLength: 120 }, description: Resolved to `category_id`. }
+        - { name: location_id, in: query, schema: { $ref: '#/components/schemas/ULID' } }
+        - { name: location_slug, in: query, schema: { type: string, maxLength: 120 }, description: Resolved to `location_id`. }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
       responses:
         '200':

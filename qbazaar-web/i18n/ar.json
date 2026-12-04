@@ -756,6 +756,17 @@
         "imprint": "بيانات الشركة",
         "registration": "السجل التجاري",
         "contact": "التواصل"
+      },
+      "filters": {
+        "title": "فلاتر متقدمة",
+        "search_placeholder": "ابحث في العقارات..",
+        "price_range": "نطاق السعر",
+        "currency": "(ر.ق)",
+        "type": "نوع العقار",
+        "region": "المدينة / المنطقة",
+        "all_regions": "كل المناطق",
+        "empty_title": "لا توجد إعلانات تطابق هذه الفلاتر",
+        "empty_body": "جرّب فلاتر أخرى أو أعد ضبطها."
       }
     },
     "block": {
@@ -2693,6 +2704,8 @@
     },
     "no_results_title": "لا توجد شركات تطابق «{query}»",
     "no_results_body": "تحقّق من الكتابة أو جرّب اسماً آخر.",
+    "no_filtered_results_title": "لا توجد شركات تطابق هذه الفلاتر",
+    "no_filtered_results_body": "جرّب قسماً أو موقعاً آخر.",
     "empty_title": "لا توجد شركات لعرضها هنا",
     "show_all": "عرض كل الشركات",
     "error_title": "تعذّر تحميل الشركات",

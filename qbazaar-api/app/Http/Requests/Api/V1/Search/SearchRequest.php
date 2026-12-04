@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\V1\Search;
 
 use App\Enums\AdSort;
+use App\Http\Requests\Api\V1\Search\Concerns\ResolvesTaxonomySlugs;
 use App\Http\Requests\Api\V1\Search\Concerns\ValidatesCatalogFilters;
-use App\Models\Category;
-use App\Models\Location;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -43,6 +42,7 @@ use Illuminate\Validation\Rule;
  */
 class SearchRequest extends FormRequest
 {
+    use ResolvesTaxonomySlugs;
     use ValidatesCatalogFilters;
 
     public function authorize(): bool
@@ -60,28 +60,7 @@ class SearchRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->normaliseBuyNow();
-
-        $resolved = [];
-
-        if (($categorySlug = $this->query('category_slug')) !== null && is_string($categorySlug) && $categorySlug !== '') {
-            /** @var Category|null $category */
-            $category = Category::query()->where('slug', $categorySlug)->first();
-            if ($category !== null) {
-                $resolved['category_id'] = $category->id;
-            }
-        }
-
-        if (($locationSlug = $this->query('location_slug')) !== null && is_string($locationSlug) && $locationSlug !== '') {
-            /** @var Location|null $location */
-            $location = Location::query()->where('slug', $locationSlug)->first();
-            if ($location !== null) {
-                $resolved['location_id'] = $location->id;
-            }
-        }
-
-        if ($resolved !== []) {
-            $this->merge($resolved);
-        }
+        $this->resolveTaxonomySlugs();
     }
 
     /**
@@ -113,15 +92,6 @@ class SearchRequest extends FormRequest
 
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $v): void {
-            $min = $this->query('price_min');
-            $max = $this->query('price_max');
-            if (is_numeric($min) && is_numeric($max) && (float) $max < (float) $min) {
-                $v->errors()->add('price_max', (string) __('validation.gte.numeric', [
-                    'attribute' => 'price_max',
-                    'value' => 'price_min',
-                ]));
-            }
-        });
+        $this->validatePriceRange($validator);
     }
 }

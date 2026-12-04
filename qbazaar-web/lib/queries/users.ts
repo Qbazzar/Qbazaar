@@ -6,6 +6,7 @@
  * (as a new review on an order does) refreshes everything about that user.
  */
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -23,6 +24,7 @@ import {
   getUserAds,
   getUserReviews,
   unfollowUser,
+  type GetUserAdsParams,
 } from '@/lib/api/users';
 import type {
   AdSummary,
@@ -32,6 +34,7 @@ import type {
   Review,
 } from '@/lib/api/types';
 import { getLocale } from '@/lib/i18n/locale';
+import type { SellerAdsQuery } from '@/lib/users/seller-ads-filters';
 import { useAuthStore } from '@/store/auth';
 
 const MINUTE = 60 * 1000;
@@ -76,15 +79,25 @@ export function usePublicProfileQuery(
   });
 }
 
-/** The seller's active ads, newest first, one page of 20 at a time ("load more"). */
+/**
+ * The seller's active ads, newest first unless `query` sorts them, one page of
+ * 20 at a time ("load more"). While a new sort or filter loads, the previous
+ * list stays on screen.
+ */
 export function useUserAdsQuery(
   id: string,
+  query: SellerAdsQuery = {},
 ): UseInfiniteQueryResult<InfiniteData<PaginatedEnvelope<AdSummary>, number>, ApiClientError> {
   return useInfiniteQuery({
-    queryKey: userKeys.ads(id),
-    queryFn: ({ pageParam }) => getUserAds(id, { page: pageParam, per_page: ADS_PER_PAGE, lang: getLocale() }),
+    queryKey: [...userKeys.ads(id), query],
+    queryFn: ({ pageParam }) => {
+      // getUserAds sends every param it is given, so the sort and the filters ride along with the page.
+      const params: GetUserAdsParams & SellerAdsQuery = { ...query, page: pageParam, per_page: ADS_PER_PAGE, lang: getLocale() };
+      return getUserAds(id, params);
+    },
     initialPageParam: 1,
     getNextPageParam: ({ meta }) => (meta.current_page < meta.last_page ? meta.current_page + 1 : undefined),
+    placeholderData: keepPreviousData,
     staleTime: MINUTE,
   });
 }

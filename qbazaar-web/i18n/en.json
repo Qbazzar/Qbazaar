@@ -712,6 +712,17 @@
         "imprint": "Imprint",
         "registration": "Commercial registration",
         "contact": "Contact"
+      },
+      "filters": {
+        "title": "Advanced Filters",
+        "search_placeholder": "Search Properties..",
+        "price_range": "Price Range",
+        "currency": "(QAR)",
+        "type": "Property Type",
+        "region": "City / Region",
+        "all_regions": "All Regions",
+        "empty_title": "No ads match these filters",
+        "empty_body": "Try other filters, or reset them."
       }
     },
     "block": {
@@ -2553,6 +2564,8 @@
     },
     "no_results_title": "No companies match “{query}”",
     "no_results_body": "Check the spelling or try another name.",
+    "no_filtered_results_title": "No companies match these filters",
+    "no_filtered_results_body": "Try another category or place.",
     "empty_title": "No companies to show here",
     "show_all": "Show all companies",
     "error_title": "Companies couldn't be loaded",

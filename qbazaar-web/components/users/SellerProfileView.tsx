@@ -3,9 +3,11 @@
 /**
  * Public seller page. Private sellers get the profile card beside their ads
  * as rows (seller-individual.html), with their reviews behind seller.html's
- * underline "Ads / Reviews" tabs; business accounts the company layout:
- * grey band, cover, company card, the Info sidebar and the Ads / About us /
- * Legal Info tabs (seller-organization.html), the reviews under them.
+ * underline "Ads / Reviews" tabs and their "Newest" sort; business accounts
+ * the company layout: grey band, cover, company card, the sidebar with the
+ * Info and Advanced Filters cards and the Ads / About us / Legal Info tabs
+ * (seller-organization.html), the reviews under them. The sort and the
+ * filters live in the URL.
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -28,10 +30,13 @@ import { CompanyHeader } from './CompanyHeader';
 import { CompanyInfoCard, hasCompanyContacts } from './CompanyInfoCard';
 import { CompanyTabs, type CompanyTab } from './CompanyTabs';
 import { FollowButton } from './FollowButton';
+import { SellerFiltersCard, SellerFiltersSheet } from './SellerAdFilters';
 import { SellerListings } from './SellerListings';
 import { SellerProfileCard } from './SellerProfileCard';
+import { SellerSortMenu } from './SellerSortMenu';
 import { SellerTabs } from './SellerTabs';
 import { sellerDisplayName } from './SellerBadges';
+import { useSellerAdsState } from './use-seller-ads-state';
 
 interface SellerProfileViewProps {
   profile: PublicUserProfile;
@@ -47,6 +52,7 @@ const messageButton = 'border-qb-brand bg-qb-surface text-qb-brand hover:bg-qb-s
 export function SellerProfileView({ profile, locale, viewerStateKnown, defaultTab }: SellerProfileViewProps) {
   const { user } = useAuth();
   const [blocked, setBlocked] = useState(false);
+  const adsState = useSellerAdsState();
   const name = sellerDisplayName(profile);
   const isSelf = user?.id === profile.id;
   const isBusiness = profile.account_type === 'business';
@@ -97,16 +103,18 @@ export function SellerProfileView({ profile, locale, viewerStateKnown, defaultTa
       <main className="bg-qb-page pb-10 font-qb text-qb-ink">
         <CompanyHeader profile={profile} locale={locale} actions={actions} secondaryActions={secondaryActions} />
         <div className="mx-auto mt-6 flex max-w-[1440px] items-start gap-6 px-qb-gutter">
-          {hasCompanyContacts(business) ? (
-            <CompanyInfoCard business={business} locale={locale} className="hidden w-[340px] shrink-0 qb-desktop:block" />
-          ) : null}
+          <aside className="hidden w-[340px] shrink-0 flex-col gap-6 qb-desktop:flex">
+            {hasCompanyContacts(business) ? <CompanyInfoCard business={business} locale={locale} /> : null}
+            <SellerFiltersCard values={adsState.filters} onApply={adsState.applyFilters} onReset={adsState.resetFilters} />
+          </aside>
           <div className="min-w-0 flex-1">
             <CompanyTabs
               business={business}
               adsCount={profile.ads_count}
               locale={locale}
               defaultTab={defaultTab}
-              ads={<SellerListings userId={profile.id} sellerName={name} layout="grid" />}
+              filters={<SellerFiltersSheet values={adsState.filters} onApply={adsState.applyFilters} onReset={adsState.resetFilters} />}
+              ads={<SellerListings userId={profile.id} sellerName={name} layout="grid" query={adsState.query} filtered={adsState.filtered} />}
             />
             <SellerReviews userId={profile.id} ratingAvg={profile.rating_avg} ratingCount={profile.rating_count} className="mt-10" />
           </div>
@@ -148,11 +156,14 @@ export function SellerProfileView({ profile, locale, viewerStateKnown, defaultTa
             <SellerTabs
               ads={
                 <div className="flex flex-col gap-[18px]">
-                  <div>
-                    <h2 className="text-qb-h4 font-medium tracking-normal text-qb-ink-title">{t('users.profile.active_listings')}</h2>
-                    <p className="mt-1 text-qb-body text-qb-ink-label">{tPlural('users.profile.ads_available', profile.ads_count, locale)}</p>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-qb-h4 font-medium tracking-normal text-qb-ink-title">{t('users.profile.active_listings')}</h2>
+                      <p className="mt-1 text-qb-body text-qb-ink-label">{tPlural('users.profile.ads_available', profile.ads_count, locale)}</p>
+                    </div>
+                    <SellerSortMenu value={adsState.sort} onChange={adsState.setSort} />
                   </div>
-                  <SellerListings userId={profile.id} sellerName={name} layout="rows" />
+                  <SellerListings userId={profile.id} sellerName={name} layout="rows" query={adsState.sortQuery} />
                 </div>
               }
               reviews={
