@@ -42,7 +42,7 @@ jobs:
             deploy/scripts/deploy-api.sh deploy/scripts/deploy-web.sh deploy/scripts/render-env.sh \
             deploy/scripts/backup.sh deploy/scripts/restore-test.sh deploy/scripts/meili-restore-test.sh \
             deploy/scripts/mysql-slow-digest.sh deploy/scripts/fpm-pool-size.sh deploy/scripts/install-ops.sh \
-            deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh
+            deploy/scripts/batch-b.sh deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh
 
       - name: Bash syntax
         run: for f in deploy/scripts/*.sh deploy/cloudflare/*.sh tools/load/*.sh; do bash -n "$f"; done
@@ -73,6 +73,13 @@ jobs:
 
       - name: Cloudflare rules are valid JSON
         run: jq -e '.http_request_firewall_custom and .http_ratelimit and .http_request_cache_settings' deploy/cloudflare/rules.json > /dev/null
+
+      # batch-b.sh b4 builds the EasyApache 4 profile from this delta.
+      - name: EasyApache 4 profile delta is valid
+        run: |
+          jq -e '(.remove | type == "array") and any(.add[]; . == "ea-apache24-mod_mpm_event")
+            and (.profile_name | type == "string")
+            and ([.global_configuration[] | type == "number"] | all)' deploy/apache/ea4-mpm-event.json > /dev/null
 
       - name: systemd units
         run: |

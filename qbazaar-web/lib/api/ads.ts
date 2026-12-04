@@ -6,7 +6,7 @@
  * 401-refresh dance just like the auth client. Each helper unwraps the
  * `{ success, data }` envelope so callers stay envelope-agnostic.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import type { Locale } from '@/lib/i18n/locale';
 import { api } from './client';
 import { ApiClientError } from './auth';

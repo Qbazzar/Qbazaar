@@ -19,7 +19,7 @@ Everything here is prepared in the repo and **applied by hand by the owner**, on
 
 **Waits:**
 
-- **Batch B, needs the owner's approval and a quiet window:** the MariaDB restart (picks up `bind-address`, `innodb_log_file_size`), Meilisearch limits and snapshots (step 7), the Redis cache instance (rest of step 5), and Reverb with Apache's event MPM (step 8).
+- **Batch B, needs the owner's approval and a quiet window:** the MariaDB restart (picks up `bind-address`, `innodb_log_file_size`), Meilisearch limits and snapshots (step 7), the Redis cache instance (rest of step 5), and Reverb with Apache's event MPM (step 8). Prepared in the repo on 2026-12-04: [`deploy/scripts/batch-b.sh`](../deploy/scripts/batch-b.sh) runs it step by step; window, order, impact and rollback in [Batch B](#batch-b).
 - **Batch C, postponed by the owner:** off-site encrypted backups, Sentry, uptime monitors, real e-mail (steps 1, 9 offsite, 10).
 
 **Backups are LOCAL ONLY for now** (`BACKUP_OFFSITE` is empty). They protect against a bad change or a dropped table, not against losing the box. Until batch C, do not treat them as disaster recovery.
@@ -68,6 +68,8 @@ Take the steps in order. Each ends with a check; stop at the first one that fail
 | 12 | Cloudflare WAF, rate-limit, cache rules | none | medium: a wrong rule blocks real users |
 | 13 | Origin answers only Cloudflare | none | medium: lock-out if Cloudflare is turned off |
 | 14 | Load test on staging | staging only | none for production |
+
+The parts of steps 5 to 8 that restart a shared service (the cache Redis cut-over, the MariaDB restart, Meilisearch, Reverb and the Apache MPM) are batch B: run them with `batch-b.sh` in one announced window, as [Batch B](#batch-b) describes, not by hand. The commands in those steps stay as the reference for what the script runs.
 
 ---
 
@@ -160,12 +162,12 @@ root# echo 'vm.overcommit_memory = 1' > /etc/sysctl.d/90-qbazaar-redis.conf && s
 vm.overcommit_memory = 1
 ```
 
-**5b. Cache Redis on 6380.**
+**5b. Cache Redis on 6380.** Batch B step b3 runs 5b and 5c with a backup, the checks and a rollback (`bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh b3`, [Batch B](#batch-b)); the commands are what it does.
 
 ```bash
 root# install -m 640 -o root -g redis ~qbazaar/qbazaar/deploy/redis/cache.conf /etc/redis/qbazaar-cache.conf
 root# ( umask 077; openssl rand -hex 32 > /root/qbazaar-secrets/redis_cache_password )
-root# printf 'requirepass %s\n' "$(cat /root/qbazaar-secrets/redis_cache_password)" > /etc/redis/qbazaar-cache-auth.conf
+root# printf 'requirepass %s\n' "$(cat /root/qbazaar-secrets/redis_cache_password)" > /etc/redis/qbazaar-cache-auth.conf   # template: deploy/redis/cache-auth.conf.example
 root# chown root:redis /etc/redis/qbazaar-cache-auth.conf && chmod 640 /etc/redis/qbazaar-cache-auth.conf
 root# install -m 644 ~qbazaar/qbazaar/deploy/systemd/redis-cache.service /etc/systemd/system/
 root# systemctl daemon-reload && systemctl enable --now redis-cache
@@ -175,15 +177,16 @@ root# REDISCLI_AUTH=$(cat /root/qbazaar-secrets/redis_cache_password) redis-cli 
 **5c. Point Laravel's cache at it.**
 
 ```bash
-root# echo 'REDIS_CACHE_PORT=6380' >> ~qbazaar/.qbazaar-deploy.env
-root# bash ~qbazaar/qbazaar/deploy/scripts/render-env.sh
+root# echo 'REDIS_CACHE_PORT=6380' >> ~qbazaar/.qbazaar-deploy.env       # later render-env.sh runs keep the keys
+root# printf 'REDIS_CACHE_HOST=127.0.0.1\nREDIS_CACHE_PORT=6380\nREDIS_CACHE_PASSWORD=%s\n' \
+        "$(cat /root/qbazaar-secrets/redis_cache_password)" >> ~qbazaar/qbazaar/qbazaar-api/.env   # in place: owner and mode stay
 root# grep -E '^REDIS_(CLIENT|CACHE_HOST|CACHE_PORT)=' ~qbazaar/qbazaar/qbazaar-api/.env     # phpredis, 127.0.0.1, 6380
 qbazaar$ php artisan config:cache && sudo systemctl reload ea-php84-php-fpm && sudo systemctl restart qbazaar-horizon
 root# systemctl restart qbazaar-scheduler qbazaar-reverb       # chat reconnects within seconds
 ```
 
-**Check:** `curl -s https://$API_HOST/api/v1/health/ready` shows `"cache":"ok"`; the home page loads; `REDISCLI_AUTH=… redis-cli -p 6380 dbsize` grows; `php -m | grep -x redis` (phpredis). After a day, free the old cache database on the queue server: `REDISCLI_AUTH=$RPASS redis-cli -n 1 flushdb` (database 1 only; queues are in 0).
-**Rollback:** remove `REDIS_CACHE_PORT` from the settings file, re-run `render-env.sh`, `config:cache`, reload PHP-FPM, restart Horizon, scheduler and Reverb; then `systemctl disable --now redis-cache`. AOF: `config set appendonly no`, remove the include line.
+**Check:** `curl -s https://$API_HOST/api/v1/health/ready` shows `"cache":"ok"`; the home page loads; `REDISCLI_AUTH=… redis-cli -p 6380 dbsize` grows; `php -m | grep -x redis` (phpredis). After a day, free the old cache database on the queue server: `REDISCLI_AUTH=$RPASS redis-cli -n 1 flushdb` (database 1 only; queues are in 0; batch B step b5).
+**Rollback:** `bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh rollback b3 --apply`: it puts back the API `.env` and the settings file saved by b3, runs `config:cache`, reloads PHP-FPM, restarts Horizon, scheduler and Reverb, then `systemctl disable --now redis-cache` and removes its files. By hand: remove the three keys and `REDIS_CACHE_PORT`, the same reload and restarts. AOF: `config set appendonly no`, remove the include line.
 **Risk:** a wrong cache password turns every cached read into a 500. Keep a second shell open and run the check right after 5c.
 
 ## 6. MariaDB tuning and slow query log (OPS-18.13)
@@ -201,26 +204,29 @@ root# mysql -e "SET GLOBAL innodb_buffer_pool_size = 512*1024*1024; SET GLOBAL m
                 SET GLOBAL log_slow_verbosity = 'query_plan'; SET GLOBAL slow_query_log = ON;"
 ```
 
-`bind-address = 127.0.0.1` (in the repo file; the live file omits it until batch B), `innodb_log_file_size` (now 128M), `innodb_log_buffer_size` and `innodb_flush_method` take effect at the next MariaDB restart; do it in a quiet hour with the API in maintenance mode (`/scripts/restartsrv_mysql`, about a minute) or leave it for the next reboot. If WHM → *Edit Database Configuration* is ever used, check it did not write conflicting values into `/etc/my.cnf`.
+`bind-address = 127.0.0.1` (in the repo file; the live file omits it until batch B), `innodb_log_file_size` (now 128M), `innodb_log_buffer_size` and `innodb_flush_method` take effect at the next MariaDB restart. Batch B step b1 does that restart (`bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh b1`): it installs the repo file whole, puts the API in maintenance mode, runs `/scripts/restartsrv_mysql` (about a minute) and checks every value. If WHM → *Edit Database Configuration* is ever used, check it did not write conflicting values into `/etc/my.cnf`.
 
 **Check:** `mysql -NBe "SHOW GLOBAL VARIABLES LIKE 'slow_query_log%'"`; after a while `/var/lib/mysql/qbazaar-slow.log` exists. The weekly digest is installed in step 9.
 **Rollback:** delete the file and `SET GLOBAL` the values from `/root/mariadb-before.txt`.
 
 ## 7. Meilisearch limits and snapshots (OPS-18.15)
 
+Batch B step b2 (`bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh b2`) runs this with a backup and the checks. The limits fit the 2 vCPU, 7.7 GB box: 512 MiB and one indexing thread, a snapshot a day, throttled past 1 GB. On a bigger box raise them in `deploy/meilisearch/limits.toml` first (its header has the sizing).
+
 ```bash
 root# cp -p /etc/meilisearch.toml /root/meilisearch.toml.bak
 root# grep -E '^(max_indexing|schedule_snapshot)' /etc/meilisearch.toml        # must print nothing
 root# grep -v '^#' ~qbazaar/qbazaar/deploy/meilisearch/limits.toml >> /etc/meilisearch.toml
-root# sed -i "s/^max_indexing_threads = .*/max_indexing_threads = $(( $(nproc) > 2 ? $(nproc) / 2 : 1 ))/" /etc/meilisearch.toml
 root# cp ~qbazaar/qbazaar/deploy/systemd/meilisearch.service /etc/systemd/system/ && systemctl daemon-reload
 root# systemctl restart meilisearch && sleep 3 && curl -s 127.0.0.1:7700/health
 ```
 
-**Check:** `{"status":"available"}`; a search on the site returns results; `systemctl show meilisearch -p Nice -p CPUWeight -p MemoryHigh`. The next day `/var/lib/meilisearch/snapshots/data.ms.snapshot` exists; then run `bash /usr/local/lib/qbazaar-ops/meili-restore-test.sh` (after step 9) once: that is the acceptance "restore tested once".
-**Rollback:** restore `/root/meilisearch.toml.bak`, delete the `Nice`, `CPUWeight`, `IOWeight` and `MemoryHigh` lines from `/etc/systemd/system/meilisearch.service`, daemon-reload, restart.
+**Check:** `{"status":"available"}`; a search on the site returns results; `systemctl show meilisearch -p Nice -p CPUWeight -p MemoryHigh`. The next day `/var/lib/meilisearch/snapshots/data.ms.snapshot` exists; then run `bash /usr/local/lib/qbazaar-ops/meili-restore-test.sh` (after step 9) once: that is the acceptance "restore tested once" (batch B step b5).
+**Rollback:** `bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh rollback b2 --apply` (both files from b2's backup). By hand: restore `/root/meilisearch.toml.bak`, delete the `Nice`, `CPUWeight`, `IOWeight` and `MemoryHigh` lines from `/etc/systemd/system/meilisearch.service`, daemon-reload, restart.
 
 ## 8. Reverb capacity (OPS-18.14)
+
+Batch B step b4 (`bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh b4`) installs the unit and swaps the MPM (item 2 below) with a backup and the checks.
 
 ```bash
 root# httpd -V | grep -i 'server mpm'                                    # want: event
@@ -232,11 +238,11 @@ root# cat /proc/$(systemctl show -p MainPID --value qbazaar-reverb)/limits | gre
 Then, for more than ~1000 sockets:
 
 1. An event loop without the 1024-descriptor cap: `dnf install -y libuv-devel` (EPEL) and `/opt/cpanel/ea-php84/root/usr/bin/pecl install uv-beta` (the extension only has beta releases; check it builds on PHP 8.4). If it does not, `pecl install ev` works too: ReactPHP, under Reverb, uses uv, ev or event, whichever is loaded. Enable it for ea-php84, check `php -m | grep -xE 'uv|ev'`, restart Reverb.
-2. If the MPM is not `event`: switch it in WHM → EasyApache 4 (prefork holds a whole process per socket). In WHM → Apache Configuration → Global Configuration set `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024`.
+2. If the MPM is not `event`: switch it with EasyApache 4 (prefork holds a whole process per socket). b4 exports the current profile, applies [`deploy/apache/ea4-mpm-event.json`](../deploy/apache/ea4-mpm-event.json) (event and `mod_cgid` in; prefork, `mod_ruid2` and `mod_cgi` out) and installs it. Then, and only then, in WHM → Apache Configuration → Global Configuration set `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024` (under prefork 1024 would mean 1024 processes).
 3. Run `tools/load/k6/chat.js` on staging (step 14). If Apache is the limit, plan the `ws.` host (deploy/README.md → Reverb capacity).
 
 **Check:** the chat on the web connects (browser dev tools → WS → 101) and live messages arrive.
-**Rollback:** delete the `LimitNOFILE` and `Nice` lines from `/etc/systemd/system/qbazaar-reverb.service`, daemon-reload, restart; `pecl uninstall uv` (or `ev`).
+**Rollback:** `bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh rollback b4 --apply` (the unit, the WHM numbers, then the saved EasyApache 4 profile). By hand: delete the `LimitNOFILE` and `Nice` lines from `/etc/systemd/system/qbazaar-reverb.service`, daemon-reload, restart; `pecl uninstall uv` (or `ev`).
 
 ## 9. Backups and the restore test (OPS-18.7)
 
@@ -329,6 +335,69 @@ Never against production. [LOAD-TEST.md](LOAD-TEST.md) has the staging plan (a c
 
 ---
 
+## Batch B
+
+Batch B is every step of 5 to 8 that restarts a shared service. It needs the owner's approval and runs in one announced window, through [`deploy/scripts/batch-b.sh`](../deploy/scripts/batch-b.sh), one step at a time:
+
+- Without `--apply` a step only prints what it would run. Its refusals still run first: not root, a key it would add already set, phpredis missing, a module that needs prefork, a docroot Apache could not read without `mod_ruid2`.
+- With `--apply` it copies every file it touches to `/root/qbazaar-ops-backup-batchb/<step>-<UTC time>/`, writes its log there and runs its verify at the end. It stops at the first failure and prints the rollback command.
+- `verify bN` is read-only and can run at any time. `rollback bN --apply` restores the newest backup of that step, or the one given with `--from DIR`.
+- Secrets are never printed. The script reads them inside the command that needs them.
+
+**Reload rules.** OPcache runs with `validate_timestamps=0` (A8), so PHP-FPM never re-reads a file on its own:
+
+- After any `.env` change or `config:cache` outside a deploy, run `systemctl reload ea-php84-php-fpm` (graceful). Without it the API keeps the old config.
+- Horizon, the scheduler and Reverb are long-running processes. Restart them after the same change.
+- Do not run `render-env.sh` for a change of a few keys (step 11): it re-renders both env files and can drift other keys. b3 writes its keys into the API `.env` in place, and puts `REDIS_CACHE_PORT` in the settings file so later renders keep them.
+- b3 does the reload and the restarts itself.
+
+### Before the window
+
+- [ ] The owner has approved batch B and picked the hour: the quietest one of the week (Cloudflare → Analytics; usually the early morning, Doha time). Allow **90 minutes** for b1 to b4 with the checks. b5 runs a day later and nobody notices it.
+- [ ] Announce it **about 15 minutes before**: "short maintenance; search and chat may drop for a few seconds; the app may say 'back in a minute' once".
+- [ ] Nothing merges to `production` during the window (no deploy runs).
+- [ ] Two root shells open, one with `journalctl -f`, and the Hostinger browser console (VNC) as the way back in.
+- [ ] A fresh dump: `root# /usr/local/lib/qbazaar-ops/backup.sh`.
+- [ ] `root# bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh preflight` shows every service `active` and the readiness `ok`.
+- [ ] The dry run of each step (`batch-b.sh bN`, no `--apply`) passes its refusals and shows the expected diff. Run the b4 dry run a day early: if Apache's user cannot read a docroot without `mod_ruid2`, fixing the permissions is a change of its own.
+
+### Order, impact and checks
+
+Run each line as root: first the dry run, then the same with `--apply`. If a verify shows `FAIL`, roll that step back at once and end the window. Leave the later steps for another day.
+
+| Step | Command | What changes | What users notice | Time |
+|---|---|---|---|---|
+| b1 | `batch-b.sh b1 --apply` | `zz-qbazaar.cnf` installed whole; MariaDB restarts with `bind-address=127.0.0.1`, the 128M redo log and the aria and key buffers | The API answers 503 "back in a minute" (maintenance, `Retry-After: 60`) for about a minute; queued jobs wait | 5 min |
+| b2 | `batch-b.sh b2 --apply` | Meilisearch: indexing 512 MiB and 1 thread, a snapshot a day; unit at `Nice=5`, CPU and IO weight 50, `MemoryHigh=1024M` | Search fails or comes back empty for about 5 seconds | 5 min |
+| b3 | `batch-b.sh b3 --skip-reverb --apply` | Cache Redis on 6380 (`allkeys-lru`, 384 MB, its own password); Laravel's cache moves to it; PHP-FPM reload; Horizon and the scheduler restart | The first pages after the switch are slower (empty cache; the warmer refills the home feed within 2 minutes); rate-limit counters start from zero. Nobody is logged out: sessions and queues stay on 6379 | 10 min |
+| b4 | `batch-b.sh b4 --apply` | Reverb unit (`LimitNOFILE=65535`, `Nice=-2`) restarted; Apache from prefork to event through EasyApache 4, without `mod_ruid2` and `mod_cgi`, with `mod_cgid` | Chat sockets drop and reconnect within about 5 seconds; Apache restarts, so requests in flight fail for a few seconds | 20 min |
+| b4 numbers | WHM → Apache Configuration → Global Configuration: `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024`; Save. Then `batch-b.sh verify b4` | The worker numbers for the event MPM | One more graceful Apache restart | 5 min |
+| b5 (next day) | `batch-b.sh b5 --apply` | Empties db 1 of the queue Redis, the old cache that nothing reads any more; runs the first snapshot restore test on port 7701 | Nothing | 10 min |
+
+Use `b3 --skip-reverb` only when b4 follows in the same window, because b4 restarts Reverb anyway. Without b4, run plain `b3`. b5 refuses until b3 is live and the first snapshot exists.
+
+What each verify checks:
+
+- **b1:** `@@bind_address` is `127.0.0.1` and port 3306 listens on 127.0.0.1 only; the buffer pool, redo log, aria and key buffers have the file's values; the slow log is on; readiness `database` is ok.
+- **b2:** `/health` is `available`; each limit key is set once; the unit's Nice, CPU and IO weight and MemoryHigh; readiness `search` is ok.
+- **b3:** redis-cache is active and answers; `allkeys-lru` at 384 MB; the queue instance is still `noeviction` with AOF on; `vm.overcommit_memory=1`; Laravel's cache connection is on 6380 and the default one on 6379; readiness `cache` and `redis` are ok.
+- **b4:** Reverb is active on 127.0.0.1:8080 with 65535 open files at nice -2; Apache runs event; `mod_ruid2` and `mod_cgi` are out and `mod_cgid` is in; `configtest` passes; the WHM numbers are in `httpd.conf`; readiness is ok.
+- **b5:** db 1 is empty and db 0 still holds keys; the snapshot exists; readiness is ok.
+
+After the window, check the site by hand: the home page, a search, a chat message both ways, a login, an upload. Watch `free -m` and `dmesg | grep -i oom` the next morning.
+
+### Rollback
+
+`batch-b.sh rollback bN` prints what it would put back, and `--apply` does it. It restores the files as they were just before that step. Roll back in the same window: a deploy or a `render-env.sh` run in between would be undone for those files as well.
+
+| Step | `rollback bN --apply` does |
+|---|---|
+| b1 | Restores `zz-qbazaar.cnf` and `/etc/my.cnf`, then the same maintenance-mode restart. The values from before are in the run's `mariadb-before.txt`. |
+| b2 | Restores `/etc/meilisearch.toml` and the unit, then restarts Meilisearch. |
+| b3 | Restores the API `.env` and the settings file, runs `config:cache`, reloads PHP-FPM and restarts Horizon, the scheduler and Reverb. Then it disables redis-cache and removes its unit and config. The password file stays for a later try. |
+| b4 | Restores the Reverb unit. Then it restores the WHM numbers and rebuilds `httpd.conf` **before** it installs the saved EasyApache 4 profile (prefork with `mod_ruid2` again), because prefork with `MaxRequestWorkers 1024` would start one process per worker. Then Apache restarts. |
+| b5 | Nothing to undo. The emptied database was a cache, and the restore test is read-only. |
+
 ## Restore (for real)
 
 **Database** (from `/var/backups/qbazaar/db/` or `rclone copy offsite:db/daily/<file> /var/backups/qbazaar/db/`):
@@ -357,7 +426,7 @@ Everything written after the dump is lost (up to a day). If `APP_KEY` changed si
 - **The cache password** (step 5) is the most likely way to cause an outage here; the readiness check shows it within a minute.
 - **Memory is tight** (7.7 GB, budget in deploy/README.md). Watch `free -m` and `dmesg | grep -i oom` for a week after steps 4–7; lower `pm_max_children` or the InnoDB buffer pool first.
 - **Two copies of the Cloudflare ranges** (WHM's `includes/cloudflare.conf` for real visitor IPs, and `cloudflare-only.conf`) must stay equal when Cloudflare adds a range.
-- **Root runs repo files** (`render-env.sh`, `install-ops.sh`): review `deploy/` changes before running them; cron itself only runs the installed root-owned copies.
+- **Root runs repo files** (`render-env.sh`, `install-ops.sh`, `batch-b.sh`): review `deploy/` changes before running them; cron itself only runs the installed root-owned copies.
 - **Backups are local only** until batch C; they do not survive losing the box.
 - **Backups contain personal data:** they leave the box only through the `crypt` remote, and the local copies are root-only.
 - **Rate limits at the edge are per IP** and Qatari mobile networks share addresses; the thresholds are loose on purpose. Watch *Security → Events* for blocked real users in the first week.

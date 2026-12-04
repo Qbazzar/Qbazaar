@@ -9,7 +9,7 @@
  * `TICKET_003` (invalid status change) is the soft-error raised when replying
  * to a `resolved` or `closed` ticket. The UI catches it and surfaces a toast.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import { withTurnstile } from './turnstile';
