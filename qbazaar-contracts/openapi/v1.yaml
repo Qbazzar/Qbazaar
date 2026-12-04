@@ -98,6 +98,8 @@ tags:
     description: Help center categories, articles, and search
   - name: Support
     description: Support tickets (anon + authed submission, threaded replies)
+  - name: Sitemaps
+    description: Ids and last changes of the public pages the web lists for crawlers
 
 paths:
   /api/v1/health:
@@ -3829,6 +3831,56 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
+  /api/v1/sitemap/ads:
+    get:
+      tags: [Sitemaps]
+      summary: One chunk of the publicly listed ads, for the web's sitemaps
+      description: >
+        Public. Active ads of active sellers, oldest published first, as the
+        id and the last change; one chunk is one sitemap file of the web
+        (`qbazaar.sitemap.chunk_size`, 5000). `meta.last_page` is the number of
+        chunks. Each chunk is cached for an hour and served stale while it is
+        rebuilt.
+      operationId: sitemapAds
+      security: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+      responses:
+        '200':
+          description: One chunk of ad entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SitemapEntryListEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/sitemap/companies:
+    get:
+      tags: [Sitemaps]
+      summary: One chunk of the active business accounts, for the web's sitemaps
+      description: >
+        Public. Active business accounts by id, as the id and the last change
+        of the account; their public page is `/u/{id}` on the web. Chunked and
+        cached as `/sitemap/ads` is.
+      operationId: sitemapCompanies
+      security: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+      responses:
+        '200':
+          description: One chunk of company entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SitemapEntryListEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
   # ──────────────────────────────────────────────────────────────────────────
   # Messaging (Sprint 8 Wave A)
   # ──────────────────────────────────────────────────────────────────────────
@@ -6852,6 +6904,25 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Company'
+            meta:
+              $ref: '#/components/schemas/PaginationMeta'
+
+    SitemapEntry:
+      type: object
+      required: [id, updated_at]
+      properties:
+        id: { type: string, example: 01JD8X4T6Q2R9V3W5Y7Z1A2B3C }
+        updated_at: { type: string, format: date-time, description: The last change of the ad or account; the sitemap's lastmod. }
+
+    SitemapEntryListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/SitemapEntry'
             meta:
               $ref: '#/components/schemas/PaginationMeta'
 
