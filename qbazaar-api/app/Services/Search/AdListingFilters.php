@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Search;
 
 use App\Data\Catalog\AdFeedFilters;
+use App\Enums\AdSort;
 use App\Enums\AdType;
 use App\Enums\PriceType;
 use App\Models\Ad;
@@ -62,6 +63,26 @@ class AdListingFilters
             ->when($filters->buyNow, fn (Builder $q) => $q->whereRaw(self::buyNowSql()))
             ->tap(fn (Builder $q) => $this->keyword($q, $filters->keyword))
             ->tap(fn (Builder $q) => $this->customFields($q, $filters->customFields));
+    }
+
+    /**
+     * The order of a public list. The id tie-breaker keeps pages stable when
+     * many ads share a price or view count, and matches the primary key InnoDB
+     * appends to every (status, column) index, so the sort is still read off
+     * the index.
+     *
+     * @param Builder<Ad> $query
+     * @return Builder<Ad>
+     */
+    public function sort(Builder $query, AdSort $sort): Builder
+    {
+        return match ($sort) {
+            AdSort::PRICE_ASC => $query->orderBy('price')->orderBy('id'),
+            AdSort::PRICE_DESC => $query->orderByDesc('price')->orderByDesc('id'),
+            AdSort::OLDEST => $query->orderBy('published_at')->orderBy('id'),
+            AdSort::MOST_VIEWED => $query->orderByDesc('views_count')->orderedForFeed()->orderByDesc('id'),
+            AdSort::LATEST, AdSort::DISTANCE => $query->orderedForFeed()->orderByDesc('id'),
+        };
     }
 
     /**

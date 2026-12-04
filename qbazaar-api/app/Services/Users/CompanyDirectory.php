@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Users;
 
+use App\Data\Users\CompanyDirectoryFilters;
 use App\Enums\AccountType;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Services\Business\FeaturedCompanies;
+use App\Services\Catalog\CategoryHierarchy;
+use App\Services\Catalog\LocationHierarchy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,26 +21,30 @@ use Illuminate\Pagination\Paginator;
  * Active business accounts: the companies staff feature first, in their
  * order, then the rest most followed first.
  *
- * Without a search the featured block (capped, read on
+ * Without a filter the featured block (capped, read on
  * business_profiles_featured_idx) is laid in front of the main list, which
  * keeps running on users_directory_idx without a join; pages are cut across
  * both as if they were one list. A search matches the business name or the
- * account name and sorts the featured matches first within that already
+ * account name; a category or a place keeps the companies with an active ad
+ * there (one EXISTS probe per company on the ads' (user_id, status, column)
+ * indexes). Filtered, the featured matches come first within that already
  * narrow set.
  */
 class CompanyDirectory
 {
     public function __construct(
         private readonly FeaturedCompanies $featured,
+        private readonly CategoryHierarchy $categories,
+        private readonly LocationHierarchy $locations,
     ) {}
 
     /** @return LengthAwarePaginatorContract<int, User> */
-    public function search(?string $term): LengthAwarePaginatorContract
+    public function search(CompanyDirectoryFilters $filters): LengthAwarePaginatorContract
     {
         $perPage = (int) config('qbazaar.social.companies_per_page');
 
-        if ($term !== null && $term !== '') {
-            return $this->matching($term, $perPage);
+        if (! $filters->isEmpty()) {
+            return $this->matching($filters, $perPage);
         }
 
         return $this->featuredFirst($perPage);
@@ -75,15 +82,12 @@ class CompanyDirectory
     }
 
     /** @return LengthAwarePaginatorContract<int, User> */
-    private function matching(string $term, int $perPage): LengthAwarePaginatorContract
+    private function matching(CompanyDirectoryFilters $filters, int $perPage): LengthAwarePaginatorContract
     {
-        $like = '%' . addcslashes($term, '\\%_') . '%';
-
         $page = $this->listedQuery()
             ->leftJoin('business_profiles', 'business_profiles.user_id', '=', 'users.id')
-            ->where(static fn (Builder $match) => $match
-                ->where('business_profiles.business_name', 'like', $like)
-                ->orWhere('users.full_name', 'like', $like))
+            ->when($filters->term !== null && $filters->term !== '', fn (Builder $query) => $this->matchName($query, (string) $filters->term))
+            ->when($filters->filtersAds(), fn (Builder $query) => $this->withAdIn($query, $filters))
             ->orderByRaw('CASE WHEN business_profiles.featured_position IS NULL THEN 1 ELSE 0 END')
             ->orderBy('business_profiles.featured_position')
             ->orderByDesc('users.followers_count')
@@ -95,6 +99,40 @@ class CompanyDirectory
         $this->loadCardRelations($items);
 
         return $page;
+    }
+
+    /**
+     * @param Builder<User> $query
+     * @return Builder<User>
+     */
+    private function matchName(Builder $query, string $term): Builder
+    {
+        $like = '%' . addcslashes($term, '\\%_') . '%';
+
+        return $query->where(static fn (Builder $match) => $match
+            ->where('business_profiles.business_name', 'like', $like)
+            ->orWhere('users.full_name', 'like', $like));
+    }
+
+    /**
+     * Companies with one active ad in the category and the place (each with what is under it).
+     *
+     * @param Builder<User> $query
+     * @return Builder<User>
+     */
+    private function withAdIn(Builder $query, CompanyDirectoryFilters $filters): Builder
+    {
+        return $query->whereHas('ads', function (Builder $ads) use ($filters): void {
+            $ads->active();
+
+            if ($filters->categoryId !== null) {
+                $ads->whereIn('category_id', $this->categories->descendantsOf($filters->categoryId));
+            }
+
+            if ($filters->locationId !== null) {
+                $ads->whereIn('location_id', $this->locations->descendantsOf($filters->locationId));
+            }
+        });
     }
 
     /** @return Builder<User> */

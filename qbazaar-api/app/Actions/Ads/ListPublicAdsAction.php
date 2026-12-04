@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Actions\Ads;
 
 use App\Data\Catalog\AdFeedFilters;
-use App\Enums\AdSort;
 use App\Models\Ad;
 use App\Services\Catalog\CategoryAdCounts;
 use App\Services\Catalog\LocationAdCounts;
@@ -40,7 +39,7 @@ class ListPublicAdsAction
 
         $total = fn (): int => $this->total($query, $filters);
 
-        $this->applySort($query, $filters->sort);
+        $this->listingFilters->sort($query, $filters->sort);
 
         return $query->paginate($perPage, page: $page, total: $total)->withQueryString();
     }
@@ -115,22 +114,5 @@ class ListPublicAdsAction
         // A shared zero is recounted: it is cheap on an empty index range and
         // keeps a first listing from hiding behind an empty page.
         return $shared > 0 ? $shared : $count();
-    }
-
-    /**
-     * @param Builder<Ad> $query
-     */
-    private function applySort(Builder $query, AdSort $sort): void
-    {
-        // The id tie-breaker keeps pages stable when many ads share a price or
-        // view count, and matches the primary key InnoDB appends to every
-        // (status, column) index, so the sort is still read off the index.
-        match ($sort) {
-            AdSort::PRICE_ASC => $query->orderBy('price')->orderBy('id'),
-            AdSort::PRICE_DESC => $query->orderByDesc('price')->orderByDesc('id'),
-            AdSort::OLDEST => $query->orderBy('published_at')->orderBy('id'),
-            AdSort::MOST_VIEWED => $query->orderByDesc('views_count')->orderedForFeed()->orderByDesc('id'),
-            AdSort::LATEST, AdSort::DISTANCE => $query->orderedForFeed()->orderByDesc('id'),
-        };
     }
 }
