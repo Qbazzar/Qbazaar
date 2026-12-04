@@ -239,7 +239,7 @@ The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBO
 | OPS-18.9 guard firewall | `firewall/qbazaar-guard.nft`, `systemd/qbazaar-guard-firewall.service` ([firewall/README.md](firewall/README.md)) |
 | OPS-18.12 kernel | `sysctl/90-qbazaar-redis.conf` |
 | OPS-18.16 Pulse | `PULSE_ENABLED=false` in `env.production.template` |
-| OPS-18.17 load test | `../tools/load/k6/` |
+| OPS-18.17 load test | `../tools/load/k6/`, [DOCS/LOAD-TEST.md](../DOCS/LOAD-TEST.md) |
 | OPS-18.18, OPS-18.9 Cloudflare | `cloudflare/`, `apache/cloudflare-only.conf` |
 | Batch B (server side of 18.12, 18.13, 18.14, 18.15) | `scripts/batch-b.sh` |
 
@@ -307,7 +307,7 @@ Each open WebSocket costs Reverb one file descriptor, and costs Apache one worke
 - If the load test shows Apache as the limit, move the sockets off it: a `ws.` host proxied by Cloudflare to Reverb on its own TLS port (an Origin Rule sends edge port 443 to, say, 8443; Reverb serves the Cloudflare Origin Certificate; only Cloudflare may reach that port). The web and mobile clients then use `ws.` as `REVERB_HOST`.
 - [`config/reverb.php`](../qbazaar-api/config/reverb.php) is published, every value env-driven: `REVERB_APP_MAX_CONNECTIONS` (unset = no cap; never set it empty), `REVERB_APP_ACTIVITY_TIMEOUT` (30), `REVERB_APP_PING_INTERVAL` (60), `REVERB_APP_MAX_MESSAGE_SIZE` and `REVERB_MAX_REQUEST_SIZE` (10 000 bytes), `REVERB_ALLOWED_ORIGINS` (`*`; a narrower list refuses clients that send no `Origin` header, which may include the mobile app, so test it first).
 
-`tools/load/k6/chat.js` holds thousands of sockets open while sending 100 messages a second; that is the acceptance test.
+`tools/load/k6/sockets.js` holds thousands of subscribed sockets and `tools/load/k6/chat.js` sends 100 messages a second over open sockets; together they are the acceptance test ([DOCS/LOAD-TEST.md](../DOCS/LOAD-TEST.md)).
 
 ### Meilisearch limits and snapshots
 

@@ -1,0 +1,181 @@
+name: Load test
+
+# A k6 smoke run on every pull request that touches the load-test kit or the
+# fixture generator (OPS-18.17, DOCS/LOAD-TEST.md): the API boots inside the
+# job (SQLite, a small `qbazaar:load-fixtures` data set, Meilisearch and Reverb
+# on localhost), so the scripts, the generator and the endpoints they read are
+# proven end to end in a few minutes. Runs against staging are in
+# load-test-staging.yml.
+on:
+  pull_request:
+    paths:
+      - 'tools/load/**'
+      - '.github/workflows/load-test.yml'
+      - 'qbazaar-api/app/Console/Commands/GenerateLoadFixturesCommand.php'
+      - 'qbazaar-api/database/seeders/LoadTest/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  K6_IMAGE: grafana/k6:0.54.0
+
+jobs:
+  smoke:
+    name: Load · k6 smoke against a local API
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      meilisearch:
+        image: getmeili/meilisearch:v1.12.8
+        env:
+          MEILI_ENV: development
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700:7700
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: qbazaar-api
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, sqlite3, pcntl, posix, gd, exif, zip, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: qbazaar-api/vendor
+          key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php84-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      # A staging-like app on localhost. The rate limits go up as they would on
+      # staging (one load generator is one IP); Reverb and the test account
+      # get secrets made for this run only.
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          set_env() { sed -i "/^$1=/d" .env; printf '%s=%s\n' "$1" "$2" >> .env; }
+          set_env APP_ENV staging
+          set_env APP_DEBUG false
+          set_env APP_URL http://127.0.0.1:8000
+          set_env DB_CONNECTION sqlite
+          set_env DB_DATABASE "$PWD/database/load.sqlite"
+          set_env CACHE_STORE file
+          set_env SESSION_DRIVER array
+          set_env QUEUE_CONNECTION sync
+          set_env AD_VIEWS_BUFFER database
+          set_env BROADCAST_CONNECTION null
+          set_env MAIL_MAILER array
+          set_env SCOUT_DRIVER meilisearch
+          set_env SCOUT_QUEUE false
+          set_env SCOUT_PREFIX load_
+          set_env MEILISEARCH_HOST http://127.0.0.1:7700
+          set_env PULSE_ENABLED false
+          set_env TELESCOPE_ENABLED false
+          set_env NIGHTWATCH_ENABLED false
+          set_env API_REQUESTS_PER_MINUTE 100000
+          set_env API_GUEST_REQUESTS_PER_MINUTE 100000
+          set_env SEARCH_REQUESTS_PER_MINUTE 100000
+          set_env REVERB_APP_ID load-ci
+          set_env REVERB_APP_KEY "$(openssl rand -hex 16)"
+          set_env REVERB_APP_SECRET "$(openssl rand -hex 32)"
+          set_env REVERB_SERVER_HOST 127.0.0.1
+          set_env REVERB_SERVER_PORT 8080
+          touch database/load.sqlite
+          php artisan key:generate --force
+
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          {
+            echo "REVERB_KEY=$(sed -n 's/^REVERB_APP_KEY=//p' .env)"
+            echo "LOAD_EMAIL=test@example.com"
+            echo "LOAD_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - name: Migrate and seed the reference data
+        run: |
+          php artisan migrate --seed --force --no-interaction
+          php artisan tinker --execute='DB::table("users")->where("email", getenv("LOAD_EMAIL"))->update(["password" => Hash::make(getenv("LOAD_PASSWORD"))]);'
+
+      - name: Generate the load fixtures (small)
+        run: |
+          php artisan qbazaar:load-fixtures --ads=300 --users=60 --media-per-ad=3 --chunk=100 --no-interaction
+          # A second run must find everything in place and write nothing.
+          php artisan qbazaar:load-fixtures --ads=300 --users=60 --media-per-ad=3 --chunk=100 --no-interaction
+
+      - name: Index the listings in Meilisearch
+        run: |
+          php artisan scout:sync-index-settings --no-interaction
+          php artisan scout:import "App\Models\Ad" --no-interaction
+          for _ in $(seq 1 60); do
+            pending=$(curl -fsS 'http://127.0.0.1:7700/tasks?statuses=enqueued,processing&limit=1' | jq '.total')
+            [ "$pending" = "0" ] && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:7700/indexes/load_ads_index/stats
+
+      - name: Start the API and Reverb
+        env:
+          PHP_CLI_SERVER_WORKERS: 4
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 --no-reload > "$RUNNER_TEMP/serve.log" 2>&1 &
+          nohup php artisan reverb:start --host=127.0.0.1 --port=8080 > "$RUNNER_TEMP/reverb.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/api/v1/health > /dev/null 2>&1 && (echo > /dev/tcp/127.0.0.1/8080) 2> /dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          (echo > /dev/tcp/127.0.0.1/8080) && echo 'Reverb is listening'
+
+      # The image runs k6 as its own user, so the output folder is writable by all.
+      - name: k6 smoke · public mix and signed-in pages
+        working-directory: .
+        run: |
+          mkdir -p "$RUNNER_TEMP/k6-out" && chmod 777 "$RUNNER_TEMP/k6-out"
+          docker run --rm --network host \
+            -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
+            -e BASE_URL=http://127.0.0.1:8000 -e PROFILE=smoke -e LOAD_EMAIL -e LOAD_PASSWORD \
+            "$K6_IMAGE" run --no-color --summary-export /out/mix-summary.json /scripts/mix.js
+
+      - name: k6 smoke · Reverb sockets
+        working-directory: .
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6-out:/out" \
+            -e WS_URL=ws://127.0.0.1:8080 -e REVERB_KEY -e PROFILE=smoke \
+            "$K6_IMAGE" run --no-color --summary-export /out/sockets-summary.json /scripts/sockets.js
+
+      - name: Upload the k6 summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-smoke-summary
+          path: ${{ runner.temp }}/k6-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Server logs
+        if: failure()
+        run: |
+          tail -n 80 "$RUNNER_TEMP/serve.log" || true
+          tail -n 40 "$RUNNER_TEMP/reverb.log" || true
+          tail -n 200 storage/logs/laravel.log || true

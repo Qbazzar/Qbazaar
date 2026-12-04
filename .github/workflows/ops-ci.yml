@@ -42,10 +42,34 @@ jobs:
             deploy/scripts/deploy-api.sh deploy/scripts/deploy-web.sh deploy/scripts/render-env.sh \
             deploy/scripts/backup.sh deploy/scripts/restore-test.sh deploy/scripts/meili-restore-test.sh \
             deploy/scripts/mysql-slow-digest.sh deploy/scripts/fpm-pool-size.sh deploy/scripts/install-ops.sh \
-            deploy/scripts/batch-b.sh deploy/cloudflare/cache-hit-ratio.sh
+            deploy/scripts/batch-b.sh deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh
 
       - name: Bash syntax
-        run: for f in deploy/scripts/*.sh deploy/cloudflare/*.sh; do bash -n "$f"; done
+        run: for f in deploy/scripts/*.sh deploy/cloudflare/*.sh tools/load/*.sh; do bash -n "$f"; done
+
+      # The staging load-test workflow refuses production with this script
+      # before k6 starts (lib/target.js refuses again inside k6).
+      - name: Load-test production refusal
+        run: |
+          refuse=tools/load/refuse-production.sh
+          must_refuse() {
+            if PROD_HOSTS="$1" "$refuse" TARGET "$2" > /dev/null; then
+              echo "Not refused: PROD_HOSTS='$1' $2"
+              exit 1
+            fi
+          }
+          must_refuse '' https://api.qbazaar.qa
+          must_refuse '' https://qbazaar.qa/
+          must_refuse '' 'https://QBazaar.QA./api/v1'
+          must_refuse '' wss://ws.qbazaar.qa:443/app/key
+          must_refuse '' 'https://user:secret@cdn.qbazaar.qa'
+          must_refuse '' api.staging.example
+          must_refuse 'origin.prod.invalid' http://origin.prod.invalid:8000
+          must_refuse ' .prod.invalid ' wss://ws.eu.prod.invalid
+          must_refuse '::1,x.invalid' 'http://[::1]:8000'
+          PROD_HOSTS='origin.prod.invalid,.prod.invalid' "$refuse" TARGET https://api.staging.example
+          "$refuse" TARGET https://qbazaar.qa.staging.example
+          "$refuse" TARGET wss://ws.staging.example 'wss?'
 
       - name: Cloudflare rules are valid JSON
         run: jq -e '.http_request_firewall_custom and .http_ratelimit and .http_request_cache_settings' deploy/cloudflare/rules.json > /dev/null
@@ -82,11 +106,43 @@ jobs:
           mkdir -p "$RUNNER_TEMP/k6"
           echo '[{"token":"t","user_id":"u","conversation_id":"c","ad_id":"a"}]' > "$RUNNER_TEMP/k6/users.json"
           printf 'not-a-real-photo' > "$RUNNER_TEMP/k6/photo.jpg"
-          for script in browse search chat upload; do
+          inspect() {
             docker run --rm -v "$PWD/tools/load/k6:/scripts:ro" -v "$RUNNER_TEMP/k6:/fixtures:ro" \
               grafana/k6:0.54.0 inspect \
-              -e BASE_URL=https://api.staging.invalid -e USERS_FILE=/fixtures/users.json \
-              -e REVERB_KEY=ci -e IMAGE_FILE=/fixtures/photo.jpg \
-              "/scripts/$script.js" > /dev/null
+              -e BASE_URL=https://api.staging.invalid -e WS_URL=wss://ws.staging.invalid \
+              -e USERS_FILE=/fixtures/users.json -e REVERB_KEY=ci -e IMAGE_FILE=/fixtures/photo.jpg \
+              "$@" > /dev/null
+          }
+          for script in browse search chat upload mix sockets; do
+            inspect "/scripts/$script.js"
             echo "$script.js: ok"
           done
+          # Every load profile of the journey scripts builds its options.
+          for profile in load stress soak; do
+            for script in mix sockets; do
+              inspect -e PROFILE="$profile" "/scripts/$script.js"
+              echo "$script.js ($profile): ok"
+            done
+          done
+
+      # The production guard (lib/target.js) must stop a script before its
+      # first request. A later -e wins, so these override the staging values.
+      - name: k6 refuses production
+        run: |
+          refused() {
+            output=$(docker run --rm -v "$PWD/tools/load/k6:/scripts:ro" grafana/k6:0.54.0 inspect \
+              -e BASE_URL=https://api.staging.invalid -e WS_URL=wss://ws.staging.invalid -e REVERB_KEY=ci \
+              "$@" 2>&1) && status=0 || status=$?
+            if [ "$status" -eq 0 ] || ! grep -q 'a production host' <<< "$output"; then
+              echo "Not refused: $*"
+              echo "$output"
+              exit 1
+            fi
+            echo "Refused: $*"
+          }
+          refused -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js
+          refused -e BASE_URL=https://QBazaar.QA./ /scripts/browse.js
+          refused -e WS_URL=wss://ws.qbazaar.qa /scripts/sockets.js
+          refused -e PROD_HOSTS=origin.prod.invalid -e BASE_URL=http://origin.prod.invalid:8000 /scripts/search.js
+          refused -e PROD_HOSTS=.prod.invalid -e WS_URL=wss://ws.eu.prod.invalid /scripts/sockets.js
+          refused -e ALLOW_PRODUCTION=1 -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js
