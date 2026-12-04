@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/lib/api/types';
-import { api } from './client';
+import { loadApiInstance } from './client';
 import { installAuthInterceptors } from './interceptors';
 import { registerClientNavigator } from '@/lib/navigation/client-navigator';
 import { useAuthStore } from '@/store/auth';
@@ -22,8 +22,9 @@ function apiError(status: number, code: string): AxiosError {
   return new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response);
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   installAuthInterceptors();
+  const api = await loadApiInstance();
   const handlers = (
     api.interceptors.response as unknown as { handlers: { rejected: RejectedHandler }[] }
   ).handlers;

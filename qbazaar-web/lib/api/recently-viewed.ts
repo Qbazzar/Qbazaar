@@ -6,7 +6,7 @@
  * `X-Session-Id` so anonymous visitors get a stable history that the
  * backend can stitch onto the user record after sign-in.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import { getOrCreateSessionId } from '@/lib/session/anonSessionId';

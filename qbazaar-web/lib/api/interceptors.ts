@@ -1,5 +1,5 @@
 /**
- * Axios interceptors for the shared `api` instance.
+ * Axios interceptors for the shared `api` instance, added before its first request.
  *
  * Request:  inject the in-memory `Authorization: Bearer <accessToken>` header.
  * Response: on a single 401, try to refresh once (mutex-guarded so concurrent
@@ -12,10 +12,11 @@
  */
 import type {
   AxiosError,
+  AxiosInstance,
   AxiosResponse,
   InternalAxiosRequestConfig,
 } from 'axios';
-import { api } from './client';
+import { onApiInstance } from './client';
 import { refresh } from './auth';
 import {
   clearAuthNonReactive,
@@ -93,7 +94,10 @@ function redirectToPhoneVerification(): void {
 export function installAuthInterceptors(): void {
   if (installed) return;
   installed = true;
+  onApiInstance(addAuthInterceptors);
+}
 
+function addAuthInterceptors(api: AxiosInstance): void {
   api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     const cfg = config as RetriableConfig;
     if (cfg._skipAuth) return cfg;
