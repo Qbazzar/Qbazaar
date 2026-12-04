@@ -91,9 +91,13 @@ return [
         ],
     ],
 
+    // The env overrides exist for the staging load test (DOCS/LOAD-TEST.md):
+    // one load generator is one IP, so the guest and search limits would cap
+    // it long before the server. Production keeps the defaults.
     'api' => [
-        'requests_per_minute' => 120,
-        'guest_requests_per_minute' => 300,
+        'requests_per_minute' => (int) env('API_REQUESTS_PER_MINUTE', 120),
+        'guest_requests_per_minute' => (int) env('API_GUEST_REQUESTS_PER_MINUTE', 300),
+        'search_requests_per_minute' => (int) env('SEARCH_REQUESTS_PER_MINUTE', 60),
     ],
 
     /*
