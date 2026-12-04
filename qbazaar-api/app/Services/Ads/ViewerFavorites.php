@@ -48,8 +48,53 @@ class ViewerFavorites
             return $cards;
         }
 
-        $favorited = $this->favoritedIds($viewer, array_map(static fn (array $card): string => (string) $card['id'], $cards));
+        return $this->flagged($cards, $this->favoritedIds($viewer, $this->cardIds($cards)));
+    }
 
+    /**
+     * {@see overlay()} for several lists of cards, such as the rails of a
+     * cached page, with one lookup for all of them. Keys are kept.
+     *
+     * @param array<string, list<array<string, mixed>>> $lists
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public function overlayLists(?User $viewer, array $lists): array
+    {
+        if ($viewer === null) {
+            return $lists;
+        }
+
+        $cards = array_merge(...array_values($lists));
+
+        if ($cards === []) {
+            return $lists;
+        }
+
+        $favorited = $this->favoritedIds($viewer, $this->cardIds($cards));
+
+        foreach ($lists as $key => $list) {
+            $lists[$key] = $this->flagged($list, $favorited);
+        }
+
+        return $lists;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $cards
+     * @return list<string>
+     */
+    private function cardIds(array $cards): array
+    {
+        return array_map(static fn (array $card): string => (string) $card['id'], $cards);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $cards
+     * @param array<string, true> $favorited
+     * @return list<array<string, mixed>>
+     */
+    private function flagged(array $cards, array $favorited): array
+    {
         return array_map(
             static fn (array $card): array => array_replace($card, ['is_favorited' => isset($favorited[(string) $card['id']])]),
             $cards,
