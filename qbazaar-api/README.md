@@ -52,9 +52,10 @@ vendor/bin/pint --test                     # code style (drop --test to fix)
 vendor/bin/phpstan analyse                 # level 8
 php vendor/bin/pest                        # full suite
 php vendor/bin/pest --group=meilisearch    # search tests against a live Meilisearch
+DB_CONNECTION=mysql DB_DATABASE=qbazaar_test php vendor/bin/pest --group=mariadb   # SQL on a real MariaDB/MySQL (then --group=mysql)
 ```
 
-The default suite is hermetic: `phpunit.xml` uses SQLite in memory, the Scout `collection` driver, sync queues and array mail, and excludes the `meilisearch` group. CI runs Pint, PHPStan and Pest from the repo-root workflow `.github/workflows/ci.yml` on every push and pull request to `main`/`develop`; the API deploy runs the same workflow first.
+The default suite is hermetic: `phpunit.xml` uses SQLite in memory, the Scout `collection` driver, sync queues and array mail, and excludes the `meilisearch` and `mysql` groups. CI runs Pint, PHPStan and Pest from the repo-root workflow `.github/workflows/ci.yml` on every push and pull request to `main`/`develop`; its **API · MariaDB** job runs every migration up and down on MariaDB 10.11 (the production engine) and then the `mariadb` and `mysql` groups there ([DEV-SETUP.md §5](DEV-SETUP.md#5-quality-gates-run-before-pushing) lists which tests belong). The API deploy runs the same workflow first.
 
 ## Documentation
 

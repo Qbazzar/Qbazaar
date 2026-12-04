@@ -10,6 +10,15 @@ const path = require('path');
 const fs = require('fs');
 
 const DEFAULT_STATES = ['hover', 'focus-visible', 'active'];
+// The prototype paints a photo as its box's background (.qb-ph); the target draws it as an <img> covering the box
+// (inpage.js coverPhoto). Both show the photo, so the covering image stands for the background image.
+function withCoverPhoto(ref, target) {
+  const photoBehind = /url\(/.test(ref.styles['background-image'] || '');
+  if (!photoBehind || !target.coverPhoto || target.styles['background-image'] !== 'none') return target;
+  return { ...target, styles: { ...target.styles, 'background-image': `url("${target.coverPhoto}")` } };
+}
+// The browser's Arial as it is drawn: Linux (the CI runner) draws Arial with its metric twin, Liberation Sans.
+const BROWSER_ARIAL = ['Arial', 'Liberation Sans'];
 const VISUAL_STATE_PROPS = ['color', 'background-color', 'background-image', 'border-color', 'box-shadow', 'opacity', 'transform', 'outline-width', 'outline-color', 'text-decoration-line', 'filter'];
 const SOURCE_BUDGET = 120;
 const BOX_TOLERANCE = 0.5;
@@ -131,7 +140,7 @@ class UnitComparer {
   }
 
   async compareRoot(unit, ref, target) {
-    const diffs = diffStyles(ref.styles, target.styles, this.rootOptions(unit, ref, target));
+    const diffs = diffStyles(ref.styles, withCoverPhoto(ref, target).styles, this.rootOptions(unit, ref, target));
     for (const d of diffs) d.source = await this.sourceFor(unit.refSel, d.property);
     this.emitDiffs(unit.name, 'default', diffs, { ref, target });
     if (ref.text && target.text) await this.compareRenderedFont(unit, ref, target);
@@ -141,7 +150,7 @@ class UnitComparer {
     const [a, b] = await Promise.all([this.ref.renderedFonts(unit.refSel), this.target.renderedFonts(unit.tgtSel)]);
     if (!a || !b) return;
     // An unstyled native control renders the browser's Arial: the same user-agent default diffStyles skips.
-    if (ref.native && a.label === 'Arial') return;
+    if (ref.native && BROWSER_ARIAL.includes(a.label)) return;
     if (sameFaces(a, b)) return;
     const d = { property: 'rendered-font', ref: a.label, target: b.label };
     const targetHasFlag = (target.descendants || []).some((child) => child.flag === 'flag');
@@ -240,7 +249,7 @@ class UnitComparer {
       const [r, t] = ownerView(...(await Promise.all([read(this.ref, unit.refSel), read(this.target, unit.tgtSel)])));
       if (!r || !t) continue;
       const [rd, td] = [withDelta(ref, r), withDelta(target, t)];
-      const diffs = diffStyles(rd.styles, td.styles, { ...this.rootOptions(unit, r, t), motion: false, transform: 'full' });
+      const diffs = diffStyles(rd.styles, withCoverPhoto(rd, td).styles, { ...this.rootOptions(unit, r, t), motion: false, transform: 'full' });
       this.emitDiffs(unit.name, state, state === 'focus-visible' ? this.focusPolicy(unit.name, diffs, ref, r) : diffs, { ref: r, target: t });
       if (full) this.compareChildren(unit, r, t, state);
       this.compareStateChange(unit, state, { ref, target }, { ref: r, target: t });

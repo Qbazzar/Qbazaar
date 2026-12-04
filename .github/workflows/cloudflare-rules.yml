@@ -1,0 +1,130 @@
+name: Cloudflare rules
+
+# Applies deploy/cloudflare/rules.json to the qbazaar.qa zone through the
+# Cloudflare Rulesets API (OPS-18.18, OPS-18.9). Manual only, from main:
+#   plan      reads the zone and prints what apply would change
+#   apply     backs up the zone (artifact, 90 days), replaces the managed
+#             phases, turns on Smart Tiered Cache, verifies; a phase that
+#             fails is put back at once
+#   rollback  puts back the backup of an earlier apply run (apply_run_id)
+# Setup (API token, the two secrets) and the order of runs:
+# deploy/cloudflare/README.md, "Applying from GitHub Actions".
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'plan (read only), apply, or rollback'
+        type: choice
+        options: [plan, apply, rollback]
+        default: plan
+        required: true
+      apply_run_id:
+        description: 'rollback only: the id of the run whose backup to put back (the number in its URL)'
+        type: string
+        required: false
+        default: ''
+
+# One run at a time: two applies must never interleave on the same zone.
+concurrency:
+  group: cloudflare-rules
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Cloudflare rules (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # rollback downloads the backup artifact of an earlier run.
+      actions: read
+
+    steps:
+      - name: Check the branch and the inputs
+        env:
+          MODE: ${{ inputs.mode }}
+          APPLY_RUN_ID: ${{ inputs.apply_run_id }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run this workflow from main: only reviewed rules are applied (this run is on $GITHUB_REF)."
+            exit 1
+          fi
+          case "$MODE" in
+            plan | apply | rollback) ;;
+            *) echo "::error::Unknown mode: $MODE"; exit 1 ;;
+          esac
+          if [ "$MODE" = rollback ] && ! [[ "$APPLY_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::rollback needs apply_run_id: the number at the end of the apply run's URL."
+            exit 1
+          fi
+
+      # GitHub masks secret values in the log; the script never prints them
+      # and passes the token to curl on stdin.
+      - name: Check the secrets
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+        run: |
+          missing=""
+          [ -n "$CF_API_TOKEN" ] || missing="$missing CF_API_TOKEN"
+          [ -n "$CF_ZONE_ID" ] || missing="$missing CF_ZONE_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. Add them under Settings > Secrets and variables > Actions; see deploy/cloudflare/README.md."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Plan
+        if: inputs.mode != 'rollback'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+        run: bash deploy/cloudflare/cf-rules.sh plan
+
+      # Before anything is written: the zone as it is now, uploaded first so
+      # that it exists even if the run dies half-way.
+      - name: Back up the zone
+        if: inputs.mode != 'plan'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+        run: bash deploy/cloudflare/cf-rules.sh backup "$RUNNER_TEMP/cloudflare/now"
+
+      - name: Upload the backup
+        if: inputs.mode != 'plan'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/cloudflare/now/artifact/cloudflare-backup.json.enc
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Apply rules.json
+        if: inputs.mode == 'apply'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+        run: bash deploy/cloudflare/cf-rules.sh apply "$RUNNER_TEMP/cloudflare/now"
+
+      - name: Download the backup to put back
+        if: inputs.mode == 'rollback'
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudflare-backup-${{ inputs.apply_run_id }}
+          run-id: ${{ inputs.apply_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cloudflare/restore/artifact
+
+      - name: Roll back
+        if: inputs.mode == 'rollback'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+        run: bash deploy/cloudflare/cf-rules.sh rollback "$RUNNER_TEMP/cloudflare/restore"

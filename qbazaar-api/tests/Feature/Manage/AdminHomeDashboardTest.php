@@ -409,11 +409,14 @@ it('reports every unreachable dependency instead of hanging or failing', functio
 it('leaves the shared redis and disk configuration without probe timeouts', function (): void {
     expect(config('database.redis.default.timeout'))->toBeNull()
         ->and(config('database.redis.default.read_timeout'))->toBeNull()
+        ->and(config('database.redis.queue.timeout'))->toBeNull()
+        ->and(config('database.redis.queue.read_timeout'))->toBeNull()
         ->and(config('filesystems.disks.r2.http'))->toBeNull()
-        ->and(config('queue.connections.redis.connection'))->toBe('default')
+        ->and(config('queue.connections.redis.connection'))->toBe('queue')
         ->and(config('database.redis.health.read_timeout'))->toBeLessThanOrEqual(2);
 });
 
+// DDL commits the test transaction on MariaDB; CI rolls every migration back there instead.
 it('adds and drops the dashboard indexes', function (): void {
     $migration = require database_path('migrations/2026_10_12_100000_add_admin_dashboard_indexes.php');
     $present = fn (): bool => Schema::hasIndex('messages', 'messages_created_at_idx')
@@ -427,4 +430,4 @@ it('adds and drops the dashboard indexes', function (): void {
 
     $migration->up();
     expect($present())->toBeTrue();
-});
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Runs on SQLite only.');

@@ -176,12 +176,24 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     const content = getComputedStyle(details, '::details-content');
     return moves(content) ? content : s;
   };
+  // The prototype fades a modal in on its fixed overlay (qbFade), card and all: a card alone in an animated fixed
+  // overlay that does not animate itself moves with the overlay's animation.
+  const animationBox = (el, s) => {
+    if (s.animationName !== 'none') return s;
+    for (let node = el; node.parentElement && node.parentElement !== document.body && node.parentElement.children.length === 1; node = node.parentElement) {
+      const wrapper = getComputedStyle(node.parentElement);
+      if (wrapper.position === 'fixed') return wrapper.animationName === 'none' ? s : wrapper;
+    }
+    return s;
+  };
 
   const styles = (el, pseudo) => {
     const s = getComputedStyle(el, pseudo || null);
     const g = (p) => canon(s.getPropertyValue(p));
     const motion = pseudo ? s : transitionBox(el, s);
     const gm = (p) => canon(motion.getPropertyValue(p));
+    const animation = pseudo ? s : animationBox(el, s);
+    const ga = (p) => canon(animation.getPropertyValue(p));
     return {
       color: g('color'), 'background-color': g('background-color'), 'background-image': g('background-image'),
       'border-width': quad(s, ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width']),
@@ -202,9 +214,9 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
       display: g('display'), visibility: g('visibility'), 'z-index': g('z-index'),
       'transition-property': gm('transition-property'), 'transition-duration': gm('transition-duration'),
       'transition-timing-function': gm('transition-timing-function'), 'transition-delay': gm('transition-delay'),
-      'animation-name': g('animation-name'), 'animation-duration': g('animation-duration'),
-      'animation-timing-function': g('animation-timing-function'), 'animation-iteration-count': g('animation-iteration-count'),
-      'animation-delay': g('animation-delay'),
+      'animation-name': ga('animation-name'), 'animation-duration': ga('animation-duration'),
+      'animation-timing-function': ga('animation-timing-function'), 'animation-iteration-count': ga('animation-iteration-count'),
+      'animation-delay': ga('animation-delay'),
     };
   };
 
@@ -293,6 +305,16 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   };
   // Hidden on purpose: a sizer span kept invisible to reserve a combobox's width is not what a person reads.
   const hidden = (el) => getComputedStyle(el).visibility === 'hidden';
+  // A screen-reader-only text (a dialog's accessible title next to its visible heading) is clipped to nothing: it is
+  // not what a person sees, and counting it would shift the keys of the visible texts that share its copy.
+  const clippedAway = (el) => {
+    const s = getComputedStyle(el);
+    return s.clip === 'rect(0px, 0px, 0px, 0px)' || s.clipPath === 'inset(50%)';
+  };
+  const screenReaderOnly = (el) => {
+    for (let node = el; node && node !== root; node = node.parentElement) if (clippedAway(node)) return true;
+    return false;
+  };
   // A root that draws no text of its own but holds one visible text element (a combobox around its label) draws its
   // text with that element's typography.
   const TEXT_PROPS = ['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-transform', 'text-decoration-line'];
@@ -326,7 +348,21 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     .toLowerCase().slice(0, 40);
   const templateWrapper = (el) => el.classList.contains('sc-interp');
   const describe = (el, key, kind) => ({ key, kind, tag: el.tagName.toLowerCase(), native: nativeKind(el), templateWrapper: templateWrapper(el), rect: rectOf(el), styles: styles(el), ownText: hasOwnText(el), ownCopy: ownTextOf(el).slice(0, 80), ...boxView(el, root) });
-  const out = { rect: rectOf(root), styles: styles(root), ownText: hasOwnText(root), tag: root.tagName.toLowerCase(), native: nativeKind(root), templateWrapper: templateWrapper(root), text: norm(root.textContent).slice(0, 80), ownCopy: ownTextOf(root).slice(0, 80), descendants: [], ...(hop ? boxView(root, null) : {}), ...textView(root) };
+  // A photo drawn as an <img> that covers the box (next/image fill) shows what the prototype paints as the box's
+  // background image (.qb-ph): unit.js compares the two as the same photo.
+  const coverPhotoOf = (el) => {
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    const covers = (img) => {
+      const r = img.getBoundingClientRect();
+      const w = Math.min(r.right, box.right) - Math.max(r.left, box.left);
+      const h = Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top);
+      return w > 0 && h > 0 && (w * h) / (box.width * box.height) >= 0.9 && !hidden(img);
+    };
+    const img = [...el.querySelectorAll('img')].find((n) => (n.currentSrc || n.src) && covers(n));
+    return img ? img.currentSrc || img.src : null;
+  };
+  const out = { rect: rectOf(root), styles: styles(root), ownText: hasOwnText(root), tag: root.tagName.toLowerCase(), native: nativeKind(root), templateWrapper: templateWrapper(root), text: norm(root.textContent).slice(0, 80), ownCopy: ownTextOf(root).slice(0, 80), coverPhoto: coverPhotoOf(root), descendants: [], ...(hop ? boxView(root, null) : {}), ...textView(root) };
   if (!descendants) return out;
 
   const counters = {};
@@ -337,7 +373,7 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
     const tag = el.tagName.toLowerCase();
     if (el.closest('svg') && tag !== 'svg') continue;
     const r = el.getBoundingClientRect();
-    if (!r.width || !r.height || hidden(el)) continue;
+    if (!r.width || !r.height || hidden(el) || screenReaderOnly(el)) continue;
     if (tag === 'svg') { out.descendants.push({ ...describe(el, `svg#${nth('svg')}`, 'icon'), flag: isFlag(el) }); continue; }
     if (tag === 'input' || tag === 'textarea') {
       const i = nth('input');

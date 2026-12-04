@@ -237,8 +237,13 @@ test('a text inside a component reports its resting differences once, at rest, n
 
 test('scenario copy is compared without glyph icons and with data masked', () => {
   const { copyOf } = require('../src/scenarios');
-  const adLink = 'qbazaar\\.qa/\\S+';
-  assert.equal(copyOf('Share this ad ✕ W WhatsApp qbazaar.qa/ad/3380480338 Copy', adLink), copyOf('Share this ad W WhatsApp qbazaar.qa/ads/01m4edcmd846zpsr94e2jet5ma Copy', adLink));
+  const share = require('../scenarios/product').find((s) => s.id === 'product-share-modal');
+  const adLink = share.steps.find((s) => s.name === 'modal-open').what.textMask;
+  const sample = copyOf('Share this ad ✕ W WhatsApp qbazaar.qa/ad/3380480338 Copy', adLink);
+  assert.equal(sample, copyOf('Share this ad W WhatsApp qbazaar.qa/ads/01m4edcmd846zpsr94e2jet5ma Copy', adLink));
+  // On CI the target runs on the local server: its link is the same data.
+  assert.equal(sample, copyOf('Share this ad W WhatsApp localhost:3000/ads/01m4edcmd846zpsr94e2jet5ma Copy', adLink));
+  assert.notEqual(sample, copyOf('Share this ad W WhatsApp Copy link', adLink));
   assert.equal(copyOf('Home › Categories ›'), 'Home Categories');
   // A gallery counter compares its place in the set, not the sample's photo count.
   const gallery = require('../scenarios/product').find((s) => s.id === 'product-gallery');

@@ -70,7 +70,9 @@ class MessageController extends Controller
             // Eager-load `offer` too: offer messages carry the offer card the
             // seller acts on. Without it MessageResource serialised offer=null
             // and the buyer's offer never rendered (seller couldn't accept).
-            ->with(['sender', 'offer', 'purchaseRequest', 'media'])
+            // `sender.avatarMedia` reads both avatars in one query instead of
+            // the whole media of each sender, one query per sender.
+            ->with(['sender.avatarMedia', 'offer', 'purchaseRequest', 'media'])
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 
