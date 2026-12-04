@@ -50,5 +50,9 @@
         <!-- Admin tests sign staff in with actingAs(); the two-factor tests
              switch enrolment enforcement back on explicitly. -->
         <env name="ADMIN_TWO_FACTOR_ENFORCED" value="false"/>
+        <!-- The media library loads a model's media on first read even when
+             lazy loading is prevented; off here, so a list that reads avatars,
+             covers or photos without eager loading them fails the test. -->
+        <env name="FORCE_MEDIA_LIBRARY_LAZY_LOADING" value="false"/>
     </php>
 </phpunit>

@@ -16,7 +16,7 @@ use function Pest\Laravel\seed;
 
 /*
  * The reviews migration and the rating aggregate on a real InnoDB (CI job
- * "API · MySQL locking"): MySQL and MariaDB apply an UPDATE's SET list left
+ * "API · MariaDB"): MySQL and MariaDB apply an UPDATE's SET list left
  * to right and refuse to drop an index a foreign key still needs, which
  * SQLite never shows.
  */

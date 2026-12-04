@@ -55,6 +55,8 @@ function buildConfig(argv, env = process.env) {
     skipInventory: Boolean(args['skip-inventory']),
     skipFlows: Boolean(args['skip-flows']),
     skipScenarios: Boolean(args['skip-scenarios']),
+    // A baseline file: new findings outside it are captured once more and count only when found again (confirm.js).
+    confirm: args.confirm ? path.resolve(String(args.confirm)) : null,
     demo: demoCredentials(env),
     apiOrigin,
     chromeChannel: String(args.channel || 'chrome'),

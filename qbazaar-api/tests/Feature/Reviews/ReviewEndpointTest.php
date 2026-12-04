@@ -156,6 +156,7 @@ it('recounts the sellers a reviewer rated when the reviewer\'s account is erased
         ->and(Review::query()->where('reviewer_id', $erased->id)->exists())->toBeFalse();
 });
 
+// DDL commits the test transaction on MariaDB; CI rolls every migration back there instead.
 it('backfills rating_sum from the existing reviews', function (): void {
     $migration = require database_path('migrations/2026_12_02_1_000002_add_rating_sum_to_users_table.php');
     $seller = User::factory()->create();
@@ -168,7 +169,7 @@ it('backfills rating_sum from the existing reviews', function (): void {
 
     expect(ratingOf($seller))->toBe(['3.50', 2, 7])
         ->and(ratingOf($newcomer))->toBe(['0.00', 0, 0]);
-});
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Runs on SQLite only.');
 
 it('allows one review per order instead of one per reviewer and ad', function (): void {
     $indexes = collect(Schema::getIndexes('reviews'))->keyBy('name');

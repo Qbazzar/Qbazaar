@@ -270,7 +270,7 @@ The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBO
 | OPS-18.16 Pulse | `PULSE_ENABLED=false` in `env.production.template` |
 | OPS-18.17 load test | `../tools/load/k6/`, [DOCS/LOAD-TEST.md](../DOCS/LOAD-TEST.md) |
 | OPS-18.18, OPS-18.9 Cloudflare | `cloudflare/`, `apache/cloudflare-only.conf` |
-| Batch B (server side of 18.12, 18.13, 18.14, 18.15) | `scripts/batch-b.sh` |
+| Batch B (server side of 18.12, 18.13, 18.14, 18.15) | `scripts/batch-b.sh`, tested in CI by `tests/batch-b-b4prep.sh` (b4prep on a mock cPanel account) |
 
 ### Memory budget
 
@@ -322,6 +322,24 @@ Laravel reaches the cache instance through `REDIS_CACHE_HOST`, `REDIS_CACHE_PORT
 
 The PHP client is phpredis (the `redis` extension of ea-php84, already on the server: `render-env.sh` writes `REDIS_CLIENT=phpredis`, and the template now says the same). If a rebuilt server lacks it, install it first (WHM → Module Installers → PHP PECL for ea-php84, or `/opt/cpanel/ea-php84/root/usr/bin/pecl install redis`), then run `render-env.sh`. `predis/predis` is no longer in `composer.json`: without the extension the Redis connections fail, so a rebuilt server needs it before the first deploy. Check: `php -m | grep -x redis` and `php artisan tinker --execute="echo get_class(Redis::connection()->client());"` prints `Redis`.
 
+#### Persistent connections
+
+PHP-FPM used to open a new connection, with AUTH and SELECT, to each Redis on every request (measured on 2026-12-04: about 3.6 new connections a second on the cache instance, 0.1 on the queue one). The two connections the request path uses, `cache` and `default` (sessions, cache locks, the ad-view buffer), are now phpredis persistent connections: each FPM worker keeps its socket for its next request, so a new connection is made only when a worker starts (after 1000 requests, when `pm = dynamic` adds one, and after an FPM reload). Laravel still sends AUTH and SELECT on every request, so a reused socket is always authenticated and on its own database. phpredis pools persistent sockets per host and port (`redis.pconnect.pooling_enabled`, on by default) and lends each to one connection at a time; each connection also has its own `persistent_id`, which keeps `cache` and `default` on separate sockets if pooling is ever turned off. A pooled socket is checked (`ECHO`) before it is lent, so after a Redis restart each worker replaces its dead socket on its next request; a socket that dies during a request is reconnected by the `REDIS_MAX_RETRIES` backoff, as before.
+
+Not persistent: `queue`, on the same server and database as `default`, which carries queue pushes, the Horizon workers and Horizon itself (`horizon.use`), and `health`, the admin probes. The workers and Horizon keep one connection for their whole life anyway, and their pops and transactions stay on sockets no other connection is lent. Reverb's scaling link has its own client and is not affected.
+
+To turn it off: `REDIS_PERSISTENT=false` in the API `.env` and in `/root/qbazaar-secrets/api.overrides.env` (so the next `render-env.sh` keeps it), then `config:cache`, reload PHP-FPM (the reload also closes the sockets) and restart `qbazaar-horizon` and `qbazaar-reverb`. Unset, it is on.
+
+To measure, as root, count new connections over a minute on both instances, before and after the deploy (`total_connections_received` only grows until Redis restarts):
+
+```sh
+conns() { REDISCLI_AUTH="$(cat "/root/qbazaar-secrets/$2")" redis-cli -p "$1" INFO stats | tr -d '\r' | awk -F: '$1 == "total_connections_received" { print $2 }'; }
+c0=$(conns 6380 redis_cache_password); q0=$(conns 6379 redis_password); sleep 60
+echo "new connections/min: cache $(( $(conns 6380 redis_cache_password) - c0 )), queue $(( $(conns 6379 redis_password) - q0 ))"
+```
+
+Before the change the cache figure is about 200 a minute. After it, expect a handful: worker restarts, the scheduler's per-minute processes, Horizon workers that restart. `connected_clients` (`INFO clients`) rises to about one socket per FPM worker and connection plus the long-running processes, far below `maxclients` (10 000). `cd ~qbazaar/qbazaar/qbazaar-api && runuser -u qbazaar -- php artisan tinker --execute='echo json_encode(array_map(fn ($c) => config("database.redis.$c.persistent"), ["cache", "default", "queue", "horizon"]));'` prints `[true,true,false,false]`.
+
 ### MariaDB
 
 [`mariadb/zz-qbazaar.cnf`](mariadb/zz-qbazaar.cnf) sizes InnoDB for the budget above, keeps `innodb_flush_log_at_trx_commit = 1` (the wallet ledger needs every commit on disk), allows 150 connections (12 FPM + 14 Horizon + the rest) and logs every query slower than 0.5 s to `/var/lib/mysql/qbazaar-slow.log`. Every Monday `scripts/mysql-slow-digest.sh` rotates that log and summarises it with `pt-query-digest` (percona-toolkit, from Percona's repository) or, without it, `mariadb-dumpslow`. Reports stay in `/var/log/qbazaar/slow-digest/` (root only, 12 weeks); with `DIGEST_MAILTO` set, a summary of query shapes (no literal values) is mailed. Review the top five by total time each week; the PHP side of a slow request is in the FPM slowlog.
@@ -332,7 +350,10 @@ Each open WebSocket costs Reverb one file descriptor, and costs Apache one worke
 
 - `qbazaar-reverb.service` raises `LimitNOFILE` to 65535 and runs Reverb at a slightly higher priority (`Nice=-2`).
 - Past about 1000 connections Reverb needs an event-loop extension: its default `stream_select` loop is capped at 1024 descriptors whatever the limit. ReactPHP (under Reverb) uses `uv` (`pecl install uv-beta`, with `libuv-devel` from EPEL), `ev` or `event` on its own once one is loaded in the CLI (`php -m`).
-- Apache must run the `event` MPM (`httpd -V | grep -i mpm`; WHM → EasyApache 4) with `MaxRequestWorkers` above the expected sockets plus the normal HTTP load, e.g. `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024` (WHM → Apache Configuration → Global Configuration). Threads cost little memory; the risk of a low value is that sockets take every worker and HTTP requests queue. Batch B step b4 makes the swap from [`apache/ea4-mpm-event.json`](apache/ea4-mpm-event.json): the box's current EasyApache 4 profile minus `mod_mpm_prefork`, `mod_ruid2` and `mod_cgi`, plus `mod_mpm_event` and `mod_cgid`; the three numbers are then set in WHM. Without `mod_ruid2` Apache reads static files as its own user (`nobody`), so b4 first checks that user can read both docroots and refuses otherwise.
+- Apache must run the `event` MPM (`httpd -V | grep -i mpm`; WHM → EasyApache 4) with `MaxRequestWorkers` above the expected sockets plus the normal HTTP load: `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024`. Threads cost little memory; the risk of a low value is that sockets take every worker and HTTP requests queue. Batch B step b4 makes the swap from [`apache/ea4-mpm-event.json`](apache/ea4-mpm-event.json): the box's current EasyApache 4 profile minus `mod_mpm_prefork`, `mod_ruid2` and `mod_cgi`, plus `mod_mpm_event` and `mod_cgid`.
+  - The three numbers go into `/etc/apache2/conf.d/includes/pre_virtualhost_global.conf` (WHM → Include Editor → Pre VirtualHost Include), inside `<IfModule mpm_event_module>`. cPanel's httpd.conf includes that file after the `ServerLimit` and `MaxRequestWorkers` it writes from WHM → Apache Configuration → Global Configuration, and Apache keeps the last value it reads, so the include wins and survives `rebuildhttpdconf` and EasyApache updates. The Global Configuration page cannot hold them: it has no `ThreadsPerChild` field. b4 refuses when a file read after the include sets them too.
+  - Without `mod_ruid2` Apache reads static files as its own user (`nobody`). Step b4prep, a day before b4, gives `nobody` POSIX ACL entries: read on the API and web docroots and the uploads behind `public/storage` (with a default ACL, so files a deploy or an upload creates later inherit it), enter-only on the directories on the way, and an explicit deny on every other entry there, `.env`, `.git`, `vendor` and `storage/logs` included. No mode bit is widened. b4prep refuses when a path already carries ACL entries it did not write, because the ACL mask that setfacl recalculates would widen them. b4 refuses until `nobody` can read both docroots and cannot read the env files or `.git/config`.
+  - A deploy cannot undo b4prep: files that the deploys' `git restore`, `npm install` and the Vite build create inherit the default ACLs, `storage:link` only adds the link, and `deploy-api.sh` and `deploy-web.sh` change no owner, group or mode. A new API `.env` from `render-env.sh` inherits the deny as well. If the checkout or a docroot moves, run `batch-b.sh b4prep --apply` and `batch-b.sh verify b4prep` again.
 - If the load test shows Apache as the limit, move the sockets off it: a `ws.` host proxied by Cloudflare to Reverb on its own TLS port (an Origin Rule sends edge port 443 to, say, 8443; Reverb serves the Cloudflare Origin Certificate; only Cloudflare may reach that port). The web and mobile clients then use `ws.` as `REVERB_HOST`.
 - [`config/reverb.php`](../qbazaar-api/config/reverb.php) is published, every value env-driven: `REVERB_APP_MAX_CONNECTIONS` (unset = no cap; never set it empty), `REVERB_APP_ACTIVITY_TIMEOUT` (30), `REVERB_APP_PING_INTERVAL` (60), `REVERB_APP_MAX_MESSAGE_SIZE` and `REVERB_MAX_REQUEST_SIZE` (10 000 bytes), `REVERB_ALLOWED_ORIGINS` (`*`; a narrower list refuses clients that send no `Origin` header, which may include the mobile app, so test it first).
 
@@ -411,7 +432,8 @@ deploy/
 ├── scripts/                        deploy-api.sh, deploy-web.sh (run by the workflows), common.sh, render-env.sh (root, writes both .env files);
 │                                   root ops: install-ops.sh, backup.sh, restore-test.sh, meili-restore-test.sh, mysql-slow-digest.sh, fpm-pool-size.sh, ops-common.sh;
 │                                   batch-b.sh (server batch B, one step at a time)
-├── tests/                          tree-split.sh (Ops CI: each deploy moves only its own tree, git under the lock)
+├── tests/                          tree-split.sh (Ops CI: each deploy moves only its own tree, git under the lock);
+│                                   batch-b-b4prep.sh (Ops CI, root on a throwaway runner: b4prep on a mock cPanel account)
 ├── systemd/                        horizon, reverb, scheduler, web, meilisearch, redis-cache, qbazaar-guard-firewall units
 ├── apache/                         web.include.conf (WEB_HOST), api.include.conf (API_HOST), cloudflare-only.conf (both),
 │                                   ea4-mpm-event.json (EasyApache 4 prefork -> event delta)

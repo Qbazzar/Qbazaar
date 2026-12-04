@@ -17,28 +17,34 @@ const tree = [
 describe('sitemap', () => {
   beforeEach(() => {
     fetchApiData.mockReset();
-    fetchApiData.mockImplementation(async (path: string) => {
-      if (path === '/api/v1/categories/tree') return tree;
-      if (path === '/api/v1/companies') return [{ id: '01co' }];
-      if (path === '/api/v1/ads') return [{ id: '01ad', updated_at: '2026-10-01T10:00:00Z' }];
-      return null;
-    });
+    fetchApiData.mockImplementation(async (path: string) => (path === '/api/v1/categories/tree' ? tree : null));
   });
 
-  it('lists every category of the tree, children included', async () => {
+  it('lists the static routes and every category of the tree, children included', async () => {
     const urls = (await sitemap()).map((entry) => entry.url);
 
     expect(fetchApiData).toHaveBeenCalledWith('/api/v1/categories/tree');
     expect(urls).toEqual(
       expect.arrayContaining([
+        'https://qbazaar.qa',
+        'https://qbazaar.qa/companies',
         'https://qbazaar.qa/c/vehicles',
         'https://qbazaar.qa/c/cars',
         'https://qbazaar.qa/c/electronics',
-        'https://qbazaar.qa/ads/01ad',
-        'https://qbazaar.qa/companies',
-        'https://qbazaar.qa/u/01co',
       ]),
     );
+  });
+
+  it('leaves out the noindex search page and the ads, which have their own sitemaps', async () => {
+    const urls = (await sitemap()).map((entry) => entry.url);
+
+    expect(urls).not.toContain('https://qbazaar.qa/search');
+    expect(urls.some((url) => url.includes('/ads/') || url.includes('/u/'))).toBe(false);
+    expect(fetchApiData).toHaveBeenCalledTimes(1);
+  });
+
+  it('claims no change date it does not know', async () => {
+    expect((await sitemap()).every((entry) => entry.lastModified === undefined)).toBe(true);
   });
 
   it('keeps the static routes when the API is down', async () => {
