@@ -1,6 +1,8 @@
 # QBazaar — Meilisearch as a system service (WHM/AlmaLinux server)
 # Install: cp deploy/systemd/meilisearch.service /etc/systemd/system/
 #          systemctl daemon-reload && systemctl enable --now meilisearch
+# On the running server, batch B step b2 (deploy/scripts/batch-b.sh) installs
+# it together with deploy/meilisearch/limits.toml.
 [Unit]
 Description=Meilisearch (QBazaar search engine)
 Documentation=https://www.meilisearch.com/docs
@@ -19,11 +21,12 @@ LimitNOFILE=65535
 # than the web stack, and memory pressure past MemoryHigh is throttled and
 # reclaimed rather than killed (no MemoryMax: an OOM kill mid-indexing would
 # only restart the work). max_indexing_memory/threads in /etc/meilisearch.toml
-# (deploy/meilisearch/limits.toml) bound the indexer itself.
+# (deploy/meilisearch/limits.toml) bound the indexer itself. 1024M fits the
+# 7.9 GB box's budget (deploy/README.md "Memory budget"); RSS is ~350 MB.
 Nice=5
 CPUWeight=50
 IOWeight=50
-MemoryHigh=1536M
+MemoryHigh=1024M
 # Hardening: Meili only needs its db path and the loopback socket.
 NoNewPrivileges=true
 ProtectSystem=full

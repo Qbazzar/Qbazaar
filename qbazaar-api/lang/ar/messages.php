@@ -281,6 +281,8 @@ return [
         'premium' => 'مميز',
     ],
 
+    // Status only, never a call to buy or promote again: these also reach the
+    // app, whose store builds hide paid promotion (Apple and Google billing rules).
     'promotion_notifications' => [
         'activated' => [
             'title' => 'ترويجك فعّال الآن',
@@ -288,7 +290,7 @@ return [
         ],
         'expired' => [
             'title' => 'انتهى ترويجك',
-            'body' => 'انتهى ترويج :type لـ ":title". روّج له مجدداً ليبقى في المقدمة.',
+            'body' => 'انتهى ترويج :type لـ ":title".',
         ],
         'rejected' => [
             'title' => 'لم يتم تأكيد دفعة الترويج',

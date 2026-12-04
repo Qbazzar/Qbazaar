@@ -303,6 +303,8 @@ return [
         'premium' => 'Premium',
     ],
 
+    // Status only, never a call to buy or promote again: these also reach the
+    // app, whose store builds hide paid promotion (Apple and Google billing rules).
     'promotion_notifications' => [
         'activated' => [
             'title' => 'Your promotion is live',
@@ -310,7 +312,7 @@ return [
         ],
         'expired' => [
             'title' => 'Your promotion ended',
-            'body' => 'The :type promotion of ":title" has ended. Promote it again to stay on top.',
+            'body' => 'The :type promotion of ":title" has ended.',
         ],
         'rejected' => [
             'title' => 'Promotion payment not confirmed',
