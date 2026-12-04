@@ -101,7 +101,7 @@ final class DemoContentRefresher
             $emails[$persona['email_local'] . '@' . DemoOptions::EMAIL_DOMAIN] = $persona;
         }
 
-        $users = User::query()->whereIn('email', array_keys($emails))->get()->keyBy('email');
+        $users = User::query()->whereIn('email', array_keys($emails))->with('media')->get()->keyBy('email');
         $owners = [];
 
         foreach ($emails as $email => $persona) {

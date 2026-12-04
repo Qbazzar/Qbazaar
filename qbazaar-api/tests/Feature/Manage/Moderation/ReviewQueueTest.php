@@ -203,7 +203,8 @@ it('reads the sellers of a bulk review in one query, however many ads it moves',
     Queue::fake();
     actingAs($this->moderator);
 
-    $sellerLookups = function (int $ads) use ($route, $payload): int {
+    $selectUsers = 'select * from ' . DB::connection()->getQueryGrammar()->wrapTable('users');
+    $sellerLookups = function (int $ads) use ($route, $payload, $selectUsers): int {
         $ids = array_map(fn (int $i): string => pendingAd(User::factory()->create(), "Ad {$i}", $i)->id, range(1, $ads));
 
         DB::flushQueryLog();
@@ -211,7 +212,7 @@ it('reads the sellers of a bulk review in one query, however many ads it moves',
         $this->post(route($route), ['ids' => $ids, ...$payload])->assertSessionHasNoErrors();
         DB::disableQueryLog();
 
-        return count(array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with($query['query'], 'select * from "users"')));
+        return count(array_filter(DB::getQueryLog(), fn (array $query): bool => str_starts_with($query['query'], $selectUsers)));
     };
 
     $sellerLookups(1);

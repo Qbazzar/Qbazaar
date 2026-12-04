@@ -24,6 +24,111 @@ pest()->extend(TestCase::class)
 
 /*
 |--------------------------------------------------------------------------
+| MariaDB group
+|--------------------------------------------------------------------------
+|
+| Production runs MariaDB, the default suite SQLite, which accepts SQL that
+| MariaDB rejects (a bare reserved word once took /ads down). CI's
+| "API · MariaDB" job runs these files there as well. A test file that
+| exercises raw SQL, facets, filters, sorting, JSON columns, LIKE, locking,
+| money math or date functions belongs in this list (DEV-SETUP.md §5).
+|
+*/
+
+pest()->group('mariadb')->in(
+    // Catalog: facets, filters, JSON custom fields, keyword LIKE, sorting, window functions.
+    'Feature/Search/CatalogFiltersTest.php',
+    'Feature/Search/CatalogFilterOperationsTest.php',
+    'Feature/Search/SearchCollectionDriverTest.php',
+    'Feature/Search/SearchDriverGuardTest.php',
+    'Feature/Search/SearchEngineFacetsTest.php',
+    'Feature/Search/GeoAndPopularitySearchTest.php',
+    'Feature/Search/SavedSearchesTest.php',
+    'Feature/Ads/AdIndexEndpointTest.php',
+    'Feature/Ads/PublicFeedSortTest.php',
+    'Feature/Ads/HierarchicalFilteringTest.php',
+    'Feature/Ads/BuyNowRuleParityTest.php',
+    'Feature/Ads/FeaturedFeedTest.php',
+    'Feature/Ads/SimilarFeedTest.php',
+    'Feature/Categories/CategoryPageEndpointTest.php',
+    'Feature/Categories/CategoryAdCountsTest.php',
+    'Feature/Categories/CategoryFiltersEndpointTest.php',
+    'Feature/Home/HomeFeedEndpointTest.php',
+    'Feature/Home/HomeCurationTest.php',
+    'Feature/Home/HomeRecommendedTest.php',
+    'Feature/Home/SellerLocationTest.php',
+    'Feature/Users/CompaniesDirectoryTest.php',
+    'Feature/Users/CompaniesDirectoryFiltersTest.php',
+    'Feature/Users/UserAdsEndpointTest.php',
+    'Feature/Users/UserAdsFiltersTest.php',
+    // Counters, raw CASE updates, insert-or-ignore, bulk inserts and unique races.
+    'Feature/Ads/AdViewBufferTest.php',
+    'Feature/Ads/ExpiryJobTest.php',
+    'Feature/Ads/RenewEndpointTest.php',
+    'Feature/Ads/MarkSoldEndpointTest.php',
+    'Feature/Ads/ReserveAdEndpointTest.php',
+    'Feature/Users/SellerAdsCountTest.php',
+    'Feature/Users/BlockEndpointTest.php',
+    'Feature/Favorites/FavoriteToggleEndpointTest.php',
+    'Feature/Favorites/IdempotentFavoriteEndpointsTest.php',
+    'Feature/Favorites/FavoriteCategoriesTest.php',
+    'Feature/Messaging/InboxCountersTest.php',
+    'Feature/Messaging/StartConversationRaceTest.php',
+    'Feature/Messaging/SendMessageEndpointTest.php',
+    'Feature/Messaging/MessagesIndexEndpointTest.php',
+    'Feature/Messaging/MarkReadEndpointTest.php',
+    'Feature/Messaging/UnreadCountEndpointTest.php',
+    'Feature/Messaging/HideConversationsEndpointTest.php',
+    'Feature/Account/DataExportEndpointTest.php',
+    'Feature/Account/DeleteAccountJobTest.php',
+    'Feature/LoadTest/LoadFixturesCommandTest.php',
+    // Money and locks: ledger, wallet, orders, offers, promotions, ratings.
+    'Feature/Ledger/LedgerServiceTest.php',
+    'Feature/Ledger/LedgerRecipesTest.php',
+    'Feature/Ledger/LedgerReconciliationTest.php',
+    'Feature/Wallet/WalletEndpointTest.php',
+    'Feature/Wallet/WithdrawalEndpointTest.php',
+    'Feature/Wallet/SettlementEndpointTest.php',
+    'Feature/Orders/OrderPlacementTest.php',
+    'Feature/Orders/OrderCheckoutEndpointTest.php',
+    'Feature/Orders/OrderEndpointTest.php',
+    'Feature/Orders/OrderTransitionServiceTest.php',
+    'Feature/Orders/OrderDisputeTest.php',
+    'Feature/Orders/EscrowReleaseTest.php',
+    'Feature/Orders/PurchaseRequestEndpointTest.php',
+    'Feature/Offers/MakeOfferEndpointTest.php',
+    'Feature/Offers/AcceptOfferEndpointTest.php',
+    'Feature/Offers/OffersListEndpointTest.php',
+    'Feature/Offers/OfferExpiryJobTest.php',
+    'Feature/Offers/OfferTransitionGuardsTest.php',
+    'Feature/Promotions/PromotionLifecycleTest.php',
+    'Feature/Promotions/PromotionEndpointsTest.php',
+    'Feature/Reviews/ReviewEndpointTest.php',
+    // Admin: dashboard date series, revenue buckets, list search and sorting, position updates.
+    'Feature/Manage/AdminHomeDashboardTest.php',
+    'Feature/Manage/AdminHomeChartsTest.php',
+    'Feature/Manage/AdminHomeEngagementTest.php',
+    'Feature/Manage/AdminRevenueTest.php',
+    'Feature/Manage/FinanceAdminTest.php',
+    'Feature/Manage/AdminStatementPageTest.php',
+    'Feature/Manage/CommissionRatesAdminTest.php',
+    'Feature/Manage/AdminOrdersListTest.php',
+    'Feature/Manage/AdminUserPagesTest.php',
+    'Feature/Manage/AdminAdDealPanelTest.php',
+    'Feature/Manage/AdminBroadcastTest.php',
+    'Feature/Manage/AdminReportShowTest.php',
+    'Feature/Manage/Moderation/ReviewQueueTest.php',
+    'Feature/Manage/Moderation/ReportSanctionTest.php',
+    'Feature/Manage/Moderation/OfferAdminTest.php',
+    'Feature/Manage/AdminCategoryFieldsTest.php',
+    'Feature/Manage/AdminTaxonomySafeDeleteTest.php',
+    'Feature/Manage/AdminCompaniesTest.php',
+    'Feature/Manage/AdminHomeSectionsTest.php',
+    'Feature/Account/AccountSummaryEndpointTest.php',
+);
+
+/*
+|--------------------------------------------------------------------------
 | Expectations
 |--------------------------------------------------------------------------
 |

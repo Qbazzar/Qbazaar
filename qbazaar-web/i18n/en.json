@@ -4,7 +4,10 @@
     "tagline": "Qatar's friendly classifieds marketplace",
     "description": "Buy, sell and discover near you in Qatar.",
     "category_description": "Browse {name} ads in Qatar on QBazaar.",
-    "seller_description": "{name} on QBazaar: ads and offers from a seller in Qatar."
+    "seller_description": "{name} on QBazaar: ads and offers from a seller in Qatar.",
+    "paged_title": "{title} – Page {page}",
+    "ads_description": "Browse the latest ads in Qatar on QBazaar: cars, property, electronics and more.",
+    "categories_description": "Every category of QBazaar in one place: find what you need in Qatar."
   },
   "common": {
     "loading": "Loading…",

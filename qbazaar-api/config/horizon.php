@@ -56,7 +56,8 @@ return [
     |
     */
 
-    'use' => 'default',
+    // The non-persistent twin of `default` (config/database.php).
+    'use' => 'queue',
 
     /*
     |--------------------------------------------------------------------------
