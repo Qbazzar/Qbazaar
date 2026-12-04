@@ -13,7 +13,7 @@
 // Every message carries a send timestamp; sockets that receive it record
 // chat_delivery_ms (POST -> queue -> Reverb -> socket), the number users feel.
 //
-// Users need `user_id` and `conversation_id` (README "Test users"). Each may
+// Users need `user_id` and `conversation_id` (DOCS/LOAD-TEST.md, "Test users"). Each may
 // send 30 messages a minute (qbazaar.messaging.rate_limit_per_minute), so
 // MSG_RATE 100 needs at least 400 users with a conversation.
 
@@ -22,6 +22,7 @@ import ws from 'k6/ws';
 import { check } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 import { BASE_URL, headers, nextUser, requireUsers } from './lib/config.js';
+import { refuseProduction } from './lib/target.js';
 
 const pool = requireUsers('conversation_id');
 const SOCKETS = Number(__ENV.SOCKETS || 2000);
@@ -31,6 +32,7 @@ const HOLD_MINUTES = Number(__ENV.HOLD_MINUTES || 10);
 // A socket stays open for the whole ramp and hold, then the VU reconnects.
 const SOCKET_LIFETIME_MS = (RAMP_MINUTES + HOLD_MINUTES) * 60000;
 const WS_BASE = (__ENV.WS_URL || BASE_URL.replace(/^http/, 'ws')).replace(/\/+$/, '');
+refuseProduction('WS_URL', WS_BASE);
 
 if (!__ENV.REVERB_KEY) {
   throw new Error('Set REVERB_KEY to the staging REVERB_APP_KEY (public; it is in the web bundle)');

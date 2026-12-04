@@ -227,22 +227,23 @@ The inbox and the unread badge read `conversation_participants` (one row per sid
 
 ## Server tuning and operations (M5)
 
-The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md), which also has the rollback for each. A deploy changes none of them; the only server-side step a deploy adds is the PHP-FPM reload.
+The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md), which also has the rollback for each. A deploy changes none of them; the only server-side step a deploy adds is the PHP-FPM reload. The steps that restart a shared service (batch B: the MariaDB restart, the Meilisearch limits, the cache Redis cut-over, Apache's event MPM) run through [`scripts/batch-b.sh`](scripts/batch-b.sh), one step at a time, dry-run unless `--apply`, with a backup, a verify and a rollback per step (runbook "Batch B").
 
 | Task | Files |
 |---|---|
 | OPS-18.7 backups | `scripts/backup.sh`, `scripts/restore-test.sh`, `scripts/install-ops.sh`, `ops.env.example`, `cron/qbazaar-ops`, `logrotate/qbazaar-ops` |
 | OPS-18.8 health and alerts | `GET /api/v1/health/ready`, Sentry in `bootstrap/app.php` (off without a DSN) |
 | OPS-18.11 PHP-FPM | `php/api.php-fpm.yaml`, `php/zz-qbazaar-opcache.ini`, `sudoers/qbazaar-deploy`, `scripts/fpm-pool-size.sh` |
-| OPS-18.12 Redis | `redis/queue.conf`, `redis/cache.conf`, `systemd/redis-cache.service` |
+| OPS-18.12 Redis | `redis/queue.conf`, `redis/cache.conf`, `redis/cache-auth.conf.example`, `systemd/redis-cache.service` |
 | OPS-18.13 MariaDB | `mariadb/zz-qbazaar.cnf`, `scripts/mysql-slow-digest.sh` |
-| OPS-18.14 Reverb | `systemd/qbazaar-reverb.service`, `qbazaar-api/config/reverb.php` |
+| OPS-18.14 Reverb | `systemd/qbazaar-reverb.service`, `qbazaar-api/config/reverb.php`, `apache/ea4-mpm-event.json` |
 | OPS-18.15 Meilisearch | `meilisearch/limits.toml`, `systemd/meilisearch.service`, `scripts/meili-restore-test.sh` |
 | OPS-18.9 guard firewall | `firewall/qbazaar-guard.nft`, `systemd/qbazaar-guard-firewall.service` ([firewall/README.md](firewall/README.md)) |
 | OPS-18.12 kernel | `sysctl/90-qbazaar-redis.conf` |
 | OPS-18.16 Pulse | `PULSE_ENABLED=false` in `env.production.template` |
-| OPS-18.17 load test | `../tools/load/k6/` |
+| OPS-18.17 load test | `../tools/load/k6/`, [DOCS/LOAD-TEST.md](../DOCS/LOAD-TEST.md) |
 | OPS-18.18, OPS-18.9 Cloudflare | `cloudflare/`, `apache/cloudflare-only.conf` |
+| Batch B (server side of 18.12, 18.13, 18.14, 18.15) | `scripts/batch-b.sh` |
 
 ### Memory budget
 
@@ -253,7 +254,7 @@ The box has 7.7 GB of RAM, and **the budget is tight**: in a typical hour about 
 | MariaDB (buffer pool 512 MB + per-connection buffers, 150 connections allowed) | 1.0 GB | 1.2 GB | `mariadb/zz-qbazaar.cnf` |
 | PHP-FPM, API pool (12 workers × 75-100 MB) | 0.9 GB | 1.2 GB | `php/api.php-fpm.yaml` |
 | Horizon (up to 14 workers; ~80 MB idle, ~100 MB busy) | 1.1 GB | 1.4 GB | `config/horizon.php` |
-| Meilisearch (indexing capped at 768 MiB) | 0.6 GB | 1.0 GB | `meilisearch/limits.toml` |
+| Meilisearch (indexing capped at 512 MiB and one thread; throttled past 1 GB) | 0.6 GB | 1.0 GB | `meilisearch/limits.toml`, `systemd/meilisearch.service` |
 | Redis: queue (typically < 100 MB, ceiling 1 GB; an AOF rewrite forks) + cache (384 MB) | 0.2 GB | 0.7 GB | `redis/*.conf` |
 | Next.js | 0.4 GB | 0.5 GB | |
 | OPcache shared memory | 0.3 GB | 0.3 GB | `php/zz-qbazaar-opcache.ini` |
@@ -290,9 +291,9 @@ Until now one Redis held the queues and the cache, with `noeviction`: when cache
 
 Both instances fork to rewrite the AOF or save a snapshot. With the kernel default `vm.overcommit_memory=0` that fork can fail on a busy box (`Can't save in background: fork: Cannot allocate memory`), so set `vm.overcommit_memory=1` (`echo 'vm.overcommit_memory = 1' > /etc/sysctl.d/90-qbazaar-redis.conf && sysctl --system`; check with `sysctl vm.overcommit_memory`). The forked copy is copy-on-write, so it is cheap in practice, but it is why the Redis row of the memory budget has a higher peak.
 
-Laravel reaches the cache instance through `REDIS_CACHE_HOST`, `REDIS_CACHE_PORT` and `REDIS_CACHE_PASSWORD` (`config/database.php`; each falls back to the shared `REDIS_*` value). `render-env.sh` writes them once `REDIS_CACHE_PORT=6380` is in `~qbazaar/.qbazaar-deploy.env` and the password is in `/root/qbazaar-secrets/redis_cache_password`. A restart of the cache instance empties it; the catalog warmer refills the home feed within two minutes and rate-limit counters start again from zero.
+Laravel reaches the cache instance through `REDIS_CACHE_HOST`, `REDIS_CACHE_PORT` and `REDIS_CACHE_PASSWORD` (`config/database.php`; each falls back to the shared `REDIS_*` value). `render-env.sh` writes them once `REDIS_CACHE_PORT=6380` is in `~qbazaar/.qbazaar-deploy.env` and the password is in `/root/qbazaar-secrets/redis_cache_password`. On the running server, batch B step b3 (`scripts/batch-b.sh b3`) does the whole move: it installs the instance, fills the `requirepass` include from [`redis/cache-auth.conf.example`](redis/cache-auth.conf.example), adds the three keys to the API `.env` and `REDIS_CACHE_PORT` to the settings file (without re-rendering the rest), then runs `config:cache` and reloads PHP-FPM, which OPcache needs to see the new config. A day later step b5 empties db 1 of the queue instance, the old cache. A restart of the cache instance empties it; the catalog warmer refills the home feed within two minutes and rate-limit counters start again from zero.
 
-The PHP client is phpredis (the `redis` extension of ea-php84, already on the server: `render-env.sh` writes `REDIS_CLIENT=phpredis`, and the template now says the same). If a rebuilt server lacks it, install it first (WHM → Module Installers → PHP PECL for ea-php84, or `/opt/cpanel/ea-php84/root/usr/bin/pecl install redis`), then run `render-env.sh`. `predis/predis` stays in `composer.json` only for machines without the extension. Check: `php -m | grep -x redis` and `php artisan tinker --execute="echo get_class(Redis::connection()->client());"` prints `Redis`.
+The PHP client is phpredis (the `redis` extension of ea-php84, already on the server: `render-env.sh` writes `REDIS_CLIENT=phpredis`, and the template now says the same). If a rebuilt server lacks it, install it first (WHM → Module Installers → PHP PECL for ea-php84, or `/opt/cpanel/ea-php84/root/usr/bin/pecl install redis`), then run `render-env.sh`. `predis/predis` is no longer in `composer.json`: without the extension the Redis connections fail, so a rebuilt server needs it before the first deploy. Check: `php -m | grep -x redis` and `php artisan tinker --execute="echo get_class(Redis::connection()->client());"` prints `Redis`.
 
 ### MariaDB
 
@@ -304,15 +305,15 @@ Each open WebSocket costs Reverb one file descriptor, and costs Apache one worke
 
 - `qbazaar-reverb.service` raises `LimitNOFILE` to 65535 and runs Reverb at a slightly higher priority (`Nice=-2`).
 - Past about 1000 connections Reverb needs an event-loop extension: its default `stream_select` loop is capped at 1024 descriptors whatever the limit. ReactPHP (under Reverb) uses `uv` (`pecl install uv-beta`, with `libuv-devel` from EPEL), `ev` or `event` on its own once one is loaded in the CLI (`php -m`).
-- Apache must run the `event` MPM (`httpd -V | grep -i mpm`; WHM → EasyApache 4) with `MaxRequestWorkers` above the expected sockets plus the normal HTTP load, e.g. `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024` (WHM → Apache Configuration → Global Configuration). Threads cost little memory; the risk of a low value is that sockets take every worker and HTTP requests queue.
+- Apache must run the `event` MPM (`httpd -V | grep -i mpm`; WHM → EasyApache 4) with `MaxRequestWorkers` above the expected sockets plus the normal HTTP load, e.g. `ServerLimit 16`, `ThreadsPerChild 64`, `MaxRequestWorkers 1024` (WHM → Apache Configuration → Global Configuration). Threads cost little memory; the risk of a low value is that sockets take every worker and HTTP requests queue. Batch B step b4 makes the swap from [`apache/ea4-mpm-event.json`](apache/ea4-mpm-event.json): the box's current EasyApache 4 profile minus `mod_mpm_prefork`, `mod_ruid2` and `mod_cgi`, plus `mod_mpm_event` and `mod_cgid`; the three numbers are then set in WHM. Without `mod_ruid2` Apache reads static files as its own user (`nobody`), so b4 first checks that user can read both docroots and refuses otherwise.
 - If the load test shows Apache as the limit, move the sockets off it: a `ws.` host proxied by Cloudflare to Reverb on its own TLS port (an Origin Rule sends edge port 443 to, say, 8443; Reverb serves the Cloudflare Origin Certificate; only Cloudflare may reach that port). The web and mobile clients then use `ws.` as `REVERB_HOST`.
 - [`config/reverb.php`](../qbazaar-api/config/reverb.php) is published, every value env-driven: `REVERB_APP_MAX_CONNECTIONS` (unset = no cap; never set it empty), `REVERB_APP_ACTIVITY_TIMEOUT` (30), `REVERB_APP_PING_INTERVAL` (60), `REVERB_APP_MAX_MESSAGE_SIZE` and `REVERB_MAX_REQUEST_SIZE` (10 000 bytes), `REVERB_ALLOWED_ORIGINS` (`*`; a narrower list refuses clients that send no `Origin` header, which may include the mobile app, so test it first).
 
-`tools/load/k6/chat.js` holds thousands of sockets open while sending 100 messages a second; that is the acceptance test.
+`tools/load/k6/sockets.js` holds thousands of subscribed sockets and `tools/load/k6/chat.js` sends 100 messages a second over open sockets; together they are the acceptance test ([DOCS/LOAD-TEST.md](../DOCS/LOAD-TEST.md)).
 
 ### Meilisearch limits and snapshots
 
-[`meilisearch/limits.toml`](meilisearch/limits.toml) caps indexing at 768 MiB and half the vCPUs and turns on a daily snapshot in `/var/lib/meilisearch/snapshots/data.ms.snapshot`. `meilisearch.service` runs it at a lower CPU and disk weight than the web stack and throttles it past 1.5 GB (`MemoryHigh`, no kill). A full `scout:import` gets slower; the site does not. `backup.sh` copies the snapshot off-site and `scripts/meili-restore-test.sh` proves it loads, on a throwaway instance on port 7701. The index can always be rebuilt from MariaDB with `scout:import`; the snapshot only makes that take minutes.
+[`meilisearch/limits.toml`](meilisearch/limits.toml) caps indexing at 512 MiB and one thread (of the 2 vCPUs) and turns on a daily snapshot in `/var/lib/meilisearch/snapshots/data.ms.snapshot`. `meilisearch.service` runs it at a lower CPU and disk weight than the web stack and throttles it past 1 GB (`MemoryHigh`, no kill). Batch B step b2 appends the limits to `/etc/meilisearch.toml` and installs the unit. A full `scout:import` gets slower; the site does not. `backup.sh` copies the snapshot off-site and `scripts/meili-restore-test.sh` proves it loads, on a throwaway instance on port 7701. The index can always be rebuilt from MariaDB with `scout:import`; the snapshot only makes that take minutes.
 
 ### Pulse
 
@@ -377,13 +378,15 @@ deploy/
 ├── web.env.production.template     web .env.production template
 ├── ops.env.example                 /etc/qbazaar/ops.env: settings of the root ops scripts (names only)
 ├── scripts/                        deploy-api.sh, deploy-web.sh (run by the workflows), common.sh, render-env.sh (root, writes both .env files);
-│                                   root ops: install-ops.sh, backup.sh, restore-test.sh, meili-restore-test.sh, mysql-slow-digest.sh, fpm-pool-size.sh, ops-common.sh
+│                                   root ops: install-ops.sh, backup.sh, restore-test.sh, meili-restore-test.sh, mysql-slow-digest.sh, fpm-pool-size.sh, ops-common.sh;
+│                                   batch-b.sh (server batch B, one step at a time)
 ├── systemd/                        horizon, reverb, scheduler, web, meilisearch, redis-cache, qbazaar-guard-firewall units
-├── apache/                         web.include.conf (WEB_HOST), api.include.conf (API_HOST), cloudflare-only.conf (both)
+├── apache/                         web.include.conf (WEB_HOST), api.include.conf (API_HOST), cloudflare-only.conf (both),
+│                                   ea4-mpm-event.json (EasyApache 4 prefork -> event delta)
 ├── php/                            api.php-fpm.yaml (cPanel pool), zz-qbazaar-opcache.ini
 ├── firewall/                       qbazaar-guard.nft + README (own nft table, drops 3306 and 3000)
 ├── sysctl/                         90-qbazaar-redis.conf
-├── redis/                          queue.conf (6379), cache.conf (6380)
+├── redis/                          queue.conf (6379), cache.conf (6380), cache-auth.conf.example (requirepass template)
 ├── mariadb/                        zz-qbazaar.cnf
 ├── meilisearch/                    limits.toml (lines for /etc/meilisearch.toml)
 ├── sudoers/                        qbazaar-deploy

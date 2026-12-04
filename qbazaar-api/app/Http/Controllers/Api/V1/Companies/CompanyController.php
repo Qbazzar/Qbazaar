@@ -17,13 +17,14 @@ use App\Services\Users\FollowQueries;
 class CompanyController extends Controller
 {
     /**
-     * GET /api/v1/companies — directory of active business accounts.
+     * GET /api/v1/companies — directory of active business accounts, by
+     * name, and by a category and a place they have an active ad in.
      *
      * @unauthenticated
      */
     public function __invoke(ListCompaniesRequest $request, CompanyDirectory $directory, FollowQueries $follows): CompanyCollection
     {
-        $page = $directory->search($request->term());
+        $page = $directory->search($request->filters());
 
         $viewer = $this->viewer($request);
 

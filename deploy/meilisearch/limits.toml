@@ -1,20 +1,24 @@
 # QBazaar: Meilisearch resource limits and daily snapshots (OPS-18.15).
 #
 # Lines to add to /etc/meilisearch.toml, which also holds the master key and
-# so is not in the repo. Install (root), DOCS/M5-LAUNCH-RUNBOOK.md step 7:
-#   cp -p /etc/meilisearch.toml /root/meilisearch.toml.bak-$(date +%F)
-#   grep -E '^(max_indexing|schedule_snapshot)' /etc/meilisearch.toml   # must print nothing: a key twice stops Meilisearch
-#   grep -v '^#' ~qbazaar/qbazaar/deploy/meilisearch/limits.toml >> /etc/meilisearch.toml
-#   sed -i "s/^max_indexing_threads = .*/max_indexing_threads = $(( $(nproc) > 2 ? $(nproc) / 2 : 1 ))/" /etc/meilisearch.toml
-#   systemctl restart meilisearch   # search answers empty for a few seconds
+# so is not in the repo. Installed by batch B step b2 (as root):
+#   bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh b2            # prints every command
+#   bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh b2 --apply    # backs up, appends, restarts
+# It refuses when any of these keys is already in the file: a key twice stops
+# Meilisearch. Search answers empty for 5-10 s during the restart.
+#
+# Sized for the production box (2 vCPU, 7.9 GB, index of a few MB): 512 MiB
+# indexes even a 100x bigger catalog and keeps indexing, PHP-FPM and Horizon
+# inside the memory budget (deploy/README.md "Memory budget"). On a box with
+# more cores and RAM, use half the vCPUs and up to 768 MiB.
 #
 # Indexing is the only memory-hungry work Meilisearch does; searching reads
 # the memory-mapped index. These caps make a full `scout:import` slower, not
 # the site.
-max_indexing_memory = "768 MiB"
-# About half the vCPUs (the sed above fills it in from nproc).
+max_indexing_memory = "512 MiB"
+# Half the vCPUs: leaves a core for PHP while a reindex runs.
 max_indexing_threads = 1
 # One snapshot a day in snapshot_dir (/var/lib/meilisearch/snapshots); each
 # replaces the last. backup.sh copies it off-site and meili-restore-test.sh
-# proves it loads.
+# proves it loads (batch B step b5, the day after b2).
 schedule_snapshot = 86400
