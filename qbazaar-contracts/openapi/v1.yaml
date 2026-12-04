@@ -1290,7 +1290,8 @@ paths:
         code emailed to the current address instead of a password. The code
         confirms `POST /account/email`, `POST /account/phone`, and, as
         `reauth_code` in place of the password, `PUT /account/password`,
-        `POST /account/deactivate` and `DELETE /account/delete-request`. The
+        `POST /account/deactivate`, `DELETE /account/delete-request`,
+        `POST /account/bank-accounts` and `DELETE /account/bank-accounts/{id}`. The
         code lives 10 minutes, allows 3 attempts and is spent on first use.
         One code per 60 seconds (`AUTH_006`, with `details.retry_after`, the
         seconds left, so a form can count down); together with
@@ -5044,13 +5045,37 @@ paths:
         The IBAN is checked for its shape, the length registered for its
         country and the ISO 13616 mod-97 checksum; spaces and dashes are
         ignored. It is stored encrypted. The first account becomes the
-        default, and exactly one account is the default while any exist.
+        default, and exactly one account is the default while any exist;
+        `is_default: true` is how the default changes.
+
+        Confirmed like the other sensitive account changes: exactly one of
+        the current `password` or the `reauth_code` that
+        `POST /account/reauth-code` emails (accounts without a password must
+        use the code). Wrong passwords count per account: after
+        `qbazaar.auth.max_login_attempts` misses the password is refused with
+        `AUTH_006` (429, `error.details.retry_after` in seconds) for the
+        sign-in lockout time. The limit and duplicate checks run after the
+        proof and before the code is spent, so a refused add keeps the code.
+        The owner is told by email and in the app.
       operationId: accountBankAccountsStore
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/StoreBankAccountRequest' }
+            examples:
+              with_password:
+                value:
+                  holder_name: Ahmed Al-Ali
+                  iban: 'QA58 DOHB 0000 1234 5678 90AB CDEF G'
+                  is_default: true
+                  password: 'Str0ng!Pass'
+              with_code:
+                summary: Accounts without a password, or anyone who prefers the emailed code
+                value:
+                  holder_name: Ahmed Al-Ali
+                  iban: 'QA58 DOHB 0000 1234 5678 90AB CDEF G'
+                  reauth_code: '123456'
       responses:
         '201':
           description: The account
@@ -5059,7 +5084,17 @@ paths:
               schema: { $ref: '#/components/schemas/BankAccountEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422':
-          description: VALIDATION_FAILED (e.g. an invalid IBAN); BANK_002 — account limit reached; BANK_003 — IBAN already saved.
+          description: |
+            VALIDATION_FAILED (e.g. an invalid IBAN, both or neither of
+            `password` and `reauth_code`, or `password` from an account
+            without one); USER_004 — wrong password; ACCOUNT_001 — wrong,
+            expired or already used code; BANK_002 — account limit reached;
+            BANK_003 — IBAN already saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          description: AUTH_006 — too many wrong passwords; `error.details.retry_after` says when to try again.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -5068,15 +5103,36 @@ paths:
     delete:
       tags: [Wallet]
       summary: Remove a payout bank account
-      description: Deleting the default makes the newest remaining account the default. Pending withdrawals keep their own copy of the destination.
+      description: |
+        Deleting the default makes the newest remaining account the default.
+        Pending withdrawals keep their own copy of the destination.
+
+        Confirmed in the JSON body like adding one: exactly one of `password`
+        or `reauth_code`, with the same errors and lockout. The account is
+        looked up after the proof, so an unknown id keeps the code.
       operationId: accountBankAccountsDestroy
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StepUpProofRequest' }
       responses:
         '204': { description: Removed }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: Not the caller's account (`BANK_001`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422':
+          description: VALIDATION_FAILED; USER_004 — wrong password; ACCOUNT_001 — wrong, expired or already used code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          description: AUTH_006 — too many wrong passwords; `error.details.retry_after` says when to try again.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -8762,12 +8818,38 @@ components:
 
     StoreBankAccountRequest:
       type: object
+      description: Exactly one of `password` or `reauth_code`; accounts without a password must use `reauth_code`.
       required: [holder_name, iban]
+      oneOf:
+        - required: [password]
+        - required: [reauth_code]
       properties:
         holder_name: { type: string, minLength: 2, maxLength: 120 }
         iban: { type: string, maxLength: 42, example: 'QA58 DOHB 0000 1234 5678 90AB CDEF G' }
         bank_name: { type: [string, 'null'], maxLength: 120 }
         is_default: { type: boolean }
+        password:
+          type: string
+          description: Current account password.
+        reauth_code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: Code from `POST /account/reauth-code`
+
+    StepUpProofRequest:
+      type: object
+      description: Exactly one of `password` or `reauth_code`; accounts without a password must use `reauth_code`.
+      oneOf:
+        - required: [password]
+        - required: [reauth_code]
+      properties:
+        password:
+          type: string
+          description: Current account password.
+        reauth_code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: Code from `POST /account/reauth-code`
 
     BankAccount:
       type: object

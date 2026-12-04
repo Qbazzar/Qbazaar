@@ -12,7 +12,8 @@ use App\Services\Auth\LoginAttemptLimiter;
 use Closure;
 
 /**
- * Checks the step-up proof before a password change or an account deletion.
+ * Checks the step-up proof before a password change, an account deletion,
+ * or adding or removing a payout bank account.
  *
  * Passwordless accounts can only confirm with the emailed code, so the code
  * path goes through the same ReauthCodeService as the email and phone

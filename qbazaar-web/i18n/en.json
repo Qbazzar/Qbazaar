@@ -2031,7 +2031,10 @@
       "holder_error": "Enter the holder's name (2 to 120 characters).",
       "iban_error": "This IBAN doesn't look right. Check it against your bank details.",
       "toast_added": "Bank account saved.",
-      "toast_removed": "Bank account removed."
+      "toast_removed": "Bank account removed.",
+      "proof_hint": "To keep your payouts safe, confirm it's you.",
+      "password_required": "Enter your current password.",
+      "password_locked": "Too many wrong passwords. Try again in {minutes} min, or use the emailed code instead."
     },
     "promotion": {
       "title": "Promotions",

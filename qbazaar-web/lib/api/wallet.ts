@@ -3,6 +3,7 @@
  * (M1b, BE-14.38 and BE-14.39). Balances are read from the ledger on the
  * server; the client only displays them and sends exact decimal strings.
  */
+import { proofBody } from './account';
 import { api } from './client';
 import type {
   BankAccount,
@@ -17,7 +18,7 @@ import type {
   WithdrawalPayload,
 } from './commerce-types';
 import { idempotent, query, unwrap, unwrapBody } from './request';
-import type { SuccessEnvelope } from './types';
+import type { AccountProof, SuccessEnvelope } from './types';
 
 const WALLET = '/api/v1/account/wallet';
 const BANK_ACCOUNTS = '/api/v1/account/bank-accounts';
@@ -78,10 +79,11 @@ export function listBankAccounts(): Promise<BankAccount[]> {
   return unwrap(api.get<SuccessEnvelope<BankAccount[]>>(BANK_ACCOUNTS));
 }
 
-export function addBankAccount(payload: BankAccountPayload): Promise<BankAccount> {
-  return unwrap(api.post<SuccessEnvelope<BankAccount>>(BANK_ACCOUNTS, payload));
+/** Adding or removing a payout account is confirmed like the other sensitive account changes. */
+export function addBankAccount({ proof, ...account }: BankAccountPayload): Promise<BankAccount> {
+  return unwrap(api.post<SuccessEnvelope<BankAccount>>(BANK_ACCOUNTS, { ...account, ...proofBody(proof, 'password') }));
 }
 
-export async function deleteBankAccount(id: string): Promise<void> {
-  await unwrapBody(api.delete(`${BANK_ACCOUNTS}/${encodeURIComponent(id)}`));
+export async function deleteBankAccount(id: string, proof: AccountProof): Promise<void> {
+  await unwrapBody(api.delete(`${BANK_ACCOUNTS}/${encodeURIComponent(id)}`, { data: proofBody(proof, 'password') }));
 }

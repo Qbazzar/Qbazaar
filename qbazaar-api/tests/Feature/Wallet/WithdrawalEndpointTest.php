@@ -85,7 +85,7 @@ it('keeps the payout destination when the bank account is deleted afterwards', f
     $accountId = $this->addBankAccount($this->seller)->json('data.id');
     requestWithdrawal($this->seller, '10.00')->assertCreated();
 
-    $this->actingAs($this->seller, 'sanctum')->deleteJson('/api/v1/account/bank-accounts/' . $accountId)->assertNoContent();
+    $this->deleteBankAccount($this->seller, $accountId)->assertNoContent();
 
     $withdrawal = Withdrawal::query()->sole();
     expect(BankAccount::query()->count())->toBe(0)

@@ -71,6 +71,22 @@ class BankAccountService
         }
     }
 
+    /**
+     * The limit and duplicate checks of create(), read-only: they run after
+     * the step-up proof and before its code is spent, so a refused add keeps
+     * the code. create() checks both again under the owner's lock.
+     */
+    public function ensureCanAdd(User $user, string $iban): void
+    {
+        if (BankAccount::query()->ownedBy($user)->count() >= (int) config('qbazaar.wallet.max_bank_accounts')) {
+            throw new DomainException(ErrorCode::BANK_ACCOUNT_LIMIT_REACHED);
+        }
+
+        if (BankAccount::query()->ownedBy($user)->where('iban_hash', $this->hash(Iban::normalize($iban)))->exists()) {
+            throw new DomainException(ErrorCode::BANK_ACCOUNT_DUPLICATE);
+        }
+    }
+
     public function delete(User $user, string $accountId): void
     {
         DB::transaction(function () use ($user, $accountId): void {

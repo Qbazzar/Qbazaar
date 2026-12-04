@@ -28,7 +28,7 @@ requested locale.
 | `AUTH_003` | Phone not verified — endpoint requires verified phone | 403 |
 | `AUTH_004` | OTP expired | 410 |
 | `AUTH_005` | OTP invalid (wrong code, or max attempts exceeded) | 422 |
-| `AUTH_006` | Rate limit on auth: OTP or step-up code send inside the cooldown, or the login identifier is locked after repeated failed sign-ins (`details.retry_after` in seconds) | 429 |
+| `AUTH_006` | Rate limit on auth: OTP or step-up code send inside the cooldown, or the login identifier is locked after repeated failed sign-ins, or the step-up password is locked after repeated wrong ones (`details.retry_after` in seconds) | 429 |
 | `AUTH_007` | Email already exists | 422 |
 | `AUTH_008` | Phone already exists | 422 |
 | `AUTH_009` | Token expired | 401 |
@@ -52,7 +52,7 @@ requested locale.
 | `USER_001` | User not found | 404 |
 | `USER_002` | Cannot block an admin / super admin | 403 |
 | `USER_003` | Cannot block yourself | 422 |
-| `USER_004` | Password change: the current password is wrong (a missing one, or one sent alongside `reauth_code` or by an account without a password, is a `VALIDATION_FAILED` error) | 422 |
+| `USER_004` | Password change, or adding or removing a payout bank account: the current password is wrong (a missing one, or one sent alongside `reauth_code` or by an account without a password, is a `VALIDATION_FAILED` error) | 422 |
 | `USER_005` | Account deactivation or deletion: the password confirmation is wrong or missing (for deletion, a missing one, or one sent alongside `reauth_code` or by an account without a password, is a `VALIDATION_FAILED` error) | 422 |
 
 ## Social (follows, business profiles)
@@ -209,7 +209,7 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 
 | Code | Meaning | HTTP |
 |------|---------|------|
-| `ACCOUNT_001` | The step-up code from `POST /account/reauth-code` is wrong, expired or already used (email and phone changes, and `reauth_code` on the password change and the account deletion) | 422 |
+| `ACCOUNT_001` | The step-up code from `POST /account/reauth-code` is wrong, expired or already used (email and phone changes, and `reauth_code` on the password change, the account deletion and adding or removing a payout bank account) | 422 |
 | `ACCOUNT_002` | The email-change link was already used or the account email changed since it was sent | 410 |
 | `ACCOUNT_003` | Account deletion refused: the user still owes commission to the platform. `details.amount` (decimal string) / `details.currency` carry the debt; settle it first | 422 |
 | `ACCOUNT_004` | Account deletion refused: the user has an order in progress (created, awaiting handover or disputed) as buyer or seller. `details.order_id` names one | 422 |

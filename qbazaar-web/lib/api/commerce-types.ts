@@ -4,7 +4,7 @@
  * 1:1 with `qbazaar-contracts/openapi/v1.yaml`. Every amount is a
  * `DecimalAmount`: an exact two-place decimal string, never a float.
  */
-import type { Ad, PublicUser } from './types';
+import type { AccountProof, Ad, PublicUser } from './types';
 
 /** Exact decimal with two places, e.g. "1999.99". */
 export type DecimalAmount = string;
@@ -300,6 +300,8 @@ export interface BankAccountPayload {
   iban: string;
   bank_name?: string | null;
   is_default?: boolean;
+  /** The password, or the emailed step-up code for an account without one. */
+  proof: AccountProof;
 }
 
 // ── Paid promotion ───────────────────────────────────────────────────────
