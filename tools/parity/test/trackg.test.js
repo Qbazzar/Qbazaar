@@ -424,6 +424,26 @@ test('a live-data component is a warning while the target lists no items, and a 
   assert.equal(asked, false);
 });
 
+// The product page's "Another Ads From Seller" row lists the seller's other live ads; the target leaves an empty row out.
+test('a live list's heading is a warning while the target lists none of its items, and a finding once it lists some', async () => {
+  const { reportUnmatchedTexts } = require('../src/audit');
+  const pageDef = selectPages({ pages: ['product'], viewports: [{ width: 1440 }] })[0];
+  const rows = [{ key: 'another ads from seller', text: 'Another Ads From Seller', tag: 'h2', interactive: false }, { key: 'description', text: 'Description', tag: 'h3', interactive: false }];
+  const run = async (listsItems) => {
+    const env = { warnings: [] };
+    const emitted = [];
+    await reportUnmatchedTexts(env, { evaluate: async () => listsItems }, { page: 'product', viewport: 1440 }, rows, (f) => emitted.push(f), () => {}, pageDef);
+    return { warnings: env.warnings, emitted: emitted.map((f) => f.component) };
+  };
+  const empty = await run(false);
+  assert.deepEqual(empty.emitted, ['text:description']);
+  assert.deepEqual(empty.warnings.map((w) => w.what), ['text "Another Ads From Seller" on product@1440']);
+  assert.match(empty.warnings[0].reason, /other live ads of this ad's seller/);
+  const listed = await run(true);
+  assert.deepEqual(listed.warnings, []);
+  assert.deepEqual(listed.emitted, ['text:another ads from seller', 'text:description']);
+});
+
 // A signed-in page that lands on /login lost the demo session: sign in again and reopen, never compare the login form.
 test('a signed-in page bounced to /login signs in again once; a failed sign-in is a skip, not findings', async () => {
   const browserTools = require('../src/browser');
