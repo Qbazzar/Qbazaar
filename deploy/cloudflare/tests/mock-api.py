@@ -10,7 +10,9 @@ phase that was never written answers 404, as a missing entrypoint does) and
 the two tiered cache settings. GET /__state returns that state for the tests.
 
 Environment:
-  MOCK_STATE       seed file: {"phases": {PHASE: [rules]}, "settings": {NAME: "on"|"off"}}
+  MOCK_STATE       seed file: {"phases": {PHASE: [rules]}, "settings": {NAME: "on"|"off"}};
+                   seed rules are stored as given, so they may carry fields only
+                   the server sets (categories and the like), which a PUT refuses
   MOCK_TOKEN       the only API token accepted (default test-token)
   MOCK_ZONE        the only zone id accepted (default test-zone)
   MOCK_FAIL_PUT    a phase whose first PUT is rejected with 400
@@ -30,7 +32,21 @@ SETTINGS = {
     "argo/tiered_caching": "tiered_caching",
     "cache/tiered_cache_smart_topology_enable": "tiered_cache_smart_topology_enable",
 }
-READ_ONLY_RULE_FIELDS = ("id", "version", "last_updated")
+# What a rule in a PUT body may hold (the Rulesets API's rule object). The
+# fields the API adds on its own (id, version, last_updated, categories) are
+# read-only; the mock refuses every field outside this list, so a body that
+# cf-rules.sh builds from a GET answer must leave them all out.
+WRITABLE_RULE_FIELDS = (
+    "action",
+    "action_parameters",
+    "description",
+    "enabled",
+    "exposed_credential_check",
+    "expression",
+    "logging",
+    "ratelimit",
+    "ref",
+)
 STAMP = "2026-12-04T00:00:00.000000Z"
 
 
@@ -148,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         for rule in body["rules"]:
             if not isinstance(rule, dict) or not rule.get("expression") or not rule.get("action"):
                 return self.fail(400, 20021, "every rule needs an expression and an action")
-            unknown = [key for key in rule if key.startswith("_") or key in READ_ONLY_RULE_FIELDS]
+            unknown = [key for key in rule if key not in WRITABLE_RULE_FIELDS]
             if unknown:
                 return self.fail(400, 20021, "unexpected rule field(s): " + ", ".join(sorted(unknown)))
         attempt = zone.puts.get(phase, 0) + 1

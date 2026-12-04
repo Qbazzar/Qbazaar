@@ -132,7 +132,16 @@ def validation_errors:
 
 def put_body($phase): {rules: [.[$phase][] | strip_comments]};
 
-def restore_body($phase): {rules: [(.phases[$phase].rules // [])[] | del(.id, .version, .last_updated)]};
+# The rule fields a PUT takes (Rulesets API, the rule object). A rule read back
+# also carries fields the server sets (id, version, last_updated, categories,
+# and any the API adds later); they are not the request's to send, so a
+# restore keeps only this list, whatever the API returns.
+def writable_rule_keys:
+  ["action", "action_parameters", "description", "enabled", "exposed_credential_check",
+   "expression", "logging", "ratelimit", "ref"];
+
+def restore_body($phase):
+  {rules: [(.phases[$phase].rules // [])[] | with_entries(select(.key | IN(writable_rule_keys[])))]};
 
 def with_enabled: if has("enabled") then . else .enabled = true end;
 
