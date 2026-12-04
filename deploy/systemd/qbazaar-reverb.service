@@ -5,6 +5,8 @@
 # Install (as root):
 #   cp deploy/systemd/qbazaar-reverb.service /etc/systemd/system/
 #   systemctl daemon-reload && systemctl enable --now qbazaar-reverb
+# On the running server, batch B step b4 (deploy/scripts/batch-b.sh) installs
+# it together with Apache's event MPM.
 [Unit]
 Description=QBazaar Reverb (websockets)
 After=network.target redis.service
