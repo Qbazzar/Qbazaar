@@ -15,10 +15,10 @@ Everything here is prepared in the repo and **applied by hand by the owner**, on
 | A4 | MariaDB tuning and slow log (step 6): online `SET GLOBAL` plus the cnf file, **no restart** | OPS-18.13 |
 | A5 | Pulse off (step 11) | OPS-18.16 |
 | A6 | `install-ops.sh`: daily backup, Monday slow-query digest, logrotate, restore test passed (step 9) | OPS-18.7 (local only) |
+| A8 | OPcache ini (`validate_timestamps=0`, 256 MB, 30k files, realpath cache), applied 2026-12-04 after the API deploy of `bb8f009` showed a clean FPM reload (step 3) | OPS-18.11 |
 
 **Waits:**
 
-- **A8, OPcache ini (step 3):** only after a deploy shows a clean "Reloading PHP-FPM" with no warning, because it turns off timestamp checks.
 - **Batch B, needs the owner's approval and a quiet window:** the MariaDB restart (picks up `bind-address`, `innodb_log_file_size`), Meilisearch limits and snapshots (step 7), the Redis cache instance (rest of step 5), and Reverb with Apache's event MPM (step 8).
 - **Batch C, postponed by the owner:** off-site encrypted backups, Sentry, uptime monitors, real e-mail (steps 1, 9 offsite, 10).
 
