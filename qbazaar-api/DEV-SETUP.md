@@ -126,12 +126,30 @@ php vendor/bin/pest --group=meilisearch
 ```
 
 The `mysql` group proves the ledger and order row locks on a real InnoDB (SQLite has no
-row locks). Point it at an empty MySQL 8 database; it migrates and truncates it:
+row locks). The `mariadb` group holds the tests whose SQL SQLite would let through while
+production's MariaDB rejects it or answers differently: reserved words, raw SQL, facets
+and filters, JSON custom fields, keyword `LIKE`, sorting, insert-or-ignore and counters,
+row locks and transactions, money math, and the dashboard's date functions. Its files are
+listed in `tests/Pest.php`; they also run in the default suite on SQLite. Point each group
+at an empty MySQL 8 or MariaDB database, one run at a time (the lock tests commit and
+truncate, which the transaction-wrapped `mariadb` tests must not see):
 
 ```bash
+DB_CONNECTION=mysql DB_DATABASE=qbazaar_test php vendor/bin/pest --group=mariadb
 DB_CONNECTION=mysql DB_DATABASE=qbazaar_test php vendor/bin/pest --group=mysql
 ```
 
+A new test file joins the `mariadb` group (add it to the list in `tests/Pest.php`) when it
+covers raw SQL (`selectRaw`, `whereRaw`, `DB::update`, `CASE`), a JSON path, `LIKE`, a
+custom sort, a lock or transaction, decimal money, or a date function. A test that runs
+DDL (a migration's `up()` or `down()`) commits the test transaction on MariaDB; skip it
+there with `->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Runs on SQLite only.')`.
+
 CI (`.github/workflows/ci.yml` at the repository root) runs all three on every
-push and pull request to `main`/`develop`, plus the `mysql` group against a MySQL 8.4 service. The API deploy workflow runs the same
-CI first and only deploys when it passes.
+push and pull request to `main`/`develop`. Its **API · MariaDB** job matches production:
+a `mariadb:10.11` service reached through the `mysql` driver (as in
+`deploy/env.production.template`), `utf8mb4_unicode_ci`, and the strict SQL mode from
+`config/database.php`. It runs `migrate:fresh` (every migration up), `migrate:reset`
+(every `down()`), then each group in its own `pest` run. A pull request that changes nothing
+under `qbazaar-api/` passes it without running the suite. The API deploy workflow runs
+the same CI first and only deploys when it passes.
