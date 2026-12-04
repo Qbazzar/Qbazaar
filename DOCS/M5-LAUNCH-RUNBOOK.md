@@ -325,7 +325,7 @@ root# diff <(grep -o "ipmatch '[^']*'" /etc/apache2/conf.d/userdata/ssl/2_4/qbaz
 
 ## 14. Load test on staging (OPS-18.17)
 
-Never against production. [tools/load/k6/README.md](../tools/load/k6/README.md) has the staging plan (a copy of this box, 100k ads and 1M media rows, test users with tokens), the scripts (browse, search, chat, upload) and the report template: p95 per endpoint and the arrival rate where each one breaks. The results set the numbers in steps 4, 5, 6 and 8; record them in the PR that closes OPS-18.17.
+Never against production. [LOAD-TEST.md](LOAD-TEST.md) has the staging plan (a copy of this box, 100k ads and 1M media rows from `php artisan qbazaar:load-fixtures`, the staging-only rate-limit keys), the k6 scripts and profiles (smoke, load, stress, soak; the public mix, Reverb sockets, chat, upload) and what to watch on the server; [LOAD-TEST-BASELINE.md](LOAD-TEST-BASELINE.md) is the report template: p95 per endpoint and the load where each one breaks. The results set the numbers in steps 4, 5, 6 and 8; record them in the PR that closes OPS-18.17.
 
 ---
 
