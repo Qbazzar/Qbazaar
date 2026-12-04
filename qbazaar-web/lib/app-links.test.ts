@@ -9,6 +9,11 @@ const FP_B = Array.from({ length: 32 }, () => 'AB').join(':');
 
 afterEach(() => vi.unstubAllEnvs());
 
+function expectNotFound(res: Response) {
+  expect(res.status).toBe(404);
+  expect(res.headers.get('cache-control')).toBe('no-store');
+}
+
 describe('apple-app-site-association', () => {
   it('serves the association as json when the team id is set', async () => {
     vi.stubEnv('APPLE_TEAM_ID', 'abcde12345');
@@ -33,7 +38,18 @@ describe('apple-app-site-association', () => {
 
   it.each(['', 'short', 'not valid!!'])('returns 404 for team id "%s"', (value) => {
     vi.stubEnv('APPLE_TEAM_ID', value);
-    expect(getAasa().status).toBe(404);
+    expectNotFound(getAasa());
+  });
+
+  it('returns 404 when the team id is unset', () => {
+    delete process.env.APPLE_TEAM_ID;
+    expectNotFound(getAasa());
+  });
+
+  it.each(['bad bundle', 'nodots', '.lead.ing', 'a..b'])('returns 404 for bundle id "%s"', (value) => {
+    vi.stubEnv('APPLE_TEAM_ID', 'ABCDE12345');
+    vi.stubEnv('IOS_BUNDLE_ID', value);
+    expectNotFound(getAasa());
   });
 });
 
@@ -65,7 +81,18 @@ describe('assetlinks.json', () => {
 
   it.each(['', ' , ', 'AA:BB'])('returns 404 for fingerprints "%s"', (value) => {
     vi.stubEnv('ANDROID_SHA256_CERT_FINGERPRINTS', value);
-    expect(getAssetLinks().status).toBe(404);
+    expectNotFound(getAssetLinks());
+  });
+
+  it('returns 404 when the fingerprints are unset', () => {
+    delete process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
+    expectNotFound(getAssetLinks());
+  });
+
+  it.each(['bad package', 'nodots', 'a..b'])('returns 404 for package "%s"', (value) => {
+    vi.stubEnv('ANDROID_SHA256_CERT_FINGERPRINTS', FP_A);
+    vi.stubEnv('ANDROID_PACKAGE', value);
+    expectNotFound(getAssetLinks());
   });
 });
 

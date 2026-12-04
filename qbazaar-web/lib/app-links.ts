@@ -14,6 +14,7 @@ export const DEFAULT_IOS_BUNDLE_ID = 'com.qbazaar.app';
 export const DEFAULT_ANDROID_PACKAGE = 'com.qbazaar.app';
 
 const TEAM_ID = /^[A-Z0-9]{10}$/;
+const APP_ID = /^[A-Za-z0-9]([A-Za-z0-9_-]*)(\.[A-Za-z0-9_-]+)+$/;
 const SHA256_FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 interface AppPath {
@@ -53,6 +54,7 @@ export function buildAppleAppSiteAssociation(env: Env = process.env) {
   const teamId = clean(env.APPLE_TEAM_ID).toUpperCase();
   if (!TEAM_ID.test(teamId)) return null;
   const bundleId = clean(env.IOS_BUNDLE_ID) || DEFAULT_IOS_BUNDLE_ID;
+  if (!APP_ID.test(bundleId)) return null;
   return {
     applinks: {
       details: [
@@ -75,12 +77,14 @@ export function parseFingerprints(raw: string | undefined): string[] {
 export function buildAssetLinks(env: Env = process.env) {
   const fingerprints = parseFingerprints(env.ANDROID_SHA256_CERT_FINGERPRINTS);
   if (fingerprints.length === 0) return null;
+  const packageName = clean(env.ANDROID_PACKAGE) || DEFAULT_ANDROID_PACKAGE;
+  if (!APP_ID.test(packageName)) return null;
   return [
     {
       relation: ['delegate_permission/common.handle_all_urls'],
       target: {
         namespace: 'android_app',
-        package_name: clean(env.ANDROID_PACKAGE) || DEFAULT_ANDROID_PACKAGE,
+        package_name: packageName,
         sha256_cert_fingerprints: fingerprints,
       },
     },
