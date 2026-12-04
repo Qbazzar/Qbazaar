@@ -8,6 +8,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
  *  - `verify()` — GET, signed URL middleware verifies the signature.
  *    Idempotent: already-verified users still get 200, NOT 410. We treat 410
  *    only for genuinely-invalid signatures (caught by the signed middleware
- *    itself before this method runs).
+ *    itself before this method runs). Marking the address verified also
+ *    takes a session of the same account.
  *
  * @group Auth
  */
@@ -74,7 +76,7 @@ class EmailVerificationController extends Controller
      * @urlParam id string required ULID of the user. Example: 01HF5KX9Y6XR7Z9R3E0HK2X6FC
      * @urlParam hash string required `sha1(user.email)` — defence-in-depth on top of the signature. Example: 04b9f5...
      *
-     * @unauthenticated
+     * @authenticated
      *
      * @response 200 scenario="Verified" {
      *   "success": true,
@@ -134,17 +136,48 @@ class EmailVerificationController extends Controller
             ]);
         }
 
+        // The link proves only that whoever opens it reads the inbox. An
+        // account registered by someone else has to stay unverified until the
+        // owner signs in with the address (ConfirmEmailOwnershipAction drops
+        // the registrant's password and sessions then), so only a session of
+        // this same account may finish the verification.
+        if ($wantsHtml) {
+            return $this->redirectToLanding($request, $id, $hash);
+        }
+
+        $viewer = $request->user('sanctum');
+
+        if (! $viewer instanceof User) {
+            throw new AuthenticationException;
+        }
+
+        if (! $viewer->is($user)) {
+            throw new DomainException(ErrorCode::FORBIDDEN);
+        }
+
         $user->markEmailAsVerified();
         Event::dispatch(new Verified($user));
-
-        if ($wantsHtml) {
-            return $this->redirectToResult('success');
-        }
 
         return response()->json([
             'email_verified' => true,
             'message_key' => 'messages.auth.email_verified',
         ]);
+    }
+
+    /**
+     * Send a browser to the web app's landing page, which repeats the call
+     * with the signed-in session (asking the visitor to sign in first).
+     */
+    private function redirectToLanding(Request $request, string $id, string $hash): RedirectResponse
+    {
+        $webBase = rtrim((string) config('qbazaar.web_url'), '/');
+
+        return redirect()->away($webBase . '/verify-email?' . http_build_query([
+            'id' => $id,
+            'hash' => $hash,
+            'expires' => (string) $request->query('expires'),
+            'signature' => (string) $request->query('signature'),
+        ]));
     }
 
     /**

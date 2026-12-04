@@ -273,6 +273,19 @@ export async function requestEmailChange(payload: ContactChangeRequest<'email'>)
   }
 }
 
+/**
+ * Applies an email change from the emailed link, in the signed-in session.
+ * `search` is the link's query string exactly as it arrived (`?user=…&signature=…`):
+ * the signature covers it byte for byte.
+ */
+export async function confirmEmailChange(search: string): Promise<void> {
+  try {
+    await api.get(`/api/v1/account/email/confirm${search}`);
+  } catch (err) {
+    throw toApiClientError(err);
+  }
+}
+
 /** Texts an OTP to the new number; `confirmPhoneChange` finishes the move. */
 export async function requestPhoneChange(payload: ContactChangeRequest<'phone'>): Promise<OtpSendResponseData> {
   try {

@@ -15,6 +15,9 @@ import {
   sendEmailVerification,
   verifyEmail,
 } from '@/lib/api/auth';
+import { loginHref } from '@/lib/auth/phone-gate';
+import { currentLocationPath, safeReturnTo } from '@/lib/navigation/safe-return-to';
+import { useAuthStore } from '@/store/auth';
 import { authButtonClass, authSubmitClass } from './AuthFooter';
 import { AuthHeading } from './AuthHeading';
 
@@ -36,7 +39,9 @@ export function VerifyEmailLanding() {
   const hash = (search.get('hash') ?? '').trim();
   const signature = search.get('signature') ?? undefined;
   const expires = search.get('expires') ?? undefined;
-  const continueParam = search.get('continue') ?? '/';
+  const continueParam = safeReturnTo(search.get('continue'));
+  const isHydrated = useAuthStore((s) => s.isHydrated);
+  const signedIn = useAuthStore((s) => Boolean(s.accessToken));
 
   const [status, setStatus] = useState<Status>(() =>
     id && hash ? 'checking' : 'missing',
@@ -45,8 +50,14 @@ export function VerifyEmailLanding() {
   const attempted = useRef(false);
 
   useEffect(() => {
-    if (status !== 'checking' || attempted.current) return;
+    if (status !== 'checking' || attempted.current || !isHydrated) return;
     attempted.current = true;
+    // The API verifies the address only for a session of the same account,
+    // so a signed-out visitor signs in first and comes back to this link.
+    if (!signedIn) {
+      router.replace(loginHref(currentLocationPath()));
+      return;
+    }
     (async () => {
       try {
         await verifyEmail(id, hash, { signature, expires });
@@ -66,7 +77,7 @@ export function VerifyEmailLanding() {
         setStatus('expired');
       }
     })();
-  }, [expires, hash, id, signature, status]);
+  }, [expires, hash, id, isHydrated, router, signature, signedIn, status]);
 
   const resend = async () => {
     setResending(true);

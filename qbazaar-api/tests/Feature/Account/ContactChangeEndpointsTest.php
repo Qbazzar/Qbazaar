@@ -129,6 +129,32 @@ it('redirects a browser to the web result page', function (): void {
     get($url, ['Accept' => 'text/html'])->assertRedirect($web . '/account/email-change/result?status=ACCOUNT_002');
 });
 
+it('applies the change only in a session of the same account', function (): void {
+    postJson('/api/v1/account/email', ['email' => 'new@example.qa', 'reauth_code' => $this->requestReauthCode($this->user)])->assertStatus(202);
+    $url = emailConfirmUrl();
+    $web = rtrim((string) config('qbazaar.web_url'), '/');
+    app('auth')->forgetGuards();
+
+    getJson($url)
+        ->assertStatus(401)
+        ->assertJsonPath('error.code', 'AUTH_010');
+
+    get($url, ['Accept' => 'text/html'])
+        ->assertRedirect($web . '/account/email-change/confirm?' . parse_url($url, PHP_URL_QUERY));
+
+    Sanctum::actingAs(User::factory()->create(), ['*']);
+
+    getJson($url)
+        ->assertStatus(410)
+        ->assertJsonPath('error.code', 'ACCOUNT_002');
+
+    expect($this->user->fresh()->email)->toBe('old@example.qa');
+
+    Sanctum::actingAs($this->user, ['*']);
+
+    getJson($url)->assertOk()->assertJsonPath('data.email', 'new@example.qa');
+});
+
 it('refuses the change when the new email was taken in the meantime', function (): void {
     postJson('/api/v1/account/email', ['email' => 'new@example.qa', 'reauth_code' => $this->requestReauthCode($this->user)])->assertStatus(202);
     User::factory()->create(['email' => 'new@example.qa']);

@@ -15,11 +15,20 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Applies an email change from the signed link sent to the new address,
  * then tells the old address.
+ *
+ * The link has to be opened in a session of the account that asked for the
+ * change: it proves the new inbox is read, and the session proves that the
+ * same person holds the account, so a verified address never lands on an
+ * account its owner does not control.
  */
 class ConfirmEmailChangeAction
 {
-    public function execute(string $userId, string $newEmail, string $fromFingerprint): User
+    public function execute(User $viewer, string $userId, string $newEmail, string $fromFingerprint): User
     {
+        if (! hash_equals((string) $viewer->getKey(), $userId)) {
+            throw new DomainException(ErrorCode::ACCOUNT_EMAIL_CHANGE_LINK_INVALID);
+        }
+
         try {
             [$user, $oldEmail] = DB::transaction(function () use ($userId, $newEmail, $fromFingerprint): array {
                 $user = User::query()->lockForUpdate()->find($userId);
