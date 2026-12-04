@@ -135,14 +135,14 @@
   "quality": {
     "task": "FE-16.18 (mobile performance), FE-16.7 (axe)",
     "measuredOn": {
-      "run": "47298630696",
-      "head": "839f568f3173015a022b05b12c065789726f8a6e"
+      "run": "47326675184",
+      "head": "caca964bf504d832f276230c6a316de3e5e18b85"
     },
-    "floorsFrom": "Each floor of #307 (category 74, search 75, product 80: the lowest median of its runs 47067528041 and 47071307048 minus 3, both on slow runners, Lighthouse CPU benchmark about 2,400 and 2,650) raised by what #312 gained on the lowest locale median of the page, main's run 47101117211 against run 47298630696 of #312 on the same pages: category 80 -> 82, search 82 -> 83, product 84 -> 85. The margin of 3 points under slow-runner medians stays, as a slow runner still costs those pages about 3 points (the blocking time roughly doubles).",
+    "floorsFrom": "Round 3 (#322): the lowest locale median of its two last runs, 47324537500 (head da1339d8, Lighthouse CPU benchmark about 2,670) and 47326675184 (head caca964b, about 3,470), minus 3: category 82 -> 79, search 81 -> 78, product 87 -> 84. Before that, each floor of #307 (category 74, search 75, product 80: the lowest median of its runs 47067528041 and 47071307048 minus 3, both on slow runners, Lighthouse CPU benchmark about 2,400 and 2,650) raised by what #312 gained on the lowest locale median of the page, main's run 47101117211 against run 47298630696 of #312 on the same pages: category 80 -> 82, search 82 -> 83, product 84 -> 85. The margin of 3 points under slow-runner medians stays, as a slow runner still costs those pages about 3 points (the blocking time roughly doubles).",
     "floors": {
-      "category": 76,
-      "search": 76,
-      "product": 81
+      "category": 79,
+      "search": 78,
+      "product": 84
     },
     "axe": [
       {
