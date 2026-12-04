@@ -75,7 +75,7 @@ What runs on each side:
 cd ~/qbazaar
 git for-each-ref refs/deployed --format='%(refname:lstrip=2) %(objectname:short) %(subject)'
 git reflog --date=iso refs/deployed/web -5    # the last five web deploys; same for api
-git status --short                            # empty when both sides run one release, else the web's difference from HEAD
+git status --short                            # empty when both sides run one release, else what differs from the API's release (HEAD)
 ```
 
 `refs/deployed/<side>` moves only when that side's deploy finished, probe included. To put one side back on an earlier release, run its script with that commit: `DEPLOY_SHA=<full commit id> bash deploy/scripts/deploy-web.sh` (for the API, read [DEPLOY-CHECKLIST.md §8](DEPLOY-CHECKLIST.md#8-rollback) first: migrations do not roll back with the code).
