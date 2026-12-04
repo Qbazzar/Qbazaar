@@ -78,3 +78,36 @@ it('rejects unauthenticated requests', function (): void {
         'password_confirmation' => 'NewStr0ng!Pass#1',
     ])->assertStatus(401);
 });
+
+it('locks the current-password check after repeated wrong guesses', function (): void {
+    config(['qbazaar.auth.max_login_attempts' => 3]);
+    $attempt = fn (string $current) => putJson('/api/v1/account/password', [
+        'current_password' => $current,
+        'password' => 'NewStr0ng!Pass#1',
+        'password_confirmation' => 'NewStr0ng!Pass#1',
+    ]);
+
+    foreach (range(1, 3) as $guess) {
+        $attempt("Wrong!Guess{$guess}")->assertStatus(422)->assertJsonPath('error.code', 'USER_004');
+    }
+
+    $attempt('OldStr0ng!Pass')
+        ->assertStatus(429)
+        ->assertJsonPath('error.code', 'AUTH_006');
+
+    expect(Hash::check('OldStr0ng!Pass', $this->user->fresh()->password))->toBeTrue();
+});
+
+it('starts the count again after the right password', function (): void {
+    config(['qbazaar.auth.max_login_attempts' => 2]);
+    $attempt = fn (string $current, string $new) => putJson('/api/v1/account/password', [
+        'current_password' => $current,
+        'password' => $new,
+        'password_confirmation' => $new,
+    ]);
+
+    $attempt('Wrong!Guess1', 'NewStr0ng!Pass#1')->assertStatus(422);
+    $attempt('OldStr0ng!Pass', 'NewStr0ng!Pass#1')->assertNoContent();
+    $attempt('Wrong!Guess2', 'NewStr0ng!Pass#2')->assertStatus(422);
+    $attempt('NewStr0ng!Pass#1', 'NewStr0ng!Pass#2')->assertNoContent();
+});

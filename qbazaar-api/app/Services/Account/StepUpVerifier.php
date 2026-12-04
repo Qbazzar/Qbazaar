@@ -8,6 +8,7 @@ use App\Data\Account\StepUpProof;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Services\Auth\LoginAttemptLimiter;
 use Closure;
 
 /**
@@ -16,10 +17,19 @@ use Closure;
  * Passwordless accounts can only confirm with the emailed code, so the code
  * path goes through the same ReauthCodeService as the email and phone
  * changes: same attempt limit, same single use, same ACCOUNT_001 error.
+ *
+ * Wrong passwords count per account like failed sign-ins: after the same
+ * number of misses the password path locks for the sign-in lockout time
+ * (AUTH_006), so a session alone cannot guess its way to the password.
  */
 class StepUpVerifier
 {
-    public function __construct(private readonly ReauthCodeService $reauthCodes) {}
+    private readonly LoginAttemptLimiter $passwordAttempts;
+
+    public function __construct(private readonly ReauthCodeService $reauthCodes)
+    {
+        $this->passwordAttempts = LoginAttemptLimiter::forStepUp();
+    }
 
     /**
      * $thenCheck runs after the proof is verified and before the code is
@@ -39,9 +49,15 @@ class StepUpVerifier
             return;
         }
 
+        $this->passwordAttempts->ensureNotLockedOut($user->id);
+
         if (! $user->passwordMatches((string) $proof->password)) {
+            $this->passwordAttempts->recordFailure($user->id);
+
             throw new DomainException($wrongPassword);
         }
+
+        $this->passwordAttempts->clear($user->id);
 
         if ($thenCheck !== null) {
             $thenCheck();
