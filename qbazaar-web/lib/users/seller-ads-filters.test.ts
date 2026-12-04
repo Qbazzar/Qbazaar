@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_SELLER_FILTERS, narrowsSellerAds, sellerAdsQuery, type SellerAdsState } from './seller-ads-filters';
+import {
+  EMPTY_SELLER_FILTERS,
+  narrowsSellerAds,
+  parseSellerPrice,
+  sellerAdsParsers,
+  sellerAdsQuery,
+  sellerPriceText,
+  serializeSellerPrice,
+  type SellerAdsState,
+} from './seller-ads-filters';
 
 const state = (patch: Partial<SellerAdsState> = {}): SellerAdsState => ({ sort: 'latest', ...EMPTY_SELLER_FILTERS, ...patch });
 
@@ -31,6 +40,70 @@ describe('sellerAdsQuery', () => {
   it('drops a negative or reversed price range from a hand-typed URL instead of asking for a 422', () => {
     expect(sellerAdsQuery(state({ price_min: -5, price_max: 100 }))).toEqual({ price_max: 100 });
     expect(sellerAdsQuery(state({ price_min: 900, price_max: 100 }))).toEqual({});
+    expect(sellerAdsQuery(state({ price_min: 10.5, price_max: 10.25 }))).toEqual({});
+  });
+
+  it('sends decimal prices as they are', () => {
+    expect(sellerAdsQuery(state({ price_min: 12.5, price_max: 99.99 }))).toEqual({ price_min: 12.5, price_max: 99.99 });
+  });
+});
+
+describe('parseSellerPrice', () => {
+  it('reads a non-negative price with two decimals at most', () => {
+    expect(parseSellerPrice('1000')).toBe(1000);
+    expect(parseSellerPrice('0')).toBe(0);
+    expect(parseSellerPrice('12.5')).toBe(12.5);
+    expect(parseSellerPrice('99.99')).toBe(99.99);
+    expect(parseSellerPrice(' 7 ')).toBe(7);
+  });
+
+  it('reads a price on its way to a decimal and cuts a third decimal, as the field does', () => {
+    expect(parseSellerPrice('12.')).toBe(12);
+    expect(parseSellerPrice('.5')).toBe(0.5);
+    expect(parseSellerPrice('12.345')).toBe(12.34);
+  });
+
+  it('is no filter for anything else', () => {
+    for (const value of ['', '.', '-5', '1e3', '12,5', 'abc', '0x10', '9'.repeat(400)]) {
+      expect(parseSellerPrice(value)).toBeNull();
+    }
+  });
+});
+
+describe('serializeSellerPrice', () => {
+  it('writes a clean price: no trailing zero, two decimals at most', () => {
+    expect(serializeSellerPrice(1000)).toBe('1000');
+    expect(serializeSellerPrice(0)).toBe('0');
+    expect(serializeSellerPrice(12.5)).toBe('12.5');
+    expect(serializeSellerPrice(12.05)).toBe('12.05');
+    expect(serializeSellerPrice(0.1 + 0.2)).toBe('0.3');
+  });
+
+  it('round-trips through the URL parsers', () => {
+    for (const value of ['0', '5', '12.5', '12.05', '1000', '999999.99']) {
+      const price = sellerAdsParsers.price_min.parse(value);
+      expect(price).not.toBeNull();
+      expect(sellerAdsParsers.price_min.serialize(price as number)).toBe(value);
+    }
+    expect(sellerAdsParsers.price_max.serialize(sellerAdsParsers.price_max.parse('12.50') as number)).toBe('12.5');
+    expect(sellerAdsParsers.price_max.serialize(sellerAdsParsers.price_max.parse('1000.0') as number)).toBe('1000');
+  });
+});
+
+describe('sellerPriceText', () => {
+  it('keeps the digits and the first decimal point, two decimals at most', () => {
+    expect(sellerPriceText('1,250.75')).toBe('1250.75');
+    expect(sellerPriceText('12.345')).toBe('12.34');
+    expect(sellerPriceText('1.2.3')).toBe('1.23');
+    expect(sellerPriceText('12.')).toBe('12.');
+    expect(sellerPriceText('QAR -5')).toBe('5');
+    expect(sellerPriceText('abc')).toBe('');
+  });
+
+  it('turns Arabic-Indic and Persian digits and the Arabic decimal mark into ASCII', () => {
+    expect(sellerPriceText('١٢٫٥')).toBe('12.5');
+    expect(sellerPriceText('۴۵۰')).toBe('450');
+    expect(sellerPriceText('١٬٢٥٠')).toBe('1250');
   });
 });
 

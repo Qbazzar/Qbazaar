@@ -65,7 +65,7 @@ Take the steps in order. Each ends with a check; stop at the first one that fail
 | 9 | Backups + restore test | none | low |
 | 10 | Health checks, Sentry, uptime alerts | none | none |
 | 11 | Pulse off | none | none |
-| 12 | Cloudflare WAF, rate-limit, cache rules | none | medium: a wrong rule blocks real users |
+| 12 | Cloudflare WAF, rate-limit, cache rules (GitHub Actions workflow) | none | medium: a wrong rule blocks real users |
 | 13 | Origin answers only Cloudflare | none | medium: lock-out if Cloudflare is turned off |
 | 14 | Load test on staging | staging only | none for production |
 
@@ -302,12 +302,14 @@ Applied 2026-12-03. The template has `PULSE_ENABLED=false`. **Do not run `render
 
 ## 12. Cloudflare rules (OPS-18.18, OPS-18.9)
 
-Follow [deploy/cloudflare/README.md](../deploy/cloudflare/README.md): WAF custom rules, the one rate-limiting rule, the three cache rules, Smart Tiered Cache, managed rules on, Bot Fight Mode off. Create each rule in *Log* mode (or with the action "Log" where the plan allows) for a day where possible, then switch to the action in `rules.json`.
+Applied from GitHub Actions, no dashboard clicks: [deploy/cloudflare/README.md → Applying from GitHub Actions](../deploy/cloudflare/README.md#applying-from-github-actions). Once: the owner creates the API token and adds the secrets `CF_API_TOKEN` and `CF_ZONE_ID`. Then the workflow **Cloudflare rules** from `main`: mode `plan`, read it, mode `apply`. It writes the WAF custom rules, the one rate limiting rule, the three cache rules and Smart Tiered Cache; managed rules (on by default on Free) and Bot Fight Mode (leave off) stay as they are. The *Log* action is Enterprise-only, so on Free the rules start with their `rules.json` action: watch *Security → Events* for the first day.
 
-**Check:** `curl -s -o /dev/null -w '%{http_code}\n' https://$API_HOST/wp-login.php` → 403; 25 quick `POST`s to `/api/v1/auth/login` from one IP get 429 from Cloudflare (the response has `cf-ray` and no Laravel envelope); a cdn. image shows `cf-cache-status: HIT` on the second request; the web app and the mobile app sign in, search, chat and upload. After a day: `bash deploy/cloudflare/cache-hit-ratio.sh` (media above 90%).
-**Rollback:** disable the rule in the dashboard (takes effect in seconds).
+**Check:** the apply run ends with `apply: done`; `curl -s -o /dev/null -w '%{http_code}\n' https://$API_HOST/wp-login.php` → 403; more than 40 quick `POST`s within 10 s to `/api/v1/auth/login` from one IP get 429 from Cloudflare (the response has `cf-ray` and no Laravel envelope); a cdn. image shows `cf-cache-status: HIT` on the second request; the web app and the mobile app sign in, search, chat and upload. After a day: `bash deploy/cloudflare/cache-hit-ratio.sh` (media above 90%).
+**Rollback:** the same workflow, mode `rollback`, `apply_run_id` = the apply run's id: it puts back the backup that run saved (README, Rollback). One rule can be switched off faster in the dashboard (seconds); the next `plan` shows it as a change.
 
 ## 13. The origin answers only Cloudflare (OPS-18.9)
+
+Run it after step 12's apply has passed its check, so the edge rules are in place before the origin refuses everything else. This is the origin side and stays a server step: the *Cloudflare rules* workflow never touches the server, and this step never touches Cloudflare.
 
 The API vhost has had an Apache-level lock since 2026-10-21 (`zz-cloudflare-only.conf`, made by hand). This step replaces it with the reviewed copy and adds the same lock to the web vhost:
 
