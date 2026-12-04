@@ -39,17 +39,25 @@ beforeEach(function (): void {
 });
 
 it('builds the home feed within budget and serves it warm from the cache', function (): void {
-    $home = $this->assertQueryBudget(999, fn () => getJson('/api/v1/home')->assertOk());
+    $home = $this->assertQueryBudget(22, fn () => getJson('/api/v1/home')->assertOk());
 
     expect($home->json('data.recommended'))->not->toBeEmpty()
         ->and($home->json('data.best_selling'))->not->toBeEmpty()
         ->and($home->json('data.featured_sellers'))->not->toBeEmpty();
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/home')->assertOk());
+    // One favourites lookup flags the cards of both rails.
+    $warm = $this->assertQueryBudget(1, fn () => getJson('/api/v1/home')->assertOk());
+    $saved = $this->ads->nth(3)->pluck('id')->all();
+
+    foreach (['recommended', 'best_selling'] as $rail) {
+        foreach ($warm->json("data.{$rail}") as $card) {
+            expect($card['is_favorited'])->toBe(in_array($card['id'], $saved, true));
+        }
+    }
 });
 
 it('lists the public feed within budget', function (): void {
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/ads')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(9, fn () => getJson('/api/v1/ads')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists the feed with the common filters within budget', function (): void {
@@ -62,41 +70,41 @@ it('lists the feed with the common filters within budget', function (): void {
         'sort' => 'price_asc',
     ]);
 
-    $this->assertQueryBudget(999, fn () => getJson("/api/v1/ads?{$query}")->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(10, fn () => getJson("/api/v1/ads?{$query}")->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('searches by keyword on the database within budget', function (): void {
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/search?q=camera')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(13, fn () => getJson('/api/v1/search?q=camera')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('opens an ad with a full gallery within budget, then warm from the cache', function (): void {
     $ad = $this->ads->first();
     $this->attachImageRows($ad, 5);
 
-    $detail = $this->assertQueryBudget(999, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
+    $detail = $this->assertQueryBudget(13, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
 
     expect($detail->json('data.images'))->toHaveCount(8);
 
-    $this->assertQueryBudget(999, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
+    $this->assertQueryBudget(2, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
 });
 
 it('serves the category tree within budget, then warm from the cache', function (): void {
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/categories/tree')->assertOk());
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/categories/tree')->assertOk());
+    $this->assertQueryBudget(4, fn () => getJson('/api/v1/categories/tree')->assertOk());
+    $this->assertQueryBudget(0, fn () => getJson('/api/v1/categories/tree')->assertOk());
 });
 
 it('shows a business seller profile within budget', function (): void {
     $seller = $this->sellers->first();
     app(FollowGraph::class)->link($this->viewer, $seller);
 
-    $this->assertQueryBudget(999, fn () => getJson("/api/v1/users/{$seller->id}/public-profile")->assertOk());
+    $this->assertQueryBudget(4, fn () => getJson("/api/v1/users/{$seller->id}/public-profile")->assertOk());
 });
 
 it('lists a seller ads within budget', function (): void {
     $seller = $this->sellers->first();
     $this->listBusyAds(collect([$seller]), 18);
 
-    $this->assertQueryBudget(999, fn () => getJson("/api/v1/users/{$seller->id}/ads")->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(8, fn () => getJson("/api/v1/users/{$seller->id}/ads")->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists the companies directory within budget', function (): void {
@@ -105,5 +113,5 @@ it('lists the companies directory within budget', function (): void {
         app(FollowGraph::class)->link($this->viewer, $company);
     }
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(6, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
 });

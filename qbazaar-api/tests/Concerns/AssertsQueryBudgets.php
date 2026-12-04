@@ -41,7 +41,6 @@ trait AssertsQueryBudgets
             $recording = false;
         }
 
-        file_put_contents('php://stderr', '[query-budget] ' . $this->name() . ' ' . self::describeStatements($budget, $statements) . "\n[/query-budget]\n");
         static::assertLessThanOrEqual($budget, count($statements), self::describeStatements($budget, $statements));
 
         return $result;

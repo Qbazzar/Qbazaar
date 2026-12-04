@@ -58,7 +58,9 @@ it('lists the inbox within budget', function (): void {
         chatAbout($ad, $this->viewer, sellerMessages: 2, buyerMessages: 1);
     }
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/conversations')->assertOk()->assertJsonCount(20, 'data'));
+    $inbox = $this->assertQueryBudget(8, fn () => getJson('/api/v1/conversations')->assertOk()->assertJsonCount(20, 'data'));
+
+    expect(collect($inbox->json('data'))->pluck('other_participant.avatar_thumb')->filter()->count())->toBe(20);
 });
 
 it('lists the messages of a chat within budget', function (): void {
@@ -84,7 +86,12 @@ it('lists the messages of a chat within budget', function (): void {
         ]);
     }
 
-    $this->assertQueryBudget(999, fn () => getJson("/api/v1/conversations/{$conversation->id}/messages")->assertOk()->assertJsonCount(43, 'data'));
+    // Both avatars come from one eager load, not one media query per sender.
+    $messages = $this->assertQueryBudget(7, fn () => getJson("/api/v1/conversations/{$conversation->id}/messages")->assertOk()->assertJsonCount(43, 'data'));
+    $sellerAvatars = collect($messages->json('data'))->where('sender_id', $ad->user_id)->pluck('sender.avatar_thumb_url');
+
+    expect($sellerAvatars)->toHaveCount(20)
+        ->and($sellerAvatars->filter()->count())->toBe(20);
 });
 
 it('lists notifications within budget', function (): void {
@@ -104,7 +111,7 @@ it('lists notifications within budget', function (): void {
     }
     DB::table('notifications')->insert($rows);
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/account/notifications')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(2, fn () => getJson('/api/v1/account/notifications')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists favourites within budget, live and sold ads alike', function (): void {
@@ -112,7 +119,7 @@ it('lists favourites within budget, live and sold ads alike', function (): void 
     $sold = $this->listBusyAds($this->sellers, 2, ['status' => AdStatus::SOLD->value]);
     $this->favoriteEach($this->viewer, $live->concat($sold));
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/account/favorites')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(10, fn () => getJson('/api/v1/account/favorites')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists the seller own ads within budget', function (): void {
@@ -125,7 +132,7 @@ it('lists the seller own ads within budget', function (): void {
         chatAbout($ad, User::factory()->create(), sellerMessages: 1, buyerMessages: 1);
     }
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/account/ads')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(10, fn () => getJson('/api/v1/account/ads')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists saved searches within budget', function (): void {
@@ -137,5 +144,5 @@ it('lists saved searches within budget', function (): void {
         ]);
     }
 
-    $this->assertQueryBudget(999, fn () => getJson('/api/v1/account/saved-searches')->assertOk()->assertJsonCount(10, 'data'));
+    $this->assertQueryBudget(1, fn () => getJson('/api/v1/account/saved-searches')->assertOk()->assertJsonCount(10, 'data'));
 });
