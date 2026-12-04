@@ -118,18 +118,28 @@ describe('CatalogAdCard', () => {
   });
 
   describe('a photo below the fold on phones', () => {
-    let observers: Array<{ callback: IntersectionObserverCallback; options?: IntersectionObserverInit }>;
+    // The title's next/link observes the viewport too, so each observer records what it watches.
+    let observers: Array<{ callback: IntersectionObserverCallback; options?: IntersectionObserverInit; targets: Element[] }>;
+    const photoObservers = () => observers.filter(({ targets }) => targets.some((target) => target.querySelector('img')));
 
     beforeEach(() => {
       observers = [];
       vi.stubGlobal(
         'IntersectionObserver',
         class {
+          private readonly entry: (typeof observers)[number];
           constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-            observers.push({ callback, options });
+            this.entry = { callback, options, targets: [] };
+            observers.push(this.entry);
           }
-          observe() {}
+          observe(target: Element) {
+            this.entry.targets.push(target);
+          }
+          unobserve() {}
           disconnect() {}
+          takeRecords() {
+            return [];
+          }
         },
       );
     });
@@ -141,10 +151,10 @@ describe('CatalogAdCard', () => {
 
       expect(photo()).toHaveClass('hidden', 'qb-tablet:block', 'object-cover');
       expect(photo()).toHaveAttribute('loading', 'lazy');
-      expect(observers).toHaveLength(1);
-      expect(observers[0].options?.rootMargin).toBe('200px');
+      expect(photoObservers()).toHaveLength(1);
+      expect(photoObservers()[0].options?.rootMargin).toBe('200px');
 
-      act(() => observers[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      act(() => photoObservers()[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
 
       expect(photo()).not.toHaveClass('hidden');
       expect(photo()).toHaveClass('object-cover');
@@ -155,7 +165,7 @@ describe('CatalogAdCard', () => {
 
       expect(container.querySelector('img')).not.toHaveClass('hidden');
       expect(container.querySelector('img')).toHaveAttribute('loading', 'eager');
-      expect(observers).toHaveLength(0);
+      expect(photoObservers()).toHaveLength(0);
     });
   });
 });
