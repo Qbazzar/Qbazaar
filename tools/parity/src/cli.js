@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Runner: npm run gate -- --target <url> [--reference <url|path>] [--pages a,b] [--viewports 1440,744,390] [--locale en|ar] [--out <dir>]
+//         [--confirm baseline.json]
 const { buildConfig, NEEDS_LOGIN } = require('./config');
 const browserTools = require('./browser');
 const { proxySummaryLine } = require('./proxy');
@@ -13,6 +14,7 @@ const { loadIconNamer } = require('./iconLibrary');
 const { auditRtl } = require('./rtl');
 const { coverage } = require('./spec');
 const { runSweep } = require('./sweep');
+const { confirmNewFindings } = require('./recapture');
 const { loadScenarios } = require('../scenarios');
 
 function scenarioSkipReason(env, scenario) {
@@ -67,6 +69,7 @@ async function main() {
   if (config.demo && !storageState) skipped.push({ what: 'demo login', reason: 'QB_DEMO_EMAIL / QB_DEMO_PASSWORD are set but the login did not leave /login; signed-in pages are skipped' });
   const nameIcon = await loadIconNamer(browser);
   const env = { browser, config, findings, summary, storageState, outDir: config.out, nameIcon, warnings: [], swept: new Set() };
+  let confirmation = null;
   try {
     for (const pageDef of config.skipPages ? [] : pages) {
       const reason = writeSkipReason(pageDef, config) || (pageDef.login && !storageState ? NEEDS_LOGIN : null);
@@ -87,12 +90,18 @@ async function main() {
     await guarded('scenarios', env, skipped, () => runScenarios(env, pages, skipped));
     if (!config.skipFlows) await guarded('flows', env, skipped, () => runFlows(env, skipped));
     if (!config.skipInventory) await guarded('inventory sweep', env, skipped, () => runSweep(env, skipped));
+    // With a baseline, a new finding counts only when a second capture of its unit finds it again (recapture.js).
+    if (config.confirm) await guarded('confirmation', env, skipped, async () => { confirmation = await confirmNewFindings(env, skipped, config.confirm); });
   } finally {
     await env.browser.close().catch(() => {});
   }
   skipped.push(...env.warnings.map((w) => ({ ...w, reason: `warning: ${w.reason}` })));
   const meta = { target: config.target, reference: config.reference, locale: config.locale, viewports: config.viewports.map((v) => v.width), finishedAt: new Date().toISOString() };
-  const totals = writeReports(config.out, { meta, findings: findings.list, accepted: findings.accepted, skipped, referenceOnly: referenceOnly(), compared: summary.compared, coverage: coverage(require('../targets.json'), env.swept) });
+  const totals = writeReports(config.out, {
+    meta, findings: confirmation ? confirmation.findings : findings.list, accepted: findings.accepted, skipped, referenceOnly: referenceOnly(),
+    compared: summary.compared, coverage: coverage(require('../targets.json'), env.swept),
+    ...(confirmation ? { unconfirmed: confirmation.unconfirmed, confirmation: confirmation.summary } : {}),
+  });
   console.log(`\n${proxySummaryLine()}`);
   console.log(`${totals.findings} findings -> ${config.out}`);
   process.exitCode = totals.findings ? 1 : 0;
