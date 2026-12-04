@@ -82,7 +82,7 @@ The language comes from a cookie, so every page has one URL; `og:locale` names t
 | Ad (`AdJsonLd`) | `Product` with an `Offer` (price, QAR, availability, condition, seller as `Person` or `Organization`, photos), `BreadcrumbList` |
 | Category (`CategoryJsonLd`) | `BreadcrumbList`, `ItemList` of the first results the page was seeded with |
 
-Only a live ad with stock is `InStock`: sold is `SoldOut`, reserved is `Reserved`, an ad past its expiry is `Discontinued`. An ad with no price ("contact for price") or a "wanted" ad gets no `Product`, which Google would flag as an invalid item.
+Only a live ad with stock is `InStock`: sold is `SoldOut`, reserved or out of stock is `OutOfStock`, an ad past its expiry is `Discontinued`. Only values from Google's merchant listing list are used (schema.org's `Reserved` is not on it). An ad with no price ("contact for price") or a "wanted" ad gets no `Product`, which Google would flag as an invalid item.
 
 **robots.txt and sitemaps.** `robots.txt` blocks `/account/`, `/checkout/`, `/api/` and `/impersonate`, and lists three sitemaps:
 

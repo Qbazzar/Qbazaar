@@ -51,6 +51,10 @@ function isPast(stamp: string | null | undefined, now: Date): boolean {
  * schema.org ItemAvailability of an ad. Only a live ad that can still be
  * bought is InStock: the public copy can be a sold ad, or an active one past
  * its expiry that the hourly sweep has not closed yet.
+ *
+ * Only values Google's merchant listing docs support are used: schema.org's
+ * own `Reserved` is not among them, so a reserved ad, which nobody else can
+ * buy until the hold ends, is OutOfStock.
  */
 export function adAvailability(ad: AvailabilityInput, now: Date = new Date()): string {
   return `${SCHEMA}/${availabilityName(ad, now)}`;
@@ -62,7 +66,7 @@ function availabilityName(ad: AvailabilityInput, now: Date): string {
   if (ad.status === 'sold') return 'SoldOut';
   if (ad.status !== 'active' || isPast(ad.expires_at, now)) return 'Discontinued';
   if (typeof ad.quantity === 'number' && ad.quantity <= 0) return 'OutOfStock';
-  return ad.is_reserved ? 'Reserved' : 'InStock';
+  return ad.is_reserved ? 'OutOfStock' : 'InStock';
 }
 
 const ITEM_CONDITION: Record<AdCondition, string> = {

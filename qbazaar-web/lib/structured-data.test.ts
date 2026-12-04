@@ -142,15 +142,28 @@ describe('adAvailability', () => {
     expect(adAvailability(live, NOW)).toBe('https://schema.org/InStock');
   });
 
-  it.each([
+  const notInStock = [
     ['sold', { ...live, status: 'sold' }, 'SoldOut'],
     ['past its expiry', { ...live, expires_at: '2026-12-01T00:00:00Z' }, 'Discontinued'],
     ['expired', { ...live, status: 'expired' }, 'Discontinued'],
     ['blocked', { ...live, status: 'blocked' }, 'Discontinued'],
     ['out of stock', { ...live, quantity: 0 }, 'OutOfStock'],
-    ['reserved for a buyer', { ...live, is_reserved: true }, 'Reserved'],
-  ] as const)('does not claim InStock for an ad %s', (_label, input, expected) => {
+    ['reserved for a buyer', { ...live, is_reserved: true }, 'OutOfStock'],
+  ] as const;
+
+  it.each(notInStock)('does not claim InStock for an ad %s', (_label, input, expected) => {
     expect(adAvailability(input, NOW)).toBe(`https://schema.org/${expected}`);
+  });
+
+  it('uses only availability values Google supports for merchant listings', () => {
+    const supported = [
+      'BackOrder', 'Discontinued', 'InStock', 'InStoreOnly', 'LimitedAvailability',
+      'OnlineOnly', 'OutOfStock', 'PreOrder', 'PreSale', 'SoldOut',
+    ].map((name) => `https://schema.org/${name}`);
+
+    for (const input of [live, ...notInStock.map(([, ad]) => ad)]) {
+      expect(supported).toContain(adAvailability(input, NOW));
+    }
   });
 });
 
