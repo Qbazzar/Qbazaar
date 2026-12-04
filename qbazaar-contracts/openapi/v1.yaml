@@ -7357,6 +7357,18 @@ components:
         large: { type: string, format: uri }
         original_webp: { type: string, format: uri }
 
+    MediaWebpSizes:
+      type: object
+      description: |
+        WebP copies of `thumbnail`, `medium` and `large`: the same box and
+        fit, about 40% lighter. Each is null until its copy is generated (on
+        upload, or by the `media:backfill-webp` run for older photos); show the
+        JPEG in `sizes` then, and fall back to it if the WebP file fails.
+      properties:
+        thumbnail: { type: [string, 'null'], format: uri }
+        medium: { type: [string, 'null'], format: uri }
+        large: { type: [string, 'null'], format: uri }
+
     Media:
       type: object
       properties:
@@ -7375,6 +7387,7 @@ components:
             public URLs, served from `MEDIA_CDN_URL` (the cdn. host) when set,
             with `Cache-Control: public, max-age=31536000, immutable`.
         sizes: { $ref: '#/components/schemas/MediaSizes' }
+        webp: { $ref: '#/components/schemas/MediaWebpSizes' }
         blurhash: { type: [string, 'null'] }
         width: { type: [integer, 'null'] }
         height: { type: [integer, 'null'] }
