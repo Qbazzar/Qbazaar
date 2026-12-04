@@ -7,17 +7,23 @@ import { headingFont } from '@/components/catalog/layout';
 import { parsePage } from '@/components/catalog/listing-query';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
+import { pagedPath, pagedTitle } from '@/lib/listing-canonical';
 import { pageMetadata } from '@/lib/page-metadata';
 import { cn } from '@/lib/utils';
 
-export async function generateMetadata(): Promise<Metadata> {
-  await resolveServerLocale();
-
-  return pageMetadata({ title: t('categories.all', 'الأقسام'), path: '/categories' });
-}
-
 interface PageProps {
   searchParams: Promise<{ page?: string | string[] }>;
+}
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const [{ page: rawPage }] = await Promise.all([searchParams, resolveServerLocale()]);
+  const page = parsePage(typeof rawPage === 'string' ? rawPage : null);
+
+  return pageMetadata({
+    title: pagedTitle(t('categories.all', 'الأقسام'), page),
+    description: t('brand.categories_description'),
+    path: pagedPath('/categories', page),
+  });
 }
 
 /** All main categories — `/categories` (185:6576, 536:32620, 621:27193). */

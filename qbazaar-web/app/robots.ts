@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 import { siteUrl } from '@/lib/seo';
+import { SITEMAP_FEEDS, sitemapIndexUrl } from '@/lib/sitemaps';
 
 export default function robots(): MetadataRoute.Robots {
   const base = siteUrl();
@@ -9,23 +10,13 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      // Private / auth-only surfaces, the post-ad wizard and the JSON API carry
-      // no SEO value and shouldn't be crawled.
-      disallow: [
-        '/account/',
-        '/checkout/',
-        '/api/',
-        '/impersonate',
-        '/post-ad',
-        '/login',
-        '/register',
-        '/forgot-password',
-        '/reset-password',
-        '/verify-otp',
-        '/verify-email',
-      ],
+      // Signed-in surfaces and the JSON API: never linked for a guest and of no
+      // use to a search engine. The sign-in pages and the post-ad wizard stay
+      // crawlable on purpose: every page links them, so a crawler must read
+      // their noindex to keep them out of the results.
+      disallow: ['/account/', '/checkout/', '/api/', '/impersonate'],
     },
-    sitemap: `${base}/sitemap.xml`,
+    sitemap: [`${base}/sitemap.xml`, ...SITEMAP_FEEDS.map(sitemapIndexUrl)],
     host: base,
   };
 }

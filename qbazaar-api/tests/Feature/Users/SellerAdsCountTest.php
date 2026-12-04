@@ -61,7 +61,8 @@ it('serves the public profile count without counting the ads table', function ()
         ->assertJsonPath('data.ads_count', 2);
     DB::disableQueryLog();
 
-    $adCounts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'from "ads"'));
+    $fromAds = 'from ' . DB::connection()->getQueryGrammar()->wrapTable('ads');
+    $adCounts = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], $fromAds));
 
     expect($adCounts)->toBe([]);
 });

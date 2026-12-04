@@ -6,10 +6,11 @@ import { categorySeed, fetchPlaces, type SeedParams } from '@/lib/catalog-seed';
 import { localized } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
+import { canonicalListingPage, pagedPath, pagedTitle } from '@/lib/listing-canonical';
 import { pageMetadata } from '@/lib/page-metadata';
-import { breadcrumbJsonLd, fetchApiData } from '@/lib/seo';
+import { fetchApiData } from '@/lib/seo';
 import { findCategoryPath } from '@/store/categories';
-import { JsonLd } from '@/components/seo/JsonLd';
+import { CategoryJsonLd } from '@/components/seo/CategoryJsonLd';
 import { resolveCategoryPath } from '@/components/catalog/resolved-category';
 import { ResultsFocusProvider } from '@/components/catalog/results-focus';
 import { QatarPlacesProvider } from '@/components/locations/QatarPlacesProvider';
@@ -29,17 +30,18 @@ async function findPath(slug: string): Promise<CategoryNode[] | null> {
   return findCategoryPath(tree, slug);
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+  const [{ slug }, bag] = await Promise.all([params, searchParams]);
   await resolveServerLocale();
 
   const path = await findPath(slug);
   const name = (path && localized(path[path.length - 1].name)) || slug;
+  const page = canonicalListingPage(bag);
 
   return pageMetadata({
-    title: name,
+    title: pagedTitle(name, page),
     description: t('brand.category_description', { name }),
-    path: `/c/${slug}`,
+    path: pagedPath(`/c/${slug}`, page),
   });
 }
 
@@ -59,15 +61,9 @@ export default async function CategoryDetailPage({ params, searchParams }: PageP
   const category = path ? resolveCategoryPath(path) : null;
   const [seed, places] = await Promise.all([category ? categorySeed(bag, category, locale) : undefined, fetchPlaces()]);
 
-  const breadcrumb = breadcrumbJsonLd([
-    { name: t('brand.name', 'QBazaar'), path: '/' },
-    { name: t('categories.all', 'الأقسام'), path: '/categories' },
-    ...(category?.trail ?? [{ slug, name: slug }]).map((crumb) => ({ name: crumb.name, path: `/c/${crumb.slug}` })),
-  ]);
-
   return (
     <>
-      <JsonLd data={breadcrumb} />
+      <CategoryJsonLd slug={slug} category={category} seed={seed} />
       <QatarPlacesProvider places={places ?? undefined}>
         <HydrationBoundary state={seed}>
           <ResultsFocusProvider>

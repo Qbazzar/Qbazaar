@@ -295,6 +295,24 @@ Laravel reaches the cache instance through `REDIS_CACHE_HOST`, `REDIS_CACHE_PORT
 
 The PHP client is phpredis (the `redis` extension of ea-php84, already on the server: `render-env.sh` writes `REDIS_CLIENT=phpredis`, and the template now says the same). If a rebuilt server lacks it, install it first (WHM → Module Installers → PHP PECL for ea-php84, or `/opt/cpanel/ea-php84/root/usr/bin/pecl install redis`), then run `render-env.sh`. `predis/predis` is no longer in `composer.json`: without the extension the Redis connections fail, so a rebuilt server needs it before the first deploy. Check: `php -m | grep -x redis` and `php artisan tinker --execute="echo get_class(Redis::connection()->client());"` prints `Redis`.
 
+#### Persistent connections
+
+PHP-FPM used to open a new connection, with AUTH and SELECT, to each Redis on every request (measured on 2026-12-04: about 3.6 new connections a second on the cache instance, 0.1 on the queue one). The two connections the request path uses, `cache` and `default` (sessions, cache locks, the ad-view buffer), are now phpredis persistent connections: each FPM worker keeps its socket for its next request, so a new connection is made only when a worker starts (after 1000 requests, when `pm = dynamic` adds one, and after an FPM reload). Laravel still sends AUTH and SELECT on every request, so a reused socket is always authenticated and on its own database. phpredis pools persistent sockets per host and port (`redis.pconnect.pooling_enabled`, on by default) and lends each to one connection at a time; each connection also has its own `persistent_id`, which keeps `cache` and `default` on separate sockets if pooling is ever turned off. A pooled socket is checked (`ECHO`) before it is lent, so after a Redis restart each worker replaces its dead socket on its next request; a socket that dies during a request is reconnected by the `REDIS_MAX_RETRIES` backoff, as before.
+
+Not persistent: `queue`, on the same server and database as `default`, which carries queue pushes, the Horizon workers and Horizon itself (`horizon.use`), and `health`, the admin probes. The workers and Horizon keep one connection for their whole life anyway, and their pops and transactions stay on sockets no other connection is lent. Reverb's scaling link has its own client and is not affected.
+
+To turn it off: `REDIS_PERSISTENT=false` in the API `.env` and in `/root/qbazaar-secrets/api.overrides.env` (so the next `render-env.sh` keeps it), then `config:cache`, reload PHP-FPM (the reload also closes the sockets) and restart `qbazaar-horizon` and `qbazaar-reverb`. Unset, it is on.
+
+To measure, as root, count new connections over a minute on both instances, before and after the deploy (`total_connections_received` only grows until Redis restarts):
+
+```sh
+conns() { REDISCLI_AUTH="$(cat "/root/qbazaar-secrets/$2")" redis-cli -p "$1" INFO stats | tr -d '\r' | awk -F: '$1 == "total_connections_received" { print $2 }'; }
+c0=$(conns 6380 redis_cache_password); q0=$(conns 6379 redis_password); sleep 60
+echo "new connections/min: cache $(( $(conns 6380 redis_cache_password) - c0 )), queue $(( $(conns 6379 redis_password) - q0 ))"
+```
+
+Before the change the cache figure is about 200 a minute. After it, expect a handful: worker restarts, the scheduler's per-minute processes, Horizon workers that restart. `connected_clients` (`INFO clients`) rises to about one socket per FPM worker and connection plus the long-running processes, far below `maxclients` (10 000). `cd ~qbazaar/qbazaar/qbazaar-api && runuser -u qbazaar -- php artisan tinker --execute='echo json_encode(array_map(fn ($c) => config("database.redis.$c.persistent"), ["cache", "default", "queue", "horizon"]));'` prints `[true,true,false,false]`.
+
 ### MariaDB
 
 [`mariadb/zz-qbazaar.cnf`](mariadb/zz-qbazaar.cnf) sizes InnoDB for the budget above, keeps `innodb_flush_log_at_trx_commit = 1` (the wallet ledger needs every commit on disk), allows 150 connections (12 FPM + 14 Horizon + the rest) and logs every query slower than 0.5 s to `/var/lib/mysql/qbazaar-slow.log`. Every Monday `scripts/mysql-slow-digest.sh` rotates that log and summarises it with `pt-query-digest` (percona-toolkit, from Percona's repository) or, without it, `mariadb-dumpslow`. Reports stay in `/var/log/qbazaar/slow-digest/` (root only, 12 weeks); with `DIGEST_MAILTO` set, a summary of query shapes (no literal values) is mailed. Review the top five by total time each week; the PHP side of a slow request is in the FPM slowlog.
