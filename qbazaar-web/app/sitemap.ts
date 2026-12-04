@@ -2,12 +2,13 @@ import type { MetadataRoute } from 'next';
 
 import { fetchApiData, siteUrl } from '@/lib/seo';
 
-/** Public, crawlable static routes. */
-const STATIC_PATHS = ['', '/ads', '/categories', '/companies', '/search', '/help', '/support'];
+/**
+ * Public, indexable static routes. `/search` is left out: its pages are
+ * noindex, and a sitemap that lists a noindex page is an error to Google.
+ */
+const STATIC_PATHS = ['', '/ads', '/categories', '/companies', '/help', '/support'];
 
 type CategoryNode = { slug?: string; children?: CategoryNode[] };
-type CompanyRow = { id: string };
-type AdRow = { id: string; updated_at?: string; published_at?: string };
 
 function flattenCategorySlugs(nodes: CategoryNode[] | null): string[] {
   if (!Array.isArray(nodes)) return [];
@@ -24,20 +25,20 @@ function flattenCategorySlugs(nodes: CategoryNode[] | null): string[] {
 }
 
 /**
- * Dynamic sitemap: static routes + every category + the top companies + the most recent ads.
+ * `/sitemap.xml`: the static routes and every category. The ads and the
+ * company pages are too many for one file and have their own sitemap
+ * indexes (`/sitemaps/ads.xml`, `/sitemaps/companies.xml`, see
+ * lib/sitemaps.ts), which robots.txt lists next to this one.
  *
- * The public `/ads` feed is capped at one page, so only recent ads are listed
- * here — a complete ad sitemap needs a dedicated lightweight backend endpoint
- * (`/sitemap/ads`) which isn't built yet. Each API call degrades to "skip"
- * rather than failing the whole sitemap.
+ * No `lastModified` here: these pages have no change date of their own, and
+ * a stamp that always says "now" teaches crawlers to ignore the real ones.
+ * The category tree degrades to "skip" rather than failing the sitemap.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const now = new Date();
 
   const entries: MetadataRoute.Sitemap = STATIC_PATHS.map((path) => ({
     url: `${base}${path}`,
-    lastModified: now,
     changeFrequency: 'daily',
     priority: path === '' ? 1 : 0.7,
   }));
@@ -46,35 +47,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const slug of flattenCategorySlugs(categories)) {
     entries.push({
       url: `${base}/c/${slug}`,
-      lastModified: now,
       changeFrequency: 'daily',
       priority: 0.6,
     });
-  }
-
-  const companies = await fetchApiData<CompanyRow[]>('/api/v1/companies');
-  for (const company of Array.isArray(companies) ? companies : []) {
-    if (!company?.id) continue;
-    entries.push({
-      url: `${base}/u/${company.id}`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.4,
-    });
-  }
-
-  const ads = await fetchApiData<AdRow[]>('/api/v1/ads', 900);
-  if (Array.isArray(ads)) {
-    for (const ad of ads) {
-      if (!ad?.id) continue;
-      const stamp = ad.updated_at ?? ad.published_at;
-      entries.push({
-        url: `${base}/ads/${ad.id}`,
-        lastModified: stamp ? new Date(stamp) : now,
-        changeFrequency: 'weekly',
-        priority: 0.5,
-      });
-    }
   }
 
   return entries;

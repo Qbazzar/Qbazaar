@@ -6,9 +6,8 @@ import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 import { formatAdPrice, publicImageUrl } from '@/lib/ads/format';
 import { pageMetadata } from '@/lib/page-metadata';
-import { breadcrumbJsonLd, fetchApiData } from '@/lib/seo';
-import { productJsonLd } from '@/lib/structured-data';
-import { JsonLd } from '@/components/seo/JsonLd';
+import { fetchApiData } from '@/lib/seo';
+import { AdJsonLd } from '@/components/seo/AdJsonLd';
 import { ProductMeta } from '@/components/seo/ProductMeta';
 import { AdDetailClient } from './AdDetailClient';
 
@@ -55,25 +54,6 @@ export async function generateMetadata({
   });
 }
 
-/** Home › Categories › {category} › {ad} breadcrumb. */
-function adBreadcrumbJsonLd(ad: Ad): Record<string, unknown> {
-  const crumbs = [
-    { name: t('brand.name', 'QBazaar'), path: '/' },
-    { name: t('categories.all', 'الأقسام'), path: '/categories' },
-  ];
-
-  if (ad.category?.slug) {
-    crumbs.push({
-      name: localized(ad.category.name) || ad.category.slug,
-      path: `/c/${ad.category.slug}`,
-    });
-  }
-
-  crumbs.push({ name: ad.title, path: `/ads/${ad.id}` });
-
-  return breadcrumbJsonLd(crumbs);
-}
-
 /**
  * Ad detail — `/ads/{id}`.
  *
@@ -92,7 +72,7 @@ export default async function AdDetailPage({ params }: PageProps) {
       {ad ? (
         <>
           <ProductMeta ad={ad} />
-          <JsonLd data={[productJsonLd(ad), adBreadcrumbJsonLd(ad)]} />
+          <AdJsonLd ad={ad} />
         </>
       ) : null}
       <AdDetailClient id={id} initialAd={ad ?? undefined} />
