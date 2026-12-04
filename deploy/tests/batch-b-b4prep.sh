@@ -136,6 +136,8 @@ mock_server() {
     chmod 600 "$API/.env" "$ROOT_DIR/qbazaar-web/.env.production"
     chmod 750 "$ROOT_DIR" "$API" "$API/public" "$HTML"
     chown -R -h "$OWNER:$OWNER" "$HOME_DIR"
+    # The runner's /home hands a default ACL down; a cPanel account has none.
+    setfacl -R -b "$HOME_DIR"
 
     printf 'API_HOST=api.example.test\nWEB_HOST=example.test\n' > "$HOME_DIR/.qbazaar-deploy.env"
     printf 'documentroot: %s\n' "$API/public" > "$CPANEL_USERDATA_DIR/$OWNER/api.example.test"
@@ -339,16 +341,27 @@ test_htaccess_on_the_way() {
     rm -f "$API/.htaccess"
 }
 
+# An entry b4prep did not write: setfacl's new mask would widen it.
+test_foreign_acl() {
+    setfacl -m u:daemon:rw- "$API/public/robots.txt"
+    acl_dump > "$WORK/acl-foreign.txt"
+    must_refuse "ACL entries it did not write" b4prep --apply
+    grep -qF "$API/public/robots.txt: user:daemon:rw-" "$OUT" || { show_output; fail "the refusal does not name the entry"; }
+    acl_dump | diff -u "$WORK/acl-foreign.txt" - || fail "b4prep changed something before it refused"
+    pass "b4prep names the entry and changes nothing"
+    setfacl -b "$API/public/robots.txt"
+}
+
 # Which coreutils and findutils the runner has (Ubuntu 26.04: uutils).
 for tool in stat find chgrp; do
     echo "$tool: $("$tool" --version 2>&1 | head -n 1)"
 done
 mock_server
 acl_dump > "$WORK/acl-start.txt"
-getfacl -p -- "$API/public" "$HTML"
 test_before
 test_apply_and_rollback
 test_later_files
 test_worker_block
 test_htaccess_on_the_way
+test_foreign_acl
 echo "b4prep: every check passed"

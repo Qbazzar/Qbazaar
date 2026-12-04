@@ -733,6 +733,22 @@ default_acl_has() {
         | awk -v entry="$2" '{ sub(/[ \t].*/, ""); sub(/^default:/, "") } $0 == entry { found = 1 } END { exit !found }'
 }
 
+# Named ACL entries on the touched paths that b4prep did not write. setfacl -m
+# recalculates the mask, and the mask caps every named entry, so adding
+# Apache's entry would widen them to what they ask for.
+foreign_acl_entries() {
+    local -a single=("${PREP_TRAVERSE[@]}" "${PREP_DENIED[@]}")
+    {
+        if ((${#single[@]})); then getfacl --absolute-names --skip-base -- "${single[@]}"; fi
+        getfacl --absolute-names --skip-base -R -P -- "${PREP_TREES[@]}"
+    } 2> /dev/null | awk -v own="user:$PREP_USER:" '
+        /^# file: / { file = substr($0, 9); next }
+        /^#/ || NF == 0 { next }
+        { entry = $1; sub(/^default:/, "", entry) }
+        entry ~ /^(user|group|other|mask)::/ || index(entry, own) == 1 { next }
+        { print file ": " $1 }'
+}
+
 # A file Apache would serve from DIR: a plain name first, else any file.
 sample_file() {
     local file
@@ -752,12 +768,14 @@ open_denied_entries() {
 }
 
 step_b4prep() {
-    local home path
+    local home path foreign
     require_commands setfacl getfacl setpriv find sort
     plan_docroot_access
     home="$(home_of "$DEPLOY_USER")"
     user_test "$PREP_USER" -x "$home" \
         || die "Apache's user ($PREP_USER) cannot enter $home; cPanel FileProtect sets it to 0711 and b4prep leaves home directories alone"
+    foreign="$(foreign_acl_entries | head -n 20 || true)"
+    [[ -z "$foreign" ]] || die "b4prep would widen ACL entries it did not write (setfacl recalculates the mask that caps them); review and remove them first (setfacl -x), the first ones:"$'\n'"$foreign"
     show_docroot_plan
 
     start_run b4prep
