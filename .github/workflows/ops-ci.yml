@@ -9,12 +9,14 @@ on:
       - 'deploy/**'
       - 'tools/load/**'
       - '.github/workflows/ops-ci.yml'
+      - '.github/workflows/cloudflare-rules.yml'
   push:
     branches: [main, develop]
     paths:
       - 'deploy/**'
       - 'tools/load/**'
       - '.github/workflows/ops-ci.yml'
+      - '.github/workflows/cloudflare-rules.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -146,3 +148,26 @@ jobs:
           refused -e PROD_HOSTS=origin.prod.invalid -e BASE_URL=http://origin.prod.invalid:8000 /scripts/search.js
           refused -e PROD_HOSTS=.prod.invalid -e WS_URL=wss://ws.eu.prod.invalid /scripts/sockets.js
           refused -e ALLOW_PRODUCTION=1 -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js
+
+  # The Cloudflare rules workflow (cloudflare-rules.yml) and its script, with
+  # no credentials: rules.json against the Free-plan limits, the plan logic
+  # against fixture responses, and plan/backup/apply/rollback against a mock
+  # of the API on 127.0.0.1.
+  cloudflare:
+    name: Ops · Cloudflare rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: shellcheck -x -S warning deploy/cloudflare/cf-rules.sh deploy/cloudflare/tests/run.sh
+
+      # Lints the workflow, and the shell in its run steps, without running it.
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color .github/workflows/cloudflare-rules.yml
+
+      - name: Rules, plan logic, apply and rollback against a mock API
+        run: bash deploy/cloudflare/tests/run.sh
