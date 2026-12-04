@@ -49,7 +49,6 @@ final readonly class LoadFixtureCatalog
                 'slug' => $category->slug,
                 'parent_slug' => (string) $category->parent?->slug,
             ])
-            ->values()
             ->all();
 
         $districts = Location::query()
@@ -63,13 +62,12 @@ final readonly class LoadFixtureCatalog
                 'lng' => $district->lng,
                 'name' => ['ar' => $district->getLocalizedName('ar'), 'en' => $district->getLocalizedName('en')],
             ])
-            ->values()
             ->all();
 
         if ($categories === [] || $districts === []) {
             throw new LoadFixtureException('Categories and districts are missing. Seed the reference data first (php artisan db:seed --class=CategorySeeder, LocationSeeder).');
         }
 
-        return new self($categories, $districts);
+        return new self(array_values($categories), array_values($districts));
     }
 }
