@@ -292,8 +292,12 @@ test_workflow() {
         and ([.jobs[].steps[] | select(.uses? // "" | startswith("actions/upload-artifact"))
               | .with["retention-days"]] == [90])' "$WORK/workflow.json" > /dev/null ||
         fail "the workflow: dispatch only, read-only token, one concurrency group, secrets only in env, 90-day backups" "$WORK/workflow.json"
+    # The secrets belong to the cloudflare environment, whose branch policy lets
+    # only main in; the step that checks the branch is the second lock.
+    jq -e 'all(.jobs[]; (.environment | if type == "object" then .name else . end) == "cloudflare")' \
+        "$WORK/workflow.json" > /dev/null || fail "every job must run in the cloudflare environment" "$WORK/workflow.json"
     grep -q 'refs/heads/main' "$WORKFLOW" || fail "the workflow must refuse branches other than main"
-    pass "the workflow runs only by hand, from main, with a read-only token and secrets kept out of scripts"
+    pass "the workflow runs only by hand, from main, in the cloudflare environment, with a read-only token and secrets kept out of scripts"
 
     grep -qF 'http_request_firewall_custom: 5, http_ratelimit: 1, http_request_cache_settings: 10' "$CF" ||
         fail "cf-rules.sh lost its Free limits"
@@ -355,7 +359,7 @@ phase_applied() {
 }
 
 test_api_flow() {
-    local out="$WORK/api.txt" phase hand_made
+    local out="$WORK/api.txt" phase hand_made server_made status
 
     # An empty zone: plan, backup, apply, plan again, roll back.
     start_mock '{}'
@@ -447,6 +451,47 @@ test_api_flow() {
     state | jq -e '.phases.http_request_cache_settings.rules | length == 1 and .[0].description == "Old cache rule"' > /dev/null ||
         fail "a drifted PUT: the cache phase was not restored" "$out"
     pass "a phase that does not verify is put back and the run fails"
+
+    # Rules read back from the API carry fields only the server sets: the
+    # read-only categories, and one standing for whatever a later API version
+    # adds. The mock refuses them in a PUT; a restore, after a failed phase and
+    # in rollback, sends only the writable fields and keeps the rest of the rule.
+    server_made='{"description": "Hand-made skip with server fields", "action": "skip",
+        "action_parameters": {"ruleset": "current"}, "logging": {"enabled": false},
+        "expression": "(http.request.uri.path eq \"/health\")",
+        "categories": ["hand-made"], "server_only_field": {"set_by": "the API"}}'
+    start_mock "{\"phases\": {\"http_request_firewall_custom\": [$server_made]}}" MOCK_FAIL_PUT=http_request_firewall_custom
+    jq -c '{rules: [.phases.http_request_firewall_custom[0]]}' "$WORK/seed.json" > "$WORK/read-only.json"
+    status="$(curl -sS -o "$WORK/put.json" -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" \
+        -H 'Content-Type: application/json' --data-binary "@$WORK/read-only.json" \
+        "http://127.0.0.1:$PORT/client/v4/zones/$ZONE/rulesets/phases/http_request_firewall_custom/entrypoint")"
+    [[ $status == 400 ]] || fail "the mock took a rule with server-only fields (HTTP $status)" "$WORK/put.json"
+    contains "$WORK/put.json" "unexpected rule field(s): categories, server_only_field"
+    pass "the mock refuses server-only rule fields in a PUT"
+
+    expect_ok "backup of a rule with server fields" "$out" cf backup "$WORK/f"
+    jq -e '.phases.http_request_firewall_custom.rules[0] | has("categories") and has("server_only_field") and has("id")' \
+        "$WORK/f/backup.json" > /dev/null || fail "the backup does not hold the rule as the API returned it" "$WORK/f/backup.json"
+    expect_fail "apply with a rejected PUT over a rule with server fields" "$out" cf apply "$WORK/f"
+    contains "$out" "http_request_firewall_custom: restored from the backup (1 rule(s))"
+    lacks "$out" "unexpected rule field"
+    lacks "$out" "RESTORE FAILED"
+    state | jq -e '.phases.http_request_firewall_custom.rules as $r
+        | ($r | length) == 1
+        and ($r[0] | .description == "Hand-made skip with server fields" and .ref == "rule0001"
+             and .action_parameters == {ruleset: "current"} and .logging == {enabled: false}
+             and (has("categories") or has("server_only_field") | not))' > /dev/null ||
+        fail "the restore after a rejected PUT" "$out"
+    expect_ok "apply over a rule with server fields" "$out" cf apply "$WORK/f"
+    phase_applied http_request_firewall_custom || fail "apply did not replace the rule with server fields" "$out"
+    expect_ok "rollback to a rule with server fields" "$out" cf rollback "$WORK/f"
+    lacks "$out" "unexpected rule field"
+    state | jq -e '.phases.http_request_firewall_custom.rules as $r
+        | ($r | length) == 1
+        and ($r[0] | .description == "Hand-made skip with server fields" and .ref == "rule0001"
+             and .logging == {enabled: false} and (has("categories") | not))' > /dev/null ||
+        fail "the rollback over a rule with server fields" "$out"
+    pass "restores send only the writable rule fields: server-set ones are left out, the rest of the rule is kept"
 
     # The token lacks the permission for one phase: nothing changed there.
     start_mock '{}' MOCK_FORBID_PUT=http_request_cache_settings
