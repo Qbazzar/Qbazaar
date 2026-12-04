@@ -94,6 +94,19 @@ Apache includes for both vhosts are in `deploy/apache/` (install steps are in ea
 
 Both files are gitignored and survive the `git reset --hard` the scripts do.
 
+App links (MB-15.13): the web serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` from `APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` and `ANDROID_SHA256_CERT_FINGERPRINTS` in `qbazaar-web/.env.production` (names only here; see `web.env.production.template`). They are read at request time, so a restart of the web service is enough. Each file answers 404 until its values are set.
+
+### Server follow-ups (owner approval)
+
+`apache/web.include.conf` has `ProxyPass /.well-known !`, so Apache keeps all of `/.well-known` and never forwards the two app-link files to Next. Until the include is changed, both URLs return the docroot's 404 (or nothing) on `qbazaar.qa` and `www.qbazaar.qa`. Nothing in this repo applies it to the server. After owner approval, add these two lines **above** the existing `ProxyPass /.well-known !` line (the first matching `ProxyPass` wins), reinstall the include in both tiers as its header says, then `apachectl configtest && systemctl restart httpd`:
+
+```apache
+ProxyPass /.well-known/apple-app-site-association http://127.0.0.1:3000/.well-known/apple-app-site-association retry=0
+ProxyPass /.well-known/assetlinks.json http://127.0.0.1:3000/.well-known/assetlinks.json retry=0
+```
+
+The rest of `/.well-known` (acme-challenge, pki-validation) stays with Apache, so AutoSSL keeps working. The `www` 301 already skips `/.well-known/`, so `www.qbazaar.qa` serves both files without a redirect, as Apple and Android require. Then check both hosts with `curl -sI https://qbazaar.qa/.well-known/apple-app-site-association` (200, `application/json`, no redirect), and fill the four env names above.
+
 ## Deploying a release
 
 The one-time steps that the M0, M1 and M1-performance PRs need on the server are in **[DEPLOY-CHECKLIST.md](DEPLOY-CHECKLIST.md)**, in the order an operator runs them: pre-flight, env diff, queue drain, deploy, post-deploy commands, server config, smoke tests and rollback. They replace the earlier "pending production steps" lists. Update that file whenever a PR adds a deploy step.
