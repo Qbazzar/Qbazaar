@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Breadcrumb } from '@/components/design-system/Breadcrumb';
 import { pageGutter } from '@/components/design-system/page-gutter';
+import { pageTitle } from '@/components/design-system/page-title';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -39,14 +40,7 @@ export function AccountPage({ title, actions, children, variant = 'page', titleC
       )}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         {/* The line height goes last: tailwind-merge drops a `leading-*` that comes before a font-size class. */}
-        <h1
-          className={cn(
-            'font-semibold tracking-normal text-qb-ink',
-            isAccount ? compactTitleClass : 'text-[clamp(30px,5vw,48px)]',
-            titleClassName,
-            'leading-[normal]',
-          )}
-        >
+        <h1 className={cn(pageTitle, isAccount && compactTitleClass, titleClassName, 'leading-[normal]')}>
           {title}
         </h1>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
