@@ -68,6 +68,32 @@ npm test            # Vitest
 
 CI (`.github/workflows/web-ci.yml`) runs `typecheck`, `test` and `build` on pull requests and on pushes to `main` and `develop` that touch this folder.
 
+## SEO
+
+The language comes from a cookie, so every page has one URL; `og:locale` names the page's language and the other one is the alternate. Titles and descriptions follow the visitor's language.
+
+**Metadata.** Public pages build their title, description, canonical URL, Open Graph and Twitter card with `pageMetadata()` (`lib/page-metadata.ts`); the root layout adds the `| QBazaar` suffix. An ad shares its first photo, other pages the branded card. Listings (`/ads`, `/c/{slug}`, `/categories`) are their own canonical page by page (`?page=3`, title "… – Page 3"); a sort, a view or a tracking tag drops out of the canonical, and a filtered list points at the plain listing (`lib/listing-canonical.ts`). Search results, the sign-in pages, the account area, checkout, the deal pages, post-ad and impersonation are `noindex` (page metadata, or the `X-Robots-Tag` header in `next.config.ts` for the client-only areas).
+
+**Structured data.** Rendered on the server, inside the HTML, from the data the page already fetched (no extra request), through `components/seo/JsonLd.tsx`, which escapes `<`, `>`, `&` and U+2028/9 so user text cannot close the script tag. The builders are in `lib/structured-data.ts`:
+
+| Page | JSON-LD |
+|---|---|
+| Home | `WebSite` with a `SearchAction` on `/search?q=` (sitelinks search box), `Organization` |
+| Ad (`AdJsonLd`) | `Product` with an `Offer` (price, QAR, availability, condition, seller as `Person` or `Organization`, photos), `BreadcrumbList` |
+| Category (`CategoryJsonLd`) | `BreadcrumbList`, `ItemList` of the first results the page was seeded with |
+
+Only a live ad with stock is `InStock`: sold is `SoldOut`, reserved is `Reserved`, an ad past its expiry is `Discontinued`. An ad with no price ("contact for price") or a "wanted" ad gets no `Product`, which Google would flag as an invalid item.
+
+**robots.txt and sitemaps.** `robots.txt` blocks `/account/`, `/checkout/`, `/api/` and `/impersonate`, and lists three sitemaps:
+
+| URL | Holds |
+|---|---|
+| `/sitemap.xml` (`app/sitemap.ts`) | The static pages and every category |
+| `/sitemaps/ads.xml` | Sitemap index over `/sitemaps/ads/{n}.xml`: every publicly listed ad, with its last change |
+| `/sitemaps/companies.xml` | Sitemap index over `/sitemaps/companies/{n}.xml`: every active business account (`/u/{id}`) |
+
+Each chunk file is one page of `GET /api/v1/sitemap/{ads,companies}` (5000 entries, far below the 50,000-URL limit). The API caches a chunk for an hour and the web keeps its copy as long, so crawlers never reach the database; when the API does not answer, the sitemap routes return `503` with `Retry-After` instead of an empty list.
+
 ## Deploy
 
 Production runs `next start` under systemd on the same cPanel server as the API, behind an Apache reverse proxy and Cloudflare (`qbazaar.qa`). Pushing to the `production` branch runs `.github/workflows/deploy-web.yml`, which builds on the server with `deploy/scripts/deploy-web.sh`. See [deploy/README.md](../deploy/README.md).
