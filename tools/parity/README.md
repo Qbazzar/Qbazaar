@@ -309,6 +309,10 @@ harness lets it read the production API.
   `npm run baseline -- --run <run id> --head <sha> <parity-report dir>`. Delete the file and the `--baseline` flags of the workflow
   to make both checks strict. One axe entry is not a residual: the owner keeps the home carousel dots as the design draws them
   (target-size, 9 px dots 7 px apart), so that entry stays when FE-16.7 closes and must move with the checks if the file goes.
+  Parity entries work the same way: one with a `why` is an accepted exception (owner decision 2026-12-04), not a residual, and
+  stays when FE-16.17 closes. Five differences are accepted this way (29 entries): the header bell's unread dot (`header-icon~2`),
+  the home hero category cascade, the seller-individual breadcrumbs, the `seller.tabs` margin and the login password eye (24 px target
+  for WCAG 2.2). The gate summary counts them apart ("N residuals, M accepted"); FE-16.17 can close when the residuals reach 0.
 - **Colour contrast**: only the pairs listed in `accepted-contrast.json` (text on background, with the tokens and where the web draws
   them) are accepted, each while both colours are in `qbazaar-web/styles/design-tokens.css` (the owner keeps the exact design colours,
   never darkened). The job summary lists every accepted pair with its node count. Any other pair blocks, even one of two design

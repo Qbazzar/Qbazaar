@@ -58,6 +58,20 @@ test('a finding the baseline lists is reported but passes; a new one or a worse 
   assert.equal(judgeGate([{ id: 'en-1440', report: report([{ ...finding, severity: 'low' }]) }], { baseline: lower }).passed, true);
 });
 
+test('the gate counts accepted baseline entries (those with a why) apart from the residuals', () => {
+  const known = baselineOf({
+    cccccccccccc: { severity: 'low', what: 'index 1440 en residual thing' },
+    dddddddddddd: { severity: 'low', what: 'index 1440 en accepted thing', why: 'owner decision, accepted exception' },
+  });
+  const verdict = judgeGate([{ id: 'en-1440', report: report([]) }], { baseline: known });
+  assert.match(verdict.markdown, /holds the 2 findings of/);
+  assert.match(verdict.markdown, /\*\*1 residuals, 1 accepted\*\*/);
+  assert.match(verdict.markdown, /- index 1440 en accepted thing/);
+  assert.doesNotMatch(verdict.markdown, /- index 1440 en residual thing/);
+  const strict = judgeGate([{ id: 'en-1440', report: report([finding]) }], { baseline: known });
+  assert.equal(strict.passed, false);
+});
+
 test('the gate names the baseline findings a run no longer found', () => {
   const verdict = judgeGate([{ id: 'en-1440', report: report([]) }], { baseline: baselineOf({ cccccccccccc: { severity: 'low', what: 'x' } }) });
   assert.equal(verdict.passed, true);
