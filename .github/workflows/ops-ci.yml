@@ -112,5 +112,6 @@ jobs:
           refused -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js
           refused -e BASE_URL=https://QBazaar.QA./ /scripts/browse.js
           refused -e WS_URL=wss://ws.qbazaar.qa /scripts/sockets.js
-          refused -e PROD_HOSTS=203.0.113.7 -e BASE_URL=http://203.0.113.7:8000 /scripts/search.js
+          refused -e PROD_HOSTS=origin.prod.invalid -e BASE_URL=http://origin.prod.invalid:8000 /scripts/search.js
+          refused -e PROD_HOSTS=.prod.invalid -e WS_URL=wss://ws.eu.prod.invalid /scripts/sockets.js
           refused -e ALLOW_PRODUCTION=1 -e BASE_URL=https://api.qbazaar.qa /scripts/mix.js

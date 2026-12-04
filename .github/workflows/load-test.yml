@@ -246,7 +246,7 @@ jobs:
         uses: actions/checkout@v4
 
       # The same rule as lib/target.js, before a single request: the whole
-      # qbazaar.qa zone and LOAD_PROD_HOSTS ("203.0.113.7,.example.com") are
+      # qbazaar.qa zone and LOAD_PROD_HOSTS ("origin.prod.example,.prod.example") are
       # production. Nothing here can switch it off.
       - name: Refuse production
         run: |
