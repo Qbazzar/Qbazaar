@@ -1,6 +1,7 @@
-import { isAxiosError, type AxiosResponse } from 'axios';
+import type { AxiosResponse } from 'axios';
 
 import { ApiClientError } from './auth';
+import { isAxiosError } from './is-axios-error';
 import type { ErrorEnvelope, SuccessEnvelope } from './types';
 
 /**

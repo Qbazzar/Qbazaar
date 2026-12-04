@@ -6,7 +6,7 @@
  * per target/category which surfaces as the `REPORT_002` code
  * the UI maps to a friendly toast.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type {
