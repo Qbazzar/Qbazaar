@@ -19,3 +19,5 @@ pyftsubset step2.ttf --flavor=woff2 --layout-features='*' --output-file=noto-kuf
 ```
 
 The code points are space, no-break space, Arabic (U+0600-06FF, with its comma, semicolon, question mark and Arabic-Indic digits), the zero-width joiners and direction marks (U+200C-200F) and the two presentation-form blocks (U+FB50-FDFF, U+FE70-FEFF). Arabic Supplement (U+0750-077F) and Extended-A (U+08A0-08FF), letters for African and Quranic writing that the earlier file kept, are left out and fall through to the system font. `index.ts` declares the same blocks as the face's `unicode-range`. No Latin letters or ASCII digits are in it, so those fall through to Poppins.
+
+`lib/font-files.test.ts` reads the shipped file itself on every test run: it must stay under 64 KB, its `wght` axis must be the `400 700` that `index.ts` declares, it must map the core Arabic letters, punctuation and digits, and it must map no code point outside the declared `unicode-range`.
