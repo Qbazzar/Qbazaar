@@ -33,12 +33,17 @@ const poppinsBold = localFont({
   adjustFontFallback: false,
 });
 
-// One variable file (wght 100-900, Arabic blocks only) serves every Arabic weight, so Arabic pages
+// One variable file (wght 400-700, Arabic blocks only) serves every Arabic weight, so Arabic pages
 // download a single font and Latin letters and digits keep falling through to Poppins. Next can only
-// preload per layout, not per locale, so English pages carry this preload too (about 110 KB).
+// preload per layout, not per locale, so English pages carry this preload too (about 60 KB). No text
+// asks for Arabic lighter than 400 or bolder than 700, so the file stops there (README.md). The
+// unicode-range is the file's own and must stay literal: next/font reads these options at build time.
 const notoKufiArabic = localFont({
   src: './noto-kufi-arabic-variable.woff2',
-  weight: '100 900',
+  weight: '400 700',
+  declarations: [
+    { prop: 'unicode-range', value: 'U+0020, U+00A0, U+0600-06FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF' },
+  ],
   variable: '--font-noto-kufi-arabic',
 });
 

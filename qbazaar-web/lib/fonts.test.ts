@@ -79,10 +79,17 @@ describe('Arabic typography', () => {
   it('loads Noto Kufi Arabic as one preloaded variable file covering weights 400-700', () => {
     const noto = fontsTs.match(/const notoKufiArabic = localFont\(\{([\s\S]*?)\n\}\);/)?.[1] ?? '';
     expect(noto).toContain("'./noto-kufi-arabic-variable.woff2'");
-    expect(noto).toContain("weight: '100 900'");
+    expect(noto).toContain("weight: '400 700'");
     expect(noto).not.toContain('preload: false');
     expect(noto).not.toContain('adjustFontFallback: false');
     expect(existsSync(join(fontsDir, 'OFL-NotoKufiArabic.txt'))).toBe(true);
+  });
+
+  it('limits the Noto Kufi Arabic face to the blocks its file covers', () => {
+    const noto = fontsTs.match(/const notoKufiArabic = localFont\(\{([\s\S]*?)\n\}\);/)?.[1] ?? '';
+    const range = noto.match(/prop: 'unicode-range', value: '([^']+)'/)?.[1].split(', ');
+    // No Latin letters or ASCII digits (U+0021-007E), so those keep rendering in Poppins.
+    expect(range).toEqual(['U+0020', 'U+00A0', 'U+0600-06FF', 'U+200C-200F', 'U+FB50-FDFF', 'U+FE70-FEFF']);
   });
 
   it('no longer ships IBM Plex Sans Arabic', () => {
