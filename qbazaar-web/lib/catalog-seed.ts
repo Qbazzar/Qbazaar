@@ -109,15 +109,22 @@ function queryString(params: Record<string, unknown>): string {
   return query.toString();
 }
 
+/** `/search` with no keyword, category or place, on its first page and newest first: the same for every visitor. */
+function isPlainSearch(params: SearchQueryParams): boolean {
+  return !params.q && !params.category_slug && !params.location_slug && params.page === 1 && params.sort === 'latest';
+}
+
 /**
- * Results of `/search` for the URL. Search words are unbounded, so the request
+ * Results of `/search` for the URL. Search words are unbounded, so a search
  * stays out of the data cache: it replaces the one the browser would make.
+ * The plain page is kept for a minute, as a category listing is.
  */
 export async function searchSeed(bag: SeedParams, locale: Locale): Promise<DehydratedState | undefined> {
   const params = searchSeedParams(bag);
   if (!params) return undefined;
 
-  const data = await fetchApiJson<SearchResponse>(`/api/v1/search?${queryString({ ...params, lang: locale })}`, 'no-store', { language: locale, timeoutMs: SEED_TIMEOUT_MS });
+  const cachePolicy = isPlainSearch(params) ? LISTING_REVALIDATE_SECONDS : 'no-store';
+  const data = await fetchApiJson<SearchResponse>(`/api/v1/search?${queryString({ ...params, lang: locale })}`, cachePolicy, { language: locale, timeoutMs: SEED_TIMEOUT_MS });
   // A search that finds nothing recommends the featured ads under its message. Loaded by the browser,
   // they arrived after the first paint and pushed the footer down (CLS 0.16 to 0.56 on /search).
   const featured = data?.meta.total === 0 ? await featuredSeedData(locale) : null;

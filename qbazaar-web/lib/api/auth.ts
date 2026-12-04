@@ -12,9 +12,13 @@
  * On a successful register/login the route handler is also called via
  * `persistRefreshToken` so the cookie is in place before the user lands on the
  * authenticated area.
+ *
+ * The calls to the local route handlers use fetch: the session bootstrap
+ * refreshes on every page load, and axios then loads only once the page calls
+ * the API itself (lib/api/client.ts).
  */
-import axios, { isAxiosError } from 'axios';
 import { api } from './client';
+import { isAxiosError } from './is-axios-error';
 import { withTurnstile } from './turnstile';
 import type {
   AuthResponseData,
@@ -103,11 +107,12 @@ function toApiClientError(err: unknown): ApiClientError {
  */
 async function persistRefreshToken(refreshToken: string, remember = true): Promise<void> {
   try {
-    await axios.post(
-      '/api/auth/session',
-      { refresh_token: refreshToken, remember },
-      { withCredentials: true, headers: { 'Content-Type': 'application/json' } },
-    );
+    await fetch('/api/auth/session', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken, remember }),
+    });
   } catch {
     // swallowed on purpose — see jsdoc
   }
@@ -115,7 +120,7 @@ async function persistRefreshToken(refreshToken: string, remember = true): Promi
 
 async function clearRefreshTokenCookie(): Promise<void> {
   try {
-    await axios.delete('/api/auth/session', { withCredentials: true });
+    await fetch('/api/auth/session', { method: 'DELETE', credentials: 'include' });
   } catch {
     // best-effort
   }
@@ -218,14 +223,15 @@ export async function logout(): Promise<void> {
  */
 export async function refresh(): Promise<{ token: Token; user?: never } | null> {
   try {
-    const res = await axios.post<SuccessEnvelope<{ token: Token }>>(
-      '/api/auth/refresh',
-      undefined,
-      { withCredentials: true },
-    );
+    const res = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
     // 204: anonymous visitor, no refresh cookie.
-    if (res.status === 204 || !res.data?.data?.token) return null;
-    return { token: res.data.data.token };
+    if (!res.ok || res.status === 204) return null;
+    const body = (await res.json()) as Partial<SuccessEnvelope<{ token: Token }>> | null;
+    return body?.data?.token ? { token: body.data.token } : null;
   } catch {
     return null;
   }

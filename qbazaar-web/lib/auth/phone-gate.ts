@@ -1,4 +1,4 @@
-import { isAxiosError } from 'axios';
+import { isAxiosError } from '@/lib/api/is-axios-error';
 import { AuthErrorCode, type User } from '@/lib/api/types';
 import { qatarPhoneRegex } from '@/lib/validation/phone';
 import { safeReturnTo } from '@/lib/navigation/safe-return-to';

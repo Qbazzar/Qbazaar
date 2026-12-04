@@ -8,6 +8,7 @@ import type { RegisterRequest } from './types';
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('withTurnstile', () => {
@@ -42,9 +43,8 @@ describe('guarded endpoints', () => {
 
   it('register sends the token header', async () => {
     const spy = mockPost({ user: {}, tokens: { access_token: 'a', refresh_token: 'r' } });
-    // persistRefreshToken posts through the bare axios instance; keep it offline.
-    const axios = (await import('axios')).default;
-    vi.spyOn(axios, 'post').mockResolvedValue({});
+    // persistRefreshToken posts to the local session route; keep it offline.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))));
 
     await register({} as RegisterRequest, 'tok');
 

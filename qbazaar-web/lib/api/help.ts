@@ -5,7 +5,7 @@
  * articles, an article, and a free-form search. All payloads ride the
  * standard `SuccessEnvelope<T>` shape.
  */
-import { isAxiosError } from 'axios';
+import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
 import type {
