@@ -9,6 +9,7 @@ use App\Models\Ad;
 use App\Services\Catalog\CategoryAdCounts;
 use App\Services\Catalog\LocationAdCounts;
 use App\Services\Search\AdListingFilters;
+use App\Services\Search\AdListingSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
@@ -26,6 +27,7 @@ class ListPublicAdsAction
 
     public function __construct(
         private readonly AdListingFilters $listingFilters,
+        private readonly AdListingSort $listingSort,
         private readonly CategoryAdCounts $categoryCounts,
         private readonly LocationAdCounts $locationCounts,
     ) {}
@@ -39,7 +41,7 @@ class ListPublicAdsAction
 
         $total = fn (): int => $this->total($query, $filters);
 
-        $this->listingFilters->sort($query, $filters->sort);
+        $this->listingSort->apply($query, $filters->sort);
 
         return $query->paginate($perPage, page: $page, total: $total)->withQueryString();
     }
