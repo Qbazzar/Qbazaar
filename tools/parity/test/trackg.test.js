@@ -424,6 +424,26 @@ test('a live-data component is a warning while the target lists no items, and a 
   assert.equal(asked, false);
 });
 
+// The product page's "Another Ads From Seller" row lists the seller's other live ads; the target leaves an empty row out.
+test('a live list\'s heading is a warning while the target lists none of its items, and a finding once it lists some', async () => {
+  const { reportUnmatchedTexts } = require('../src/audit');
+  const pageDef = selectPages({ pages: ['product'], viewports: [{ width: 1440 }] })[0];
+  const rows = [{ key: 'another ads from seller', text: 'Another Ads From Seller', tag: 'h2', interactive: false }, { key: 'description', text: 'Description', tag: 'h3', interactive: false }];
+  const run = async (listsItems) => {
+    const env = { warnings: [] };
+    const emitted = [];
+    await reportUnmatchedTexts(env, { evaluate: async () => listsItems }, { page: 'product', viewport: 1440 }, rows, (f) => emitted.push(f), () => {}, pageDef);
+    return { warnings: env.warnings, emitted: emitted.map((f) => f.component) };
+  };
+  const empty = await run(false);
+  assert.deepEqual(empty.emitted, ['text:description']);
+  assert.deepEqual(empty.warnings.map((w) => w.what), ['text "Another Ads From Seller" on product@1440']);
+  assert.match(empty.warnings[0].reason, /other live ads of this ad's seller/);
+  const listed = await run(true);
+  assert.deepEqual(listed.warnings, []);
+  assert.deepEqual(listed.emitted, ['text:another ads from seller', 'text:description']);
+});
+
 // A signed-in page that lands on /login lost the demo session: sign in again and reopen, never compare the login form.
 test('a signed-in page bounced to /login signs in again once; a failed sign-in is a skip, not findings', async () => {
   const browserTools = require('../src/browser');
@@ -472,4 +492,38 @@ test('a signed-in page bounced to /login signs in again once; a failed sign-in i
     Object.assign(browserTools, { newContext: saved.newContext, open: saved.open, loginDemo: saved.loginDemo });
     Probe.attach = saved.attach;
   }
+});
+
+// A native button the prototype leaves unstyled draws the browser's Arial; on the Linux runner that is Liberation Sans.
+test('an unstyled native control in Arial or its Linux twin Liberation Sans is the browser default, a styled text is not', async () => {
+  const button = (native) => ({ rect: rect(), tag: 'button', native, text: 'Filter', ownText: true, ownCopy: 'Filter', styles: styles(), descendants: [] });
+  const probe = (node, font) => ({ ...unitProbe(node), renderedFonts: async () => ({ label: font }) });
+  const run = async (native, refFont) => {
+    const findings = new Findings();
+    await new UnitComparer({ ref: probe(button(native), refFont), target: probe(button(null), 'Poppins SemiBold'), findings, base: BASE })
+      .compare({ name: 'inv:ca.filterTrigger', refSel: 'a', tgtSel: 'a', icons: false, states: false, descendants: false });
+    return findings.list.map((f) => [f.property, f.ref, f.target]);
+  };
+  assert.deepEqual(await run('control', 'Arial'), []);
+  assert.deepEqual(await run('control', 'Liberation Sans'), []);
+  assert.deepEqual(await run(null, 'Liberation Sans'), [['rendered-font', 'Liberation Sans', 'Poppins SemiBold']]);
+});
+
+// The prototype paints the ad photo as the gallery's background (.qb-ph); the target draws a covering <img>.
+test('a covering photo stands for the reference\'s background photo, and only for it', async () => {
+  const photo = 'url("https://qbazzar.github.io/Qbazaar-front/images/011f")';
+  const box = (extra, coverPhoto = null) => ({ rect: rect(600, 400), tag: 'section', text: '', ownText: false, styles: styles(extra), coverPhoto, descendants: [] });
+  const run = async (ref, target, states = false) => {
+    const findings = new Findings();
+    await new UnitComparer({ ref: unitProbe(ref), target: unitProbe(target), findings, base: BASE })
+      .compare({ name: 'product.gallery', refSel: 'a', tgtSel: 'a', icons: false, states, descendants: false });
+    return findings.list.map((f) => [f.property, f.target]);
+  };
+  assert.deepEqual(await run(box({ 'background-image': photo }), box({}, 'https://example.test/ad.webp')), []);
+  // Focused or pressed, the gallery still shows its photo.
+  assert.deepEqual(await run(box({ 'background-image': photo }), box({}, 'https://example.test/ad.webp'), ['focus-visible', 'active']), []);
+  assert.deepEqual(await run(box({ 'background-image': photo }), box({})), [['background-image', 'none']]);
+  // A gradient behind the reference is not a photo: a covering image does not stand for it.
+  const gradient = 'linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))';
+  assert.deepEqual(await run(box({ 'background-image': gradient }), box({}, 'https://example.test/ad.webp')), [['background-image', 'none']]);
 });

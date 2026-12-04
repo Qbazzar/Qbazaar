@@ -62,9 +62,12 @@ interface PanelProps extends FilterPanelProps {
   onKeep?: () => void;
 }
 
-/** mobilemenu.js `.qb-filter-btn`: white, hairline, r10, 10 × 18 px, #333 at 600 and the soft shadow; the title keeps its size. */
+/**
+ * mobilemenu.js `.qb-filter-btn`: white, hairline, r10, 10 × 18 px, #333 and the soft shadow. The title keeps its
+ * 24 px Medium: typo.css's filter heading rule outranks the pill's 600.
+ */
 const sheetTitlePill =
-  'inline-flex items-center gap-2 rounded-qb-md border border-qb-line bg-qb-surface px-[18px] py-2.5 font-semibold whitespace-nowrap text-qb-ink-title shadow-(--shadow-qb-filter-btn)';
+  'inline-flex items-center gap-2 rounded-qb-md border border-qb-line bg-qb-surface px-[18px] py-2.5 whitespace-nowrap text-qb-ink-title shadow-(--shadow-qb-filter-btn)';
 
 /**
  * The filter form of the listing pages: the sidebar card on desktop (category.html aside)

@@ -8,7 +8,7 @@ const { compareKeyframes } = require('./motion');
 const componentsFile = require('../components.json');
 const targetsFile = require('../targets.json');
 const { loadStreams } = require('./spec');
-const { liveDataSkipReason } = require('./pages');
+const { liveDataSkipReason, liveDataTexts } = require('./pages');
 
 const INTERACTIVE_CAP = 40;
 const TEXT_CAP = 250;
@@ -98,10 +98,12 @@ async function reportMissingComponents(env, targetPage, base, missing, emit) {
   }
 }
 
-function reportUnmatchedTexts(unmatched, emit, accept, pageDef) {
+async function reportUnmatchedTexts(env, targetPage, base, unmatched, emit, accept, pageDef) {
+  const live = await liveDataTexts(targetPage, pageDef.id);
   for (const row of unmatched) {
     // Links inside content cards carry data (category and place names), so only headings and chrome count.
     if (isUserData(row.text) || !(HEADING.test(row.tag) || (row.interactive && row.chrome))) continue;
+    if (live.texts.includes(row.text.trim().toLowerCase())) { env.warnings.push({ what: `text "${row.text}" on ${base.page}@${base.viewport}`, reason: live.reason }); continue; }
     const demo = referenceOnlyText(row.text, pageDef);
     if (demo) { accept(demo.accepted || `reference-${demo.id}`, { component: `text:${row.key}`, property: 'missing-text', ref: row.text, target: 'absent' }); continue; }
     emit({ component: `text:${row.key}`, category: 'missing', severity: 'medium', property: 'missing-text', ref: row.text, target: 'absent',
@@ -156,7 +158,7 @@ async function auditPage(env, pageDef, viewport) {
     await reportMissingComponents(env, targetSide.page, base, comps.missing, emit);
     const [refRows, tgtRows] = await Promise.all([refSide.page.evaluate(inpage.collectTexts), targetSide.page.evaluate(inpage.collectTexts)]);
     const { pairs, unmatchedRef } = pairTexts(refRows, tgtRows);
-    reportUnmatchedTexts(unmatchedRef, emit, accept, pageDef);
+    await reportUnmatchedTexts(env, targetSide.page, base, unmatchedRef, emit, accept, pageDef);
     const texts = textUnits(pairs, config, viewport.width);
     for (const m of texts.interactiveMismatch) {
       emit({ component: m.name, category: 'states', severity: 'medium', property: 'not-interactive', ref: `interactive (${m.ref.tag} inside a button/link)`, target: 'plain text on the target', note: 'the reference makes this text clickable, the target does not' });
@@ -172,4 +174,4 @@ async function auditPage(env, pageDef, viewport) {
   }
 }
 
-module.exports = { auditPage, componentsFor, componentUnits, reportMissingComponents };
+module.exports = { auditPage, componentsFor, componentUnits, reportMissingComponents, reportUnmatchedTexts };
