@@ -78,7 +78,7 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
             <p className="mt-4 text-qb-body-sm leading-[1.55] text-qb-ink-subtle qb-desktop:text-qb-body-lg">{t('companies.subtitle')}</p>
           </div>
           <div className="mt-[34px]">
-            <CompanySearchForm params={params} />
+            <CompanySearchForm query={params.query} />
           </div>
         </section>
 
