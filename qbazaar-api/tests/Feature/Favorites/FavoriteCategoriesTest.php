@@ -48,7 +48,8 @@ it('lists the favourites newest first without a query per row', function (): voi
 
     DB::enableQueryLog();
     $response = getJson('/api/v1/account/favorite-categories')->assertOk();
-    $categoryQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "categories"'));
+    $fromCategories = 'from ' . DB::connection()->getQueryGrammar()->wrapTable('categories');
+    $categoryQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], $fromCategories));
 
     expect($response->json('data.*.slug'))->toBe(['motorcycles', 'cars'])
         ->and($response->json('data.0'))->toHaveKeys(['id', 'slug', 'name', 'icon', 'favorited_at'])
