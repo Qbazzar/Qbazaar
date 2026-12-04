@@ -15,8 +15,9 @@ import { showDesignToast } from '@/components/design-system/design-toast';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { AlertCircleIcon, LoaderCircleIcon, SearchIcon } from '@/components/design-system/icons';
 import { Modal } from '@/components/design-system/Modal';
+import { compactPageTitle } from '@/components/design-system/page-title';
 import { AccountEmptyState } from '@/components/account/AccountEmptyState';
-import { AccountPage, compactTitleClass } from '@/components/account/AccountPage';
+import { AccountPage } from '@/components/account/AccountPage';
 import { ModalActions } from '@/components/account/ModalActions';
 import { PanelState } from '@/components/account/PanelState';
 import { SavedSearchCard } from '@/components/account/SavedSearchCard';
@@ -42,7 +43,7 @@ export default function SavedSearchesPage() {
   return (
     <AccountPage
       title={t('account.saved_searches.title', 'عمليات البحث المحفوظة')}
-      titleClassName={compactTitleClass}
+      titleClassName={compactPageTitle}
       actions={
         hasSearches ? (
           <button
