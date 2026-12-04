@@ -5,7 +5,8 @@ import Image from 'next/image';
 import { FavoriteButton } from '@/components/ads/FavoriteButton';
 import { AdCard } from '@/components/design-system/AdCard';
 import { useQatarPlace } from '@/components/locations/QatarPlacesProvider';
-import { formatAdAge, formatAdPrice, placeLabel } from '@/lib/ads/format';
+import { useImageFallback } from '@/hooks/useImageFallback';
+import { formatAdAge, formatAdPrice, photoSources, placeLabel } from '@/lib/ads/format';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import type { AdSummary } from '@/lib/api/types';
@@ -29,8 +30,7 @@ const IMAGE_SIZES = {
 export function AdSummaryCard({ ad, layout = 'grid', eager = false, headingLevel, className }: AdSummaryCardProps) {
   const locale = getLocale();
   const place = useQatarPlace(ad.location_slug);
-  const image = ad.primary_image;
-  const imageUrl = image ? image.sizes.medium || image.url : null;
+  const { src: imageUrl, onError } = useImageFallback(photoSources(ad.primary_image, 'medium'));
 
   return (
     <AdCard
@@ -47,7 +47,7 @@ export function AdSummaryCard({ ad, layout = 'grid', eager = false, headingLevel
       className={className}
       media={
         imageUrl ? (
-          <Image src={imageUrl} alt="" fill sizes={IMAGE_SIZES[layout]} loading={eager ? 'eager' : 'lazy'} className="object-cover" />
+          <Image src={imageUrl} alt="" fill sizes={IMAGE_SIZES[layout]} loading={eager ? 'eager' : 'lazy'} onError={onError} className="object-cover" />
         ) : (
           <span className="flex size-full items-center justify-center text-qb-micro text-qb-ink-subtle">
             {t('media.no_image', 'بدون صورة')}

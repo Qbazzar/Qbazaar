@@ -21,6 +21,7 @@ interface ListingResultsProps {
   label: string;
 }
 
+/** The cards a phone can show before scrolling: the rest are below the fold there. */
 const EAGER_CARDS = 2;
 const SKELETON_CARDS = 4;
 
@@ -45,7 +46,13 @@ export function ListingResults({ ads, view, isLoading, isFetching = false, empty
     >
       {ads.map((ad, index) => (
         <li key={ad.id}>
-          <CatalogAdCard ad={ad} layout={view === 'grid' ? 'grid' : 'row'} eager={index < EAGER_CARDS} priority={index === 0} />
+          <CatalogAdCard
+            ad={ad}
+            layout={view === 'grid' ? 'grid' : 'row'}
+            eager={index < EAGER_CARDS}
+            priority={index === 0}
+            deferPhoto={index >= EAGER_CARDS}
+          />
         </li>
       ))}
     </ul>
