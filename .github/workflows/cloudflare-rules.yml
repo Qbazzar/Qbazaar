@@ -7,8 +7,8 @@ name: Cloudflare rules
 #             phases, turns on Smart Tiered Cache, verifies; a phase that
 #             fails is put back at once
 #   rollback  puts back the backup of an earlier apply run (apply_run_id)
-# Setup (API token, the two secrets) and the order of runs:
-# deploy/cloudflare/README.md, "Applying from GitHub Actions".
+# Setup (API token, the cloudflare environment and its two secrets) and the
+# order of runs: deploy/cloudflare/README.md, "Applying from GitHub Actions".
 on:
   workflow_dispatch:
     inputs:
@@ -37,12 +37,17 @@ jobs:
     name: Cloudflare rules (${{ inputs.mode }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # CF_API_TOKEN and CF_ZONE_ID are secrets of this environment, not of the
+    # repository, and its branch policy lets only main in: a branch that edits
+    # this file, the main check below included, still cannot read them.
+    environment: cloudflare
     permissions:
       contents: read
       # rollback downloads the backup artifact of an earlier run.
       actions: read
 
     steps:
+      # The second lock, after the environment's branch policy.
       - name: Check the branch and the inputs
         env:
           MODE: ${{ inputs.mode }}
@@ -72,7 +77,7 @@ jobs:
           [ -n "$CF_API_TOKEN" ] || missing="$missing CF_API_TOKEN"
           [ -n "$CF_ZONE_ID" ] || missing="$missing CF_ZONE_ID"
           if [ -n "$missing" ]; then
-            echo "::error::Missing repository secret(s):$missing. Add them under Settings > Secrets and variables > Actions; see deploy/cloudflare/README.md."
+            echo "::error::Missing secret(s) of the cloudflare environment:$missing. Add them under Settings > Environments > cloudflare > Environment secrets (not as repository secrets); see deploy/cloudflare/README.md."
             exit 1
           fi
 
