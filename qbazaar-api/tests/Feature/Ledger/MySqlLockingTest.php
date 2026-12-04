@@ -26,8 +26,8 @@ use Tests\Concerns\ManagesMoney;
 use Tests\Concerns\PlacesOrders;
 
 /*
- * Real row locks need a real InnoDB, so this group runs against MySQL only
- * (CI job "API · MySQL locking"; locally see DEV-SETUP.md). The setup is
+ * Real row locks need a real InnoDB, so this group runs on the mysql driver
+ * only (CI job "API · MariaDB"; locally see DEV-SETUP.md). The setup is
  * committed; the operation under test then runs in a transaction that stays
  * open, playing the first request, while a second connection plays the
  * concurrent one and must be made to wait, which a one-second lock wait

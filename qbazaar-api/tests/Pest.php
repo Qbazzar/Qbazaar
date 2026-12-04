@@ -24,6 +24,71 @@ pest()->extend(TestCase::class)
 
 /*
 |--------------------------------------------------------------------------
+| MariaDB group
+|--------------------------------------------------------------------------
+|
+| Production runs MariaDB, the default suite SQLite, which accepts SQL that
+| MariaDB rejects (a bare reserved word once took /ads down). CI's
+| "API · MariaDB" job runs these files there as well. A test file that
+| exercises raw SQL, facets, filters, sorting, JSON columns, LIKE, locking,
+| money math or date functions belongs in this list (DEV-SETUP.md §5).
+|
+*/
+
+pest()->group('mariadb')->in(
+    // Catalog: facets, filters, JSON custom fields, keyword LIKE, sorting, window functions.
+    'Feature/Search/CatalogFiltersTest.php',
+    'Feature/Search/CatalogFilterOperationsTest.php',
+    'Feature/Search/SearchCollectionDriverTest.php',
+    'Feature/Search/SavedSearchesTest.php',
+    'Feature/Ads/AdIndexEndpointTest.php',
+    'Feature/Ads/PublicFeedSortTest.php',
+    'Feature/Ads/HierarchicalFilteringTest.php',
+    'Feature/Ads/BuyNowRuleParityTest.php',
+    'Feature/Ads/FeaturedFeedTest.php',
+    'Feature/Ads/SimilarFeedTest.php',
+    'Feature/Ads/AdViewBufferTest.php',
+    'Feature/Categories/CategoryPageEndpointTest.php',
+    'Feature/Categories/CategoryAdCountsTest.php',
+    'Feature/Categories/CategoryFiltersEndpointTest.php',
+    'Feature/Home/HomeFeedEndpointTest.php',
+    'Feature/Users/CompaniesDirectoryTest.php',
+    'Feature/Users/UserAdsEndpointTest.php',
+    'Feature/Users/SellerAdsCountTest.php',
+    // Counters, insert-or-ignore and unique races.
+    'Feature/Users/BlockEndpointTest.php',
+    'Feature/Favorites/FavoriteToggleEndpointTest.php',
+    'Feature/Favorites/IdempotentFavoriteEndpointsTest.php',
+    'Feature/Favorites/FavoriteCategoriesTest.php',
+    'Feature/Messaging/InboxCountersTest.php',
+    'Feature/Messaging/StartConversationRaceTest.php',
+    // Money: ledger, wallet, orders, offers, promotions, ratings.
+    'Feature/Ledger/LedgerServiceTest.php',
+    'Feature/Ledger/LedgerRecipesTest.php',
+    'Feature/Ledger/LedgerReconciliationTest.php',
+    'Feature/Wallet/WalletEndpointTest.php',
+    'Feature/Wallet/WithdrawalEndpointTest.php',
+    'Feature/Wallet/SettlementEndpointTest.php',
+    'Feature/Orders/OrderPlacementTest.php',
+    'Feature/Orders/EscrowReleaseTest.php',
+    'Feature/Offers/AcceptOfferEndpointTest.php',
+    'Feature/Promotions/PromotionLifecycleTest.php',
+    'Feature/Reviews/ReviewEndpointTest.php',
+    // Dates and aggregates: dashboard series, revenue buckets, position updates.
+    'Feature/Manage/AdminHomeDashboardTest.php',
+    'Feature/Manage/AdminHomeChartsTest.php',
+    'Feature/Manage/AdminHomeEngagementTest.php',
+    'Feature/Manage/AdminRevenueTest.php',
+    'Feature/Manage/AdminBroadcastTest.php',
+    'Feature/Manage/AdminReportShowTest.php',
+    'Feature/Manage/AdminTaxonomySafeDeleteTest.php',
+    'Feature/Manage/AdminCompaniesTest.php',
+    'Feature/Manage/AdminHomeSectionsTest.php',
+    'Feature/Account/AccountSummaryEndpointTest.php',
+);
+
+/*
+|--------------------------------------------------------------------------
 | Expectations
 |--------------------------------------------------------------------------
 |
