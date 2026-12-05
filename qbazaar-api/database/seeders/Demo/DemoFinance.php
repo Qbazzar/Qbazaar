@@ -30,6 +30,9 @@ final class DemoFinance
 {
     private const string BANK_CODE = 'DEMO';
 
+    /** Older than the oldest demo withdrawal (six days), on top of the new-account hold. */
+    private const int BANK_ACCOUNT_AGE_DAYS = 8;
+
     private const string SETTLEMENT_REJECTION = 'The transfer reference does not match any payment we received.';
 
     private int $ibanSequence = 0;
@@ -121,10 +124,17 @@ final class DemoFinance
         }
     }
 
-    public function bankAccountFor(User $member): BankAccount
+    /**
+     * Added long enough ago that the hold on new payout accounts is over
+     * before the member's demo withdrawals.
+     */
+    public function bankAccountFor(DemoContext $context, User $member): BankAccount
     {
+        $addedAt = $context->clock->daysAgo(self::BANK_ACCOUNT_AGE_DAYS)
+            ->subHours(max(0, (int) config('qbazaar.wallet.new_payout_account_hold_hours')));
+
         return $this->bankAccounts->list($member)->first()
-            ?? $this->bankAccounts->create($member, $member->full_name, $this->nextIban(), 'Demo Bank', true);
+            ?? $context->clock->at($addedAt, fn (): BankAccount => $this->bankAccounts->create($member, $member->full_name, $this->nextIban(), 'Demo Bank', true));
     }
 
     /**

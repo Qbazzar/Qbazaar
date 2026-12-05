@@ -5020,7 +5020,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422':
-          description: VALIDATION_FAILED; WALLET_001 — more than the wallet balance; WALLET_003 — more than the withdrawable amount (`error.details.withdrawable`); WITHDRAWAL_002 — no bank account.
+          description: VALIDATION_FAILED; WALLET_001 — more than the wallet balance; WALLET_003 — more than the withdrawable amount (`error.details.withdrawable`); WITHDRAWAL_002 — no bank account; WITHDRAWAL_003 — the bank account was added less than `qbazaar.wallet.new_payout_account_hold_hours` (48) ago (`error.details.available_at`, `error.details.bank_account_id`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -8853,13 +8853,17 @@ components:
 
     BankAccount:
       type: object
-      required: [id, holder_name, iban_masked, is_default, created_at]
+      required: [id, holder_name, iban_masked, is_default, payout_available_at, created_at]
       properties:
         id: { $ref: '#/components/schemas/ULID' }
         holder_name: { type: string }
         iban_masked: { type: string, example: 'QA** **** DEFG' }
         bank_name: { type: [string, 'null'] }
         is_default: { type: boolean }
+        payout_available_at:
+          type: [string, 'null']
+          format: date-time
+          description: When withdrawals to this newly added account open (`qbazaar.wallet.new_payout_account_hold_hours` after it was added); null once they are open.
         created_at: { type: string, format: date-time }
 
     BankAccountEnvelope:

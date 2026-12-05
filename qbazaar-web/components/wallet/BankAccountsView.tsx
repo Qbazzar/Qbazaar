@@ -16,6 +16,7 @@ import { FormError } from '@/components/orders/NoteField';
 import { PageState } from '@/components/orders/PageState';
 import type { BankAccount } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
+import { formatDateTime } from '@/lib/orders/dates';
 import { dealErrorMessage, fieldErrors, isHandledGlobally } from '@/lib/orders/errors';
 import { formatIbanForDisplay, isValidIban, normalizeIban } from '@/lib/orders/iban';
 import { LIMITS, validateText } from '@/lib/orders/validation';
@@ -81,6 +82,7 @@ function BankAccountRow({ account }: { account: BankAccount }) {
             </>
           ) : null}
         </p>
+        {account.payout_available_at ? <PayoutHoldNote availableAt={account.payout_available_at} /> : null}
       </div>
       <Button
         variant="ghost"
@@ -94,6 +96,11 @@ function BankAccountRow({ account }: { account: BankAccount }) {
       <RemoveBankAccountDialog accountId={account.id} open={confirming} onOpenChange={setConfirming} />
     </li>
   );
+}
+
+/** A newly added account receives withdrawals only once its hold is over. */
+function PayoutHoldNote({ availableAt }: { availableAt: string }) {
+  return <p className="mt-1 text-qb-caption text-qb-ink-secondary">{t('orders.bank.on_hold', { date: formatDateTime(availableAt) })}</p>;
 }
 
 interface RemoveBankAccountDialogProps {

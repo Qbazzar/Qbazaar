@@ -54,7 +54,7 @@ final class SeedWalletActivity
         $this->withdraw($context, $debtors);
 
         foreach ($context->random->sample($context->members, self::EXTRA_BANK_ACCOUNTS) as $member) {
-            $this->finance->bankAccountFor($member);
+            $this->finance->bankAccountFor($context, $member);
         }
     }
 
@@ -106,7 +106,7 @@ final class SeedWalletActivity
         foreach ($sellers as $index => $seller) {
             $amount = $context->random->pick(self::WITHDRAWAL_AMOUNTS);
             $requestedAt = $context->clock->daysAgo($index === 0 ? 0 : $context->random->int(1, 6), $context->random->int(120, 600));
-            $this->finance->bankAccountFor($seller);
+            $this->finance->bankAccountFor($context, $seller);
             $this->finance->ensureWithdrawable($context, $seller, $amount, $requestedAt->copy()->subDay());
             $withdrawal = $context->clock->at($requestedAt, fn (): Withdrawal => ($this->requestWithdrawal)($seller, $amount, null));
 

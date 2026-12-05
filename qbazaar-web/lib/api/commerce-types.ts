@@ -292,6 +292,8 @@ export interface BankAccount {
   iban_masked: string;
   bank_name: string | null;
   is_default: boolean;
+  /** When withdrawals to a newly added account open; null once they are open. */
+  payout_available_at: string | null;
   created_at: string;
 }
 

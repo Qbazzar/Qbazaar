@@ -469,6 +469,9 @@ return [
         'bank' => [
             'account' => [
                 'required' => 'Add a bank account before requesting a withdrawal.',
+                'on' => [
+                    'hold' => 'For your security, a new bank account can receive withdrawals :hours hours after it was added.',
+                ],
             ],
         ],
     ],

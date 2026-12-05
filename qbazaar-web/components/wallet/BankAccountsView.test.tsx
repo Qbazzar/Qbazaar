@@ -13,6 +13,7 @@ import type { User } from '@/lib/api/types';
 import { addBankAccount, deleteBankAccount, listBankAccounts } from '@/lib/api/wallet';
 import { setClientLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
+import { formatDateTime } from '@/lib/orders/dates';
 import { renderWithClient } from '@/components/orders/test-utils';
 import { useAuthStore } from '@/store/auth';
 
@@ -24,6 +25,7 @@ const account: BankAccount = {
   iban_masked: 'QA** **** DEFG',
   bank_name: 'QNB',
   is_default: true,
+  payout_available_at: null,
   created_at: '2026-10-01T10:00:00Z',
 };
 
@@ -144,8 +146,16 @@ describe('BankAccountsView', () => {
     await waitFor(() => expect(deleteBankAccount).toHaveBeenCalledWith('bank-1', { password: 'secret-pass' }));
   });
 
-  it('has Arabic text for the proof messages', () => {
-    const keys = ['orders.bank.proof_hint', 'orders.bank.password_required', 'orders.bank.password_locked'];
+  it('says when a newly added account can receive withdrawals', async () => {
+    const opensAt = '2026-12-06T09:00:00+00:00';
+    vi.mocked(listBankAccounts).mockResolvedValue([{ ...account, payout_available_at: opensAt }]);
+    renderWithClient(<BankAccountsView />);
+
+    expect(await screen.findByText(t('orders.bank.on_hold', { date: formatDateTime(opensAt) }))).toBeInTheDocument();
+  });
+
+  it('has Arabic text for the proof and hold messages', () => {
+    const keys = ['orders.bank.proof_hint', 'orders.bank.password_required', 'orders.bank.password_locked', 'orders.bank.on_hold'];
     const english = keys.map((key) => t(key));
     setClientLocale('ar');
     keys.forEach((key, index) => {

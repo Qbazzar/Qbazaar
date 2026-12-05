@@ -66,4 +66,22 @@ class BankAccount extends Model
     {
         return Iban::mask(substr($this->iban, 0, 2), $this->iban_last4);
     }
+
+    /**
+     * When withdrawals to this account open, or null once they are open:
+     * `qbazaar.wallet.new_payout_account_hold_hours` after it was added.
+     * The IBAN cannot be edited, so the account's age is the hold.
+     */
+    public function payoutHeldUntil(): ?Carbon
+    {
+        $hours = (int) config('qbazaar.wallet.new_payout_account_hold_hours');
+
+        if ($hours <= 0) {
+            return null;
+        }
+
+        $opensAt = $this->created_at->copy()->addHours($hours);
+
+        return $opensAt->isFuture() ? $opensAt : null;
+    }
 }

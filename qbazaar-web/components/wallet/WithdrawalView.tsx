@@ -21,7 +21,7 @@ import { ApiClientError } from '@/lib/api/auth';
 import type { BankAccount, Wallet, Withdrawal } from '@/lib/api/commerce-types';
 import { errorDetail } from '@/lib/api/request';
 import { t } from '@/lib/i18n/messages';
-import { formatDate, isoDate } from '@/lib/orders/dates';
+import { formatDate, formatDateTime, isoDate } from '@/lib/orders/dates';
 import { dealErrorMessage, fieldErrors, isHandledGlobally } from '@/lib/orders/errors';
 import { formatMoney, isPositiveAmount, normalizeAmountInput } from '@/lib/orders/money';
 import { REVIEW_TONE } from '@/lib/orders/status';
@@ -102,6 +102,12 @@ function WithdrawalForm({ wallet, accounts }: { wallet: Wallet; accounts: BankAc
         focusFirstInvalid(formRef.current);
         return;
       }
+      const opensAt = error instanceof ApiClientError && error.code === 'WITHDRAWAL_003' ? errorDetail(error, 'available_at') : null;
+      if (opensAt) {
+        setErrors({ account: t('orders.withdrawal.on_hold', { date: formatDateTime(opensAt) }) });
+        focusFirstInvalid(formRef.current);
+        return;
+      }
       const fields = fieldErrors(error);
       const next: FormErrors = { amount: fields.amount, account: fields.bank_account_id };
       if (!next.amount && !next.account) next.form = dealErrorMessage(error);
@@ -169,6 +175,9 @@ function WithdrawalForm({ wallet, accounts }: { wallet: Wallet; accounts: BankAc
                         {' · '}
                         <bdi>{account.bank_name}</bdi>
                       </>
+                    ) : null}
+                    {account.payout_available_at ? (
+                      <span className="block">{t('orders.bank.on_hold', { date: formatDateTime(account.payout_available_at) })}</span>
                     ) : null}
                   </>
                 }

@@ -27,6 +27,7 @@ uses(RefreshDatabase::class, ManagesMoney::class);
 
 beforeEach(function (): void {
     $this->withoutVite();
+    config(['qbazaar.wallet.new_payout_account_hold_hours' => 0]);
     Storage::fake('local');
     Notification::fake();
     $this->seed(RolesAndPermissionsSeeder::class);

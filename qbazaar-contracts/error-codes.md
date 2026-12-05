@@ -242,6 +242,7 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 | `SETTLEMENT_002` | The settlement was already approved or rejected (admin) | 422 |
 | `WITHDRAWAL_001` | The withdrawal was already paid or rejected (admin) | 422 |
 | `WITHDRAWAL_002` | The caller has no bank account to pay into; add one first | 422 |
+| `WITHDRAWAL_003` | The bank account was added too recently to receive withdrawals; `details.available_at` says when it opens, `details.bank_account_id` which account | 422 |
 | `BANK_001` | Bank account not found, or it belongs to someone else | 404 |
 | `BANK_002` | The caller already has the maximum number of bank accounts | 422 |
 | `BANK_003` | This IBAN is already saved on the caller's account | 422 |

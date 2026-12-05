@@ -109,15 +109,30 @@ class BankAccountService
 
     /**
      * The account a withdrawal pays into: the one named, or the default.
+     * Refused while a newly added account is still on hold (WITHDRAWAL_003,
+     * with the time it opens).
      */
     public function payoutAccount(User $user, ?string $accountId): BankAccount
     {
-        if ($accountId !== null) {
-            return $this->findOwned($user, $accountId);
+        $account = $accountId !== null
+            ? $this->findOwned($user, $accountId)
+            : BankAccount::query()->ownedBy($user)->where('is_default', true)->first();
+
+        if ($account === null) {
+            throw new DomainException(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_REQUIRED);
         }
 
-        return BankAccount::query()->ownedBy($user)->where('is_default', true)->first()
-            ?? throw new DomainException(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_REQUIRED);
+        $heldUntil = $account->payoutHeldUntil();
+
+        if ($heldUntil !== null) {
+            throw new DomainException(
+                ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD,
+                __(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->messageKey(), ['hours' => (int) config('qbazaar.wallet.new_payout_account_hold_hours')]),
+                ['bank_account_id' => $account->id, 'available_at' => $heldUntil->toIso8601String()],
+            );
+        }
+
+        return $account;
     }
 
     public function findOwned(User $user, string $accountId): BankAccount
