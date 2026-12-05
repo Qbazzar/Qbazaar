@@ -11,6 +11,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\OriginalImageDownscaler;
 use App\Services\Media\PhotoMetadata;
 use App\Services\Media\PhotoMetadataInspector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -210,6 +211,22 @@ it('only marks a clean photo when the strip runs, without re-encoding it', funct
     app()->call([new StripPhotoMetadataJob((int) $media->getKey()), 'handle']);
 
     expect(PhotoMetadata::isStripped($media->refresh()))->toBeTrue()
+        ->and((string) Storage::disk('public')->get($media->getPathRelativeToRoot()))->toBe($before);
+});
+
+it('keeps a photo withheld and unmarked when the rewrite fails', function (): void {
+    Queue::fake([StripPhotoMetadataJob::class]);
+    $media = ($this->addAdPhoto)(stripTestPhoneJpeg());
+    $media->forceFill([PhotoMetadata::COLUMN => null])->save();
+    $before = (string) Storage::disk('public')->get($media->getPathRelativeToRoot());
+
+    $this->mock(OriginalImageDownscaler::class)
+        ->shouldReceive('rewrite')->once()->andReturnFalse();
+
+    expect(fn () => app()->call([new StripPhotoMetadataJob((int) $media->getKey()), 'handle']))
+        ->toThrow(RuntimeException::class);
+
+    expect(PhotoMetadata::isStripped($media->refresh()))->toBeFalse()
         ->and((string) Storage::disk('public')->get($media->getPathRelativeToRoot()))->toBe($before);
 });
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Media;
 
 use App\Jobs\Media\StripPhotoMetadataJob;
+use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
@@ -48,7 +49,8 @@ class PhotoMetadataStripper
 
     /**
      * Idempotent: a marked original is skipped and a clean one is only
-     * marked. Holds the original's rewrite lock, so the ad photo downscale
+     * marked. Throws when the rewrite fails, so the photo stays withheld and
+     * the job retries. Holds the original's rewrite lock, so the ad photo downscale
      * never writes over it at the same time.
      */
     public function strip(Media $media): PhotoStripOutcome
@@ -94,7 +96,13 @@ class PhotoMetadataStripper
         }
 
         $extension = strtolower(pathinfo($media->file_name, PATHINFO_EXTENSION));
-        $this->encoder->rewrite($path, $extension, $this->maxSide($media, max($size[0], $size[1])));
+
+        if (! $this->encoder->rewrite($path, $extension, $this->maxSide($media, max($size[0], $size[1])))) {
+            // Throwing leaves the photo unmarked and withheld, and lets the
+            // job retry a rename that failed for a passing reason.
+            throw new RuntimeException('Photo metadata strip could not replace the original.');
+        }
+
         $this->storage->storeOriginal($media, $path);
         $media->size = (int) filesize($path);
 
