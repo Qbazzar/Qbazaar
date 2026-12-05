@@ -95,8 +95,9 @@ describe('BankAccountsView', () => {
     await fillAccount();
     expect(screen.queryByLabelText(passwordLabel)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: t('account.proof.send_code') }));
-    const group = await screen.findByRole('group', { name: /Security Code/ });
-    const boxes = await within(group).findAllByRole('textbox');
+    // The field's group and the code boxes' own group share the label; the boxes sit in the inner one.
+    const groups = await screen.findAllByRole('group', { name: /Security Code/ });
+    const boxes = await within(groups[groups.length - 1]).findAllByRole('textbox');
     '123456'.split('').forEach((digit, index) => fireEvent.change(boxes[index], { target: { value: digit } }));
     await userEvent.click(screen.getByRole('button', { name: 'Save account' }));
 
