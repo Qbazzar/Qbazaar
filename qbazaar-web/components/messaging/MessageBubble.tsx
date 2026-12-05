@@ -58,7 +58,7 @@ export function MessageBubble({
       }
     >
       {message.type === 'image' && message.media ? (
-        <a href={message.media.original_url} target="_blank" rel="noopener noreferrer" className="block">
+        <a href={message.media.original_url ?? message.media.url} target="_blank" rel="noopener noreferrer" className="block">
           {/* Signed, short-lived URL from the API: plain img, so the optimiser never caches it. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

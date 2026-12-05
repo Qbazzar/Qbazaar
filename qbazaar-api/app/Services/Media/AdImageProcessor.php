@@ -11,6 +11,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * ({@see OriginalImageDownscaler}), then records the image's dimensions,
  * BlurHash and perceptual hash on the media row. Safe to repeat — a shrunk
  * original is left alone and a failed hash never overwrites a valid one.
+ * Holds the original's rewrite lock, so the metadata strip
+ * ({@see PhotoMetadataStripper}) never writes over it at the same time.
  */
 class AdImageProcessor
 {
@@ -26,12 +28,15 @@ class AdImageProcessor
      */
     public function process(Media $media): bool
     {
-        $found = $this->storage->withLocalCopy($media, function (string $path) use ($media): bool {
-            $this->boundOriginal($media, $path);
-            $this->recordMetadata($media, $path);
+        $found = $this->storage->whileRewritingOriginal(
+            $media,
+            fn (): ?bool => $this->storage->withLocalCopy($media, function (string $path) use ($media): bool {
+                $this->boundOriginal($media, $path);
+                $this->recordMetadata($media, $path);
 
-            return true;
-        });
+                return true;
+            }),
+        );
 
         if ($found === null) {
             return false;
@@ -52,6 +57,8 @@ class AdImageProcessor
 
         $this->storage->storeOriginal($media, $path);
         $media->size = (int) filesize($path);
+        // The re-encode applied the orientation and kept no metadata.
+        $media->setAttribute(PhotoMetadata::COLUMN, now());
     }
 
     private function recordMetadata(Media $media, string $path): void

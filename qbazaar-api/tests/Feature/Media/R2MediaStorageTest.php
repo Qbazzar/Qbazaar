@@ -91,7 +91,8 @@ it('keeps the original behind a signed api link and the sizes on public urls', f
 });
 
 it('redirects the signed original route to a short-lived presigned url on r2', function (): void {
-    $media = ($this->addAdImage)();
+    // Refreshed: on R2 the metadata check runs on the queue and marks the row.
+    $media = ($this->addAdImage)()->refresh();
     $payload = (new MediaResource($media))->toArray(request());
 
     $response = $this->get($payload['url']);
