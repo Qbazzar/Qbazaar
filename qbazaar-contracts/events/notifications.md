@@ -66,6 +66,7 @@ fields without breaking older clients.
 | `account.data_export_ready` | `ExportUserDataJob` finishes. | yes |
 | `account.deletion_on_hold` | `DeleteAccountJob` finds the grace period over but the user owes commission, has an order in progress money in the wallet or a withdrawal or settlement waiting for review (`data.reason` = `ACCOUNT_003` / `ACCOUNT_004` / `ACCOUNT_005` / `ACCOUNT_006`). Database + mail, at most once per `qbazaar.account.deletion_on_hold_notice_days` (7). | — |
 | `security.new_device`   | Successful login from an unrecognised device. | — |
+| `security.step_up_locked` | Too many failed confirmations of an account change (password change, account deletion or deactivation, payout account add or remove) lock them for `qbazaar.auth.login_lockout_minutes`; the owner is told once per lockout. The text names neither the change nor the proof. Database + mail (mail when the account has an email); cannot be muted. | — |
 | `support.reply`         | Staff reply to the user's support ticket. | yes |
 | `support.ticket_created` | A user opens a ticket; sent to staff. | — |
 | `system.announcement`   | An admin broadcast. | yes |

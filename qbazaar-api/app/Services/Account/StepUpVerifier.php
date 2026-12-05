@@ -8,8 +8,10 @@ use App\Data\Account\StepUpProof;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Notifications\Account\StepUpLockedNotification;
 use App\Services\Auth\LoginAttemptLimiter;
 use Closure;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Checks the step-up proof before a password change, an account deletion,
@@ -22,6 +24,7 @@ use Closure;
  * Wrong passwords count per account like failed sign-ins: after the same
  * number of misses the password path locks for the sign-in lockout time
  * (AUTH_006), so a session alone cannot guess its way to the password.
+ * The owner is told once per lockout (StepUpLockedNotification).
  */
 class StepUpVerifier
 {
@@ -53,7 +56,9 @@ class StepUpVerifier
         $this->passwordAttempts->ensureNotLockedOut($user->id);
 
         if (! $user->passwordMatches((string) $proof->password)) {
-            $this->passwordAttempts->recordFailure($user->id);
+            if ($this->passwordAttempts->recordFailure($user->id)) {
+                $this->noticeLockout($user);
+            }
 
             throw new DomainException($wrongPassword);
         }
@@ -63,5 +68,20 @@ class StepUpVerifier
         if ($thenCheck !== null) {
             $thenCheck();
         }
+    }
+
+    /**
+     * Racing requests can each use up the last attempt; the cache key lives
+     * as long as the lockout, so only one of them sends the notice.
+     */
+    private function noticeLockout(User $user): void
+    {
+        $seconds = max(60, $this->passwordAttempts->lockedForSeconds($user->id));
+
+        if (! Cache::add("account:step-up:lockout-notice:{$user->id}", true, $seconds)) {
+            return;
+        }
+
+        $user->notify(new StepUpLockedNotification((int) ceil($seconds / 60)));
     }
 }
