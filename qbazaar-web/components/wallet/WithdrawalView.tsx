@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
 import { focusRing } from '@/components/design-system/focus-ring';

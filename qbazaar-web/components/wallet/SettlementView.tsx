@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
 import { Field } from '@/components/design-system/Field';

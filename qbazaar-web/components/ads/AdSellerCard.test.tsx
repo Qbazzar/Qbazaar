@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const push = vi.fn();
 const mutateAsync = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
 vi.mock('@/lib/queries/messaging', () => ({

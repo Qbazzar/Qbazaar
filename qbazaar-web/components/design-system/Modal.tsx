@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 
 import { CloseIcon } from '@/components/design-system/icons';
@@ -164,15 +164,18 @@ export interface SheetProps extends DialogShellProps {
   heading?: ReactNode;
   /** The grab bar of a bottom sheet; the reference's filter sheet has none. */
   showHandle?: boolean;
+  /** Where the focus goes when the sheet closes, for a sheet opened by a button outside it (without `trigger`). */
+  finalFocus?: RefObject<HTMLElement | null>;
 }
 
 /** Sheet that slides in from the bottom or the start edge. */
 export function Sheet(props: SheetProps) {
-  const { title, heading, description, children, showCloseButton = true, showHandle = true, side = 'bottom', className } = props;
+  const { title, heading, description, children, showCloseButton = true, showHandle = true, side = 'bottom', className, finalFocus } = props;
   const layout = SHEET_SIDES[side];
   return (
     <Shell {...props} backdropClassName={layout.backdrop}>
       <Dialog.Popup
+        finalFocus={finalFocus}
         className={cn(
           'fixed z-50 flex flex-col overflow-y-auto bg-qb-surface font-qb text-qb-ink',
           'transition-[transform] ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none',

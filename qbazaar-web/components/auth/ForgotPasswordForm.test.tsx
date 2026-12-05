@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/turnstile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turnstile')>()),
@@ -12,7 +12,7 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
   forgotPassword: vi.fn(),
 }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ApiClientError, forgotPassword } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
 import type { TurnstileApi, TurnstileRenderOptions } from '@/lib/turnstile';

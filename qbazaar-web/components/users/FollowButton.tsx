@@ -11,7 +11,7 @@
  * turns peach with a brand outline and a star, "Following" (283:6955).
  */
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Button, type ButtonProps } from '@/components/design-system/Button';
 import { LoaderCircleIcon, StarFollowIcon, type IconGlyph } from '@/components/design-system/icons';

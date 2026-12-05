@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { useSendImageMessageMutation, useSendMessageMutation } from '@/lib/queries/messaging';
 import { apiErrorMessage } from '@/components/account/api-error-message';
 import { t } from '@/lib/i18n/messages';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { translateMaybeKey } from '@/lib/i18n/messages';
 import { OfferComposer } from './OfferComposer';
 import { PhoneVerificationNotice } from '@/components/auth/PhoneVerificationNotice';

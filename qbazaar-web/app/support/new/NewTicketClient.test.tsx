@@ -5,7 +5,7 @@ const mutateAsync = vi.fn();
 vi.mock('@/lib/queries/support', () => ({
   useCreateTicketMutation: () => ({ mutateAsync, isPending: false }),
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { ApiClientError } from '@/lib/api/auth';
 import { setClientLocale } from '@/lib/i18n/locale';

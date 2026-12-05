@@ -221,7 +221,7 @@ root# cp ~qbazaar/qbazaar/deploy/systemd/meilisearch.service /etc/systemd/system
 root# systemctl restart meilisearch && sleep 3 && curl -s 127.0.0.1:7700/health
 ```
 
-**Check:** `{"status":"available"}`; a search on the site returns results; `systemctl show meilisearch -p Nice -p CPUWeight -p MemoryHigh`. The next day `/var/lib/meilisearch/snapshots/data.ms.snapshot` exists; then run `bash /usr/local/lib/qbazaar-ops/meili-restore-test.sh` (after step 9) once: that is the acceptance "restore tested once" (batch B step b5).
+**Check:** `{"status":"available"}`; a search on the site returns results; `systemctl show meilisearch -p Nice -p CPUWeight -p MemoryHigh`. The next day `/var/lib/meilisearch/snapshots/meilisearch.snapshot` exists; then run `bash /usr/local/lib/qbazaar-ops/meili-restore-test.sh` (after step 9) once: that is the acceptance "restore tested once" (batch B step b5).
 **Rollback:** `bash ~qbazaar/qbazaar/deploy/scripts/batch-b.sh rollback b2 --apply` (both files from b2's backup). By hand: restore `/root/meilisearch.toml.bak`, delete the `Nice`, `CPUWeight`, `IOWeight` and `MemoryHigh` lines from `/etc/systemd/system/meilisearch.service`, daemon-reload, restart.
 
 ## 8. Reverb capacity (OPS-18.14)
@@ -419,7 +419,7 @@ qbazaar$ php artisan up
 
 Everything written after the dump is lost (up to a day). If `APP_KEY` changed since the dump, restore it from the config bundle first.
 
-**Search:** restore the snapshot (`rclone copy offsite:meili/data.ms.snapshot /var/lib/meilisearch/snapshots/`, stop Meilisearch, move `data.ms` aside, start once with `--import-snapshot`), or rebuild: `scout:sync-index-settings` + `scout:import`.
+**Search:** restore the snapshot (`rclone copy offsite:meili/meilisearch.snapshot /var/lib/meilisearch/snapshots/`, stop Meilisearch, move `data.ms` aside, start once with `--import-snapshot`), or rebuild: `scout:sync-index-settings` + `scout:import`.
 
 **Media:** `rclone copy offsite:media/<source>/current <source>` (e.g. `r2:<bucket>`), or one file from `offsite:media/<source>/deleted/<date>/`.
 

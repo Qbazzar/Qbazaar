@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
 import { showDesignToast } from '@/components/design-system/design-toast';

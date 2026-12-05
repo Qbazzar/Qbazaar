@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Menu } from '@base-ui/react/menu';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Button } from '@/components/design-system/Button';
 import { cardHover } from '@/components/design-system/card-hover';

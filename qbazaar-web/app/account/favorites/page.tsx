@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import Link from 'next/link';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { ListingCard } from '@/components/ads/ListingCard';
 import { PanelState } from '@/components/account/PanelState';

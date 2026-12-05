@@ -10,7 +10,7 @@
  * filters live in the URL.
  */
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { ChatRoundIcon, StarFollowIcon } from '@/components/design-system/icons';
 import { TextBreadcrumb } from '@/components/design-system/TextBreadcrumb';

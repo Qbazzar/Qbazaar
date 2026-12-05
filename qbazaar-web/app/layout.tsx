@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { ThemeProvider } from 'next-themes';
-import { Toaster } from '@/components/ui/sonner';
+import { LazyToaster } from '@/components/ui/lazy-toaster';
 import { SiteHeaderGate } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteFooterGate } from '@/components/layout/SiteFooterGate';
@@ -69,7 +69,7 @@ export default async function RootLayout({
               </SiteFooterGate>
               <ImpersonationBanner />
             </Providers>
-            <Toaster />
+            <LazyToaster />
           </ThemeProvider>
         </LocaleProvider>
       </body>

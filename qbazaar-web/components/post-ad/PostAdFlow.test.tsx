@@ -10,7 +10,7 @@ const FLOW_TIMEOUT = 30_000;
 configure({ asyncUtilTimeout: 5_000 });
 
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/post-ad' }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('next/image', () => ({
   default: ({ fill: _fill, sizes: _sizes, ...props }: ImgHTMLAttributes<HTMLImageElement> & { fill?: boolean }) => <img {...props} />,
 }));
@@ -48,7 +48,7 @@ vi.mock('@/lib/images/prepare-photo', async (importOriginal) => ({
   preparePhoto: vi.fn(async () => ({ blob: new Blob(['jpeg'], { type: 'image/jpeg' }), width: 2048, height: 1536 })),
 }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { getAccountSummary } from '@/lib/api/account';
 import { uploadAdImages } from '@/lib/api/ad-images';
 import { createAd, deleteAd, publishAd, updateAd } from '@/lib/api/ads';

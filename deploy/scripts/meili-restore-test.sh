@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # QBazaar — prove the daily Meilisearch snapshot restores (OPS-18.15). Root.
 #
-#   meili-restore-test.sh                  /var/lib/meilisearch/snapshots/data.ms.snapshot
+#   meili-restore-test.sh                  the scheduled snapshot named by /etc/meilisearch.toml
+#                                          (/var/lib/meilisearch/snapshots/meilisearch.snapshot)
 #   meili-restore-test.sh /path/x.snapshot a given snapshot (e.g. from off-site)
 #
 # Starts a second, throwaway Meilisearch on 127.0.0.1:$MEILI_TEST_PORT from
 # the snapshot, as the meilisearch user, with indexing capped like the live
 # one (512 MiB, one thread), then compares each index's document count with
 # the live server and stops it. The live server and its data are only read.
-# Needs free disk about the size of /var/lib/meilisearch/data.ms.
+# Needs free disk about the size of the live index directory.
 #
 # The index can always be rebuilt from MariaDB (`php artisan scout:import`);
 # the snapshot only makes a restore take minutes instead of a full reindex.
@@ -24,7 +25,7 @@ MEILI_CONFIG="${MEILI_CONFIG:-/etc/meilisearch.toml}"
 MEILI_LIVE_URL="${MEILI_LIVE_URL:-http://127.0.0.1:7700}"
 MEILI_TEST_PORT="${MEILI_TEST_PORT:-7701}"
 MEILI_USER="${MEILI_USER:-meilisearch}"
-SNAPSHOT="${1:-/var/lib/meilisearch/snapshots/data.ms.snapshot}"
+SNAPSHOT="${1:-$(meili_snapshot_path "$MEILI_CONFIG")}"
 # A snapshot is up to a day old: accept a copy holding this share of live.
 MIN_SHARE_PERCENT="${MEILI_MIN_SHARE_PERCENT:-90}"
 

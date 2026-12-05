@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/api/ads', () => ({ getAd: vi.fn() }));
 vi.mock('@/lib/api/promotions', () => ({ listPromotionOffers: vi.fn(), purchasePromotion: vi.fn() }));
 vi.mock('@/lib/api/wallet', () => ({ getWallet: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { getAd } from '@/lib/api/ads';
 import { ApiClientError } from '@/lib/api/auth';

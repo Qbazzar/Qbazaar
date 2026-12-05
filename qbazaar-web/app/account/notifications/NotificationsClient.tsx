@@ -8,7 +8,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { parseAsStringEnum, useQueryState } from 'nuqs';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { focusRing } from '@/components/design-system/focus-ring';

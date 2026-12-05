@@ -1,7 +1,7 @@
 "use client"
 
 import { useTheme } from "next-themes"
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 
 import { CheckIcon, InfoCircleIcon, LoaderCircleIcon, WarningTriangleIcon, XCircleFailIcon } from '@/components/design-system/icons';
 import { t } from "@/lib/i18n/messages"
@@ -93,4 +93,5 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster }
+// lib/toast.ts receives sonner's toast from here, so it comes with this lazily loaded module.
+export { Toaster, toast }

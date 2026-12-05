@@ -11,7 +11,7 @@
  */
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { ExportDataRow } from '@/components/account/ExportDataRow';
