@@ -61,6 +61,11 @@ jobs:
       - name: Deploy tree split
         run: bash deploy/tests/tree-split.sh
 
+      # The scheduled Meilisearch snapshot is named after db_path, so the
+      # backup and restore scripts ask the config instead of hard-coding it.
+      - name: Meilisearch snapshot path
+        run: bash deploy/tests/meili-snapshot-path.sh
+
       # The staging load-test workflow refuses production with this script
       # before k6 starts (lib/target.js refuses again inside k6).
       - name: Load-test production refusal
