@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
 vi.mock('@/lib/api/reports', () => ({ submitReport: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ApiClientError } from '@/lib/api/auth';
 import { submitReport } from '@/lib/api/reports';
 import type { Report, User } from '@/lib/api/types';

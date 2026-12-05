@@ -2,11 +2,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: vi.fn() }));
 vi.mock('@/lib/queries/search', () => ({ useSaveSearchMutation: vi.fn(), useSavedSearchesQuery: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/api/auth';
 import { setClientLocale } from '@/lib/i18n/locale';

@@ -7,7 +7,7 @@ const { preparePhoto, sendPhoto, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: toastError, success: vi.fn() } }));
 vi.mock('@/lib/images/prepare-photo', () => ({ preparePhoto }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1', phone_verified: true } }) }));
 vi.mock('@/lib/queries/messaging', async (importOriginal) => ({

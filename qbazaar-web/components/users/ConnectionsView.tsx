@@ -9,7 +9,7 @@
  */
 import Link from 'next/link';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Avatar } from '@/components/design-system/Avatar';
 import { ChatBubbleIcon, CheckIcon, LoaderCircleIcon, UserPlusIcon } from '@/components/design-system/icons';

@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/categories',
   useRouter: () => ({ replace, push: vi.fn() }),
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn() } }));
 vi.mock('@/lib/api/auth', () => ({ logout: vi.fn() }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));

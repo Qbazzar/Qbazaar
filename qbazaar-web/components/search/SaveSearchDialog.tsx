@@ -6,7 +6,7 @@
  * the catalog and search pages until a signed-in visitor opens it.
  */
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { fieldErrorText } from '@/components/auth/FieldError';
 import { Button } from '@/components/design-system/Button';

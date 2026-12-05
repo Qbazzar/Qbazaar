@@ -2,9 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { setClientLocale } from '@/lib/i18n/locale';
 
 import { ShareAdButton } from './ShareAdButton';

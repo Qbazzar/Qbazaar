@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import type { Area } from 'react-easy-crop';
 
 import { Avatar } from '@/components/design-system/Avatar';

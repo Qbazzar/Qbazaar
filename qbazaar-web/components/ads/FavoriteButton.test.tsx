@@ -8,7 +8,7 @@ import { setClientLocale } from '@/lib/i18n/locale';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 vi.mock('@/lib/api/favorites', () => ({ toggleFavorite: vi.fn() }));
 
 import { toggleFavorite } from '@/lib/api/favorites';

@@ -2,10 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/lib/api/account', () => ({ requestReauthCode: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { requestReauthCode } from '@/lib/api/account';
 import { ApiClientError } from '@/lib/api/auth';

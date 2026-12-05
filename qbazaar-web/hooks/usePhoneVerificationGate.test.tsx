@@ -4,12 +4,12 @@ import type { User } from '@/lib/api/types';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { info: vi.fn() } }));
 vi.mock('@/lib/api/auth', () => ({ logout: vi.fn() }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { usePhoneVerificationGate } from './usePhoneVerificationGate';
 import { useAuthStore } from '@/store/auth';
 

@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type Announcements, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Icon } from '@/components/design-system/Icon';
 import { ArrowUpUploadIcon } from '@/components/design-system/icons';

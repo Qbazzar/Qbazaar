@@ -7,7 +7,7 @@
  * return to this URL afterwards.
  */
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { apiErrorMessage } from '@/components/account/api-error-message';
 import { focusRing } from '@/components/design-system/focus-ring';

@@ -8,7 +8,7 @@ const push = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast }));
+vi.mock('@/lib/toast', () => ({ toast }));
 vi.mock('@/lib/api/categories', () => ({ getCategoryPage: vi.fn() }));
 vi.mock('@/lib/api/favorites', () => ({ setFavoriteCategory: vi.fn(), listFavoriteCategories: vi.fn() }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: vi.fn() }));

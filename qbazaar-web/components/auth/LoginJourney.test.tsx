@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('./LoginForm', () => ({
   LoginForm: ({ onDeviceCheck }: { onDeviceCheck: (pending: unknown) => void }) => (
     <button
@@ -20,7 +20,7 @@ vi.mock('./LoginForm', () => ({
 }));
 vi.mock('./DeviceVerificationStep', () => ({ DeviceVerificationStep: () => <p>device check</p> }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { t } from '@/lib/i18n/messages';
 

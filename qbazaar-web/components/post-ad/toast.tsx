@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { Icon } from '@/components/design-system/Icon';
 import { CheckCircleIcon } from '@/components/design-system/icons';

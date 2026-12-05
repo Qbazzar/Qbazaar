@@ -1,6 +1,6 @@
 'use client';
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { CardDialog } from '@/components/design-system/CardDialog';
 import { focusRing } from '@/components/design-system/focus-ring';

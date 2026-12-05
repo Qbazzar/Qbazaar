@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/echo/client', () => ({ getEcho: vi.fn().mockResolvedValue(null) }));
 vi.mock('@/lib/api/orders', () => ({ getOrder: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock('@/lib/api/purchase-requests', () => ({
   createPurchaseRequest: vi.fn(),
 }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { ApiClientError } from '@/lib/api/auth';

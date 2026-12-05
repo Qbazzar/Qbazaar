@@ -134,7 +134,7 @@ export function CatalogAdCard({ ad, layout, eager = false, priority = false, def
     <article className={cn(card, styles.card, className)}>
       {/* The photo and its heart come first, as in the reference card: the heart is the first tab stop and its icon precedes the pin. */}
       <div ref={mediaRef} className={cn('relative shrink-0 overflow-hidden bg-qb-line', styles.media)}>
-        <AdPhoto ad={ad} layout={layout} eager={eager} priority={priority} phoneDeferred={!nearViewport} />
+        <AdPhoto ad={ad} layout={layout} eager={eager} priority={priority} phoneDeferred={!nearViewport} noScriptFallback={deferPhoto} />
         {hasInlinePrice ? (
           <RowPhotoTag price={price} promoted={layout === 'row' && Boolean(ad.promotion)} gridFromDesktop={gridFromDesktop} />
         ) : (
@@ -208,26 +208,40 @@ interface AdPhotoProps {
   priority: boolean;
   /** Hidden below the tablet width, where a lazy image that is not displayed is not fetched. */
   phoneDeferred: boolean;
+  /** A photo deferred on phones: without JavaScript nothing would show it there, so a `<noscript>` copy does. */
+  noScriptFallback: boolean;
 }
 
-function AdPhoto({ ad, layout, eager, priority, phoneDeferred }: AdPhotoProps) {
+function AdPhoto({ ad, layout, eager, priority, phoneDeferred, noScriptFallback }: AdPhotoProps) {
   const image = ad.primary_image;
   // The WebP copy, then the JPEG medium, the large size and the original (null on listings).
-  const { src: url, onError } = useImageFallback(photoSources(image, 'medium'));
+  const sources = photoSources(image, 'medium');
+  const { src: url, onError } = useImageFallback(sources);
   if (!url) {
     return <span className="flex size-full items-center justify-center text-qb-micro text-qb-ink-subtle">{t('media.no_image', 'بدون صورة')}</span>;
   }
+  // The JPEG: a WebP copy can still be missing, and without JavaScript nothing moves on to the next file.
+  const jpeg = sources.slice(1).find(Boolean);
   return (
-    <Image
-      src={url}
-      alt=""
-      fill
-      sizes={IMAGE_SIZES[layout]}
-      loading={eager || priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : undefined}
-      onError={onError}
-      className={cn('object-cover', phoneDeferred && 'hidden qb-tablet:block')}
-    />
+    <>
+      <Image
+        src={url}
+        alt=""
+        fill
+        sizes={IMAGE_SIZES[layout]}
+        loading={eager || priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
+        onError={onError}
+        className={cn('object-cover', phoneDeferred && 'hidden qb-tablet:block')}
+      />
+      {noScriptFallback && jpeg ? (
+        // Inert text while JavaScript runs, so the lazy path, the layout and the LCP stay as they are.
+        <noscript>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={jpeg} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover qb-tablet:hidden" />
+        </noscript>
+      ) : null}
+    </>
   );
 }
 

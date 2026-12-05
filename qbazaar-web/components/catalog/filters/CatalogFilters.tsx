@@ -1,24 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 
 import '../catalog-tokens.css';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { FilterLinesIcon, FunnelIcon } from '@/components/design-system/icons';
-import { Sheet } from '@/components/design-system/Modal';
+import { useLoadWhenIdle } from '@/components/design-system/use-load-when-idle';
 import { formatNumber } from '@/lib/i18n/format';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { tPlural } from '@/lib/i18n/plural';
 import { cn } from '@/lib/utils';
 
-import { headingFont } from '../layout';
 import { useRequestResultsFocus } from '../results-focus';
 
 import { countActiveFilters, type FilterValues } from './filter-values';
 import { FilterPanel, type FilterPanelProps } from './FilterPanel';
+
+// The sheet and its dialog code load on demand: phone listings all show the Filter button, but the
+// sheet is needed only once it opens. It loads when the page is idle, or at once from the button.
+const loadSheet = () => import('./FilterSheetDialog');
+const FilterSheetDialog = dynamic(() => loadSheet().then((module) => module.FilterSheetDialog), { ssr: false });
 
 /** The page's handlers, sending the focus to the results once they change. */
 function useFocusingHandlers({ onApply, onReset }: Pick<FilterPanelProps, 'onApply' | 'onReset'>) {
@@ -48,15 +53,6 @@ export function FilterSidebar({ onApply, onReset, ...props }: FilterPanelProps) 
     </aside>
   );
 }
-
-/**
- * The reference's filter sheet (category.html aside under 1001 px, mobilemenu.js): the card itself
- * slid up, at most 86 % of the screen, 22 px top corners, a hairline and the upward 44 px shadow;
- * no handle and no close button (Escape, the backdrop and "Show Results" close it). The form scrolls
- * inside it above the bar, so the sheet itself does not.
- */
-const sheetLayout =
-  'max-h-[86vh] overflow-hidden rounded-t-[22px] border border-qb-line p-0 shadow-qb-sheet *:last:mt-0 *:last:flex *:last:min-h-0 *:last:flex-col';
 
 /**
  * The reference's two "Filter" buttons under 1001 px:
@@ -91,49 +87,39 @@ export function FilterSheet({ trigger = 'pill', onApply, onReset, ...props }: Fi
   const look = TRIGGERS[trigger];
   const icon = <Icon icon={look.icon} size={look.iconSize} />;
   const [open, setOpen] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const loaded = useLoadWhenIdle(loadSheet);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const focusing = useFocusingHandlers({ onApply, onReset });
   const active = countActiveFilters(props.values, { keyword: props.keywordIsFilter });
+  const prefetch = () => void loadSheet();
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={setOpen}
-      title={t('catalog.filters.title', 'الفلتر')}
-      // The title only names the dialog; the form shows its own "Filter" row.
-      heading={<span aria-hidden="true" />}
-      showCloseButton={false}
-      showHandle={false}
-      className={cn(headingFont, sheetLayout)}
-      trigger={
-        <button
-          type="button"
-          className={cn('inline-flex shrink-0 items-center border border-qb-line bg-qb-surface font-qb whitespace-nowrap', look.button, focusRing)}
-        >
-          {look.iconFirst ? icon : null}
-          <span>{t('catalog.filters.open', 'فلتر')}</span>
-          {look.iconFirst ? null : icon}
-          {active > 0 ? (
-            <span className="inline-flex min-w-[18px] items-center justify-center rounded-qb-pill bg-qb-brand px-1 text-qb-tiny leading-[18px] font-semibold text-qb-on-brand">
-              {formatNumber(active, locale)}
-              <span className="sr-only"> {tPlural('catalog.filters.active_suffix', active)}</span>
-            </span>
-          ) : null}
-        </button>
-      }
-    >
-      <FilterPanel
-        variant="sheet"
-        {...props}
-        onApply={(next) => {
-          setOpen(false);
-          focusing.onApply(next);
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onPointerEnter={prefetch}
+        onFocus={prefetch}
+        onClick={() => {
+          setRequested(true);
+          setOpen(true);
         }}
-        onReset={() => {
-          setOpen(false);
-          focusing.onReset();
-        }}
-        onKeep={() => setOpen(false)}
-      />
-    </Sheet>
+        className={cn('inline-flex shrink-0 items-center border border-qb-line bg-qb-surface font-qb whitespace-nowrap', look.button, focusRing)}
+      >
+        {look.iconFirst ? icon : null}
+        <span>{t('catalog.filters.open', 'فلتر')}</span>
+        {look.iconFirst ? null : icon}
+        {active > 0 ? (
+          <span className="inline-flex min-w-[18px] items-center justify-center rounded-qb-pill bg-qb-brand px-1 text-qb-tiny leading-[18px] font-semibold text-qb-on-brand">
+            {formatNumber(active, locale)}
+            <span className="sr-only"> {tPlural('catalog.filters.active_suffix', active)}</span>
+          </span>
+        ) : null}
+      </button>
+      {requested || loaded ? <FilterSheetDialog open={open} onOpenChange={setOpen} finalFocus={triggerRef} {...props} {...focusing} /> : null}
+    </>
   );
 }
