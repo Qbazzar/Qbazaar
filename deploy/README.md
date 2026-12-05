@@ -270,6 +270,7 @@ The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBO
 | OPS-18.9 guard firewall | `firewall/qbazaar-guard.nft`, `systemd/qbazaar-guard-firewall.service` ([firewall/README.md](firewall/README.md)) |
 | OPS-18.12 kernel | `sysctl/90-qbazaar-redis.conf` |
 | OPS-18.16 Pulse | `PULSE_ENABLED=false` in `env.production.template` |
+| OPS-13.1 SSH | `ssh/01-qbazaar-keys-only.conf` (see "SSH by key only" below) |
 | OPS-18.17 load test | `../tools/load/k6/`, [DOCS/LOAD-TEST.md](../DOCS/LOAD-TEST.md) |
 | OPS-18.18, OPS-18.9 Cloudflare | `cloudflare/`, `apache/cloudflare-only.conf` |
 | Batch B (server side of 18.12, 18.13, 18.14, 18.15) | `scripts/batch-b.sh`, tested in CI by `tests/batch-b-b4prep.sh` (b4prep on a mock cPanel account) |
@@ -407,6 +408,14 @@ Off-site copies go through rclone to a **`crypt`** remote (the script refuses an
 **Restore tests:** `scripts/restore-test.sh` loads the newest dump (or, with `RESTORE_FROM_OFFSITE=1`, the newest off-site one, which also proves the crypt password) into a scratch database, compares it with live table by table, and drops it. `scripts/meili-restore-test.sh` does the same for the search snapshot. Run both once before launch (the OPS-18.7 acceptance), then monthly from cron.
 
 **Restoring for real** (runbook "Restore" section): put the API in maintenance mode, stop Horizon and the scheduler, load the dump into `qbazaar_app` (it drops and recreates each table), `migrate --force`, `scout:import`, start the workers, leave maintenance mode. Media comes back with `rclone copy <offsite>/media/<source>/current <source>`; a single lost file can be taken from `deleted/<date>/`.
+
+### SSH by key only (OPS-13.1)
+
+`ssh/01-qbazaar-keys-only.conf` is an sshd drop-in that turns off password and keyboard-interactive logins, so only keys work. It is installed on the server as `/etc/ssh/sshd_config.d/01-qbazaar-keys-only.conf` (since 2026-12-04). The `01-` prefix sorts it before `50-cloud-init.conf`, and sshd keeps the first value it reads for a keyword.
+
+**Install:** keep one root session open for the whole procedure. Copy the file to `/etc/ssh/sshd_config.d/`, run `sshd -t` (it must print nothing), then `systemctl reload sshd`. Open a second terminal and log in with your key. Only close the first session once that new key login works.
+**Check:** `sshd -T | grep -E 'passwordauthentication|kbdinteractiveauthentication'` shows `no` for both.
+**Rollback:** `rm /etc/ssh/sshd_config.d/01-qbazaar-keys-only.conf && systemctl reload sshd`.
 
 ## Manual deploy (if Actions is down)
 
