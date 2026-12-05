@@ -44,7 +44,7 @@ See [ROADMAP.md](qbazaar-contracts/ROADMAP.md) for the full picture.
 ## Progress
 
 <!-- progress:start -->
-**Current phase:** M0 Preparation and alignment · **Overall:** 85% (170/199 tasks)
+**Current phase:** M0 Preparation and alignment · **Overall:** 86% (172/199 tasks)
 
 ```text
 M0   █████████░   92% (23/25)   Preparation and alignment
@@ -53,7 +53,7 @@ M1b  ██████████  100% (10/10)   Orders and payments
 M2   ███████░░░   66% (10/15)   Connecting the mobile app
 M3   ████████░░   83% (15/18)   Web on the new design
 M4   ██████████  100% (26/26)   Admin additions
-M5   █████░░░░░   50% (9/18)    Deployment on the new server
+M5   ██████░░░░   61% (11/18)   Deployment on the new server
 M6   ██████░░░░   60% (3/5)     Releasing the mobile app
 M7   █░░░░░░░░░   14% (1/7)     Electronic payment and monetization
 ```

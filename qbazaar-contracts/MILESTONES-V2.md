@@ -28,10 +28,10 @@
 | M2 Connecting the mobile app | 15 | 15 | 10 | 5 | Qbazaar-mobile #24–#26 (API layer, catalog, passwordless sign-in) and #27–#31 are merged: chat with realtime and push taps, selling, photo compression, favorites and social, Arabic + RTL, and (#31) the passwordless password change and account deletion with the emailed code from API #296; the wallet, seller accept/reject, settlements, withdrawals, bank accounts and paid promotion are built in #31 but MB-15.11 stays open until a device check; left: that device check, Google/Apple and Firebase credentials, and the deep-link files |
 | M3 Web on the new design | 16 | 18 | 15 | 3 | Every page is on the new design, orders included (#218, #221–#227); design parity phases 1 and 2 merged (#237–#242, #254, #256, #257, #263, #265, #266, #269), then phase 3: copy pass and shared components (#274–#276) and the final rounds F1 to F3 (#283–#285, #291); the gate itself was fixed (#286, #288); web performance part 2 merged (#282); left: a clean gate run on every page (FE-16.17), a measured mobile Lighthouse gain (FE-16.18) and the Lighthouse and axe reports (FE-16.7) |
 | M4 Admin additions | 17 | 26 | 26 | 0 | Every M4 task is done (#249–#280): settings, page shell, dashboard, deal panel, revenue page, companies and business verification, home sections, category tree and fields editor, moderation tools, staff inbox and queue, staff 2FA, conversation access with a reason, broadcasts and permission matrix; the gateway-dependent payments work waits for M7 |
-| M5 Deployment on the new server | 18 | 18 | 9 | 9 | Live on qbazaar.qa through Cloudflare (Mumbai box), images on R2 at cdn.qbazaar.qa; push-to-deploy works (#215) and the web deploy now waits for typecheck, lint, test and build; Meilisearch, Horizon and Reverb run in production, media on R2; the repo side of the rest is merged in #292 (runbook, configs, backup and restore scripts, the health/ready endpoint, k6); on 2026-12-03 the firewall guard, PHP-FPM, Redis and MariaDB tuning, Pulse off and daily local backups were applied, and OPcache on 2026-12-04 (MySQL tuning, Pulse and PHP-FPM/OPcache count as done, the rest is partly applied, see "Done — server tuning on production" below); left: off-site backups, alerts, the Redis-split finish, Reverb capacity, Meilisearch limits, WAF and rate limits, the load test, real SMS and push |
+| M5 Deployment on the new server | 18 | 18 | 11 | 7 | Live on qbazaar.qa through Cloudflare (Mumbai box), images on R2 at cdn.qbazaar.qa; push-to-deploy works (#215) and the web deploy now waits for typecheck, lint, test and build; Meilisearch, Horizon and Reverb run in production, media on R2; the repo side of the rest is merged in #292 (runbook, configs, backup and restore scripts, the health/ready endpoint, k6); on 2026-12-03 the firewall guard, PHP-FPM, Redis and MariaDB tuning, Pulse off and daily local backups were applied, and OPcache on 2026-12-04 (MySQL tuning, Pulse, PHP-FPM/OPcache, the Redis split and the Meilisearch limits count as done, the rest is partly applied, see "Done — server tuning on production" below); left: off-site backups, alerts, Reverb capacity, WAF and rate limits, the load test, real SMS and push |
 | M6 Releasing the mobile app | 19 | 5 | 3 | 2 | Release prep done (Qbazaar-mobile #33, #305): brand icons and splash, the Arabic app name, EAS profiles with native Android and iOS builds green on CI, store listings in both languages, privacy answers, screenshots and the real privacy policy; left: TestFlight and Play internal testing, then the store submission, both on the owner's accounts |
 | M7 Electronic payment (later) | 20+ | 7 | 1 | 6 | Seller reviews after a completed order are done (#302, #303, Qbazaar-mobile #32); the rest waits for a gateway contract |
-| **Total** | | **199** | **170** | **29** | |
+| **Total** | | **199** | **172** | **27** | |
 
 ---
 
@@ -482,7 +482,7 @@
 | OPS-18.3 | Meilisearch + Horizon + Reverb as systemd services + `mod_proxy_wstunnel` for Reverb | [P0] | WebSocket connects from mobile and web |
 | OPS-18.10 | Cloudflare R2: create the bucket and access keys, and set the CORS rules for uploading | [P0] | The keys are in the production `.env` only |
 
-### Done — server tuning on production (applied 2026-12-03 and 2026-12-04)
+### Done — server tuning on production (applied 2026-12-03 to 2026-12-05)
 
 > Status: ✅ done, applied by hand on the production box and mirrored in the repo ([#310](https://github.com/Qbazzar/Qbazaar/pull/310), [DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md#status-2026-12-03)). OPS-18.13: buffer pool 512M, redo log 128M, Aria 64M, slow log at 0.5 s and the Monday digest are live (online `SET GLOBAL` plus `zz-qbazaar.cnf`, no restart; `bind-address` and the new log size apply at the planned restart in batch B) · OPS-18.16: `PULSE_ENABLED=false` in production, `pulse_entries` no longer grows.
 
@@ -491,6 +491,10 @@
 | OPS-18.13 | MySQL tuning + slow query log + a weekly query digest | [P1] | Settings documented; slow queries reviewed weekly |
 | OPS-18.16 | Pulse on Redis ingest with sampling, or disabled in production | [P1] | Monitoring adds no per-request DB writes |
 | OPS-18.11 | PHP-FPM pool tuning + OPcache/realpath cache + FPM reload in the deploy script + slowlog | [P0] | Pool sized to the server's RAM; documented in deploy/; a deploy reloads FPM |
+| OPS-18.12 | Two Redis roles: queue (noeviction + AOF) and cache (LRU), phpredis instead of predis | [P0] | Cache pressure can never evict queued jobs |
+| OPS-18.15 | Meilisearch resource limits (indexing memory/threads) + daily snapshots | [P1] | Indexing cannot starve the web server; restore tested once |
+
+> Batch B step b5 was applied on 2026-12-05 and verified by `deploy/scripts/batch-b.sh verify b5`. OPS-18.12: the stale cache data in the queue Redis database 1 was emptied, and the queues in database 0 are intact, so cache pressure can no longer touch queued jobs. OPS-18.15: the daily Meilisearch snapshot restore test passed (`ads_index` 152 = 152) after [#342](https://github.com/Qbazzar/Qbazaar/pull/342) fixed the snapshot file name, which is the acceptance "restore tested once". [#343](https://github.com/Qbazzar/Qbazaar/pull/343) follows up on the script's exit code.
 
 > Prepared in the repo (2026-11-11), not yet applied: config files, scripts and an ordered runbook with a rollback per step for OPS-18.5, 18.7, 18.8, 18.11–18.18 and the rest of 18.9 ([DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md)). Each task stays open until its runbook step has run on the server and its acceptance check passes.
 
@@ -511,9 +515,7 @@
 
 | ID | Task | Priority | Acceptance criteria |
 |---|---|---|---|
-| OPS-18.12 | Two Redis roles: queue (noeviction + AOF) and cache (LRU), phpredis instead of predis | [P0] | Cache pressure can never evict queued jobs |
 | OPS-18.14 | Reverb capacity: LimitNOFILE, a proxy that does not hold one Apache worker per socket (event MPM or ws. through Cloudflare), published reverb config | [P0] | Thousands of concurrent sockets in a load test |
-| OPS-18.15 | Meilisearch resource limits (indexing memory/threads) + daily snapshots | [P1] | Indexing cannot starve the web server; restore tested once |
 | OPS-18.17 | k6 load test on staging (100k ads, 1M media) and a capacity baseline before launch | [P0] | Report with p95 latencies and the breaking point for search, feed, chat and upload |
 | OPS-18.18 | Cloudflare cache rules for `cdn.` + rate-limit rules for expensive endpoints | [P1] | Image cache hit ratio reported; abusive bursts stopped at the edge |
 | OPS-18.9 | Move the domain to Cloudflare: DNS + proxy + SSL "Full (strict)" with an Origin Certificate + WAF and rate-limiting rules + caching static files + a custom domain for R2 images (`cdn.`) + WebSocket for Reverb + the server firewall only accepts Cloudflare IPs + real visitor IPs in Laravel (`TrustProxies`) | [P0] | The site and API go through Cloudflare; the server's IP address doesn't answer directly; the chat works; images come from `cdn.` |

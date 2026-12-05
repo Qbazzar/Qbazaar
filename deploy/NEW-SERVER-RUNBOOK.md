@@ -25,7 +25,7 @@ whmapi1 set_tweaksetting key=publichtmlsubsonly value=0
 uapi --user=qbazaar SubDomain addsubdomain domain=api rootdomain=qbazaar.qa dir=qbazaar/qbazaar-api/public
 ```
 
-Clone before adding the subdomain, or cPanel creates the docroot and the clone fails. cPanel drops `php.ini` and `.user.ini` into the docroot and appends a handler to `public/.htaccess`; the API deploy's `git restore` puts `.htaccess` back, and its rewrite rule answers 403 for the two ini files (a `Require` would not work there: the Cloudflare-only `<Location "/">` is merged after `.htaccess` and replaces it).
+Clone before adding the subdomain, or cPanel creates the docroot and the clone fails. cPanel drops `php.ini` and `.user.ini` into the docroot and appends a handler to `public/.htaccess`; the API deploy's `git restore` puts `.htaccess` back, and its rewrite rule refuses the two ini files and `error_log` (a `Require` would not work there: the Cloudflare-only `<Location "/">` is merged after `.htaccess` and replaces it). The rule is a `[F]`, but cPanel's `ErrorDocument` for 403 points at `/cpanel-error-pages/403.shtml`, which does not exist in the API docroot, so Laravel answers and the client sees 404; either way the file is never served.
 
 AutoSSL ran on its own when the account was created; re-run with `/usr/local/cpanel/bin/autossl_check --user=qbazaar`. Behind the Cloudflare proxy the HTTP-01 check still works as long as Cloudflare does not redirect HTTP to HTTPS before the origin has a certificate: check first that `curl -sI http://qbazaar.qa/<marker>` shows `server: cloudflare` and a marker file from `~/public_html`. The other names cPanel adds (`mail.`, `cpanel.`, `www.api.` …) have no DNS record and are skipped; that is expected.
 
