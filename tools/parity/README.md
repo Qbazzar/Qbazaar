@@ -312,9 +312,12 @@ harness lets it read the production API.
   to make both checks strict. One axe entry is not a residual: the owner keeps the home carousel dots as the design draws them
   (target-size, 9 px dots 7 px apart), so that entry stays when FE-16.7 closes and must move with the checks if the file goes.
   Parity entries work the same way: one with a `why` is an accepted exception (owner decision 2026-12-04), not a residual, and
-  stays when FE-16.17 closes. Five differences are accepted this way (29 entries): the header bell's unread dot (`header-icon~2`),
+  stays when FE-16.17 closes. Eight differences are accepted this way (44 entries): the header bell's unread dot (`header-icon~2`),
   the home hero category cascade, the seller-individual breadcrumbs, the `seller.tabs` margin and the login password eye (24 px target
-  for WCAG 2.2). The gate summary counts them apart ("N residuals, M accepted"); FE-16.17 can close when the residuals reach 0.
+  for WCAG 2.2), then the category and parent-category filter panel with its live groups, keyword search and location selects, the
+  companies search bar without the design's Distance select (companies have no stored position), and the product seller badge that
+  keeps its 16 px at 744 where the design squeezes it beside a short sample name. The gate summary counts them apart ("N residuals,
+  M accepted"); FE-16.17 can close when the residuals reach 0.
 - **Colour contrast**: only the pairs listed in `accepted-contrast.json` (text on background, with the tokens and where the web draws
   them) are accepted, each while both colours are in `qbazaar-web/styles/design-tokens.css` (the owner keeps the exact design colours,
   never darkened). The job summary lists every accepted pair with its node count. Any other pair blocks, even one of two design
