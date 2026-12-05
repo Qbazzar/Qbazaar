@@ -10,6 +10,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A payout account. The IBAN is only ever returned masked.
+ * `payout_available_at` is when withdrawals to a newly added account open,
+ * null once they are open.
  *
  * @mixin BankAccount
  */
@@ -26,6 +28,7 @@ class BankAccountResource extends JsonResource
             'iban_masked' => $this->maskedIban(),
             'bank_name' => $this->bank_name,
             'is_default' => $this->is_default,
+            'payout_available_at' => $this->payoutHeldUntil()?->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
         ];
     }

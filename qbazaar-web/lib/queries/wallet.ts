@@ -16,6 +16,7 @@ import type {
   Withdrawal,
   WithdrawalPayload,
 } from '@/lib/api/commerce-types';
+import type { AccountProof } from '@/lib/api/types';
 import {
   addBankAccount,
   createSettlement,
@@ -130,8 +131,8 @@ export function useAddBankAccountMutation() {
 
 export function useDeleteBankAccountMutation() {
   const qc = useQueryClient();
-  return useMutation<void, ApiClientError, string>({
-    mutationFn: (id) => deleteBankAccount(id),
+  return useMutation<void, ApiClientError, { id: string; proof: AccountProof }>({
+    mutationFn: ({ id, proof }) => deleteBankAccount(id, proof),
     onSuccess: () => qc.invalidateQueries({ queryKey: walletKeys.bankAccounts() }),
   });
 }

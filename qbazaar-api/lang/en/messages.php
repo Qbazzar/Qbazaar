@@ -164,6 +164,12 @@ return [
             'title' => 'New sign-in detected',
             'body' => 'A new sign-in from :device. If this wasn\'t you, secure your account now.',
         ],
+        'step_up_locked' => [
+            'title' => 'Account changes paused',
+            'body' => 'Several attempts to confirm a change to your account failed, so confirming account changes is paused for :duration. Nothing was changed. If this was not you, sign out of the devices you do not recognise.',
+            'duration' => '{1} one minute|[2,*] :count minutes',
+            'action' => 'Review active sessions',
+        ],
         'message_new' => [
             'title' => 'New message from :name',
         ],

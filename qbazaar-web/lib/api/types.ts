@@ -958,7 +958,8 @@ export interface Message {
 export interface ChatImage {
   id: string;
   url: string;
-  original_url: string;
+  /** Null until the API has stripped the photo's metadata; `url` stands in meanwhile. */
+  original_url: string | null;
   mime_type: string;
   size_bytes: number;
 }

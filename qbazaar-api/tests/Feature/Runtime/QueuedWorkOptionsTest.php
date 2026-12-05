@@ -78,7 +78,7 @@ function queuesOf(string $class): array
 function newJobWithPlaceholderArguments(ReflectionClass $reflection): object
 {
     $arguments = array_map(
-        fn (ReflectionParameter $parameter): mixed => match ((string) $parameter->getType()) {
+        fn (ReflectionParameter $parameter): mixed => $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : match ((string) $parameter->getType()) {
             'string' => '01HZZZZZZZZZZZZZZZZZZZZZZZ',
             'array' => [],
             'int' => 0,

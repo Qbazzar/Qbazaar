@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\Offers\OfferResource;
 use App\Http\Resources\Api\V1\PurchaseRequests\PurchaseRequestResource;
 use App\Models\Message;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\PhotoMetadata;
 use App\Services\Messaging\ChatMessageRenderer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -99,7 +100,8 @@ class MessageResource extends JsonResource
         return [
             'id' => $image->getKey(),
             'url' => $storage->signedConversionUrl($image, Message::IMAGE_PREVIEW),
-            'original_url' => $storage->signedOriginalUrl($image),
+            // Null until the original is known to carry no camera metadata.
+            'original_url' => PhotoMetadata::isStripped($image) ? $storage->signedOriginalUrl($image) : null,
             'mime_type' => $image->mime_type,
             'size_bytes' => (int) $image->size,
         ];

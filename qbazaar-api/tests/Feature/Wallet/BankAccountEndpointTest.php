@@ -10,8 +10,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\ManagesMoney;
+use Tests\Concerns\RequestsReauthCodes;
 
-uses(RefreshDatabase::class, ManagesMoney::class);
+uses(RefreshDatabase::class, ManagesMoney::class, RequestsReauthCodes::class);
 
 beforeEach(function (): void {
     $this->seller = User::factory()->create();
@@ -49,7 +50,7 @@ it('promotes the remaining account when the default is deleted', function (): vo
     $first = $this->addBankAccount($this->seller)->json('data.id');
     $this->addBankAccount($this->seller, 'SA0380000000608010167519')->assertCreated();
 
-    $this->actingAs($this->seller, 'sanctum')->deleteJson('/api/v1/account/bank-accounts/' . $first)->assertNoContent();
+    $this->deleteBankAccount($this->seller, $first)->assertNoContent();
 
     expect(BankAccount::query()->sole()->is_default)->toBeTrue();
 });
@@ -82,7 +83,7 @@ it('hides other users\' accounts', function (): void {
     $stranger = User::factory()->create();
 
     $this->actingAs($stranger, 'sanctum')->getJson('/api/v1/account/bank-accounts')->assertOk()->assertJsonCount(0, 'data');
-    $this->actingAs($stranger, 'sanctum')->deleteJson('/api/v1/account/bank-accounts/' . $id)
+    $this->deleteBankAccount($stranger, $id)
         ->assertNotFound()
         ->assertJsonPath('error.code', ErrorCode::BANK_ACCOUNT_NOT_FOUND->value);
 
@@ -112,4 +113,84 @@ it('tells the owner each time a payout account is added, showing only the last f
     $this->addBankAccount($this->seller)->assertStatus(422);
 
     Notification::assertSentToTimes($this->seller, PayoutAccountAddedNotification::class, 1);
+});
+
+it('asks for the password or the emailed code before adding a payout account', function (): void {
+    $this->addBankAccount($this->seller, extra: ['password' => null])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+        ->assertJsonValidationErrors(['password', 'reauth_code'], 'error.details');
+
+    $this->addBankAccount($this->seller, extra: ['password' => 'not-the-password'])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::USER_PASSWORD_CURRENT_REQUIRED->value);
+
+    expect(BankAccount::query()->count())->toBe(0);
+});
+
+it('adds a payout account to an account without a password with the emailed code', function (): void {
+    Notification::fake();
+    $passwordless = User::factory()->create(['password' => null]);
+    $this->actingAs($passwordless, 'sanctum');
+
+    $this->addBankAccount($passwordless)
+        ->assertStatus(422)
+        ->assertJsonPath('error.details.password.0', __('users.step_up.no_password'));
+
+    $code = $this->requestReauthCode($passwordless);
+
+    $this->addBankAccount($passwordless, extra: ['password' => null, 'reauth_code' => $this->wrongReauthCode($code)])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::ACCOUNT_REAUTH_INVALID->value);
+
+    $this->addBankAccount($passwordless, extra: ['password' => null, 'reauth_code' => $code])->assertCreated();
+
+    expect(BankAccount::query()->where('user_id', $passwordless->id)->count())->toBe(1);
+});
+
+it('keeps the code when the add is refused, so it works for the next try', function (): void {
+    Notification::fake();
+    $this->actingAs($this->seller, 'sanctum');
+    $this->addBankAccount($this->seller)->assertCreated();
+    $code = $this->requestReauthCode($this->seller);
+
+    $this->addBankAccount($this->seller, extra: ['password' => null, 'reauth_code' => $code])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::BANK_ACCOUNT_DUPLICATE->value);
+
+    $this->addBankAccount($this->seller, 'SA0380000000608010167519', ['password' => null, 'reauth_code' => $code])->assertCreated();
+});
+
+it('locks the password check of payout accounts after repeated wrong guesses', function (): void {
+    config(['qbazaar.auth.max_login_attempts' => 2]);
+
+    foreach (range(1, 2) as $guess) {
+        $this->addBankAccount($this->seller, extra: ['password' => "wrong-{$guess}"])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', ErrorCode::USER_PASSWORD_CURRENT_REQUIRED->value);
+    }
+
+    $this->addBankAccount($this->seller)
+        ->assertStatus(429)
+        ->assertJsonPath('error.code', ErrorCode::AUTH_RATE_LIMITED->value);
+
+    expect(BankAccount::query()->count())->toBe(0);
+});
+
+it('asks for the proof before removing a payout account', function (): void {
+    $id = $this->addBankAccount($this->seller)->json('data.id');
+
+    $this->deleteBankAccount($this->seller, $id, [])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+    $this->deleteBankAccount($this->seller, $id, ['password' => 'not-the-password'])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::USER_PASSWORD_CURRENT_REQUIRED->value);
+
+    expect(BankAccount::query()->count())->toBe(1);
+
+    $this->deleteBankAccount($this->seller, $id)->assertNoContent();
+
+    expect(BankAccount::query()->count())->toBe(0);
 });

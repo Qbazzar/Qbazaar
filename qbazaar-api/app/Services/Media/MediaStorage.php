@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Media;
 
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
@@ -16,9 +17,19 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 class MediaStorage
 {
+    // Longer than any media job's timeout, so a killed job frees the file.
+    private const int REWRITE_LOCK_SECONDS = 330;
+
+    private const int REWRITE_LOCK_WAIT_SECONDS = 120;
+
     public function isLocal(Media $media): bool
     {
         return config("filesystems.disks.{$media->disk}.driver") === 'local';
+    }
+
+    public function conversionsAreLocal(Media $media): bool
+    {
+        return config("filesystems.disks.{$media->conversions_disk}.driver") === 'local';
     }
 
     /**
@@ -86,6 +97,24 @@ class MediaStorage
         if (! $this->isLocal($media)) {
             app(Filesystem::class)->copyToMediaLibrary($localPath, $media, null, $media->file_name);
         }
+    }
+
+    /**
+     * Runs $callback while no other job rewrites the same original: the ad
+     * photo downscale and the metadata strip both replace the file.
+     *
+     * @template TResult
+     *
+     * @param callable(): TResult $callback
+     * @return TResult
+     */
+    public function whileRewritingOriginal(Media $media, callable $callback): mixed
+    {
+        /** @var TResult $result */
+        $result = Cache::lock('media:original:' . $media->getKey(), self::REWRITE_LOCK_SECONDS)
+            ->block(self::REWRITE_LOCK_WAIT_SECONDS, $callback);
+
+        return $result;
     }
 
     /**

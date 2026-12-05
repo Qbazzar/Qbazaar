@@ -80,12 +80,26 @@ trait ManagesMoney
         return app(LedgerAccounts::class)->balanceOf($account, $owner?->id);
     }
 
+    /**
+     * Confirmed with the factory password unless $extra says otherwise.
+     *
+     * @param array<string, mixed> $extra
+     */
     public function addBankAccount(User $user, string $iban = self::QATAR_IBAN, array $extra = []): TestResponse
     {
         return $this->actingAs($user, 'sanctum')->postJson('/api/v1/account/bank-accounts', [
             'holder_name' => 'Ahmed Al-Ali',
             'iban' => $iban,
+            'password' => 'password',
             ...$extra,
         ]);
+    }
+
+    /**
+     * @param array<string, mixed> $proof
+     */
+    public function deleteBankAccount(User $user, string $accountId, array $proof = ['password' => 'password']): TestResponse
+    {
+        return $this->actingAs($user, 'sanctum')->deleteJson('/api/v1/account/bank-accounts/' . $accountId, $proof);
     }
 }

@@ -1575,7 +1575,8 @@
       "BANK_003": "This IBAN is already saved.",
       "PROMOTION_001": "This ad already has this promotion running or waiting for payment.",
       "UPLOAD_001": "The file is too large (5 MB at most).",
-      "UPLOAD_002": "Use a JPEG, PNG or WebP image."
+      "UPLOAD_002": "Use a JPEG, PNG or WebP image.",
+      "WITHDRAWAL_003": "This bank account was added recently and can't receive withdrawals yet."
     },
     "status": {
       "order": {
@@ -2004,7 +2005,8 @@
         "status": "Status"
       },
       "transfer_reference": "Transfer reference: {reference}",
-      "rejected_reason": "Rejected: {reason}"
+      "rejected_reason": "Rejected: {reason}",
+      "on_hold": "For your security, withdrawals to a newly added bank account open on {date}."
     },
     "bank": {
       "title": "Payment Method",
@@ -2032,7 +2034,11 @@
       "holder_error": "Enter the holder's name (2 to 120 characters).",
       "iban_error": "This IBAN doesn't look right. Check it against your bank details.",
       "toast_added": "Bank account saved.",
-      "toast_removed": "Bank account removed."
+      "toast_removed": "Bank account removed.",
+      "proof_hint": "To keep your payouts safe, confirm it's you.",
+      "password_required": "Enter your current password.",
+      "password_locked": "Too many wrong passwords. Try again in {minutes} min, or use the emailed code instead.",
+      "on_hold": "Available for withdrawals from {date}"
     },
     "promotion": {
       "title": "Promotions",

@@ -6,6 +6,7 @@ namespace App\Http\Resources\Api\V1\Media;
 
 use App\Enums\WebpConversion;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\PhotoMetadata;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -20,6 +21,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *    originals can't be hotlinked permanently. Clients must not persist it.
  *    Listings get null ({@see withoutOriginal()}): a card never shows the
  *    original, and a payload without per-request signatures caches well.
+ *    It is also null until the original is known to carry no camera
+ *    metadata ({@see PhotoMetadata}); the route serves a conversion then.
  *  - `sizes` always carries the four conversion keys as plain public URLs.
  *    If a conversion hasn't generated yet (job lag), we fall back to the
  *    signed original URL so the frontend never sees an empty string.
@@ -54,7 +57,9 @@ class MediaResource extends JsonResource
         return [
             'id' => $this->resource->getKey(),
             'collection' => $this->resource->collection_name,
-            'url' => $this->includeOriginal ? $storage->signedOriginalUrl($this->resource) : null,
+            'url' => $this->includeOriginal && PhotoMetadata::isStripped($this->resource)
+                ? $storage->signedOriginalUrl($this->resource)
+                : null,
             'sizes' => $sizes,
             'webp' => $this->webpSizes($storage),
             'blurhash' => $this->resource->getCustomProperty('blurhash'),

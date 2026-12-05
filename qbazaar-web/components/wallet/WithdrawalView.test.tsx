@@ -15,6 +15,8 @@ import type { BankAccount, Withdrawal } from '@/lib/api/commerce-types';
 import type { User } from '@/lib/api/types';
 import { createWithdrawal, getWallet, listBankAccounts, listWithdrawals } from '@/lib/api/wallet';
 import { setClientLocale } from '@/lib/i18n/locale';
+import { t } from '@/lib/i18n/messages';
+import { formatDateTime } from '@/lib/orders/dates';
 import { buildWallet } from '@/lib/orders/test-fixtures';
 import { renderWithClient } from '@/components/orders/test-utils';
 import { useAuthStore } from '@/store/auth';
@@ -27,6 +29,7 @@ const account: BankAccount = {
   iban_masked: 'QA** **** DEFG',
   bank_name: 'QNB',
   is_default: true,
+  payout_available_at: null,
   created_at: '2026-10-01T10:00:00Z',
 };
 
@@ -75,6 +78,31 @@ describe('WithdrawalView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Request withdrawal' }));
 
     expect(await screen.findByText('You can withdraw at most QAR 120.00.')).toBeInTheDocument();
+  });
+
+  it('says when a newly added account opens, from the list and from WITHDRAWAL_003', async () => {
+    const opensAt = '2026-12-06T09:00:00+00:00';
+    vi.mocked(getWallet).mockResolvedValue(buildWallet({ available_balance: '300.00', withdrawable_balance: '200.00' }));
+    vi.mocked(listBankAccounts).mockResolvedValue([{ ...account, payout_available_at: opensAt }]);
+    vi.mocked(createWithdrawal).mockRejectedValue(
+      new ApiClientError({
+        status: 422,
+        code: 'WITHDRAWAL_003',
+        messageKey: 'x',
+        message: 'On hold',
+        details: { bank_account_id: 'bank-1', available_at: opensAt } as never,
+      }),
+    );
+    renderWithClient(<WithdrawalView />);
+
+    const date = formatDateTime(opensAt);
+    expect(await screen.findByText(t('orders.bank.on_hold', { date }))).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Amount/), '50');
+    await userEvent.click(screen.getByRole('button', { name: 'Request withdrawal' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('orders.withdrawal.on_hold', { date }));
+    setClientLocale('ar');
+    expect(t('orders.withdrawal.on_hold', { date })).not.toBe('orders.withdrawal.on_hold');
   });
 
   it('asks for a payout account first, and says when there is nothing to withdraw', async () => {

@@ -108,7 +108,8 @@ export async function updateAccountProfile(
  * The proof as the endpoint names it: only one of the two keys is ever sent,
  * because the API refuses a request that carries both.
  */
-function proofBody(proof: AccountProof, passwordKey: 'password' | 'current_password'): Record<string, string> {
+/** The proof as the API's fields: `reauth_code`, or the password under the endpoint's own name. */
+export function proofBody(proof: AccountProof, passwordKey: 'password' | 'current_password'): Record<string, string> {
   if (proof.reauth_code !== undefined) return { reauth_code: proof.reauth_code };
   return { [passwordKey]: proof.password };
 }

@@ -30,6 +30,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The seller's accounts are locked first, so two concurrent requests are
  * checked one after the other against the real balances.
+ *
+ * A payout account added recently is refused until its hold is over
+ * (WITHDRAWAL_003, see BankAccountService::payoutAccount).
  */
 class RequestWithdrawalAction
 {

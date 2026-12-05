@@ -403,6 +403,10 @@ return [
         'requests_per_page' => 20,
         'max_bank_accounts' => 5,
 
+        // Withdrawals to a payout account open this many hours after it was
+        // added: a safety hold on new accounts. 0 turns it off.
+        'new_payout_account_hold_hours' => (int) env('WALLET_NEW_PAYOUT_ACCOUNT_HOLD_HOURS', 48),
+
         // Settlement transfer receipts are bank documents: keep them on a
         // private disk (`local` or the private R2 bucket), never a public one.
         'proof_disk' => env('FINANCE_PROOF_DISK', 'local'),

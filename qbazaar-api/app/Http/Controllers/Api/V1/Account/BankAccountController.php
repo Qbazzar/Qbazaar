@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Account;
 
 use App\Actions\Finance\AddBankAccountAction;
+use App\Actions\Finance\RemoveBankAccountAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Account\DeleteBankAccountRequest;
 use App\Http\Requests\Api\V1\Account\StoreBankAccountRequest;
 use App\Http\Resources\Api\V1\Account\BankAccountResource;
 use App\Models\User;
@@ -36,7 +38,7 @@ class BankAccountController extends Controller
 
     /**
      * POST /api/v1/account/bank-accounts — the first account always becomes the default.
-     * The owner is told by email and in the app.
+     * Confirmed with the password or the emailed code; the owner is told by email and in the app.
      *
      * @authenticated
      */
@@ -44,6 +46,7 @@ class BankAccountController extends Controller
     {
         $account = $addBankAccount(
             $this->user($request),
+            $request->stepUpProof(),
             $request->holderName(),
             $request->iban(),
             $request->bankName(),
@@ -55,12 +58,13 @@ class BankAccountController extends Controller
 
     /**
      * DELETE /api/v1/account/bank-accounts/{id} — deleting the default promotes the newest remaining one.
+     * Confirmed with the password or the emailed code, in the JSON body.
      *
      * @authenticated
      */
-    public function destroy(Request $request, string $id): Response
+    public function destroy(DeleteBankAccountRequest $request, RemoveBankAccountAction $removeBankAccount, string $id): Response
     {
-        $this->bankAccounts->delete($this->user($request), $id);
+        $removeBankAccount($this->user($request), $id, $request->stepUpProof());
 
         return response()->noContent();
     }

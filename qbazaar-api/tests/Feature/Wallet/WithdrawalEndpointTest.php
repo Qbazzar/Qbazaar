@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Language;
 use App\Enums\LedgerAccountType;
 use App\Enums\LedgerTransactionType;
 use App\Enums\SettlementMethod;
@@ -23,6 +24,7 @@ uses(RefreshDatabase::class, ManagesMoney::class);
 
 beforeEach(function (): void {
     Notification::fake();
+    config(['qbazaar.wallet.new_payout_account_hold_hours' => 0]);
     $this->seller = User::factory()->create();
 });
 
@@ -85,7 +87,7 @@ it('keeps the payout destination when the bank account is deleted afterwards', f
     $accountId = $this->addBankAccount($this->seller)->json('data.id');
     requestWithdrawal($this->seller, '10.00')->assertCreated();
 
-    $this->actingAs($this->seller, 'sanctum')->deleteJson('/api/v1/account/bank-accounts/' . $accountId)->assertNoContent();
+    $this->deleteBankAccount($this->seller, $accountId)->assertNoContent();
 
     $withdrawal = Withdrawal::query()->sole();
     expect(BankAccount::query()->count())->toBe(0)
@@ -180,4 +182,74 @@ it('leaves debt covered by a pending bank transfer for that transfer', function 
 
     expect($this->balanceOf(LedgerAccountType::USER_COMMISSION_RECEIVABLE, $this->seller))->toBe('40.00')
         ->and($this->balanceOf(LedgerAccountType::USER_WALLET, $this->seller))->toBe('40.00');
+});
+
+it('holds withdrawals to a newly added account and says when they open', function (): void {
+    config(['qbazaar.wallet.new_payout_account_hold_hours' => 48]);
+    $this->freezeSecond();
+    $this->fundWallet($this->seller, '100.00');
+    $accountId = $this->addBankAccount($this->seller)->json('data.id');
+    $opensAt = now()->addHours(48)->toIso8601String();
+
+    $this->actingAs($this->seller, 'sanctum')->getJson('/api/v1/account/bank-accounts')
+        ->assertOk()
+        ->assertJsonPath('data.0.payout_available_at', $opensAt);
+
+    requestWithdrawal($this->seller, '10.00')
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->value)
+        ->assertJsonPath('error.details.bank_account_id', $accountId)
+        ->assertJsonPath('error.details.available_at', $opensAt);
+
+    requestWithdrawal($this->seller, '10.00', ['bank_account_id' => $accountId])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->value);
+
+    expect(Withdrawal::query()->count())->toBe(0)
+        ->and($this->balanceOf(LedgerAccountType::USER_WALLET, $this->seller))->toBe('100.00');
+});
+
+it('opens withdrawals to the account once the hold is over', function (): void {
+    config(['qbazaar.wallet.new_payout_account_hold_hours' => 48]);
+    $this->fundWallet($this->seller, '100.00');
+    $this->addBankAccount($this->seller)->assertCreated();
+
+    $this->travel(47)->hours();
+    requestWithdrawal($this->seller, '10.00')->assertStatus(422);
+
+    $this->travel(1)->hours();
+    $this->actingAs($this->seller, 'sanctum')->getJson('/api/v1/account/bank-accounts')
+        ->assertOk()
+        ->assertJsonPath('data.0.payout_available_at', null);
+    requestWithdrawal($this->seller, '10.00')->assertCreated();
+});
+
+it('has no hold when the hold is set to zero hours', function (): void {
+    $this->fundWallet($this->seller, '100.00');
+    $this->addBankAccount($this->seller)->assertCreated();
+
+    $this->actingAs($this->seller, 'sanctum')->getJson('/api/v1/account/bank-accounts')
+        ->assertJsonPath('data.0.payout_available_at', null);
+    requestWithdrawal($this->seller, '10.00')->assertCreated();
+});
+
+it('explains the hold in the language of the user', function (): void {
+    config(['qbazaar.wallet.new_payout_account_hold_hours' => 48]);
+    $this->fundWallet($this->seller, '100.00');
+    $this->addBankAccount($this->seller)->assertCreated();
+    $key = ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->messageKey();
+
+    $messages = [];
+    foreach ([Language::ENGLISH, Language::ARABIC] as $language) {
+        $this->seller->forceFill(['language' => $language->value])->save();
+
+        $messages[] = requestWithdrawal($this->seller, '10.00')
+            ->assertStatus(422)
+            ->assertJsonPath('error.message', __($key, ['hours' => 48], $language->value))
+            ->json('error.message');
+    }
+
+    expect($messages[0])->toContain('48')
+        ->and($messages[1])->toContain('48')
+        ->and($messages[1])->not->toBe($messages[0]);
 });

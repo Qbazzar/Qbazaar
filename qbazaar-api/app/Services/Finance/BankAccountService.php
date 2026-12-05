@@ -71,6 +71,22 @@ class BankAccountService
         }
     }
 
+    /**
+     * The limit and duplicate checks of create(), read-only: they run after
+     * the step-up proof and before its code is spent, so a refused add keeps
+     * the code. create() checks both again under the owner's lock.
+     */
+    public function ensureCanAdd(User $user, string $iban): void
+    {
+        if (BankAccount::query()->ownedBy($user)->count() >= (int) config('qbazaar.wallet.max_bank_accounts')) {
+            throw new DomainException(ErrorCode::BANK_ACCOUNT_LIMIT_REACHED);
+        }
+
+        if (BankAccount::query()->ownedBy($user)->where('iban_hash', $this->hash(Iban::normalize($iban)))->exists()) {
+            throw new DomainException(ErrorCode::BANK_ACCOUNT_DUPLICATE);
+        }
+    }
+
     public function delete(User $user, string $accountId): void
     {
         DB::transaction(function () use ($user, $accountId): void {
@@ -93,15 +109,30 @@ class BankAccountService
 
     /**
      * The account a withdrawal pays into: the one named, or the default.
+     * Refused while a newly added account is still on hold (WITHDRAWAL_003,
+     * with the time it opens).
      */
     public function payoutAccount(User $user, ?string $accountId): BankAccount
     {
-        if ($accountId !== null) {
-            return $this->findOwned($user, $accountId);
+        $account = $accountId !== null
+            ? $this->findOwned($user, $accountId)
+            : BankAccount::query()->ownedBy($user)->where('is_default', true)->first();
+
+        if ($account === null) {
+            throw new DomainException(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_REQUIRED);
         }
 
-        return BankAccount::query()->ownedBy($user)->where('is_default', true)->first()
-            ?? throw new DomainException(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_REQUIRED);
+        $heldUntil = $account->payoutHeldUntil();
+
+        if ($heldUntil !== null) {
+            throw new DomainException(
+                ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD,
+                __(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->messageKey(), ['hours' => (int) config('qbazaar.wallet.new_payout_account_hold_hours')]),
+                ['bank_account_id' => $account->id, 'available_at' => $heldUntil->toIso8601String()],
+            );
+        }
+
+        return $account;
     }
 
     public function findOwned(User $user, string $accountId): BankAccount

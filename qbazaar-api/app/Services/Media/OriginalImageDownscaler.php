@@ -10,18 +10,16 @@ use Spatie\Image\Image;
 
 /**
  * Bounds the stored size of uploaded originals: an image whose longest side
- * exceeds `qbazaar.uploads.original_max_side_px` is shrunk in place. Runs
- * on the queue only — decoding a phone photo takes tens of MB and up to a
- * second, which an upload request must not pay for.
+ * exceeds `qbazaar.uploads.original_max_side_px` is shrunk in place. Also
+ * re-encodes originals that carry metadata ({@see PhotoMetadataStripper}).
+ * Runs on the queue only — decoding a phone photo takes tens of MB and up to
+ * a second, which an upload request must not pay for.
  */
 class OriginalImageDownscaler
 {
     private const QUALITY = 85;
 
     /**
-     * The resized file is written next to $path and renamed over it, so a
-     * conversion job reading the original never sees a half-written file.
-     *
      * @return bool whether the file was replaced
      */
     public function shrink(string $path, string $extension): bool
@@ -33,19 +31,35 @@ class OriginalImageDownscaler
             return false;
         }
 
-        $resized = dirname($path) . DIRECTORY_SEPARATOR . '.' . Str::random(16) . '.' . $extension;
+        return $this->rewrite($path, $extension, $maxSide);
+    }
+
+    /**
+     * Re-encodes the image in place: the EXIF orientation is applied to the
+     * pixels and no metadata survives (GD writes none), bounded to $maxSide
+     * when given. The new file is written next to $path and renamed over it,
+     * so a conversion job reading the original never sees a half-written
+     * file.
+     *
+     * @return bool whether the file was replaced
+     */
+    public function rewrite(string $path, string $extension, ?int $maxSide = null): bool
+    {
+        $rewritten = dirname($path) . DIRECTORY_SEPARATOR . '.' . Str::random(16) . '.' . $extension;
 
         try {
-            Image::useImageDriver((string) config('media-library.image_driver', 'gd'))
-                ->loadFile($path)
-                ->fit(Fit::Max, $maxSide, $maxSide)
-                ->quality(self::QUALITY)
-                ->save($resized);
+            $image = Image::useImageDriver((string) config('media-library.image_driver', 'gd'))->loadFile($path);
 
-            $replaced = rename($resized, $path);
+            if ($maxSide !== null) {
+                $image->fit(Fit::Max, $maxSide, $maxSide);
+            }
+
+            $image->quality(self::QUALITY)->save($rewritten);
+
+            $replaced = rename($rewritten, $path);
         } finally {
-            if (is_file($resized)) {
-                @unlink($resized);
+            if (is_file($rewritten)) {
+                @unlink($rewritten);
             }
         }
 

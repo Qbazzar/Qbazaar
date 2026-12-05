@@ -16,11 +16,13 @@ import { FormError } from '@/components/orders/NoteField';
 import { PageState } from '@/components/orders/PageState';
 import type { BankAccount } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
+import { formatDateTime } from '@/lib/orders/dates';
 import { dealErrorMessage, fieldErrors, isHandledGlobally } from '@/lib/orders/errors';
 import { formatIbanForDisplay, isValidIban, normalizeIban } from '@/lib/orders/iban';
 import { LIMITS, validateText } from '@/lib/orders/validation';
 import { useAddBankAccountMutation, useBankAccountsQuery, useDeleteBankAccountMutation } from '@/lib/queries/wallet';
 
+import { PayoutProofField, usePayoutProof } from './PayoutProofField';
 import { walletTrail } from './wallet-trail';
 
 /** `/account/wallet/bank-accounts`: payout IBANs, masked, as rows of the payment-method list (504:25438). */
@@ -50,19 +52,8 @@ export function BankAccountsView() {
 }
 
 function BankAccountRow({ account }: { account: BankAccount }) {
-  const remove = useDeleteBankAccountMutation();
   const [confirming, setConfirming] = useState(false);
   const ending = account.iban_masked.replace(/\s/g, '').slice(-4);
-
-  const onRemove = async () => {
-    try {
-      await remove.mutateAsync(account.id);
-      setConfirming(false);
-      toast.success(t('orders.bank.toast_removed'));
-    } catch (error) {
-      if (!isHandledGlobally(error)) toast.error(dealErrorMessage(error));
-    }
-  };
 
   return (
     <li className="flex items-center gap-5 border-b border-qb-line px-2.5 py-[22px]">
@@ -91,6 +82,7 @@ function BankAccountRow({ account }: { account: BankAccount }) {
             </>
           ) : null}
         </p>
+        {account.payout_available_at ? <PayoutHoldNote availableAt={account.payout_available_at} /> : null}
       </div>
       <Button
         variant="ghost"
@@ -101,18 +93,62 @@ function BankAccountRow({ account }: { account: BankAccount }) {
       >
         <TrashIcon aria-hidden="true" />
       </Button>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('orders.bank.remove_confirm.title')}
-        description={t('orders.bank.remove_confirm.description')}
-        confirmLabel={t('orders.bank.remove_confirm.confirm')}
-        cancelLabel={t('orders.bank.remove_confirm.keep')}
-        tone="danger"
-        busy={remove.isPending}
-        onConfirm={() => void onRemove()}
-      />
+      <RemoveBankAccountDialog accountId={account.id} open={confirming} onOpenChange={setConfirming} />
     </li>
+  );
+}
+
+/** A newly added account receives withdrawals only once its hold is over. */
+function PayoutHoldNote({ availableAt }: { availableAt: string }) {
+  return <p className="mt-1 text-qb-caption text-qb-ink-secondary">{t('orders.bank.on_hold', { date: formatDateTime(availableAt) })}</p>;
+}
+
+interface RemoveBankAccountDialogProps {
+  accountId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** The removal confirmation, with the password or emailed code the API asks for. */
+function RemoveBankAccountDialog({ accountId, open, onOpenChange }: RemoveBankAccountDialogProps) {
+  const remove = useDeleteBankAccountMutation();
+  const proof = usePayoutProof();
+
+  // Cancel, Escape and the close button leave the proof empty for the next opening.
+  const changeOpen = (next: boolean) => {
+    if (!next && remove.isPending) return;
+    if (!next) proof.reset();
+    onOpenChange(next);
+  };
+
+  const onRemove = async () => {
+    const accountProof = proof.value();
+    if (!accountProof) return;
+    try {
+      await remove.mutateAsync({ id: accountId, proof: accountProof });
+      proof.reset();
+      onOpenChange(false);
+      toast.success(t('orders.bank.toast_removed'));
+    } catch (error) {
+      if (isHandledGlobally(error) || proof.showError(error)) return;
+      toast.error(dealErrorMessage(error));
+    }
+  };
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={changeOpen}
+      title={t('orders.bank.remove_confirm.title')}
+      description={t('orders.bank.remove_confirm.description')}
+      confirmLabel={t('orders.bank.remove_confirm.confirm')}
+      cancelLabel={t('orders.bank.remove_confirm.keep')}
+      tone="danger"
+      busy={remove.isPending}
+      onConfirm={() => void onRemove()}
+    >
+      <PayoutProofField state={proof} className="mt-5 text-start" />
+    </ConfirmDialog>
   );
 }
 
@@ -131,6 +167,7 @@ function AddBankAccountForm({ isFirst }: { isFirst: boolean }) {
   const [bankName, setBankName] = useState('');
   const [makeDefault, setMakeDefault] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const proof = usePayoutProof();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -139,8 +176,10 @@ function AddBankAccountForm({ isFirst }: { isFirst: boolean }) {
     if (!isValidIban(iban)) next.iban = t('orders.bank.iban_error');
     const bankError = validateText(bankName, { max: LIMITS.bankNameMax });
     if (bankError) next.bankName = bankError;
+    // Checked with the other fields so every missing answer shows at once.
+    const accountProof = proof.value();
     setErrors(next);
-    if (Object.keys(next).length > 0) {
+    if (Object.keys(next).length > 0 || !accountProof) {
       focusFirstInvalid(formRef.current);
       return;
     }
@@ -151,17 +190,20 @@ function AddBankAccountForm({ isFirst }: { isFirst: boolean }) {
         iban: normalizeIban(iban),
         bank_name: bankName.trim() || null,
         is_default: isFirst || makeDefault,
+        proof: accountProof,
       });
       toast.success(t('orders.bank.toast_added'));
       setHolder('');
       setIban('');
       setBankName('');
       setMakeDefault(false);
+      proof.reset();
     } catch (error) {
       if (isHandledGlobally(error)) return;
       const fields = fieldErrors(error);
       const failed: FormErrors = { holder: fields.holder_name, iban: fields.iban, bankName: fields.bank_name };
-      if (!failed.holder && !failed.iban && !failed.bankName) failed.form = dealErrorMessage(error);
+      const proofRefused = proof.showError(error);
+      if (!failed.holder && !failed.iban && !failed.bankName && !proofRefused) failed.form = dealErrorMessage(error);
       setErrors(failed);
       focusFirstInvalid(formRef.current);
     }
@@ -211,6 +253,7 @@ function AddBankAccountForm({ isFirst }: { isFirst: boolean }) {
             )}
           </Field>
         </div>
+        <PayoutProofField state={proof} className="max-w-md" />
         {!isFirst ? (
           <label className="flex items-center gap-3 text-qb-body text-qb-ink-body">
             <input
