@@ -57,8 +57,10 @@ function toDraft(values: SellerFilterValues): SellerFiltersDraft {
 
 /**
  * The company page's "Advanced Filters" (seller-organization.html): a
- * keyword, a price range, a category ("Property Type") and a city
- * ("City / Region"). The fields are a draft until "Apply Filter" (or Enter);
+ * keyword, a price range, a category and a city ("City / Region"). The
+ * design's real-estate sample copy ("Search Properties..", "Property
+ * Type") reads "Search Ads.." and "Category" here: a company sells in
+ * every category. The fields are a draft until "Apply Filter" (or Enter);
  * "Reset All" clears them and the list at once. The form stays mounted when
  * new filters apply (the back button, "Reset All"), so the focus survives,
  * and restarts its draft from them.
@@ -161,10 +163,10 @@ function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFilter
           ) : null}
         </div>
         <div>
-          <span className={fieldLabel}>{t('users.profile.filters.type')}</span>
+          <span className={fieldLabel}>{t('users.profile.filters.category')}</span>
           <OptionSelect
-            label={t('users.profile.filters.type')}
-            placeholder={t('catalog.filters.all_type')}
+            label={t('users.profile.filters.category')}
+            placeholder={t('users.profile.filters.all_categories')}
             options={categories}
             value={draft.category_slug}
             onChange={(slug) => patch({ category_slug: slug })}

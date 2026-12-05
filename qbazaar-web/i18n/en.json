@@ -715,10 +715,11 @@
       },
       "filters": {
         "title": "Advanced Filters",
-        "search_placeholder": "Search Properties..",
+        "search_placeholder": "Search Ads..",
         "price_range": "Price Range",
         "currency": "(QAR)",
-        "type": "Property Type",
+        "category": "Category",
+        "all_categories": "All Categories",
         "region": "City / Region",
         "all_regions": "All Regions",
         "empty_title": "No ads match these filters",
