@@ -34,6 +34,29 @@ MYSQL_OPTS=()
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
 
+# Last quoted string value of a top-level TOML key; commented lines never match.
+toml_string() {
+    sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*[\"']([^\"']*)[\"'].*/\1/p" "$2" | tail -n 1
+}
+
+# Path of the scheduled Meilisearch snapshot. Meilisearch names it after the
+# last part of db_path, not a fixed name: db_path "/var/lib/meilisearch" gives
+# meilisearch.snapshot, the default ./data.ms gives data.ms.snapshot.
+# snapshot_dir falls back to our layout (Meilisearch's own default is a
+# snapshots/ folder under its working directory).
+meili_snapshot_path() {
+    local config="${1:-/etc/meilisearch.toml}" db_path snapshot_dir
+    if [[ -r "$config" ]]; then
+        db_path="$(toml_string db_path "$config")"
+        snapshot_dir="$(toml_string snapshot_dir "$config")"
+    fi
+    db_path="${db_path:-./data.ms}"
+    snapshot_dir="${snapshot_dir:-/var/lib/meilisearch/snapshots}"
+    db_path="${db_path%/}"
+    snapshot_dir="${snapshot_dir%/}"
+    printf '%s/%s.snapshot\n' "$snapshot_dir" "${db_path##*/}"
+}
+
 require_root() { [[ $EUID -eq 0 ]] || die "run as root"; }
 
 # DB_NAME goes into SQL and file names; allow nothing a typo could abuse.

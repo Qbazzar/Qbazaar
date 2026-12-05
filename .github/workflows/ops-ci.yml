@@ -49,7 +49,7 @@ jobs:
             deploy/scripts/backup.sh deploy/scripts/restore-test.sh deploy/scripts/meili-restore-test.sh \
             deploy/scripts/mysql-slow-digest.sh deploy/scripts/fpm-pool-size.sh deploy/scripts/install-ops.sh \
             deploy/scripts/batch-b.sh deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh \
-            deploy/tests/tree-split.sh
+            deploy/tests/tree-split.sh deploy/tests/meili-snapshot-path.sh
 
       - name: Bash syntax
         run: for f in deploy/scripts/*.sh deploy/tests/*.sh deploy/cloudflare/*.sh tools/load/*.sh; do bash -n "$f"; done

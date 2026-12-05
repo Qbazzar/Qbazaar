@@ -35,7 +35,7 @@ MEDIA_DELETED_KEEP_DAYS="${BACKUP_MEDIA_DELETED_KEEP_DAYS:-30}"
 # or wrong source must not empty the mirror.
 MEDIA_MAX_DELETE="${BACKUP_MEDIA_MAX_DELETE:-5000}"
 HEARTBEAT_URL="${BACKUP_HEARTBEAT_URL:-}"
-MEILI_SNAPSHOT="${MEILI_SNAPSHOT:-/var/lib/meilisearch/snapshots/data.ms.snapshot}"
+MEILI_SNAPSHOT="${MEILI_SNAPSHOT:-$(meili_snapshot_path)}"
 
 STAMP="$(date -u +%Y-%m-%dT%H%M%SZ)"
 TODAY="$(date -u +%F)"
@@ -140,7 +140,7 @@ copy_offsite() {
     fi
     rclone copyto "$CONFIG_FILE" "$config/$(basename "$CONFIG_FILE")"
     if [[ -f "$MEILI_SNAPSHOT" ]]; then
-        rclone copyto "$MEILI_SNAPSHOT" "$(offsite_path meili/data.ms.snapshot)"
+        rclone copyto "$MEILI_SNAPSHOT" "$(offsite_path "meili/$(basename "$MEILI_SNAPSHOT")")"
     fi
     prune_remote_by_date "$daily" "$KEEP_DAILY_DAYS" files
     prune_remote_by_date "$monthly" "$KEEP_MONTHLY_DAYS" files
