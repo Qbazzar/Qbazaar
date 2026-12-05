@@ -156,6 +156,34 @@ it('never queues the same photo twice and queues nothing on a dry run', function
     Queue::assertPushed(GenerateWebpCopiesJob::class, 2);
 });
 
+it('counts and spaces only the photos a re-run really queues', function (): void {
+    $ad = Ad::withoutSyncingToSearch(fn (): Ad => $this->makeAd($this->seller));
+    $this->attachImageRows($ad, 2);
+    Queue::fake();
+
+    $this->artisan('media:backfill-webp', ['--per-minute' => 2])->assertSuccessful();
+
+    $later = Ad::withoutSyncingToSearch(fn (): Ad => $this->makeAd($this->seller));
+    $this->attachImageRows($later, 1);
+    $newest = (int) Media::query()->max('id');
+
+    $this->artisan('media:backfill-webp', ['--per-minute' => 2])
+        ->expectsTable(['Ad photos', 'Count'], [
+            ['Scanned', 3],
+            ['Already have every WebP copy', 0],
+            ['Still waiting from an earlier run', 2],
+            ['Queued', 1],
+        ])
+        ->expectsOutput('Queued on "low"; the last photo starts in about 1 minute(s).')
+        ->assertSuccessful();
+
+    Queue::assertPushed(GenerateWebpCopiesJob::class, 3);
+    Queue::assertPushed(
+        GenerateWebpCopiesJob::class,
+        fn (GenerateWebpCopiesJob $job): bool => $job->mediaId === $newest && now()->diffInSeconds($job->delay) === 0.0,
+    );
+});
+
 it('leaves photos of other models and collections alone', function (): void {
     $this->seller->addMedia(makeWebpTestJpeg())->usingFileName('avatar.jpg')->toMediaCollection('avatar');
     Queue::fake();
