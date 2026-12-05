@@ -49,6 +49,8 @@ meili_snapshot_path() {
     if [[ -r "$config" ]]; then
         db_path="$(toml_string db_path "$config")"
         snapshot_dir="$(toml_string snapshot_dir "$config")"
+    else
+        log "WARN: cannot read $config, assuming Meilisearch's default snapshot name" >&2
     fi
     db_path="${db_path:-./data.ms}"
     snapshot_dir="${snapshot_dir:-/var/lib/meilisearch/snapshots}"

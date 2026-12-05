@@ -33,8 +33,15 @@ WORK_DIR=""
 TEST_PID=""
 
 cleanup() {
-    [[ -n "$TEST_PID" ]] && kill "$TEST_PID" 2> /dev/null && wait "$TEST_PID" 2> /dev/null
-    [[ -n "$WORK_DIR" ]] && rm -rf "$WORK_DIR"
+    # wait returns 143 for the instance we just stopped; under set -e that
+    # would become the exit code of a test that passed.
+    if [[ -n "$TEST_PID" ]]; then
+        kill "$TEST_PID" 2> /dev/null || true
+        wait "$TEST_PID" 2> /dev/null || true
+    fi
+    if [[ -n "$WORK_DIR" ]]; then
+        rm -rf "$WORK_DIR"
+    fi
     return 0
 }
 
