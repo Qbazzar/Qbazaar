@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Language;
 use App\Enums\LedgerAccountType;
 use App\Enums\LedgerTransactionType;
 use App\Enums\SettlementMethod;
@@ -232,16 +233,23 @@ it('has no hold when the hold is set to zero hours', function (): void {
     requestWithdrawal($this->seller, '10.00')->assertCreated();
 });
 
-it('explains the hold in Arabic too', function (): void {
+it('explains the hold in the language of the user', function (): void {
     config(['qbazaar.wallet.new_payout_account_hold_hours' => 48]);
     $this->fundWallet($this->seller, '100.00');
     $this->addBankAccount($this->seller)->assertCreated();
+    $key = ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->messageKey();
 
-    $message = requestWithdrawal($this->seller, '10.00', [])->json('error.message');
-    app()->setLocale('ar');
-    $arabic = __(ErrorCode::WITHDRAWAL_BANK_ACCOUNT_ON_HOLD->messageKey(), ['hours' => 48]);
+    $messages = [];
+    foreach ([Language::ENGLISH, Language::ARABIC] as $language) {
+        $this->seller->forceFill(['language' => $language->value])->save();
 
-    expect($message)->toContain('48')
-        ->and($arabic)->toContain('48')
-        ->and($arabic)->not->toBe($message);
+        $messages[] = requestWithdrawal($this->seller, '10.00')
+            ->assertStatus(422)
+            ->assertJsonPath('error.message', __($key, ['hours' => 48], $language->value))
+            ->json('error.message');
+    }
+
+    expect($messages[0])->toContain('48')
+        ->and($messages[1])->toContain('48')
+        ->and($messages[1])->not->toBe($messages[0]);
 });

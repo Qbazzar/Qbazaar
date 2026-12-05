@@ -19,11 +19,12 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use Tests\Concerns\CreatesAds;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
+
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Tests\Concerns\CreatesAds;
 
 uses(RefreshDatabase::class, CreatesAds::class);
 

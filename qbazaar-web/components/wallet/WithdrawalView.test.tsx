@@ -90,7 +90,7 @@ describe('WithdrawalView', () => {
         code: 'WITHDRAWAL_003',
         messageKey: 'x',
         message: 'On hold',
-        details: { bank_account_id: 'bank-1', available_at: opensAt },
+        details: { bank_account_id: 'bank-1', available_at: opensAt } as never,
       }),
     );
     renderWithClient(<WithdrawalView />);
