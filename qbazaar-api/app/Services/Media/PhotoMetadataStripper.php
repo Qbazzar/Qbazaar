@@ -54,7 +54,7 @@ class PhotoMetadataStripper
     public function strip(Media $media): PhotoStripOutcome
     {
         return $this->storage->whileRewritingOriginal($media, function () use ($media): PhotoStripOutcome {
-            $current = Media::query()->find($media->getKey());
+            $current = Media::query()->whereKey($media->getKey())->first();
 
             if ($current === null) {
                 return PhotoStripOutcome::MISSING;
