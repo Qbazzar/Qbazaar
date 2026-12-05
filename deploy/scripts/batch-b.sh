@@ -53,7 +53,7 @@ CPANEL_MY_CNF=/etc/my.cnf
 MEILI_CONFIG=/etc/meilisearch.toml
 MEILI_UNIT=/etc/systemd/system/meilisearch.service
 MEILI_URL=http://127.0.0.1:7700
-MEILI_SNAPSHOT=/var/lib/meilisearch/snapshots/data.ms.snapshot
+MEILI_SNAPSHOT="$(meili_snapshot_path "$MEILI_CONFIG")"
 CACHE_PORT=6380
 CACHE_CONF=/etc/redis/qbazaar-cache.conf
 CACHE_AUTH_CONF=/etc/redis/qbazaar-cache-auth.conf
@@ -1224,7 +1224,7 @@ step_b5() {
     start_run b5
     run save_queue_db1_size "$RUN_DIR/queue-db1-keys-before.txt"
     run redis_queue -n 1 flushdb
-    run "$OPS_LIB_DIR/meili-restore-test.sh"
+    run "$OPS_LIB_DIR/meili-restore-test.sh" "$MEILI_SNAPSHOT"
     if ((APPLY)); then verify_b5; fi
 }
 

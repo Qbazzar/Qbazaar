@@ -363,7 +363,7 @@ Each open WebSocket costs Reverb one file descriptor, and costs Apache one worke
 
 ### Meilisearch limits and snapshots
 
-[`meilisearch/limits.toml`](meilisearch/limits.toml) caps indexing at 512 MiB and one thread (of the 2 vCPUs) and turns on a daily snapshot in `/var/lib/meilisearch/snapshots/data.ms.snapshot`. `meilisearch.service` runs it at a lower CPU and disk weight than the web stack and throttles it past 1 GB (`MemoryHigh`, no kill). Batch B step b2 appends the limits to `/etc/meilisearch.toml` and installs the unit. A full `scout:import` gets slower; the site does not. `backup.sh` copies the snapshot off-site and `scripts/meili-restore-test.sh` proves it loads, on a throwaway instance on port 7701. The index can always be rebuilt from MariaDB with `scout:import`; the snapshot only makes that take minutes.
+[`meilisearch/limits.toml`](meilisearch/limits.toml) caps indexing at 512 MiB and one thread (of the 2 vCPUs) and turns on a daily snapshot in `/var/lib/meilisearch/snapshots/meilisearch.snapshot` (Meilisearch names it after the last part of `db_path`). `meilisearch.service` runs it at a lower CPU and disk weight than the web stack and throttles it past 1 GB (`MemoryHigh`, no kill). Batch B step b2 appends the limits to `/etc/meilisearch.toml` and installs the unit. A full `scout:import` gets slower; the site does not. `backup.sh` copies the snapshot off-site and `scripts/meili-restore-test.sh` proves it loads, on a throwaway instance on port 7701. The index can always be rebuilt from MariaDB with `scout:import`; the snapshot only makes that take minutes.
 
 ### Pulse
 
