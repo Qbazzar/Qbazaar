@@ -32,6 +32,7 @@ use App\Http\Controllers\Manage\RoleController;
 use App\Http\Controllers\Manage\RolePermissionController;
 use App\Http\Controllers\Manage\SavedSearchController;
 use App\Http\Controllers\Manage\SettingController;
+use App\Http\Controllers\Manage\SmsLogController;
 use App\Http\Controllers\Manage\SupportTicketController;
 use App\Http\Controllers\Manage\TwoFactorChallengeController;
 use App\Http\Controllers\Manage\TwoFactorController;
@@ -303,6 +304,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('settings/test-sms', [IntegrationTestController::class, 'sms'])->name('settings.test-sms');
             Route::post('settings/test-push', [IntegrationTestController::class, 'push'])->name('settings.test-push');
         });
+
+        // Delivery log of outbound SMS (masked recipients only)
+        Route::get('settings/sms-log', [SmsLogController::class, 'index'])
+            ->middleware('permission:integrations.manage')
+            ->name('settings.sms-log');
 
         // Finance: settlements, withdrawals, disputes and user statements
         Route::prefix('finance')->name('finance.')->group(function () {

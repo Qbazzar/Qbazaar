@@ -80,6 +80,7 @@ class AdPolicy
     /**
      * Image-management rule (upload / delete / reorder). Sellers can manage
      * images while the ad is still mutable — terminal-state ads are frozen.
+     * REJECTED stays open: the owner replaces the flagged photo and re-submits.
      * EXPIRED is frozen too: renewing flips it straight back to ACTIVE, so
      * images added while expired would go live without review.
      */
@@ -93,7 +94,6 @@ class AdPolicy
             AdStatus::SOLD,
             AdStatus::EXPIRED,
             AdStatus::BLOCKED,
-            AdStatus::REJECTED,
         ], true);
     }
 

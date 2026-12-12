@@ -20,6 +20,8 @@ parameters:
     # something PHPStan can't track. We rely on Pest's own runtime checks for tests.
     - tests/Pest.php
     - tests/Feature/Auth/*
+    - tests/Feature/Sms/*
+    - tests/SmsTestHelpers.php
     - tests/Feature/Account/*
     - tests/Feature/Users/*
     - tests/Feature/Uploads/*
@@ -43,6 +45,7 @@ parameters:
     - tests/Feature/Promotions/*
     - tests/Feature/Wallet/*
     - tests/Feature/QueryBudgets/*
+    - tests/Feature/Security/StrangerAccessTest.php
     - tests/Concerns/*
     - bootstrap/cache/*
     - storage/*

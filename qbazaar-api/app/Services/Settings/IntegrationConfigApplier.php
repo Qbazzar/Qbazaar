@@ -49,8 +49,10 @@ class IntegrationConfigApplier
         $key = $this->settings->get(IntegrationSetting::EMAIL_API_KEY);
         $this->set('services.resend.key', $key);
 
-        if ($this->settings->enabled(IntegrationSetting::EMAIL_ENABLED) === true) {
-            $this->config->set('mail.default', 'resend');
+        $this->config->set('mail.default', $this->mailer());
+
+        if ($this->settings->get(IntegrationSetting::EMAIL_SMTP_HOST) !== null) {
+            $this->smtp();
         }
 
         $this->set('mail.from.address', $this->settings->get(IntegrationSetting::EMAIL_FROM_ADDRESS));
@@ -62,12 +64,70 @@ class IntegrationConfigApplier
         }
     }
 
+    /**
+     * Unset or "auto" keeps the earlier behaviour: Resend when it is switched
+     * on, otherwise whatever .env says.
+     */
+    private function mailer(): string
+    {
+        $provider = $this->settings->get(IntegrationSetting::EMAIL_PROVIDER);
+
+        return match (true) {
+            in_array($provider, ['resend', 'smtp', 'log'], true) => (string) $provider,
+            $this->settings->enabled(IntegrationSetting::EMAIL_ENABLED) === true => 'resend',
+            default => (string) $this->config->get('mail.default'),
+        };
+    }
+
+    private function smtp(): void
+    {
+        $this->set('mail.mailers.smtp.host', $this->settings->get(IntegrationSetting::EMAIL_SMTP_HOST));
+        $this->config->set('mail.mailers.smtp.port', (int) ($this->settings->get(IntegrationSetting::EMAIL_SMTP_PORT) ?? 587));
+        $this->smtpEncryption((string) $this->settings->get(IntegrationSetting::EMAIL_SMTP_ENCRYPTION));
+        $this->set('mail.mailers.smtp.username', $this->settings->get(IntegrationSetting::EMAIL_SMTP_USERNAME));
+        $this->set('mail.mailers.smtp.password', $this->settings->get(IntegrationSetting::EMAIL_SMTP_PASSWORD));
+        $this->config->set('mail.mailers.smtp.url', null);
+        $this->config->set('mail.mailers.smtp.timeout', 10);
+    }
+
+    /**
+     * Symfony's own default is opportunistic STARTTLS, which an attacker on the
+     * path can strip and then read the SMTP password. So "tls" (also the default
+     * when nothing is saved) requires it, "ssl" is implicit TLS, and "none" is
+     * plain text on purpose.
+     */
+    private function smtpEncryption(string $encryption): void
+    {
+        $this->config->set('mail.mailers.smtp.scheme', $encryption === 'ssl' ? 'smtps' : 'smtp');
+        $this->config->set('mail.mailers.smtp.require_tls', ! in_array($encryption, ['ssl', 'none'], true));
+        $this->config->set('mail.mailers.smtp.auto_tls', $encryption !== 'none');
+    }
+
     private function sms(): void
     {
+        $provider = $this->settings->get(IntegrationSetting::SMS_PROVIDER);
+        $this->set('services.sms.driver', $provider === 'auto' ? null : $provider);
+        $this->infobip();
         $this->set('services.twilio.sid', $this->settings->get(IntegrationSetting::SMS_ACCOUNT_SID));
         $this->set('services.twilio.token', $this->settings->get(IntegrationSetting::SMS_AUTH_TOKEN));
         $this->set('services.twilio.messaging_service_sid', $this->settings->get(IntegrationSetting::SMS_MESSAGING_SERVICE_SID));
         $this->set('services.twilio.from', $this->settings->get(IntegrationSetting::SMS_FROM_NUMBER));
+    }
+
+    private function infobip(): void
+    {
+        $map = [
+            'base_url' => IntegrationSetting::SMS_INFOBIP_BASE_URL,
+            'auth_mode' => IntegrationSetting::SMS_INFOBIP_AUTH_MODE,
+            'api_key' => IntegrationSetting::SMS_INFOBIP_API_KEY,
+            'username' => IntegrationSetting::SMS_INFOBIP_USERNAME,
+            'password' => IntegrationSetting::SMS_INFOBIP_PASSWORD,
+            'sender' => IntegrationSetting::SMS_INFOBIP_SENDER,
+        ];
+
+        foreach ($map as $name => $setting) {
+            $this->set("services.infobip.{$name}", $this->settings->get($setting));
+        }
     }
 
     private function google(): void

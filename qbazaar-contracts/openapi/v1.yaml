@@ -98,6 +98,8 @@ tags:
     description: Help center categories, articles, and search
   - name: Support
     description: Support tickets (anon + authed submission, threaded replies)
+  - name: Webhooks
+    description: Callbacks from third-party providers (not for clients)
   - name: Sitemaps
     description: Ids and last changes of the public pages the web lists for crawlers
 
@@ -191,6 +193,82 @@ paths:
                       search: ok
                       scheduler: stale
                       workers: ok
+
+  /api/v1/webhooks/sms/infobip/{secret}:
+    post:
+      tags: [Webhooks]
+      summary: Infobip SMS delivery report callback
+      description: |
+        Called by Infobip (the `webhooks.delivery.url` QBazaar sets on every SMS), never by
+        a client. `{secret}` is a per-install secret derived from the server's
+        key; a wrong value answers 404. Reports are idempotent: a message that
+        is already `delivered` or `failed` is never changed, so repeated or
+        out-of-order calls are safe. Returns a bare body, not the success
+        envelope. Rate limited per address.
+      operationId: webhookSmsInfobip
+      security: []
+      parameters:
+        - name: secret
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9]{1,64}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                results:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    description: One Infobip v3 delivery report
+                    properties:
+                      messageId:
+                        type: string
+                      status:
+                        type: object
+                        properties:
+                          groupName:
+                            type: string
+                            example: DELIVERED
+                          name:
+                            type: string
+                          description:
+                            type: string
+                      error:
+                        type: object
+                      doneAt:
+                        type: string
+                        format: date-time
+            examples:
+              delivered:
+                value:
+                  results:
+                    - messageId: 01JABCDEFGHJKMNPQRSTVWXYZ0
+                      status:
+                        groupName: DELIVERED
+                        name: DELIVERED_TO_HANDSET
+                      doneAt: '2026-12-12T10:00:00.000+0000'
+      responses:
+        '200':
+          description: Reports applied (or ignored)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        '404':
+          description: Wrong secret
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/openapi.yaml:
     get:
@@ -482,7 +560,7 @@ paths:
   /api/v1/auth/send-otp:
     post:
       tags: [Auth]
-      summary: Send a 6-digit OTP to the user's phone via Twilio
+      summary: Send a 6-digit OTP to the user's phone by SMS
       description: |
         Rate limited per IP + phone per minute, and per phone and per IP per
         day (shared with resend-otp); the limits live in `qbazaar.otp`.
@@ -2706,7 +2784,13 @@ paths:
     post:
       tags: [Ads]
       summary: Create a draft ad
+      description: |
+        Supply an `X-Idempotency-Key` header to retry safely after a lost
+        response: the same key returns the draft created the first time
+        instead of creating a second one.
       operationId: adsStore
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4063,6 +4147,7 @@ paths:
     get:
       tags: [Conversations]
       summary: Full conversation with ad + both participants
+      description: A caller who is not in the conversation gets 404 `MSG_004`, the same as the message endpoints.
       operationId: conversationsShow
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -4074,7 +4159,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConversationEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /api/v1/conversations/{id}/messages:
@@ -7598,6 +7682,28 @@ components:
         order: { type: integer }
         size_bytes: { type: integer }
 
+    AdAvailability:
+      type: string
+      enum: [available, sold, unavailable]
+      description: |
+        What a buyer is told about the ad in a list or a chat header:
+        `available` (can be bought), `sold`, or `unavailable` (expired, hidden,
+        in review, or its seller was suspended). A deleted ad is not returned.
+
+    AdStatusReason:
+      type: [object, 'null']
+      description: |
+        Owner only. The preset reason staff gave when they rejected or
+        suspended the ad, worded in the request language; never the internal
+        staff note. Null for every other viewer, status, or an older ad
+        rejected before reasons were kept.
+      required: [code, label]
+      properties:
+        code:
+          type: string
+          enum: [spam, prohibited_item, fraud, misleading, offensive, harassment, duplicate, wrong_category, other]
+        label: { type: string }
+
     AdSummary:
       type: object
       required: [id, title, summary, status, currency]
@@ -7639,6 +7745,9 @@ components:
         price_type: { $ref: '#/components/schemas/PriceType' }
         currency: { type: string, example: QAR }
         status: { $ref: '#/components/schemas/AdStatus' }
+        availability: { $ref: '#/components/schemas/AdAvailability' }
+        available: { type: boolean, description: 'True only while the ad can still be bought or messaged about.' }
+        status_reason: { $ref: '#/components/schemas/AdStatusReason' }
         is_reserved: { type: boolean, description: 'The seller holds this active ad for a buyer ("Reserved" badge).' }
         promotion:
           oneOf:
@@ -7694,6 +7803,7 @@ components:
           description: The status in both languages, for the owner's badge.
           allOf:
             - $ref: '#/components/schemas/LocalizedString'
+        status_reason: { $ref: '#/components/schemas/AdStatusReason' }
         is_reserved: { type: boolean, description: 'The seller holds this active ad for a buyer ("Reserved" badge).' }
         promotion:
           oneOf:
@@ -8163,6 +8273,9 @@ components:
           properties:
             id: { $ref: '#/components/schemas/ULID' }
             title: { type: string }
+            status: { $ref: '#/components/schemas/AdStatus' }
+            availability: { $ref: '#/components/schemas/AdAvailability' }
+            available: { type: boolean, description: 'True only while the ad can still be bought or messaged about.' }
             thumb_url: { type: [string, 'null'], format: uri }
         other_participant:
           type: [object, 'null']

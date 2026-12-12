@@ -64,3 +64,44 @@ it('does not leak other users favourites', function (): void {
 
     expect($response->json('data'))->toBe([]);
 });
+
+it('keeps totals and page sizes right when a saved ad was deleted', function (): void {
+    $seller = User::factory()->create();
+    $perPage = 20;
+    $ads = collect(range(1, $perPage + 2))->map(fn (int $i) => $this->makeAd($seller, ['status' => 'active', 'published_at' => now()]));
+    foreach ($ads as $i => $ad) {
+        Favorite::query()->create(['user_id' => $this->user->id, 'ad_id' => $ad->id, 'created_at' => now()->subMinutes($i)]);
+    }
+    $ads[0]->delete();
+    $ads[1]->delete();
+
+    $first = getJson('/api/v1/account/favorites')->assertOk();
+    $second = getJson('/api/v1/account/favorites?page=2')->assertOk();
+
+    expect($first->json('meta.total'))->toBe($perPage)
+        ->and($first->json('data'))->toHaveCount($perPage)
+        ->and($second->json('data'))->toHaveCount(0)
+        ->and($first->json('meta.last_page'))->toBe(1);
+});
+
+it('says whether each saved ad can still be bought, is sold, or is no longer available', function (): void {
+    $seller = User::factory()->create();
+    $states = ['active' => 'available', 'sold' => 'sold', 'expired' => 'unavailable', 'blocked' => 'unavailable'];
+    $byAd = [];
+    $statusOf = [];
+    foreach ($states as $status => $expected) {
+        $ad = $this->makeAd($seller, ['status' => $status, 'published_at' => now()]);
+        Favorite::query()->create(['user_id' => $this->user->id, 'ad_id' => $ad->id, 'created_at' => now()]);
+        $byAd[$ad->id] = $expected;
+        $statusOf[$ad->id] = $status;
+    }
+
+    $rows = collect(getJson('/api/v1/account/favorites')->assertOk()->json('data'));
+
+    foreach ($byAd as $id => $expected) {
+        $row = $rows->firstWhere('id', $id);
+        expect($row['availability'])->toBe($expected)
+            ->and($row['available'])->toBe($expected === 'available')
+            ->and($row['status'])->toBe($statusOf[$id]);
+    }
+});

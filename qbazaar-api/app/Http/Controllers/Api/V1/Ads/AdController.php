@@ -21,6 +21,7 @@ use App\Http\Resources\Api\V1\Ads\AdSummaryResource;
 use App\Models\Ad;
 use App\Models\User;
 use App\Services\Ads\AdDetailCache;
+use App\Services\Ads\AdStatusReasons;
 use App\Services\Ads\ViewerFavorites;
 use App\Services\Search\AdSearchService;
 use App\Services\Users\BlockedPairs;
@@ -181,13 +182,14 @@ class AdController extends Controller
      *
      * @authenticated
      */
-    public function myAds(ListOwnAdsRequest $request, ListOwnAdsAction $listOwnAds, ViewerFavorites $favorites): AnonymousResourceCollection
+    public function myAds(ListOwnAdsRequest $request, ListOwnAdsAction $listOwnAds, ViewerFavorites $favorites, AdStatusReasons $reasons): AnonymousResourceCollection
     {
         /** @var User $user */
         $user = $request->user();
 
         $paginator = $listOwnAds($user, $request->status());
         $favorites->mark($user, $paginator->items());
+        $reasons->mark($user, $paginator->items());
 
         return AdSummaryResource::collection($paginator);
     }

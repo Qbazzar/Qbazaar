@@ -70,7 +70,7 @@ function roleOf(viewerRole: DealRole | null, buyerId: string, userId: string | u
 export function DealCardForMessage({ message, isMine }: { message: DealMessage; isMine: boolean }) {
   const { user } = useAuth();
   const { data: conversation } = useConversationQuery(message.conversation_id);
-  const conversationAd: ConversationAd | undefined = conversation?.ad;
+  const conversationAd: ConversationAd | null | undefined = conversation?.ad;
   const ad = cardAd(conversationAd);
   const align = isMine ? 'end' : 'start';
 

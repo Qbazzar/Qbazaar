@@ -566,6 +566,15 @@ export type AdStatus =
   | 'rejected'
   | 'blocked';
 
+/** What a buyer is told about a saved or chatted-about ad (contract `AdAvailability`). */
+export type AdAvailability = 'available' | 'sold' | 'unavailable';
+
+/** Owner only: the preset reason staff gave when they rejected or suspended the ad. */
+export interface AdStatusReason {
+  code: string;
+  label: string;
+}
+
 /**
  * The three responsive variants the backend pre-renders for every uploaded
  * ad image, plus the canonical WebP fallback. URLs are absolute.
@@ -660,6 +669,8 @@ export interface Ad {
   street: string | null;
   show_full_address: boolean;
   status: AdStatus;
+  /** Set for the owner of a rejected or suspended ad; null otherwise. */
+  status_reason?: AdStatusReason | null;
   /** Free-form bag keyed by `CategoryField.key` — values arrive verbatim. */
   custom_fields: Record<string, unknown>;
   views_count: number;
@@ -695,6 +706,11 @@ export interface AdSummary {
   price_type: PriceType;
   currency: 'QAR';
   status: AdStatus;
+  /** Set on the owner's own list for a rejected or suspended ad; null otherwise. */
+  status_reason?: AdStatusReason | null;
+  /** Sold or no longer available, for saved ads and chats. */
+  availability?: AdAvailability;
+  available?: boolean;
   views_count: number;
   favorites_count: number;
   /** The seller holds this live ad for a buyer. */
@@ -904,6 +920,7 @@ export type MessageType = 'text' | 'image' | 'offer' | 'system' | 'purchase_requ
  */
 export interface ConversationListItem {
   id: string;
+  /** Null once the ad was deleted. */
   ad: {
     id: string;
     title: string;
@@ -911,7 +928,9 @@ export interface ConversationListItem {
     price: number | null;
     price_type: PriceType;
     currency: 'QAR';
-  };
+    availability?: AdAvailability;
+    available?: boolean;
+  } | null;
   other_participant: {
     id: string;
     full_name: string;

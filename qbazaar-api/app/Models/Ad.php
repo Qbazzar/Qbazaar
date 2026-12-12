@@ -398,6 +398,22 @@ class Ad extends Model implements HasMedia
         return $this->status === AdStatus::ACTIVE && $this->hasActiveSeller();
     }
 
+    /**
+     * What a buyer should be told about this ad in a list or a chat header:
+     * `available` (can be bought), `sold`, or `unavailable` (expired, hidden,
+     * in review, or its seller was suspended). A deleted ad has no row to ask.
+     *
+     * @return 'available'|'sold'|'unavailable'
+     */
+    public function availability(): string
+    {
+        return match (true) {
+            $this->isPubliclyListed() => 'available',
+            $this->status === AdStatus::SOLD => 'sold',
+            default => 'unavailable',
+        };
+    }
+
     /** The strongest of the ad's active promotions, if any. */
     public function promotionType(): ?PromotionType
     {

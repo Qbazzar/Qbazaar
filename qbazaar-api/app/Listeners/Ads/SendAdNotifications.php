@@ -14,6 +14,7 @@ use App\Notifications\Ads\AdApprovedNotification;
 use App\Notifications\Ads\AdExpiredNotification;
 use App\Notifications\Ads\AdExpiringSoonNotification;
 use App\Notifications\Ads\AdRejectedNotification;
+use App\Notifications\Ads\AdRenewedNotification;
 
 /**
  * One-stop fan-out from ad-lifecycle events to seller notifications.
@@ -23,9 +24,8 @@ use App\Notifications\Ads\AdRejectedNotification;
  * needed. The owning user is loaded once per event and short-circuits when
  * absent (a hard-deleted owner should never crash a queued listener).
  *
- * AdRenewed is intentionally silent for now — sellers click the renew button
- * themselves, so a "you renewed" mail is noise. Kept in the switch as a
- * placeholder for the eventual push-only confirmation.
+ * AdRenewed sends an in-app (and push) confirmation with the new expiry date,
+ * never an email: the seller just clicked the button.
  */
 class SendAdNotifications
 {
@@ -45,7 +45,7 @@ class SendAdNotifications
             $event instanceof AdRejected => $owner->notify(new AdRejectedNotification($ad, $event->result)),
             $event instanceof AdExpiringSoon => $owner->notify(new AdExpiringSoonNotification($ad)),
             $event instanceof AdExpired => $owner->notify(new AdExpiredNotification($ad)),
-            $event instanceof AdRenewed => null, // No notification at this time.
+            $event instanceof AdRenewed => $owner->notify(new AdRenewedNotification($ad)),
         };
     }
 }

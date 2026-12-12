@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
 
 import { ApiClientError } from '@/lib/api/auth';
-import type { Ad, CategoryField } from '@/lib/api/types';
+import type { Ad, CategoryField, CreateAdRequest } from '@/lib/api/types';
 import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
 import { t } from '@/lib/i18n/messages';
 import {
@@ -62,6 +62,8 @@ export function usePostAdActions(fields: readonly CategoryField[]) {
   const [running, setRunning] = useState<PostAdAction | null>(null);
   // One key per ad, so a retried publish is answered from the API's cache.
   const publishKeys = useRef(new Map<string, string>());
+  // One key per create attempt: kept while a create keeps failing, dropped once a draft exists or the form changed.
+  const createAttempt = useRef<{ key: string; payload: string } | null>(null);
 
   const store = () => usePostAdStore.getState();
 
@@ -112,11 +114,20 @@ export function usePostAdActions(fields: readonly CategoryField[]) {
     return true;
   }
 
+  /** A retry of the same form (a lost response, a double tap) reuses the key and gets the first draft back. */
+  async function createDraft(payload: CreateAdRequest): Promise<Ad> {
+    const body = JSON.stringify(payload);
+    if (createAttempt.current?.payload !== body) createAttempt.current = { key: newIdempotencyKey(), payload: body };
+    const created = await createAd.mutateAsync({ payload, idempotencyKey: createAttempt.current.key });
+    createAttempt.current = null;
+    return created;
+  }
+
   /** Creates the ad, or sends what changed on the one being edited (nothing at all leaves it untouched). */
   async function saveFields(): Promise<Ad> {
     const { values, ad } = store();
     const payload = toAdPayload(values, fields);
-    if (!ad) return createAd.mutateAsync(payload);
+    if (!ad) return createDraft(payload);
     const changes = changedFields(toAdPayload(adFormFromAd(ad), fields), payload);
     return Object.keys(changes).length > 0 ? updateAd.mutateAsync({ id: ad.id, payload: changes }) : ad;
   }
