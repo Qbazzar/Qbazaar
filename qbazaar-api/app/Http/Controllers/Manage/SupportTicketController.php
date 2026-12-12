@@ -142,7 +142,9 @@ class SupportTicketController extends Controller
 
         $assign($ticket, $staff, $assignee);
 
-        return back()->with('status', __('admin.flash.support_assigned'));
+        $key = $assignee->is($staff) ? 'support_assigned' : 'support_assigned_other';
+
+        return back()->with('status', __('admin.flash.' . $key));
     }
 
     public function unassign(Request $request, SupportTicket $ticket, AssignTicketAction $assign): RedirectResponse

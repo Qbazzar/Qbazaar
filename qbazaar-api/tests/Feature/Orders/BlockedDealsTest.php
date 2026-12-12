@@ -48,7 +48,7 @@ it('refuses a purchase request to a seller the buyer has blocked', function (): 
 
 it('accepts a purchase request again once the block is lifted', function (): void {
     blockUser($this->seller, $this->buyer);
-    $this->actingAs($this->seller, 'sanctum')->deleteJson("/api/v1/users/{$this->buyer->id}/block")->assertOk();
+    $this->actingAs($this->seller, 'sanctum')->deleteJson("/api/v1/users/{$this->buyer->id}/block")->assertNoContent();
 
     sendPurchaseRequest($this->buyer, $this->ad)->assertCreated();
 });

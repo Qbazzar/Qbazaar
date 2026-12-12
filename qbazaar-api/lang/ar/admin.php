@@ -1061,7 +1061,8 @@ return [
         'reports_dismissed' => 'تم رفض :count بلاغاً.',
         'support_replied' => 'تم إرسال الرد',
         'support_status_updated' => 'تم تحديث حالة التذكرة',
-        'support_assigned' => 'تم إسناد التذكرة.',
+        'support_assigned' => 'تم إسناد التذكرة إليك',
+        'support_assigned_other' => 'تم إسناد التذكرة.',
         'support_unassigned' => 'تم إلغاء إسناد التذكرة.',
     ],
 

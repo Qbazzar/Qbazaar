@@ -50,7 +50,7 @@ class ReportTargetResolver
             ReportTarget::CONVERSATION => $this->participates($reporter, Conversation::query()->whereKey($id)),
             ReportTarget::MESSAGE => $this->participates(
                 $reporter,
-                Conversation::query()->whereKey(Message::query()->whereKey($id)->select('conversation_id')),
+                Conversation::query()->whereIn('id', Message::query()->whereKey($id)->select('conversation_id')),
             ),
             default => $this->exists($type, $id),
         };

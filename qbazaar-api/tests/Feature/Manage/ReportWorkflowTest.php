@@ -99,7 +99,7 @@ it('assigns a report to a staff member and releases it, tracking both', function
 });
 
 it('refuses to assign a report to staff who cannot act on reports', function (): void {
-    actingAs($this->moderator)->post(route('admin.reports.assign', $this->report), ['assignee_id' => $this->support->id])->assertSessionHasErrors();
+    actingAs($this->moderator)->post(route('admin.reports.assign', $this->report), ['assignee_id' => $this->support->id])->assertSessionHas('error');
 
     expect($this->report->fresh()->assigned_to)->toBeNull();
 });
@@ -147,7 +147,7 @@ it('keeps a decision on an escalated report with the role it was escalated to', 
 it('does not assign an escalated report to a moderator', function (): void {
     actingAs($this->moderator)->post(route('admin.reports.escalate', $this->report), ['role' => 'super_admin', 'reason' => 'Too sensitive'])->assertRedirect();
 
-    actingAs($this->admin)->post(route('admin.reports.assign', $this->report), ['assignee_id' => $this->otherModerator->id])->assertSessionHasErrors();
+    actingAs($this->admin)->post(route('admin.reports.assign', $this->report), ['assignee_id' => $this->otherModerator->id])->assertSessionHas('error');
 });
 
 it('filters the reports list by assignee and by escalation', function (): void {
@@ -156,11 +156,10 @@ it('filters the reports list by assignee and by escalation', function (): void {
 
     $page = fn (array $query): string => actingAs($this->moderator)->get(route('admin.reports.index', $query))->assertOk()->getContent();
 
-    expect($page(['assignee' => 'me']))->toContain('value="' . $mine->id . '"')
-        ->and(substr_count($page(['assignee' => 'me']), 'data-bulk-item'))->toBe(1)
-        ->and(substr_count($page(['assignee' => 'none']), 'data-bulk-item'))->toBe(2)
-        ->and(substr_count($page(['escalated' => 'super_admin']), 'data-bulk-item'))->toBe(1)
-        ->and(substr_count($page(['escalated' => 'no']), 'data-bulk-item'))->toBe(2);
+    expect($page(['assignee' => 'me']))->toContain($mine->id)->not->toContain($escalated->id)->not->toContain($this->report->id)
+        ->and($page(['assignee' => 'none']))->toContain($escalated->id)->toContain($this->report->id)->not->toContain($mine->id)
+        ->and($page(['escalated' => 'super_admin']))->toContain($escalated->id)->not->toContain($mine->id)
+        ->and($page(['escalated' => 'no']))->toContain($mine->id)->not->toContain($escalated->id);
 });
 
 it('finds a report by the reference the reporter quotes', function (): void {

@@ -1120,7 +1120,8 @@ return [
         'reports_dismissed' => ':count reports were dismissed.',
         'support_replied' => 'The reply was sent.',
         'support_status_updated' => 'The ticket status was updated.',
-        'support_assigned' => 'The ticket was assigned.',
+        'support_assigned' => 'The ticket was assigned to you.',
+        'support_assigned_other' => 'The ticket was assigned.',
         'support_unassigned' => 'The ticket was released.',
     ],
 

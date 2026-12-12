@@ -47,7 +47,7 @@ it('lets a support agent take a ticket, hand it to a colleague and release it, k
 it('refuses to hand a ticket to someone who cannot reply to tickets', function (): void {
     $outsider = User::factory()->create();
 
-    actingAs($this->first)->post(route('admin.support.assign', $this->ticket), ['assignee_id' => $outsider->id])->assertSessionHasErrors();
+    actingAs($this->first)->post(route('admin.support.assign', $this->ticket), ['assignee_id' => $outsider->id])->assertSessionHas('error');
 
     expect($this->ticket->fresh()->assigned_to)->toBeNull();
 });

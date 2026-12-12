@@ -149,7 +149,7 @@ it('brings everything back when the block is lifted', function (): void {
     getJson("/api/v1/ads/{$this->aliceAd->id}")->assertNotFound();
 
     viewingAs($this->alice);
-    deleteJson("/api/v1/users/{$this->bob->id}/block")->assertOk();
+    deleteJson("/api/v1/users/{$this->bob->id}/block")->assertNoContent();
 
     viewingAs($this->bob);
     getJson("/api/v1/ads/{$this->aliceAd->id}")->assertOk();

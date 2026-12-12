@@ -70,7 +70,7 @@ final class SeedModeration
         $count = max(count(self::REPORT_OUTCOMES), intdiv($context->options->ads, 15));
 
         foreach (array_slice($targets, 0, $count) as $index => [$type, $targetId, $ownerId]) {
-            $reporter = $context->memberOtherThan($ownerId);
+            $reporter = $this->reporterFor($context, $type, $targetId, $ownerId);
             $category = $context->random->pick(ReportCategory::cases());
             $reportedAt = $context->clock->daysAgo($context->random->int(0, 10), $context->random->int(0, 600));
             $description = Phrases::REPORTS[$category->value][$reporter->language->value];
@@ -85,6 +85,22 @@ final class SeedModeration
                 });
             }
         }
+    }
+
+    /** A chat can only be reported by the other person in it; everything else by any other member. */
+    private function reporterFor(DemoContext $context, ReportTarget $type, string $targetId, string $ownerId): User
+    {
+        $conversation = match ($type) {
+            ReportTarget::CONVERSATION => Conversation::query()->whereKey($targetId)->first(),
+            ReportTarget::MESSAGE => Conversation::query()->whereIn('id', Message::query()->whereKey($targetId)->select('conversation_id'))->first(),
+            default => null,
+        };
+
+        if ($conversation === null) {
+            return $context->memberOtherThan($ownerId);
+        }
+
+        return User::query()->findOrFail($conversation->buyer_id === $ownerId ? $conversation->seller_id : $conversation->buyer_id);
     }
 
     /**

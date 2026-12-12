@@ -15,9 +15,12 @@ use Laravel\Sanctum\Sanctum;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
-uses(RefreshDatabase::class);
+use Tests\Concerns\CreatesAds;
+
+uses(RefreshDatabase::class, CreatesAds::class);
 
 beforeEach(function (): void {
+    $this->seedReferenceData();
     $this->reporter = User::factory()->create();
     $this->stranger = User::factory()->create();
     $this->target = User::factory()->create();
