@@ -84,8 +84,10 @@ function avatarFlowSeenBy(User $viewer, User $company): array
 it('shows an uploaded company logo on the home page, companies list, profile, following, followers and reviews', function (): void {
     avatarFlowUpload($this->company);
 
-    expect(avatarFlowSeenBy($this->viewer, $this->company))
-        ->each->toBeString()->each->not->toBe('missing');
+    $seen = avatarFlowSeenBy($this->viewer, $this->company);
+
+    expect($seen)->each->toBeString()
+        ->and(in_array('missing', $seen, true))->toBeFalse();
 });
 
 it('shows an uploaded picture in the blocked list of the person who blocked the account', function (): void {
@@ -166,6 +168,7 @@ it('keeps the query count of the following, followers, blocked and review lists 
     $urls = ['/api/v1/account/following', '/api/v1/account/followers', '/api/v1/account/blocked-users', "/api/v1/users/{$this->viewer->id}/reviews"];
 
     $addRows(2);
+    array_map('avatarFlowQueryCount', $urls);
     $small = array_map('avatarFlowQueryCount', $urls);
     $addRows(8);
 
