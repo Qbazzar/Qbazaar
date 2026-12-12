@@ -15,6 +15,8 @@ import type { Notification } from '@/lib/api/types';
 import { setClientLocale } from '@/lib/i18n/locale';
 import { useNotificationsQuery } from '@/lib/queries/notifications';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import { NotificationsPopover } from './NotificationsPopover';
 
 /** The seller's notice of a new review, as `OrderActivityNotification(REVIEW_RECEIVED)` stores it. */
@@ -45,5 +47,38 @@ describe('NotificationsPopover', () => {
 
     expect(markRead).toHaveBeenCalledWith('n-1');
     expect(push).toHaveBeenCalledWith('/account/orders/01m48bfd0zgytmt8wt5j29a0qr');
+  });
+
+  const row = (cta_url: string | null): Notification => ({ ...reviewReceived, cta_url, read_at: '2026-12-02T11:00:00Z' });
+  const openFirst = async (payments: boolean, cta_url: string | null) => {
+    vi.mocked(useNotificationsQuery).mockReturnValue({ data: { data: [row(cta_url)] }, isLoading: false } as never);
+    const view = render(withPayments(<NotificationsPopover />, payments));
+    await userEvent.click(screen.getByRole('button', { name: /New review on your sale/ }));
+    view.unmount();
+  };
+
+  it('opens a wallet link while payments are on', async () => {
+    await openFirst(true, '/account/wallet/settlements');
+
+    expect(push).toHaveBeenCalledWith('/account/wallet/settlements');
+  });
+
+  it('opens nothing for a wallet or promotions link while payments are off, so it never ends on a 404', async () => {
+    await openFirst(false, '/account/wallet/settlements');
+    await openFirst(false, '/account/promotions');
+
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('opens the ad instead of its promote page while payments are off', async () => {
+    await openFirst(false, '/account/ads/01J9/promote');
+
+    expect(push).toHaveBeenCalledWith('/ads/01J9');
+  });
+
+  it('still opens an order while payments are off', async () => {
+    await openFirst(false, '/account/orders/01J9');
+
+    expect(push).toHaveBeenCalledWith('/account/orders/01J9');
   });
 });

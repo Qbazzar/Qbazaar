@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { PromoteAdView } from '@/components/promotions/PromoteAdView';
+import { notFoundUnlessPayments } from '@/lib/features-server';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 
@@ -15,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PromoteAdPage({ params, searchParams }: PageProps) {
+  await notFoundUnlessPayments();
   const [{ id }, { type }] = await Promise.all([params, searchParams]);
   return <PromoteAdView adId={id} initialType={typeof type === 'string' ? type : undefined} />;
 }

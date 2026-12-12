@@ -41,6 +41,14 @@ export const SETTINGS_NAV: readonly AccountNavItem[] = [
   { href: '/account/data', labelKey: 'account.nav.delete_account', icon: TrashIcon },
 ];
 
+/** Rows that only exist while payments are on. */
+const PAYMENT_NAV_HREFS: readonly string[] = ['/account/wallet', '/account/promotions'];
+
+/** The menu to show: without payments there is no wallet and no paid promotions row. */
+export function settingsNav(paymentsEnabled: boolean): readonly AccountNavItem[] {
+  return paymentsEnabled ? SETTINGS_NAV : SETTINGS_NAV.filter((item) => !PAYMENT_NAV_HREFS.includes(item.href));
+}
+
 /** The section the hub stands for from the tablet layout up, where `/account` opens on it. */
 export const HUB_SECTION = SETTINGS_NAV[0];
 

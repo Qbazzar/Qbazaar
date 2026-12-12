@@ -54,6 +54,7 @@ import { uploadAdImages } from '@/lib/api/ad-images';
 import { createAd, deleteAd, publishAd, updateAd } from '@/lib/api/ads';
 import { getCategoryTree } from '@/lib/api/categories';
 import { getQatarLocations } from '@/lib/api/locations';
+import { withPayments } from '@/components/features/test-helpers';
 import { listPromotionOffers } from '@/lib/api/promotions';
 import type { AccountSummary, Ad, CategoryNode, Location, Media, User } from '@/lib/api/types';
 import { t } from '@/lib/i18n/messages';
@@ -121,11 +122,11 @@ const MEDIA = {
   sizes: { thumbnail: 'https://cdn.qbazaar.test/501-thumb.jpg', medium: '', large: '', original_webp: '' },
 } as unknown as Media;
 
-function renderFlow(editing?: Ad) {
+function renderFlow(editing?: Ad, payments = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PostAdFlow user={USER} ad={editing} breadcrumb={[{ label: 'Home', href: '/' }, { label: 'Add Ads' }]} />
+      {withPayments(<PostAdFlow user={USER} ad={editing} breadcrumb={[{ label: 'Home', href: '/' }, { label: 'Add Ads' }]} />, payments)}
     </QueryClientProvider>,
   );
 }
@@ -234,6 +235,23 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     expect(screen.getByRole('heading', { name: t('post_ad.review.promotions_title') })).toBeInTheDocument();
     expect(screen.getByText(t('post_ad.review.promotions_pending'))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: t('post_ad.review.go_promotions') })).toHaveAttribute('href', '/account/promotions');
+  });
+
+  it('offers no promotion and never asks for the catalogue while payments are off', async () => {
+    vi.mocked(createAd).mockResolvedValue(ad());
+    renderFlow(undefined, false);
+    await screen.findByRole('combobox', { name: t('post_ad.location.area') });
+    await fillRequiredFields();
+    fireEvent.click(screen.getByRole('button', { name: t('post_ad.actions.save_draft') }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(t('post_ad.toast.draft_saved'), expect.anything()));
+    const file = new File([new Uint8Array(2000)], 'car.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText(t('post_ad.basic.images')), { target: { files: [file] } });
+    await waitFor(() => expect(uploadAdImages).toHaveBeenCalled());
+
+    await screen.findByRole('button', { name: t('post_ad.actions.add_ads') });
+    expect(screen.queryByRole('checkbox', { name: new RegExp(`^${t('orders.promotion.types.highlight')}`) })).toBeNull();
+    expect(screen.queryByText(t('post_ad.promote.title'))).toBeNull();
+    expect(listPromotionOffers).not.toHaveBeenCalled();
   });
 
   it('retries a failed first save with the same key, so a lost response cannot make a second draft', async () => {

@@ -30,13 +30,14 @@ export interface ErrorLink {
   label: string;
 }
 
-/** Where the user can fix an account-deletion refusal, when there is such a page. */
-export function apiErrorLink(err: unknown): ErrorLink | null {
+/** Where the user can fix an account-deletion refusal, when there is such a page. The wallet page exists only while payments are on. */
+export function apiErrorLink(err: unknown, paymentsEnabled = true): ErrorLink | null {
   if (!(err instanceof ApiClientError)) return null;
   switch (err.code) {
     case 'ACCOUNT_003':
     case 'ACCOUNT_005':
     case 'ACCOUNT_006':
+      if (!paymentsEnabled) return null;
       return { href: '/account/wallet', label: t('account.errors.link_wallet') };
     case 'ACCOUNT_004': {
       const orderId = detailValue(err, 'order_id');

@@ -28,6 +28,13 @@ describe('apiErrorLink', () => {
     expect(apiErrorLink(error('ACCOUNT_005'))?.href).toBe('/account/wallet');
     expect(apiErrorLink(error('USER_005'))).toBeNull();
   });
+
+  it('has no wallet to send money matters to while payments are off, and still sends an open order to it', () => {
+    for (const code of ['ACCOUNT_003', 'ACCOUNT_005', 'ACCOUNT_006']) {
+      expect(apiErrorLink(error(code), false)).toBeNull();
+    }
+    expect(apiErrorLink(error('ACCOUNT_004', { order_id: 'o1' }), false)?.href).toBe('/account/orders/o1');
+  });
 });
 
 describe('UserErrorCode', () => {

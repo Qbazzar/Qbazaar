@@ -10,6 +10,7 @@ import { Icon } from '@/components/design-system/Icon';
 import { BellOutlineIcon, CategoriesDrawerIcon, HeartDrawerIcon, HomeDrawerIcon, LogOutIcon, MessagesDrawerIcon, MyAdsDrawerIcon, PercentCircleIcon, PlusIcon, SearchDrawerIcon, SettingsDrawerIcon, WalletDrawerIcon, type IconGlyph } from '@/components/design-system/icons';
 import { Sheet } from '@/components/design-system/Modal';
 import { useSignOut } from '@/components/account/useSignOut';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -25,7 +26,7 @@ interface NavItem {
  * Guests get the browsing rows (741:46578); members also get their own pages
  * (648:47458), where the reference's "Sales Overview" is the orders page.
  */
-function navItems(signedIn: boolean): NavItem[] {
+function navItems(signedIn: boolean, paymentsEnabled: boolean): NavItem[] {
   const browsing: NavItem[] = [
     { href: '/', label: t('layout.menu.home', 'الرئيسية'), icon: HomeDrawerIcon },
     { href: '/categories', label: t('layout.menu.categories', 'الأقسام'), icon: CategoriesDrawerIcon },
@@ -46,7 +47,7 @@ function navItems(signedIn: boolean): NavItem[] {
     // The reference's "Sales Overview" row draws the percent circle (mobilemenu.js I.chart), as the avatar menu does.
     { href: '/account/orders', label: t('account.nav.orders', 'طلباتي'), icon: PercentCircleIcon },
     { href: '/account', label: t('layout.menu.account', 'إعدادات الحساب'), icon: SettingsDrawerIcon },
-    { href: '/account/wallet', label: t('account.nav.wallet', 'المحفظة'), icon: WalletDrawerIcon },
+    ...(paymentsEnabled ? [{ href: '/account/wallet', label: t('account.nav.wallet', 'المحفظة'), icon: WalletDrawerIcon }] : []),
   ];
 }
 
@@ -64,6 +65,7 @@ interface MobileMenuDrawerProps {
 export function MobileMenuDrawer({ open, onOpenChange, signedIn }: MobileMenuDrawerProps) {
   const pathname = usePathname() ?? '/';
   const captionId = useId();
+  const paymentsEnabled = usePaymentsEnabled();
   const close = () => onOpenChange(false);
   // The drawer loads on the first tap, already open. A dialog mounted open skips its entrance,
   // so it opens one frame after mounting and slides in like the later openings.
@@ -87,7 +89,7 @@ export function MobileMenuDrawer({ open, onOpenChange, signedIn }: MobileMenuDra
           {t('layout.menu.title', 'القائمة')}
         </p>
         <ul className="flex-1 px-3 pt-1.5 pb-3">
-          {navItems(signedIn).map((item) => (
+          {navItems(signedIn, paymentsEnabled).map((item) => (
             <li key={item.href} className="mb-0.5">
               <MenuLink item={item} active={pathname === item.href} onNavigate={close} />
             </li>

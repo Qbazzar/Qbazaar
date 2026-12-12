@@ -10,7 +10,8 @@ import Link from 'next/link';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { NamedAvatar } from '@/components/account/NamedAvatar';
 import { ProfileSettingsPanel } from '@/components/account/ProfileSettingsPanel';
-import { HUB_SECTION, SETTINGS_NAV } from '@/components/account/account-nav';
+import { HUB_SECTION, settingsNav } from '@/components/account/account-nav';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { useAuth } from '@/hooks/useAuth';
 import type { User } from '@/lib/api/types';
 import { t } from '@/lib/i18n/messages';
@@ -32,6 +33,7 @@ export default function AccountHubPage() {
 
 /** Full-bleed white sheet of the phone hub: identity row, then the sections with a chevron each. */
 function PhoneHub({ user }: { user: User }) {
+  const paymentsEnabled = usePaymentsEnabled();
   return (
     <nav aria-label={t('account.nav.settings')} className="-mx-4 bg-qb-surface px-6 pt-[22px] pb-7 qb-tablet:hidden">
       <div className="mb-3 flex items-center gap-3.5 border-b border-qb-acct-hub-divider px-1 pt-1.5 pb-[18px]">
@@ -49,7 +51,7 @@ function PhoneHub({ user }: { user: User }) {
         </div>
       </div>
       <ul className="flex flex-col gap-1">
-        {SETTINGS_NAV.map((item) => {
+        {settingsNav(paymentsEnabled).map((item) => {
           const ItemIcon = item.icon;
           return (
             <li key={item.href}>

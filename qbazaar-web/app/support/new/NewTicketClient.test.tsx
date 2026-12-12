@@ -12,6 +12,8 @@ import { setClientLocale } from '@/lib/i18n/locale';
 import type { SupportTicket, User } from '@/lib/api/types';
 import { useAuthStore } from '@/store/auth';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import { NewTicketClient } from './NewTicketClient';
 
 const ticket = { id: '01m48b0qnwrvz1kbzws8tqxrzm' } as SupportTicket;
@@ -46,6 +48,16 @@ describe('NewTicketClient', () => {
     expect(subject.getAttribute('aria-describedby')).toContain(alerts[0].parentElement!.id);
     expect(screen.getByLabelText('Your email', { exact: false })).toBeRequired();
     expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('offers the billing category only while payments are on', () => {
+    const { unmount } = render(withPayments(<NewTicketClient />, true));
+    expect(screen.getByRole('option', { name: 'Billing & payments' })).toBeInTheDocument();
+    unmount();
+
+    render(withPayments(<NewTicketClient />, false));
+    expect(screen.queryByRole('option', { name: 'Billing & payments' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Technical issue' })).toBeInTheDocument();
   });
 
   it('lets guests file a ticket and shows the reference to quote', async () => {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { toast } from '@/lib/toast';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { ReviewDialog } from '@/components/reviews/ReviewDialog';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import type { Order } from '@/lib/api/commerce-types';
@@ -35,6 +36,7 @@ const actionButton = 'h-11 rounded-qb-sm text-qb-caption';
  */
 export function OrderActionsBar({ order, now }: { order: Order; now?: number }) {
   const actions = orderActions(order, now);
+  const paymentsEnabled = usePaymentsEnabled();
   const confirm = useConfirmHandoverMutation(order.id);
   const cancel = useCancelOrderMutation(order.id);
   const report = useReportProblemMutation(order.id);
@@ -154,7 +156,7 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
         open={dialog === 'handover'}
         onOpenChange={(next) => setDialog(next ? 'handover' : null)}
         title={t('orders.detail.confirm_dialog.title')}
-        description={t('orders.detail.confirm_dialog.description', { total, commission })}
+        description={t(paymentsEnabled ? 'orders.detail.confirm_dialog.description' : 'orders.detail.confirm_dialog.description_cash', { total, commission })}
         confirmLabel={t('orders.detail.confirm_dialog.confirm')}
         cancelLabel={t('common.cancel')}
         busy={confirm.isPending}

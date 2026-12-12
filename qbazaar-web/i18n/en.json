@@ -281,7 +281,8 @@
         "other": "{count} Following"
       },
       "sales_title": "Overview of your sales",
-      "sales_body": "Your sales and the commission you owe"
+      "sales_body": "Your sales and the commission you owe",
+      "sales_body_cash": "Your sales and their orders"
     },
     "nav": {
       "settings": "Settings",
@@ -455,6 +456,7 @@
       "delete": {
         "title": "Delete Account",
         "body": "Deleting your account is permanent. All your ads, messages, saved searches, and payment methods will be removed and cannot be recovered.",
+        "body_cash": "Deleting your account is permanent. All your ads, messages, and saved searches will be removed and cannot be recovered.",
         "submit": "Delete My Account",
         "dialog_title": "Delete your account?",
         "dialog_body": "Your account will be scheduled for deletion in 30 days. Sign in again within that window to cancel.",
@@ -1856,6 +1858,7 @@
         "buyer_completed": "Completed. Something wrong with the item? You can report a problem until {date}.",
         "buyer_completed_closed": "Completed. Thank you for buying on QBazaar.",
         "seller_completed": "Completed. The commission has been added to what you owe QBazaar.",
+        "seller_completed_cash": "Completed. You received the payment in cash at handover.",
         "cancelled": "This order was cancelled.",
         "disputed": "QBazaar is reviewing the reported problem. You'll both be notified of the ruling."
       },
@@ -1874,6 +1877,7 @@
       "confirm_dialog": {
         "title": "Confirm the handover?",
         "description": "Confirm only once the buyer has the item and you've received {total} in cash. The order is then completed and a commission of {commission} is added to what you owe.",
+        "description_cash": "Confirm only once the buyer has the item and you've received {total} in cash. The order is then completed.",
         "confirm": "Yes, confirm handover"
       },
       "cancel_dialog": {
@@ -2457,6 +2461,7 @@
     "new_ticket_sub": "Open a new ticket and our support team will follow up with you.",
     "browse_help": "Browse help center",
     "browse_help_sub": "In-depth articles on posting, buying, safety, and payments.",
+    "browse_help_sub_cash": "In-depth articles on posting, buying, and safety.",
     "subject_label": "Subject",
     "subject_placeholder": "e.g. I can't publish my ad",
     "category_label": "Category",
