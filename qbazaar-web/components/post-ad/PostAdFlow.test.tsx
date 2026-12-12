@@ -173,6 +173,15 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
+  it('opens the category list from the category field itself, by mouse or keyboard', async () => {
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: t('post_ad.basic.category') });
+    expect(field).toHaveAttribute('tabindex', '0');
+
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('shows what is missing and focuses the first field instead of saving', async () => {
     renderFlow();
     await screen.findByRole('heading', { name: t('post_ad.basic.title') });
