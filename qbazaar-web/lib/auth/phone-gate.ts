@@ -34,6 +34,12 @@ export function loginHref(returnTo: string): string {
   return `${LOGIN_PATH}?from=${encodeURIComponent(safeReturnTo(returnTo))}`;
 }
 
+/** Sign-up link that remembers where the visitor was heading; plain `/register` when there is nothing to remember. */
+export function registerHref(returnTo: string | null | undefined): string {
+  const target = safeReturnTo(returnTo);
+  return target === '/' ? '/register' : `/register?from=${encodeURIComponent(target)}`;
+}
+
 export function phoneVerificationHref(returnTo: string): string {
   return `${PHONE_VERIFICATION_PATH}?continue=${encodeURIComponent(safeReturnTo(returnTo))}`;
 }

@@ -2,7 +2,7 @@
 
 import { useId, useRef, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from '@/lib/toast';
@@ -19,7 +19,8 @@ import { registerSchema, type RegisterInput } from '@/lib/validation/auth';
 import { ApiClientError, register as apiRegister } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/auth';
 import { AuthErrorCode } from '@/lib/api/types';
-import { verifyOtpHref } from '@/lib/auth/phone-gate';
+import { loginHref, verifyOtpHref } from '@/lib/auth/phone-gate';
+import { safeReturnTo } from '@/lib/navigation/safe-return-to';
 import { AuthFooter, authInputClass, authLinkClass, authSubmitClass } from './AuthFooter';
 import { FieldError, fieldErrorText } from './FieldError';
 import { PasswordInput } from './PasswordInput';
@@ -39,6 +40,7 @@ const termsLinkClass = cn('text-qb-brand underline', focusRing);
 
 export function RegisterForm() {
   const router = useRouter();
+  const returnTo = safeReturnTo(useSearchParams().get('from'));
   const setAuth = useAuthStore((s) => s.setAuth);
   const setHydrated = useAuthStore((s) => s.setHydrated);
   const turnstile = useRef<TurnstileHandle>(null);
@@ -68,7 +70,7 @@ export function RegisterForm() {
         setHydrated(true);
         showDesignToast(t('auth.register.success'));
         // The reference journey: sign-up → "Verify Your Identity" → number → code.
-        router.replace(`${verifyOtpHref(values.phone, '/')}&intro=1`);
+        router.replace(`${verifyOtpHref(values.phone, returnTo)}&intro=1`);
       } catch (err) {
         handleSubmitError(err, form);
       } finally {
@@ -221,7 +223,7 @@ export function RegisterForm() {
 
       <AuthFooter>
         {t('auth.register.have_account')}{' '}
-        <Link href="/login" className={authLinkClass}>
+        <Link href={returnTo === '/' ? '/login' : loginHref(returnTo)} className={authLinkClass}>
           {t('auth.register.go_to_login')}
         </Link>
       </AuthFooter>

@@ -117,4 +117,22 @@ describe('LoginForm', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent(t('auth.login.deactivated_notice'));
   });
+
+  it('keeps the page the visitor came from on the link to create an account', () => {
+    searchParams = new URLSearchParams('from=/ads/42');
+    render(<LoginForm onDeviceCheck={vi.fn()} />);
+
+    expect(screen.getByRole('link', { name: t('auth.login.go_to_register') })).toHaveAttribute('href', '/register?from=%2Fads%2F42');
+  });
+
+  it.each(['https://evil.example/steal', '//evil.example'])('ignores an outside address (%s) after sign-in and opens the home page', async (from) => {
+    searchParams = new URLSearchParams({ from });
+    mockLogin.mockResolvedValue(signedIn);
+    render(<LoginForm onDeviceCheck={vi.fn()} />);
+
+    fillAndSubmit();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(screen.getByRole('link', { name: t('auth.login.go_to_register') })).toHaveAttribute('href', '/register');
+  });
 });
