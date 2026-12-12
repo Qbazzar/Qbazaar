@@ -6,10 +6,12 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manage\SendIntegrationTestRequest;
+use App\Http\Requests\Manage\SendTestEmailRequest;
 use App\Http\Requests\Manage\SendTestSmsRequest;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Settings\IntegrationTester;
+use App\Services\Sms\DemoRecipientGuard;
 use App\Services\Sms\PhoneMask;
 use App\Services\Sms\SmsSendException;
 use Closure;
@@ -20,11 +22,20 @@ use Throwable;
 
 class IntegrationTestController extends Controller
 {
-    public function email(SendIntegrationTestRequest $request, IntegrationTester $tester): RedirectResponse
+    public function email(SendTestEmailRequest $request, IntegrationTester $tester, DemoRecipientGuard $demo): RedirectResponse
     {
-        /** @var User $admin */
-        $admin = $request->user();
-        $to = $admin->email;
+        $to = $request->testEmail();
+
+        // The mail layer would silently drop it; say so instead of reporting success.
+        if ($demo->isDemoEmail($to)) {
+            return $this->failure('email', 'test_email', __('admin.integrations.test_email_demo'));
+        }
+
+        activity('settings')
+            ->causedBy($request->user())
+            ->event('test_email')
+            ->withProperties(['recipient_domain' => substr((string) strrchr($to, '@'), 1)])
+            ->log('Integration test email sent');
 
         return $this->attempt(
             fn () => $tester->sendEmail($to),

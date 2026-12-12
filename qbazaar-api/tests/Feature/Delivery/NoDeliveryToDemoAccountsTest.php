@@ -2,14 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Enums\SmsProvider;
+use App\Enums\SmsPurpose;
 use App\Enums\SmsStatus;
+use App\Jobs\Sms\PollInfobipDeliveryReportsJob;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Notifications\Channels\SmsChannel;
 use App\Notifications\OtpNotification;
 use App\Services\Settings\IntegrationTester;
+use App\Services\Sms\DeliveryReportApplier;
+use App\Services\Sms\InfobipSmsDriver;
 use App\Services\Sms\OutboundSms;
 use App\Services\Sms\SmsSender;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -18,6 +24,9 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Spatie\Activitylog\Models\Activity;
+
+use function Pest\Laravel\actingAs;
 
 uses(RefreshDatabase::class);
 
@@ -155,3 +164,112 @@ it('still delivers the admin test email and test SMS to the numbers typed', func
     $row = app(SmsSender::class)->send('+97455000999', new OutboundSms('Test'));
     expect($row->status)->not->toBe(SmsStatus::SKIPPED_DEMO);
 });
+
+function superAdmin(): User
+{
+    test()->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create(['email' => 'owner@example.com']);
+    $admin->assignRole('super_admin');
+
+    return $admin;
+}
+
+it('tells the admin the test email was not sent when the recipient is a demo address', function (): void {
+    $admin = superAdmin();
+
+    actingAs($admin)->post('/admin/settings/test-email', ['test_email' => 'seller@demo.qbazaar.qa'])
+        ->assertSessionHasErrors(['test_email' => __('admin.integrations.test_email_demo')]);
+
+    expect(sentMessages())->toHaveCount(0);
+});
+
+it('tells a demo-account admin the test email was not sent to their own address', function (): void {
+    $admin = superAdmin();
+    $admin->forceFill(['email' => 'admin@demo.qbazaar.qa'])->save();
+
+    actingAs($admin)->post('/admin/settings/test-email')
+        ->assertSessionHasErrors(['test_email' => __('admin.integrations.test_email_demo')]);
+});
+
+it('sends the test email to the typed real address and records it in the audit log', function (): void {
+    $admin = superAdmin();
+
+    actingAs($admin)->post('/admin/settings/test-email', ['test_email' => 'real@example.org'])
+        ->assertSessionHasNoErrors()->assertSessionHas('status');
+
+    expect(recipientsOf(sentMessages()))->toBe(['real@example.org'])
+        ->and(Activity::query()->where('event', 'test_email')->count())->toBe(1);
+});
+
+it('sends the test email to the admin own address when none is typed', function (): void {
+    actingAs(superAdmin())->post('/admin/settings/test-email')->assertSessionHasNoErrors();
+
+    expect(recipientsOf(sentMessages()))->toBe(['owner@example.com']);
+});
+
+it('rejects a test email recipient that is not an email address', function (): void {
+    actingAs(superAdmin())->post('/admin/settings/test-email', ['test_email' => 'nope'])->assertSessionHasErrors('test_email');
+});
+
+it('still blocks the made-up number of a soft-deleted demo user', function (): void {
+    config(['services.sms.driver' => 'log']);
+    $demo = User::factory()->create(['email' => 'gone@demo.qbazaar.qa', 'phone' => '+97455000555']);
+    $demo->delete();
+
+    $row = app(SmsSender::class)->send('+97455000555', new OutboundSms('Hi'));
+
+    expect($row->status)->toBe(SmsStatus::SKIPPED_DEMO);
+});
+
+it('removes a demo address that is only in Bcc and keeps the real To', function (): void {
+    Mail::mailer('array')->to('real@example.com')->bcc('hidden@demo.qbazaar.qa')->send(new DemoGuardProbeMailable);
+
+    expect(recipientsOf(sentMessages()))->toBe(['real@example.com']);
+});
+
+it('cancels a message whose only recipient is a Bcc demo address', function (): void {
+    Mail::mailer('array')->bcc('hidden@demo.qbazaar.qa')->send(new DemoGuardProbeMailable);
+
+    expect(sentMessages())->toHaveCount(0);
+});
+
+function skippedDemoRow(): SmsMessage
+{
+    return SmsMessage::query()->create([
+        'provider' => SmsProvider::INFOBIP,
+        'provider_message_id' => 'skip-1',
+        'purpose' => SmsPurpose::OTP,
+        'recipient_masked' => '+974******55',
+        'recipient_hash' => str_repeat('c', 64),
+        'status' => SmsStatus::SKIPPED_DEMO,
+        'sent_at' => now()->subMinutes(2),
+    ]);
+}
+
+it('keeps a skipped demo row untouched when a delivery report arrives', function (): void {
+    $row = skippedDemoRow();
+
+    app(DeliveryReportApplier::class)->apply([['messageId' => 'skip-1', 'status' => ['groupName' => 'DELIVERED', 'name' => 'X']]]);
+
+    expect($row->refresh()->status)->toBe(SmsStatus::SKIPPED_DEMO);
+});
+
+it('does not poll Infobip because of a skipped demo row', function (): void {
+    skippedDemoRow();
+    Http::fake();
+
+    (new PollInfobipDeliveryReportsJob)->handle(app(InfobipSmsDriver::class), app(DeliveryReportApplier::class));
+
+    Http::assertNothingSent();
+});
+
+it('keeps the guard on when the env value is empty or missing', function (string $raw, bool $expected): void {
+    $_ENV['DEMO_DELIVERY_GUARD'] = $raw;
+    putenv('DEMO_DELIVERY_GUARD=' . $raw);
+    $config = require base_path('config/services.php');
+
+    expect($config['demo_guard']['enabled'])->toBe($expected);
+
+    unset($_ENV['DEMO_DELIVERY_GUARD']);
+    putenv('DEMO_DELIVERY_GUARD');
+})->with([['', true], ['true', true], ['1', true], ['false', false], ['0', false], ['off', false]]);

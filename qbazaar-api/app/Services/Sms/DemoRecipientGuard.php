@@ -15,7 +15,7 @@ class DemoRecipientGuard
 {
     public function enabled(): bool
     {
-        return (bool) config('services.demo_guard.enabled', true) && $this->domains() !== [];
+        return config('services.demo_guard.enabled', true) !== false && $this->domains() !== [];
     }
 
     public function isDemoEmail(string $address): bool
@@ -36,6 +36,7 @@ class DemoRecipientGuard
         }
 
         return User::query()
+            ->withTrashed()
             ->where('phone', $phone)
             ->where(function ($query): void {
                 foreach ($this->domains() as $domain) {

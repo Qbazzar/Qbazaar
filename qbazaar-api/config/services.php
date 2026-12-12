@@ -149,7 +149,7 @@ return [
     // Demo accounts carry made-up addresses and numbers: nothing real is ever
     // delivered to them. Keep this on in production.
     'demo_guard' => [
-        'enabled' => (bool) env('DEMO_DELIVERY_GUARD', true),
+        'enabled' => ! in_array(strtolower(trim((string) env('DEMO_DELIVERY_GUARD', 'true'))), ['false', '0', 'off', 'no'], true),
         'email_domains' => ['demo.qbazaar.qa'],
     ],
 

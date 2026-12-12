@@ -26,12 +26,16 @@ class DropDemoRecipients
             return null;
         }
 
-        $to = $this->real($message->getTo());
-        $cc = $this->real($message->getCc());
-        $bcc = $this->real($message->getBcc());
+        $before = [$message->getTo(), $message->getCc(), $message->getBcc()];
+        [$to, $cc, $bcc] = array_map($this->real(...), $before);
 
         if ($to === [] && $cc === [] && $bcc === []) {
             return false;
+        }
+
+        // Normal mail is left exactly as it was.
+        if (count($to) === count($before[0]) && count($cc) === count($before[1]) && count($bcc) === count($before[2])) {
+            return null;
         }
 
         $message->to(...$to);
