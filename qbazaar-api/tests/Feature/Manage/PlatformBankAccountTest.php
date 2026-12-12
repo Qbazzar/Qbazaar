@@ -190,14 +190,18 @@ it('alerts the other super admins, not the actor or moderators, when the IBAN or
     $support = User::factory()->create();
     $support->assignRole('support');
 
+    // The roles seeder provisions the canonical admin account, which is a third super admin.
+    $seeded = User::role('super_admin')->whereNotIn('id', [$this->admin->id, $other->id])->sole();
+
     expect(app(StaffDirectory::class)->idsWithPermission('integrations.manage'))
-        ->toEqualCanonicalizing([(string) $this->admin->id, (string) $other->id]);
+        ->toEqualCanonicalizing([(string) $this->admin->id, (string) $other->id, (string) $seeded->id]);
 
     Notification::fake();
 
     actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA94QNBA000000000012345678901']));
 
     Notification::assertSentToTimes($other, PlatformBankAccountChangedNotification::class, 1);
+    Notification::assertSentToTimes($seeded, PlatformBankAccountChangedNotification::class, 1);
     Notification::assertSentTo($other, PlatformBankAccountChangedNotification::class, function (PlatformBankAccountChangedNotification $n): bool {
         return $n->iban === ['old' => SAMPLE_QA_IBAN, 'new' => 'QA94QNBA000000000012345678901']
             && $n->beneficiary === ['old' => 'QBazaar W.L.L.', 'new' => 'QBazaar W.L.L.']
