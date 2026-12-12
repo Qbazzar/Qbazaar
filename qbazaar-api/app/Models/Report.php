@@ -108,10 +108,13 @@ class Report extends Model
         });
     }
 
-    /** @return Attribute<string, never> */
+    /** @return Attribute<string, string|null> */
     protected function reference(): Attribute
     {
-        return Attribute::get(fn (?string $value): string => $value ?? self::referenceFor((string) $this->id));
+        return Attribute::make(
+            get: fn (?string $value): string => $value ?? self::referenceFor((string) $this->id),
+            set: fn (?string $value): ?string => $value,
+        );
     }
 
     /** Whether the staff member's rank reaches the queue the report was escalated to. */

@@ -29,7 +29,7 @@ describe('clearCacheWhenAccountEnds', () => {
 
   it('keeps the cache while the same account refreshes its token or profile', () => {
     useAuthStore.setState({ user: alice, accessToken: 'a' });
-    useAuthStore.setState({ user: { ...alice, full_name: 'Alice B' } as never, accessToken: 'b' });
+    useAuthStore.setState({ user: { id: 'u1', full_name: 'Alice B' } as never, accessToken: 'b' });
 
     expect(client.getQueryData(['favorites', 'list'])).toBeDefined();
   });
