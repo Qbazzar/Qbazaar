@@ -19,11 +19,12 @@ The system was scoped as **classifieds** (contact and meet up, no payments). The
 ## 2. Decisions (2026-09-30)
 
 1. **The backend stays Laravel.** We complete the existing one; no rewrite in Next.js.
-2. **Orders and payments from the first launch, without an online payment gateway (updated 2026-09-30):**
+2. **Orders and payments from the first launch, without an online payment gateway (updated 2026-09-30; confirmed 2026-12-12: the owner postponed the gateway and the launch goes ahead without it):**
    - Payment is **cash on delivery / at handover**.
    - The **QBazaar commission** is a percentage the admin sets in the admin settings.
    - A **wallet** for the seller: earnings, commission owed, settlements.
    - Withdrawals and settlements are **approved by the admin**.
+   - The seller's commission debt and paid promotions are paid by **bank transfer** (reference + receipt, approved by finance) or from the **wallet**.
    - Everything goes through a `PaymentGateway` interface (only `CashGateway` today), so an electronic gateway can be added later without changing the system. **Stripe is excluded.**
 3. **The web is reskinned on the new design.** It keeps its structure and its connection to the API, and uses `Qbazaar-front` as the pixel reference.
 4. **Admin:** we build on the existing `/admin` panel. No Filament and no new design.
@@ -100,10 +101,10 @@ The system was scoped as **classifieds** (contact and meet up, no payments). The
 | **M4** Admin additions | 17 | Companies, home sections, taxonomy, verification | M1 |
 | **M5** Deployment | 18 | Full system on the new VPS with a domain and SSL | M1–M4 |
 | **M6** Releasing the app | 19 | TestFlight / Play, then the stores | M2, M5 |
-| **M7** Electronic payment (later phase) | 20+ | Connect a gateway, Safe Pay (escrow), premium subscription, reviews | M5 + a gateway contract |
+| **M7** Electronic payment (later phase) | 20+ | Connect a gateway, Safe Pay (escrow), premium subscription, reviews | M5 + a gateway contract; after launch (owner decision 2026-12-12), blocks nothing |
 
 ## 6. Risks
-- **Payment gateway in Qatar** (QNB or others): the contract and approvals take time, so the first launch is cash only with a ready gateway interface. (Stripe doesn't support Qatar as a company country, so it's excluded.)
+- **Payment gateway in Qatar** (QNB or others): the contract and approvals take time, so the first launch is cash only with a ready gateway interface. **Decided 2026-12-12:** the owner postponed the gateway; the launch goes ahead without it, and M7 moves to after launch. (Stripe doesn't support Qatar as a company country, so it's excluded.)
 - **Collecting the commission on cash orders:** the seller collects the money directly, so the commission becomes a debt in their wallet. We need a settlement policy (a debt ceiling that stops new sales, and a settlement deadline).
 - **Apple/Google rules:** subscriptions and promotions for digital services may require in-app purchase.
 - **Unstable network in the development environment:** big uploads keep dropping. The deploy script sends in batches with retries.
