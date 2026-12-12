@@ -155,7 +155,7 @@ class ReportController extends Controller
     public function assign(Request $request, #[CurrentUser] User $actor, Report $report): RedirectResponse
     {
         $data = $request->validate(['assignee_id' => ['nullable', 'string', 'exists:users,id']]);
-        $assignee = isset($data['assignee_id']) ? User::query()->findOrFail($data['assignee_id']) : $actor;
+        $assignee = isset($data['assignee_id']) ? User::query()->whereKey($data['assignee_id'])->firstOrFail() : $actor;
 
         $this->workflow->assign($report, $actor, $assignee);
 

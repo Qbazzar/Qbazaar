@@ -138,7 +138,7 @@ class SupportTicketController extends Controller
 
         /** @var User $staff */
         $staff = $request->user();
-        $assignee = isset($data['assignee_id']) ? User::query()->findOrFail($data['assignee_id']) : $staff;
+        $assignee = isset($data['assignee_id']) ? User::query()->whereKey($data['assignee_id'])->firstOrFail() : $staff;
 
         $assign($ticket, $staff, $assignee);
 
