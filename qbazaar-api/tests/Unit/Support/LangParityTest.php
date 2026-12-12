@@ -13,7 +13,7 @@ function langFiles(string $locale): array
     $names = array_map('basename', $paths);
     sort($names);
 
-    return array_values($names);
+    return $names;
 }
 
 it('ships the same translation files in English and Arabic', function (): void {
