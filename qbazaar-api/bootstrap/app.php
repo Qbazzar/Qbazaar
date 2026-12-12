@@ -24,12 +24,14 @@ use App\Jobs\Offers\ExpireOldOffersJob;
 use App\Jobs\Orders\ReleaseDueEscrowOrdersJob;
 use App\Jobs\Promotions\ExpirePromotionsJob;
 use App\Jobs\Search\SyncAdViewCountsJob;
+use App\Jobs\Sms\PollInfobipDeliveryReportsJob;
 use App\Jobs\SweepDueAccountDeletionsJob;
 use App\Models\DatabaseNotification;
 use App\Models\DataExport;
 use App\Models\OtpCode;
 use App\Models\RecentView;
 use App\Models\RefreshToken;
+use App\Models\SmsMessage;
 use App\Models\TrustedDevice;
 use App\Services\Admin\Dashboard\SchedulerHeartbeat;
 use Illuminate\Auth\AuthenticationException;
@@ -207,6 +209,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->job(new FlushAdViewCountsJob)
             ->everyMinute()
             ->name('ads.flush-view-counts')
+            ->withoutOverlapping();
+
+        // Webhook is the fast path; this catches reports Infobip could not deliver.
+        $schedule->job(new PollInfobipDeliveryReportsJob)
+            ->everyFiveMinutes()
+            ->name('sms.poll-infobip-reports');
+
+        $schedule->command('model:prune', ['--model' => [SmsMessage::class]])
+            ->dailyAt('03:30')
+            ->timezone('Asia/Qatar')
+            ->name('sms.prune')
             ->withoutOverlapping();
 
         $schedule->job(new ExpirePromotionsJob)

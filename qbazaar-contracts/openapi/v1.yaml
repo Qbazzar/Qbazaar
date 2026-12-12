@@ -98,6 +98,8 @@ tags:
     description: Help center categories, articles, and search
   - name: Support
     description: Support tickets (anon + authed submission, threaded replies)
+  - name: Webhooks
+    description: Callbacks from third-party providers (not for clients)
   - name: Sitemaps
     description: Ids and last changes of the public pages the web lists for crawlers
 
@@ -191,6 +193,82 @@ paths:
                       search: ok
                       scheduler: stale
                       workers: ok
+
+  /api/v1/webhooks/sms/infobip/{secret}:
+    post:
+      tags: [Webhooks]
+      summary: Infobip SMS delivery report callback
+      description: |
+        Called by Infobip (the `notifyUrl` QBazaar sets on every SMS), never by
+        a client. `{secret}` is a per-install secret derived from the server's
+        key; a wrong value answers 404. Reports are idempotent: a message that
+        is already `delivered` or `failed` is never changed, so repeated or
+        out-of-order calls are safe. Returns a bare body, not the success
+        envelope. Rate limited per address.
+      operationId: webhookSmsInfobip
+      security: []
+      parameters:
+        - name: secret
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9]{1,64}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                results:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    description: One Infobip v3 delivery report
+                    properties:
+                      messageId:
+                        type: string
+                      status:
+                        type: object
+                        properties:
+                          groupName:
+                            type: string
+                            example: DELIVERED
+                          name:
+                            type: string
+                          description:
+                            type: string
+                      error:
+                        type: object
+                      doneAt:
+                        type: string
+                        format: date-time
+            examples:
+              delivered:
+                value:
+                  results:
+                    - messageId: 01JABCDEFGHJKMNPQRSTVWXYZ0
+                      status:
+                        groupName: DELIVERED
+                        name: DELIVERED_TO_HANDSET
+                      doneAt: '2026-12-12T10:00:00.000+0000'
+      responses:
+        '200':
+          description: Reports applied (or ignored)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        '404':
+          description: Wrong secret
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/openapi.yaml:
     get:
@@ -482,7 +560,7 @@ paths:
   /api/v1/auth/send-otp:
     post:
       tags: [Auth]
-      summary: Send a 6-digit OTP to the user's phone via Twilio
+      summary: Send a 6-digit OTP to the user's phone by SMS
       description: |
         Rate limited per IP + phone per minute, and per phone and per IP per
         day (shared with resend-otp); the limits live in `qbazaar.otp`.

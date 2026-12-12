@@ -16,6 +16,9 @@ enum QueueName: string
     /** Mail, push, SMS and inbox notifications, plus their audience fan-out. */
     case NOTIFICATIONS = 'notifications';
 
+    /** Verification codes by SMS: a person is waiting, so nothing else shares it. */
+    case OTP = 'otp';
+
     case DEFAULT = 'default';
 
     /** Scout index writes, retried while Meilisearch restarts. */

@@ -7,7 +7,7 @@ namespace App\Actions\Auth;
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
 use App\Models\User;
-use App\Notifications\Channels\TwilioSmsChannel;
+use App\Notifications\Channels\SmsChannel;
 use App\Notifications\OtpNotification;
 use App\Services\Auth\OtpIssueResult;
 use App\Services\Auth\ThrottledOtpIssuer;
@@ -40,6 +40,7 @@ class SendOtpAction
             phone: $phone,
             code: $result->rawCode,
             expiresInSeconds: $result->expiresIn,
+            purpose: $purpose,
         );
 
         if ($user !== null) {
@@ -48,7 +49,7 @@ class SendOtpAction
             return $result;
         }
 
-        Notification::route(TwilioSmsChannel::class, $phone)->notify($notification);
+        Notification::route(SmsChannel::class, $phone)->notify($notification);
 
         return $result;
     }

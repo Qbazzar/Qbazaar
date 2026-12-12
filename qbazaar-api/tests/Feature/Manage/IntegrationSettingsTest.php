@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Enums\IntegrationGroup;
 use App\Enums\IntegrationSetting;
 use App\Enums\PlatformSetting;
+use App\Enums\SmsStatus;
 use App\Mail\IntegrationTestMail;
 use App\Models\DeviceToken;
 use App\Models\IntegrationSettingRow;
+use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogger;
 use App\Services\Push\PushConfiguration;
@@ -231,6 +233,13 @@ it('validates contact, key and credential formats', function (array $input, stri
     'unknown apns environment' => [['push_apns_environment' => 'staging'], 'push_apns_environment'],
     'unknown payment provider' => [['payment_provider' => 'bitcoin'], 'payment_provider'],
     'bad twilio sid' => [['sms_account_sid' => 'nope'], 'sms_account_sid'],
+    'unknown sms provider' => [['sms_provider' => 'carrier-pigeon'], 'sms_provider'],
+    'infobip url over http' => [['sms_infobip_base_url' => 'http://abc123.api.infobip.com'], 'sms_infobip_base_url'],
+    'infobip url with a path' => [['sms_infobip_base_url' => 'https://abc123.api.infobip.com/sms/3/messages'], 'sms_infobip_base_url'],
+    'infobip url not a url' => [['sms_infobip_base_url' => 'abc123.api.infobip.com'], 'sms_infobip_base_url'],
+    'unknown infobip auth mode' => [['sms_infobip_auth_mode' => 'oauth'], 'sms_infobip_auth_mode'],
+    'infobip sender too long' => [['sms_infobip_sender' => 'QBazaarQatar1'], 'sms_infobip_sender'],
+    'infobip sender with spaces' => [['sms_infobip_sender' => 'QB azaar'], 'sms_infobip_sender'],
 ]);
 
 it('accepts well-formed values for every group', function (): void {
@@ -248,6 +257,10 @@ it('accepts well-formed values for every group', function (): void {
         'push_apns_topic' => 'com.qbazaar.app',
         'push_apns_environment' => 'sandbox',
         'sms_account_sid' => 'AC' . str_repeat('a', 32),
+        'sms_provider' => 'infobip',
+        'sms_infobip_base_url' => 'https://abc123.api.infobip.com',
+        'sms_infobip_auth_mode' => 'basic',
+        'sms_infobip_sender' => 'QBazaar',
         'payment_provider' => 'tap',
         'payment_mode' => 'live',
     ]))->assertSessionHasNoErrors()->assertRedirect('/admin/settings');
@@ -391,25 +404,24 @@ it('sends the test email only to the signed-in admin and rate limits the action'
     Mail::assertSent(IntegrationTestMail::class, fn (IntegrationTestMail $mail): bool => $mail->hasTo($this->admin->email) && ! $mail->hasTo('victim@example.com'));
 });
 
-it('sends the test SMS only to the admin\'s own verified phone and rate limits the action', function (): void {
-    $this->admin->forceFill(['phone' => '+97455000001', 'phone_verified' => true])->save();
-    $this->mock(IntegrationTester::class)->shouldReceive('sendSms')->with('+97455000001')->times(3);
+it('sends the test SMS to the number the admin types and rate limits the action', function (): void {
+    $this->mock(IntegrationTester::class)->shouldReceive('sendSms')->with('+97455000001')
+        ->andReturn(new SmsMessage(['status' => SmsStatus::SENT]))->times(3);
 
     foreach (range(1, 3) as $_) {
-        actingAs($this->admin)->post('/admin/settings/test-sms', ['test_phone' => '+97450000000'])
+        actingAs($this->admin)->post('/admin/settings/test-sms', ['test_phone' => '+97455000001'])
             ->assertRedirect('/admin/settings#sms')
             ->assertSessionHas('status');
     }
 
-    actingAs($this->admin)->post('/admin/settings/test-sms')->assertStatus(429);
+    actingAs($this->admin)->post('/admin/settings/test-sms', ['test_phone' => '+97455000001'])->assertStatus(429);
 });
 
-it('refuses the test SMS when the admin has no verified phone', function (): void {
-    $this->admin->forceFill(['phone' => '+97455000001', 'phone_verified' => false])->save();
+it('refuses the test SMS without a valid international number', function (string $number): void {
     $this->mock(IntegrationTester::class)->shouldReceive('sendSms')->never();
 
-    actingAs($this->admin)->post('/admin/settings/test-sms')->assertSessionHasErrors('test_phone');
-});
+    actingAs($this->admin)->post('/admin/settings/test-sms', ['test_phone' => $number])->assertSessionHasErrors('test_phone');
+})->with(['', '55000001', '+0123456', 'not a number']);
 
 it('sends the test push only to the admin\'s own devices and rate limits the action', function (): void {
     DeviceToken::factory()->create(['user_id' => $this->admin->id, 'platform' => 'android']);
@@ -446,11 +458,10 @@ it('reports a test push no device received as a failure', function (): void {
 });
 
 it('reports a failed test send without leaking the provider message', function (): void {
-    $this->admin->forceFill(['phone' => '+97455000001', 'phone_verified' => true])->save();
     $this->mock(IntegrationTester::class)->shouldReceive('sendSms')->andThrow(new RuntimeException('auth failed for ' . SECRET_KEY_VALUE));
 
     $this->followingRedirects();
-    $response = actingAs($this->admin)->post('/admin/settings/test-sms');
+    $response = actingAs($this->admin)->post('/admin/settings/test-sms', ['test_phone' => '+97455000001']);
 
     expect($response->getContent())->not->toContain(SECRET_KEY_VALUE)
         ->and($response->getContent())->toContain(e(__('admin.integrations.test_failed')));
@@ -557,4 +568,142 @@ it('resolves the native resend mailer once a key is stored', function (): void {
     app(IntegrationConfigApplier::class)->apply();
 
     expect(Mail::mailer('resend')->getSymfonyTransport()->__toString())->toStartWith('resend');
+});
+
+function saveSmtp(array $overrides = []): void
+{
+    integrations()->put(IntegrationSetting::EMAIL_PROVIDER, 'smtp', test()->admin);
+    foreach (array_merge([
+        'EMAIL_SMTP_HOST' => 'smtp-api.infobip.com',
+        'EMAIL_SMTP_PORT' => '587',
+        'EMAIL_SMTP_ENCRYPTION' => 'tls',
+        'EMAIL_SMTP_USERNAME' => 'smtp-user-1234',
+        'EMAIL_SMTP_PASSWORD' => 'smtp-pass-secret-9876',
+    ], $overrides) as $case => $value) {
+        integrations()->put(constant(IntegrationSetting::class . '::' . $case), $value, test()->admin);
+    }
+}
+
+it('keeps the earlier mailer behaviour while the email provider is automatic', function (): void {
+    config(['mail.default' => 'log']);
+    app(IntegrationConfigApplier::class)->apply();
+    expect(config('mail.default'))->toBe('log');
+
+    integrations()->put(IntegrationSetting::EMAIL_PROVIDER, 'auto', $this->admin);
+    integrations()->put(IntegrationSetting::EMAIL_API_KEY, 'db-resend', $this->admin);
+    app(IntegrationConfigApplier::class)->apply();
+    expect(config('mail.default'))->toBe('log');
+
+    integrations()->put(IntegrationSetting::EMAIL_ENABLED, '1', $this->admin);
+    app(IntegrationConfigApplier::class)->apply();
+    expect(config('mail.default'))->toBe('resend');
+});
+
+it('applies the saved SMTP account to the smtp mailer at runtime', function (): void {
+    config(['mail.default' => 'log']);
+    saveSmtp();
+
+    app(IntegrationConfigApplier::class)->apply();
+
+    expect(config('mail.default'))->toBe('smtp')
+        ->and(config('mail.mailers.smtp.host'))->toBe('smtp-api.infobip.com')
+        ->and(config('mail.mailers.smtp.port'))->toBe(587)
+        ->and(config('mail.mailers.smtp.scheme'))->toBe('smtp')
+        ->and(config('mail.mailers.smtp.username'))->toBe('smtp-user-1234')
+        ->and(config('mail.mailers.smtp.password'))->toBe('smtp-pass-secret-9876')
+        ->and(config('mail.mailers.smtp.timeout'))->toBe(10);
+});
+
+it('uses implicit TLS for SSL encryption and port 587 when no port is saved', function (): void {
+    saveSmtp(['EMAIL_SMTP_ENCRYPTION' => 'ssl', 'EMAIL_SMTP_PORT' => '465']);
+    app(IntegrationConfigApplier::class)->apply();
+    expect(config('mail.mailers.smtp.scheme'))->toBe('smtps')->and(config('mail.mailers.smtp.port'))->toBe(465);
+
+    integrations()->forget(IntegrationSetting::EMAIL_SMTP_PORT);
+    app(IntegrationConfigApplier::class)->apply();
+    expect(config('mail.mailers.smtp.port'))->toBe(587);
+});
+
+it('lets the owner pick log or resend explicitly', function (string $provider): void {
+    integrations()->put(IntegrationSetting::EMAIL_PROVIDER, $provider, $this->admin);
+    app(IntegrationConfigApplier::class)->apply();
+
+    expect(config('mail.default'))->toBe($provider);
+})->with(['log', 'resend']);
+
+it('rejects invalid SMTP settings', function (array $input, string $field): void {
+    actingAs($this->admin)->put('/admin/settings', settingsWith($input))->assertSessionHasErrors("integrations.{$field}");
+})->with([
+    'host with a scheme' => [['email_smtp_host' => 'https://smtp.example.com'], 'email_smtp_host'],
+    'host with spaces' => [['email_smtp_host' => 'smtp example'], 'email_smtp_host'],
+    'port zero' => [['email_smtp_port' => '0'], 'email_smtp_port'],
+    'port too large' => [['email_smtp_port' => '70000'], 'email_smtp_port'],
+    'port not a number' => [['email_smtp_port' => 'abc'], 'email_smtp_port'],
+    'unknown encryption' => [['email_smtp_encryption' => 'magic'], 'email_smtp_encryption'],
+    'unknown provider' => [['email_provider' => 'pigeon'], 'email_provider'],
+    'from address not an email' => [['email_from_address' => 'not-an-email'], 'email_from_address'],
+]);
+
+it('saves SMTP settings from the admin, encrypts the password and restarts the workers', function (): void {
+    $this->restarter->shouldReceive('restart')->once();
+
+    actingAs($this->admin)->put('/admin/settings', settingsWith([
+        'email_provider' => 'smtp',
+        'email_smtp_host' => 'smtp-api.infobip.com',
+        'email_smtp_port' => '587',
+        'email_smtp_encryption' => 'tls',
+        'email_smtp_username' => 'smtp-user-1234',
+        'email_smtp_password' => 'smtp-pass-secret-9876',
+    ]))->assertSessionHasNoErrors()->assertRedirect('/admin/settings');
+
+    $raw = DB::table('integration_settings')->where('key', 'email_smtp_password')->value('value');
+    expect($raw)->not->toContain('smtp-pass-secret-9876')
+        ->and(integrations()->get(IntegrationSetting::EMAIL_SMTP_PASSWORD))->toBe('smtp-pass-secret-9876')
+        ->and(integrations()->get(IntegrationSetting::EMAIL_SMTP_USERNAME))->toBe('smtp-user-1234');
+});
+
+it('asks the workers to restart when only the SMS provider changes', function (): void {
+    $this->restarter->shouldReceive('restart')->once();
+
+    actingAs($this->admin)->put('/admin/settings', settingsWith(['sms_provider' => 'infobip']))->assertSessionHasNoErrors();
+});
+
+it('never shows the stored SMTP username or password again', function (): void {
+    saveSmtp();
+
+    actingAs($this->admin)->get('/admin/settings')
+        ->assertOk()
+        ->assertDontSee('smtp-pass-secret-9876')
+        ->assertDontSee('smtp-user-1234')
+        ->assertSee('•••• 1234')
+        ->assertSee('name="integrations[email_smtp_host]"', false)
+        ->assertSee('name="integrations[email_smtp_port]"', false)
+        ->assertSee('name="integrations[email_smtp_encryption]"', false)
+        ->assertSee('name="integrations[email_provider]"', false);
+});
+
+it('shows the mail server reason, without credentials, when the test email fails over SMTP', function (): void {
+    saveSmtp();
+    app(IntegrationConfigApplier::class)->apply();
+    $this->mock(IntegrationTester::class)->shouldReceive('sendEmail')->andThrow(
+        new Symfony\Component\Mailer\Exception\TransportException('Authentication failed for smtp-user-1234 / smtp-pass-secret-9876: 535 rejected'),
+    );
+
+    $this->followingRedirects();
+    $content = actingAs($this->admin)->post('/admin/settings/test-email')->getContent();
+
+    expect($content)->toContain('535 rejected')
+        ->and($content)->not->toContain('smtp-pass-secret-9876')
+        ->and($content)->not->toContain('smtp-user-1234');
+});
+
+it('sends the test email through the smtp mailer when SMTP is picked', function (): void {
+    saveSmtp();
+    app(IntegrationConfigApplier::class)->apply();
+    config(['mail.mailers.smtp' => ['transport' => 'array']]);
+    config(['mail.default' => 'smtp']);
+
+    app(IntegrationTester::class)->sendEmail('admin@example.com');
+
+    expect(Mail::mailer('smtp')->getSymfonyTransport()->messages())->toHaveCount(1);
 });

@@ -132,6 +132,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('integration-test:' . (optional($r->user())->id ?: $r->ip())),
             Limit::perHour(20)->by('integration-test-hour:' . (optional($r->user())->id ?: $r->ip())),
         ]);
+        RateLimiter::for('sms-webhook', fn (Request $r) => Limit::perMinute(120)->by('sms-webhook:' . $r->ip()));
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute((int) config('qbazaar.api.search_requests_per_minute'))->by(optional($r->user())->id ?: $r->ip()));
         RateLimiter::for('publish', fn (Request $r) => Limit::perMinute((int) config('qbazaar.ads.publish_attempts_per_minute_per_user'))->by(optional($r->user())->id ?: $r->ip()));
         RateLimiter::for('uploads', fn (Request $r) => Limit::perMinute((int) config('qbazaar.uploads.requests_per_minute'))->by('uploads:' . (optional($r->user())->id ?: $r->ip())));

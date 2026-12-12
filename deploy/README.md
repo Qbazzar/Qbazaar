@@ -104,7 +104,8 @@ Horizon runs one supervisor per queue (`config/horizon.php`), so a backlog on on
 | Queue | Carries | Connection | Workers (prod) | Timeout |
 |-------|---------|------------|----------------|---------|
 | `realtime` | WebSocket broadcasts, chat pushes | `redis` | 1–4 | 30 s |
-| `notifications` | mail, push, SMS, inbox notifications and their audience fan-out | `redis` | 1–3 | 120 s |
+| `otp` | phone verification codes by SMS (own queue so a code never waits behind bulk mail or push) | `redis` | 1–3 | 20 s |
+| `notifications` | mail, push, SMS-log polling, inbox notifications and their audience fan-out | `redis` | 1–3 | 120 s |
 | `default` | chat screening and other listeners | `redis` | 1–2 | 60 s |
 | `search` | Scout index writes | `redis` | 1–2 | 60 s |
 | `media` | image conversions, hashes, original downscale, ad auto-moderation | `redis-long` | 1–2 | 300 s |
@@ -157,6 +158,8 @@ The scheduler keeps the fast-growing tables bounded. All jobs need the scheduler
 | `auth.prune-access-tokens` | hourly | Sanctum access tokens more than 24 h past expiry |
 | `auth.prune-refresh-tokens` | hourly | refresh tokens more than 24 h past expiry |
 | `auth.prune` | daily 03:00 | spent OTP codes, idle trusted devices |
+| `sms.prune` | daily 03:30 | SMS delivery-log rows older than 90 days |
+| `sms.poll-infobip-reports` | every 5 min | nothing; fetches Infobip delivery reports (webhook fallback), and only calls Infobip while a message is still waiting for its report |
 | `retention.prune-history` | daily 03:30 | guest recently-viewed rows older than 30 days, notifications read more than `READ_NOTIFICATIONS_RETENTION_DAYS` (90) days ago |
 | `retention.clean-activity-log` | daily 03:45 | activity log older than `ACTIVITY_LOG_RETENTION_DAYS` (365), in batches of 1000 |
 | `retention.prune-failed-jobs` | daily 04:00 | failed jobs older than 7 days |
@@ -164,6 +167,44 @@ The scheduler keeps the fast-growing tables bounded. All jobs need the scheduler
 | `horizon.snapshot` | every 5 min | nothing; records Horizon metrics |
 
 First deploy: the migration adds the indexes these deletes use. The first runs clear the whole backlog, so on a large database run them once by hand off-peak before the scheduler does: `php artisan sanctum:prune-expired --hours=24`, `php artisan model:prune --model="App\Models\RefreshToken" --model="App\Models\RecentView" --model="App\Models\DatabaseNotification"`, `php artisan activitylog:clean --force`.
+
+## Set up Infobip SMS (OTP delivery)
+
+QBazaar sends every SMS through the provider chosen in **Admin → Settings → SMS / OTP**. Nothing changes until Infobip is picked there. This adds a new `otp` queue and Horizon supervisor, so follow the queue step in `DEPLOY-CHECKLIST.md` once (drain, deploy, `horizon:terminate`).
+
+Copy these values from the Infobip portal (the reseller account) into the admin, save, then use **Send test SMS** with your own number:
+
+| Admin field (SMS / OTP tab) | Where it comes from |
+|---|---|
+| SMS provider | Choose **Infobip** |
+| Infobip base URL | The account's personal API host on the portal's API page, like `https://xxxxx.api.infobip.com` (https, no path) |
+| Infobip authentication | **API key** if the portal issued one; **Username and password** if the reseller only gave portal credentials |
+| Infobip API key | API keys page, used with authentication = API key |
+| Infobip username / Infobip password | The portal login, used with authentication = Username and password |
+| Infobip sender ID | The sender approved for Qatar: up to 11 letters or digits (for example `QBazaar`) or a number. Qatari operators require sender IDs to be registered; the reseller does this |
+
+Delivery status needs no portal setup: each message carries its own callback URL (`POST /api/v1/webhooks/sms/infobip/{secret}`, the secret is derived from `APP_KEY`, so rotating `APP_KEY` rotates it). Allow that path through Cloudflare (no challenge or bot rule on `POST /api/v1/webhooks/*`). If the callback never arrives, `sms.poll-infobip-reports` fetches the reports every 5 minutes. **Admin → Settings → SMS / OTP → Open the SMS log** lists every SMS (masked number, status, provider error code); message texts and full numbers are never stored or logged.
+
+Optional `.env` fallbacks (the admin values win): `SMS_DRIVER` (`log`, `twilio`, `infobip`), `INFOBIP_BASE_URL`, `INFOBIP_AUTH_MODE`, `INFOBIP_API_KEY`, `INFOBIP_USERNAME`, `INFOBIP_PASSWORD`, `INFOBIP_SENDER`.
+
+### Email through your own SMTP account
+
+**Admin → Settings → Email** sends mail through any SMTP host, so `.env` is not touched. Nothing changes until **SMTP server** is picked as the Email provider (Automatic keeps the old behaviour: Resend when switched on, otherwise the `.env` mailer). For the Infobip SMTP relay copy these from the provider portal:
+
+| Admin field (Email tab) | Value |
+|---|---|
+| Email provider | **SMTP server** |
+| SMTP host | `smtp-api.infobip.com` (or the host the provider gives) |
+| SMTP port | `587` (STARTTLS, the default) or `465` for SSL/TLS |
+| SMTP encryption | **STARTTLS (port 587)**, or **SSL/TLS (port 465)** |
+| SMTP username / SMTP password | The SMTP credentials from the portal (stored encrypted, never shown again) |
+| From address / From name / Reply-to address | A mailbox on `qbazaar.qa`, for example `no-reply@qbazaar.qa` |
+
+Then press **Send test email**: it uses the saved settings with a 10 second timeout and shows the mail server's reason on failure (credentials removed).
+
+For good delivery add these DNS records for `qbazaar.qa` in Cloudflare DNS (set the proxy to DNS only), with the values the provider shows for the sending domain: an SPF `TXT` record on the root that includes the provider's include (`v=spf1 include:<provider-spf-domain> ~all`, merged into any existing SPF record, never two), the DKIM `TXT` or `CNAME` records the provider lists (selector names are provider-specific), and a DMARC `TXT` at `_dmarc` (start with `v=DMARC1; p=none; rua=mailto:<mailbox>`).
+
+**Do saved changes reach long-running processes?** Settings are applied to the config at every process start. Saving any non-contact integration setting asks Horizon to terminate gracefully (`horizon:terminate`), and systemd restarts it with the new values, so queue workers (OTP SMS, mail) pick them up within seconds. The scheduler needs nothing: `schedule:work` starts a fresh `schedule:run` process every minute, and the jobs it queues run on the restarted workers. If the restart fails the server log shows `integration_settings.worker_restart_failed`; run `php artisan horizon:terminate` by hand.
 
 ## Meilisearch (install once, as root)
 

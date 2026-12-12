@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace App\Services\Settings;
 
+use App\Enums\SmsProvider;
+use App\Enums\SmsPurpose;
 use App\Mail\IntegrationTestMail;
+use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Push\PushDispatcher;
 use App\Services\Push\PushMessage;
+use App\Services\Sms\OutboundSms;
+use App\Services\Sms\SmsDriverManager;
+use App\Services\Sms\SmsSendException;
+use App\Services\Sms\SmsSender;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
-use Twilio\Rest\Client as TwilioClient;
 
 /**
  * Sends one real message through the currently applied email / SMS / push
@@ -19,30 +25,33 @@ use Twilio\Rest\Client as TwilioClient;
  */
 class IntegrationTester
 {
-    public function __construct(private readonly PushDispatcher $push) {}
+    public function __construct(
+        private readonly PushDispatcher $push,
+        private readonly SmsSender $sms,
+        private readonly SmsDriverManager $drivers,
+    ) {}
 
     public function sendEmail(string $to): void
     {
-        $mailer = config('mail.default') === 'resend' ? 'resend' : null;
+        $mailer = in_array(config('mail.default'), ['resend', 'smtp'], true) ? (string) config('mail.default') : null;
 
         Mail::mailer($mailer)->to($to)->send(new IntegrationTestMail);
     }
 
-    public function sendSms(string $to): void
+    /**
+     * Sends through the selected SMS provider, right away (not queued), so a
+     * provider error reaches the admin as a code instead of a retry.
+     *
+     * @throws SmsSendException
+     */
+    public function sendSms(string $to): SmsMessage
     {
-        $sid = (string) config('services.twilio.sid');
-        $token = (string) config('services.twilio.token');
-        $serviceSid = (string) config('services.twilio.messaging_service_sid');
-        $from = (string) config('services.twilio.from');
-
-        if ($sid === '' || $token === '' || ($serviceSid === '' && $from === '')) {
-            throw new RuntimeException('SMS is not configured.');
+        // The log driver would "succeed" without sending anything.
+        if ($this->drivers->resolve()->provider() === SmsProvider::LOG) {
+            throw new SmsSendException('no_provider', 'No SMS provider is active; messages are only logged.');
         }
 
-        (new TwilioClient($sid, $token))->messages->create($to, [
-            ...($serviceSid !== '' ? ['messagingServiceSid' => $serviceSid] : ['from' => $from]),
-            'body' => 'QBazaar test SMS.',
-        ]);
+        return $this->sms->send($to, new OutboundSms('QBazaar test SMS.', SmsPurpose::TEST));
     }
 
     /**
