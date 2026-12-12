@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Reports;
 
+use App\Enums\CaseEventKind;
 use App\Enums\ReportCategory;
 use App\Enums\ReportStatus;
 use App\Enums\ReportTarget;
@@ -12,6 +13,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\Report;
 use App\Models\User;
+use App\Services\Moderation\ReportHistory;
 use App\Services\Reports\ReportTargetResolver;
 
 /**
@@ -36,6 +38,7 @@ class MakeReportAction
 {
     public function __construct(
         private readonly ReportTargetResolver $resolver,
+        private readonly ReportHistory $history,
     ) {}
 
     public function execute(
@@ -52,7 +55,7 @@ class MakeReportAction
             throw new DomainException(ErrorCode::REPORT_SELF_FORBIDDEN);
         }
 
-        if (! $this->resolver->exists($targetType, $targetId)) {
+        if (! $this->resolver->isReportableBy($reporter, $targetType, $targetId)) {
             throw new DomainException(ErrorCode::REPORT_INVALID_TARGET);
         }
 
@@ -75,6 +78,8 @@ class MakeReportAction
             'description' => $description,
             'status' => ReportStatus::PENDING->value,
         ]);
+
+        $this->history->record($report, CaseEventKind::FILED, $reporter, to: ReportStatus::PENDING->value);
 
         ReportCreated::dispatch($report);
 

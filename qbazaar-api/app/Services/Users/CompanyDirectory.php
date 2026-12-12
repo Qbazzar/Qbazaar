@@ -39,28 +39,34 @@ class CompanyDirectory
         private readonly LocationHierarchy $locations,
     ) {}
 
-    /** @return LengthAwarePaginatorContract<int, User> */
-    public function search(CompanyDirectoryFilters $filters): LengthAwarePaginatorContract
+    /**
+     * @param list<string> $hiddenIds companies the viewer is paired with by a block
+     * @return LengthAwarePaginatorContract<int, User>
+     */
+    public function search(CompanyDirectoryFilters $filters, array $hiddenIds = []): LengthAwarePaginatorContract
     {
         $perPage = (int) config('qbazaar.social.companies_per_page');
 
         if (! $filters->isEmpty()) {
-            return $this->matching($filters, $perPage);
+            return $this->matching($filters, $perPage, $hiddenIds);
         }
 
-        return $this->featuredFirst($perPage);
+        return $this->featuredFirst($perPage, $hiddenIds);
     }
 
-    /** @return LengthAwarePaginatorContract<int, User> */
-    private function featuredFirst(int $perPage): LengthAwarePaginatorContract
+    /**
+     * @param list<string> $hiddenIds
+     * @return LengthAwarePaginatorContract<int, User>
+     */
+    private function featuredFirst(int $perPage, array $hiddenIds): LengthAwarePaginatorContract
     {
         $page = Paginator::resolveCurrentPage();
         $offset = ($page - 1) * $perPage;
 
-        $featured = $this->featured->listed();
+        $featured = $this->featured->listed()->reject(static fn (User $company): bool => in_array($company->id, $hiddenIds, true));
         $lead = $featured->slice($offset, $perPage)->values();
 
-        $rest = $this->listedQuery()->whereNotIn('users.id', $featured->modelKeys());
+        $rest = $this->listedQuery($hiddenIds)->whereNotIn('users.id', $featured->modelKeys());
         $restTotal = $rest->toBase()->getCountForPagination();
         $restLimit = $perPage - $lead->count();
 
@@ -82,10 +88,13 @@ class CompanyDirectory
         ]);
     }
 
-    /** @return LengthAwarePaginatorContract<int, User> */
-    private function matching(CompanyDirectoryFilters $filters, int $perPage): LengthAwarePaginatorContract
+    /**
+     * @param list<string> $hiddenIds
+     * @return LengthAwarePaginatorContract<int, User>
+     */
+    private function matching(CompanyDirectoryFilters $filters, int $perPage, array $hiddenIds): LengthAwarePaginatorContract
     {
-        $page = $this->listedQuery()
+        $page = $this->listedQuery($hiddenIds)
             ->leftJoin('business_profiles', 'business_profiles.user_id', '=', 'users.id')
             ->when($filters->term !== null && $filters->term !== '', fn (Builder $query) => $this->matchName($query, (string) $filters->term))
             ->when($filters->filtersAds(), fn (Builder $query) => $this->withAdIn($query, $filters))
@@ -137,11 +146,15 @@ class CompanyDirectory
         });
     }
 
-    /** @return Builder<User> */
-    private function listedQuery(): Builder
+    /**
+     * @param list<string> $hiddenIds
+     * @return Builder<User>
+     */
+    private function listedQuery(array $hiddenIds = []): Builder
     {
         return User::query()
             ->select('users.*')
+            ->when($hiddenIds !== [], static fn (Builder $query) => $query->whereNotIn('users.id', $hiddenIds))
             ->where('users.account_type', AccountType::BUSINESS->value)
             ->where('users.status', UserStatus::ACTIVE->value);
     }

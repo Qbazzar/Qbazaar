@@ -50,6 +50,7 @@ describe('AccountHubPage', () => {
       ['Profile Settings', '/account/profile'],
       ['Wallet', '/account/wallet'],
       ['Promotions', '/account/promotions'],
+      ['My reports', '/account/reports'],
       ['Account Settings', '/account/security'],
       ['Data Protection', '/account/privacy'],
       ['Email Message', '/account/email-messages'],

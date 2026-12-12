@@ -44,6 +44,7 @@ enum ErrorCode: string
     case USER_BLOCK_SELF_FORBIDDEN = 'USER_003';
     case USER_PASSWORD_CURRENT_REQUIRED = 'USER_004';
     case USER_DEACTIVATION_PASSWORD_REQUIRED = 'USER_005';
+    case USER_BLOCKED = 'USER_006';
 
     // ── Social: follows, business profiles ─────────────────────────
     case FOLLOW_SELF_FORBIDDEN = 'FOLLOW_001';
@@ -116,6 +117,7 @@ enum ErrorCode: string
     case REPORT_SELF_FORBIDDEN = 'REPORT_001';
     case REPORT_DUPLICATE = 'REPORT_002';
     case REPORT_INVALID_TARGET = 'REPORT_003';
+    case REPORT_NOT_FOUND = 'REPORT_004';
 
     // ── Notifications (Sprint 10) ───────────────────────────────────
     case NOTIF_NOT_FOUND = 'NOTIF_001';
@@ -306,6 +308,7 @@ enum ErrorCode: string
             self::AUTH_PASSWORD_LOGIN_DISABLED,
             self::USER_BLOCK_ADMIN_FORBIDDEN,
             self::FOLLOW_BLOCKED,
+            self::USER_BLOCKED,
             self::BUSINESS_ACCOUNT_REQUIRED,
             self::AD_EDIT_FORBIDDEN,
             self::MSG_BLOCKED,
@@ -322,6 +325,7 @@ enum ErrorCode: string
             self::FORBIDDEN => 403,
 
             self::USER_NOT_FOUND,
+            self::REPORT_NOT_FOUND,
             self::CATEGORY_NOT_FOUND,
             self::LOCATION_NOT_FOUND,
             self::AD_NOT_FOUND,

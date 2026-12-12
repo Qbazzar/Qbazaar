@@ -8,6 +8,7 @@
  * On success the list is refetched so the card drops out.
  */
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 
@@ -26,11 +27,13 @@ import { t, translateMaybeKey } from '@/lib/i18n/messages';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { listBlockedUsers } from '@/lib/api/account';
 import { unblockUser } from '@/lib/api/users';
+import { refreshAfterBlockChange } from '@/lib/queries/block-refresh';
 import { ApiClientError } from '@/lib/api/auth';
 import type { BlockedUser } from '@/lib/api/types';
 
 export default function BlockedUsersPage() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const {
     data: blocked = [],
     isLoading,
@@ -44,7 +47,7 @@ export default function BlockedUsersPage() {
     mutationFn: (userId: string) => unblockUser(userId),
     onSuccess: () => {
       showDesignToast(t('account.blocked_users.unblock_success'));
-      queryClient.invalidateQueries({ queryKey: ['account', 'blocked-users'] });
+      refreshAfterBlockChange(queryClient, router);
     },
     onError: (err) => {
       if (err instanceof ApiClientError) {

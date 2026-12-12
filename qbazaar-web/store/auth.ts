@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import type { User } from '@/lib/api/types';
+import { useFailedMessagesStore } from './failed-messages';
 import { clearFavoritesNonReactive } from './favorites';
 
 export interface AvatarUrls {
@@ -70,6 +71,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     // Reset cross-cutting per-user caches so a future sign-in doesn't
     // surface the previous account's favorites.
     clearFavoritesNonReactive();
+    // Unsent chat messages belong to the account that wrote them.
+    useFailedMessagesStore.getState().clear();
     set({ user: null, accessToken: null, isLoading: false });
   },
 }));

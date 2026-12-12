@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
@@ -71,6 +72,7 @@ describe('BlockUserButton', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('User blocked'));
     expect(blockUser).toHaveBeenCalledWith('seller');
     expect(onBlocked).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalled();
   });
 
   it.each([

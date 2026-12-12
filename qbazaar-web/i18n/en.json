@@ -292,6 +292,7 @@
       "my_ads": "My Ads",
       "orders": "My orders",
       "promotions": "Promotions",
+      "my_reports": "My reports",
       "title": "Account",
       "dashboard": "Dashboard",
       "profile": "Profile",
@@ -506,6 +507,8 @@
       "ACCOUNT_001": "The security code is wrong or has expired. Check it, or ask for a new one.",
       "ACCOUNT_002": "This link was already used or has expired",
       "ACCOUNT_003": "You still owe {amount} {currency} in commission. Settle it before deleting your account.",
+      "MSG_001": "You can't do this because one of you has blocked the other.",
+      "USER_006": "You can't do this because one of you has blocked the other.",
       "ACCOUNT_004": "You have an order in progress. Finish or cancel it before deleting your account.",
       "ACCOUNT_005": "Your wallet still holds {amount} {currency}. Withdraw it before deleting your account.",
       "ACCOUNT_006": "You have a withdrawal or settlement waiting for review. Try again once it is processed.",
@@ -1548,6 +1551,8 @@
       "RATE_LIMIT_EXCEEDED": "Too many attempts. Please wait a minute and try again.",
       "FORBIDDEN": "You can't do that on this order.",
       "MSG_001": "You can't do this because one of you has blocked the other.",
+      "USER_006": "You can't do this because one of you has blocked the other.",
+      "REPORT_004": "Report not found.",
       "MSG_008": "This seller doesn't accept messages or offers.",
       "AD_001": "This ad no longer exists.",
       "AD_002": "This ad isn't live, so this isn't possible.",
@@ -2194,6 +2199,8 @@
     },
     "errors": {
       "conversation_not_found": "We couldn't find that conversation",
+      "MSG_001": "You can't message this person because one of you has blocked the other.",
+      "USER_006": "You can't message this person because one of you has blocked the other.",
       "conversation_blocked": "Messaging is blocked between you two",
       "conversation_own_ad": "You can't message yourself about your own ad",
       "message_not_found": "Message not found",
@@ -2240,6 +2247,13 @@
     "attach_photo": "Attach photo",
     "not_sent": "Not sent",
     "retry_send": "Retry",
+    "refused": {
+      "MSG_001": "This message can't be sent. One of you has blocked the other.",
+      "USER_006": "This message can't be sent. One of you has blocked the other.",
+      "MSG_008": "You can't message this person.",
+      "invalid": "This message can't be sent. Check its text and try again.",
+      "default": "This message can't be sent."
+    },
     "discard_unsent": "Delete",
     "photo_too_large": "The photo is too large (max 12 MB)",
     "photo_alt": "Photo",
@@ -2365,6 +2379,24 @@
       }
     },
     "success_toast": "Report submitted. Thank you.",
+    "success": {
+      "title": "Report received",
+      "reference": "Your reference: {reference}",
+      "view": "View my reports",
+      "close": "Close"
+    },
+    "mine": {
+      "title": "My reports",
+      "empty_title": "You have not sent any reports",
+      "empty_description": "Reports you send about ads or people will appear here.",
+      "reference": "Reference {reference}",
+      "target": {
+        "ad": "Ad",
+        "user": "User",
+        "conversation": "Conversation",
+        "message": "Message"
+      }
+    },
     "reported": "Reported!",
     "errors": {
       "invalid_target": "This item can't be reported",

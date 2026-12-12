@@ -22,6 +22,7 @@ parameters:
     - tests/Feature/Auth/*
     - tests/Feature/Sms/*
     - tests/SmsTestHelpers.php
+    - tests/Feature/Delivery/*
     - tests/Feature/Account/*
     - tests/Feature/Users/*
     - tests/Feature/Uploads/*

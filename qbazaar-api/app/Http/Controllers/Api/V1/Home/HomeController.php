@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Home;
 use App\Http\Controllers\Controller;
 use App\Services\Ads\ViewerFavorites;
 use App\Services\Catalog\HomeFeedCache;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,15 +26,19 @@ class HomeController extends Controller
      *
      * @unauthenticated
      */
-    public function __invoke(Request $request, HomeFeedCache $homeFeed, ViewerFavorites $favorites): JsonResponse
+    public function __invoke(Request $request, HomeFeedCache $homeFeed, ViewerFavorites $favorites, BlockedPairs $blocks): JsonResponse
     {
         $payload = $homeFeed->get();
+        $viewer = $this->viewer($request);
 
-        $rails = $favorites->overlayLists($this->viewer($request), [
-            'recommended' => $payload['recommended'],
-            'best_selling' => $payload['best_selling'],
+        // The cached page is the same for everyone: a viewer's blocked pairs are taken out after it is read.
+        $rails = $favorites->overlayLists($viewer, [
+            'recommended' => $blocks->withoutBlockedSellers($viewer, $payload['recommended']),
+            'best_selling' => $blocks->withoutBlockedSellers($viewer, $payload['best_selling']),
         ]);
+        $hidden = $blocks->hiddenFrom($viewer);
+        $sellers = array_values(array_filter($payload['featured_sellers'], static fn (array $seller): bool => ! in_array($seller['id'] ?? null, $hidden, true)));
 
-        return response()->json(array_replace($payload, $rails));
+        return response()->json(array_replace($payload, $rails, ['featured_sellers' => $sellers]));
     }
 }

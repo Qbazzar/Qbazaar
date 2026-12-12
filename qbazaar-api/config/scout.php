@@ -169,6 +169,8 @@ return [
                     'ad_type',
                     'shipping',
                     'seller_type',
+                    // A blocked pair never sees each other's ads: the search filters on the seller.
+                    'user_id',
                     'buy_now',
                     // Category fields are admin-defined at runtime, so the
                     // parent stays filterable rather than a fixed key list.

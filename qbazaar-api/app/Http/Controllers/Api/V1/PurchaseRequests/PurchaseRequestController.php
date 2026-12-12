@@ -17,6 +17,7 @@ use App\Http\Resources\Api\V1\PurchaseRequests\PurchaseRequestResource;
 use App\Models\Ad;
 use App\Models\PurchaseRequest;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,12 +36,17 @@ class PurchaseRequestController extends Controller
      *
      * @authenticated
      */
-    public function store(SavePurchaseRequestRequest $request, string $id, CreatePurchaseRequestAction $create): JsonResponse
+    public function store(SavePurchaseRequestRequest $request, string $id, CreatePurchaseRequestAction $create, BlockedPairs $blocks): JsonResponse
     {
         $ad = Ad::query()->find($id) ?? throw new DomainException(ErrorCode::AD_NOT_FOUND);
 
         // Same answer as GET /ads/{id}: an ad the caller cannot see does not exist for them.
         if (! Gate::forUser($this->user($request))->allows('create', [PurchaseRequest::class, $ad])) {
+            throw new DomainException(ErrorCode::AD_NOT_FOUND);
+        }
+
+        // A block pair cannot see the ad, so a new request gets the same 404; USER_006 is for deals that already exist.
+        if ($blocks->hides($this->user($request), $ad->user_id)) {
             throw new DomainException(ErrorCode::AD_NOT_FOUND);
         }
 

@@ -77,6 +77,12 @@ class SupportTicket extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    /** @return HasMany<SupportTicketEvent, $this> */
+    public function events(): HasMany
+    {
+        return $this->hasMany(SupportTicketEvent::class)->orderBy('id');
+    }
+
     /** @return HasMany<SupportReply, $this> */
     public function replies(): HasMany
     {

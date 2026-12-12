@@ -24,6 +24,7 @@ use App\Services\Ads\AdDetailCache;
 use App\Services\Ads\AdStatusReasons;
 use App\Services\Ads\ViewerFavorites;
 use App\Services\Search\AdSearchService;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -53,16 +54,18 @@ class AdController extends Controller
      *
      * @unauthenticated
      */
-    public function index(ListAdsRequest $request, ListPublicAdsAction $listAds, ViewerFavorites $favorites, AdSearchService $search, AdSearchPage $page): JsonResponse|AnonymousResourceCollection
+    public function index(ListAdsRequest $request, ListPublicAdsAction $listAds, ViewerFavorites $favorites, AdSearchService $search, AdSearchPage $page, BlockedPairs $blocks): JsonResponse|AnonymousResourceCollection
     {
         $ids = $request->ids();
+        $viewer = $this->viewer($request);
+        $exclusion = $blocks->searchExclusion($viewer);
 
         if ($ids === null) {
-            return response()->json($page->render($request, $search->browse($request->searchParams())));
+            return response()->json($page->render($request, $search->browse([...$request->searchParams(), ...$exclusion])));
         }
 
-        $paginator = $listAds->byIds($ids);
-        $favorites->mark($this->viewer($request), $paginator->items());
+        $paginator = $listAds->byIds($ids, $exclusion['exclude_seller_ids'] ?? []);
+        $favorites->mark($viewer, $paginator->items());
 
         return AdSummaryResource::collection($paginator);
     }
@@ -80,12 +83,13 @@ class AdController extends Controller
      *
      * @throws DomainException
      */
-    public function show(Request $request, string $id, ViewerFavorites $favorites, AdDetailCache $detailCache): JsonResponse
+    public function show(Request $request, string $id, ViewerFavorites $favorites, AdDetailCache $detailCache, BlockedPairs $blocks): JsonResponse
     {
         $ad = $this->findAdOrFail($id);
         $viewer = $this->viewer($request);
 
-        if (Gate::forUser($viewer)->denies('view', $ad)) {
+        // A seller paired with the viewer by a block is as unavailable as a hidden draft.
+        if (Gate::forUser($viewer)->denies('view', $ad) || $blocks->hides($viewer, $ad->user_id)) {
             // Treat hidden ads (drafts, expired) as "not found" so we
             // don't leak the existence of someone else's draft.
             throw new DomainException(ErrorCode::AD_NOT_FOUND);

@@ -255,6 +255,9 @@ return [
         'invalid' => [
             'target' => 'The reported item could not be found.',
         ],
+        'not' => [
+            'found' => 'Report not found.',
+        ],
     ],
 
     'review' => [
@@ -316,6 +319,7 @@ return [
         'not' => [
             'found' => 'User not found.',
         ],
+        'blocked' => 'You cannot do this because one of you has blocked the other.',
         'block' => [
             'admin' => [
                 'forbidden' => 'You cannot block an administrator.',

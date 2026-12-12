@@ -29,8 +29,10 @@
         <p class="mb-3 text-xs text-ink-500">{{ __('admin.integrations.save_first') }}</p>
         <div class="flex flex-wrap items-center gap-3">
             @if ($group === \App\Enums\IntegrationGroup::EMAIL)
+                <div class="w-full sm:w-72">
+                    <x-admin.input name="test_email" type="email" form="test-email-form" :label="__('admin.integrations.test_email_recipient')" :hint="__('admin.integrations.test_email_to', ['to' => $me->email])" :value="old('test_email')" :placeholder="$me->email" autocomplete="off" dir="ltr" />
+                </div>
                 <x-admin.button variant="secondary" form="test-email-form">{{ __('admin.integrations.test_email_button') }}</x-admin.button>
-                <span class="text-sm text-ink-700">{{ __('admin.integrations.test_email_to', ['to' => $me->email]) }}</span>
             @elseif ($group === \App\Enums\IntegrationGroup::SMS)
                 <div class="w-full sm:w-64">
                     <x-admin.input name="test_phone" type="tel" form="test-sms-form" :label="__('admin.integrations.test_sms_number')" :hint="__('admin.integrations.test_sms_number_hint')" :value="old('test_phone')" placeholder="+974XXXXXXXX" autocomplete="off" dir="ltr" required />

@@ -139,7 +139,8 @@ class AdFacetCounter
             && $filters->locationId === null
             && $filters->priceMin === null
             && $filters->priceMax === null
-            && ! $filters->hasDetailFilters();
+            // A viewer's blocks leave the shared warmed counters as they are: one sale's difference is not worth a fresh count.
+            && ! $filters->hasDetailFiltersBesidesBlocks();
     }
 
     /**

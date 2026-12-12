@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsSender
 {
-    public function __construct(private readonly SmsDriverManager $drivers) {}
+    public function __construct(private readonly SmsDriverManager $drivers, private readonly DemoRecipientGuard $demo) {}
 
     /**
      * @throws SmsSendException after the failure is recorded
@@ -31,6 +31,12 @@ class SmsSender
             'recipient_hash' => PhoneMask::hash($to),
             'status' => SmsStatus::PENDING,
         ]);
+
+        if ($this->demo->isDemoPhone($to)) {
+            $row->forceFill(['status' => SmsStatus::SKIPPED_DEMO, 'error_code' => 'demo_account'])->save();
+
+            return $row;
+        }
 
         try {
             $result = $driver->send($to, $sms, $row->id);

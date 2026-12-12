@@ -51,15 +51,17 @@ class ListPublicAdsAction
      * longer public are skipped rather than failing the whole lookup.
      *
      * @param list<string> $ids
+     * @param list<string> $excludeSellerIds sellers the viewer is paired with by a block
      * @return LengthAwarePaginator<int, Ad>
      */
-    public function byIds(array $ids): LengthAwarePaginator
+    public function byIds(array $ids, array $excludeSellerIds = []): LengthAwarePaginator
     {
         $position = array_flip($ids);
 
         $ads = Ad::query()
             ->publiclyListed()
             ->whereKey($ids)
+            ->when($excludeSellerIds !== [], fn ($query) => $query->whereNotIn('user_id', $excludeSellerIds))
             ->with(self::RELATIONS)
             ->get()
             ->sortBy(fn (Ad $ad): int => $position[$ad->id])
@@ -84,13 +86,21 @@ class ListPublicAdsAction
      */
     private function total(Builder $query, AdFeedFilters $filters): int
     {
-        if ($filters->priceMin === null && $filters->priceMax === null && ! $filters->hasDetailFilters()) {
+        if ($filters->priceMin === null && $filters->priceMax === null && ! $filters->hasDetailFiltersBesidesBlocks()) {
             $warmed = match (true) {
-                $filters->categoryId === null && $filters->locationId === null => array_sum(array_column($this->categoryCounts->all(), 'own_count')),
+                $filters->categoryId === null && $filters->locationId === null => $this->withoutHidden(
+                    array_sum(array_column($this->categoryCounts->all(), 'own_count')),
+                    $filters->excludeSellerIds,
+                ),
                 $filters->locationId === null => $this->categoryCounts->for((string) $filters->categoryId)['ads_count'],
                 $filters->categoryId === null => $this->locationCounts->for((string) $filters->locationId)['ads_count'],
                 default => null,
             };
+
+            // With blocks the counters of one category or place cannot be corrected by one count; those count fresh.
+            if ($filters->excludeSellerIds !== [] && ($filters->categoryId !== null || $filters->locationId !== null)) {
+                $warmed = null;
+            }
 
             // paginate() skips loading a page whose total is zero, so a zero
             // that may predate a first listing is checked by counting.
@@ -100,6 +110,23 @@ class ListPublicAdsAction
         }
 
         return $this->countedTotal($query, $filters);
+    }
+
+    /**
+     * The warmed total of every listed ad, less the listed ads of the sellers hidden from this viewer:
+     * one count on the (user_id, status, seller_active, deleted_at, published_at) index.
+     *
+     * @param list<string> $hiddenSellerIds
+     */
+    private function withoutHidden(int $warmed, array $hiddenSellerIds): int
+    {
+        if ($hiddenSellerIds === []) {
+            return $warmed;
+        }
+
+        $hidden = Ad::query()->publiclyListed()->whereIn('user_id', $hiddenSellerIds)->count();
+
+        return max(0, $warmed - $hidden);
     }
 
     /**
