@@ -5,11 +5,12 @@
  * reason from a short list of radio rows, then Cancel and "Submit Report".
  * RHF + Zod check it first; the API stays the source of truth. The soft
  * errors (`REPORT_002` already reported, `REPORT_001` yourself) are toasted
- * by the mutation hook and close the form.
+ * by the mutation hook and close the form. A sent report swaps the form for
+ * its reference and a link to My reports.
  */
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
-import { toast } from '@/lib/toast';
 
 import { FieldError } from '@/components/auth/FieldError';
 import { CardDialog } from '@/components/design-system/CardDialog';
@@ -63,6 +64,7 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
   const errorId = useId();
   const audience = target_type === 'ad' ? 'ad' : 'user';
   const shown = useOpenAfterMount(open);
+  const [reference, setReference] = useState<string | null>(null);
 
   const form = useForm<ReportFormValues>({
     defaultValues: { category: undefined },
@@ -71,7 +73,10 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
 
   // Reset the form whenever the dialog closes so the next open is clean.
   useEffect(() => {
-    if (!open) form.reset();
+    if (!open) {
+      form.reset();
+      setReference(null);
+    }
   }, [open, form]);
 
   const onSubmit = form.handleSubmit(({ category }) => {
@@ -80,10 +85,9 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
     mutation.mutate(
       { target_type, target_id, category, description: undefined },
       {
-        onSuccess: () => {
-          toast.success(t('reports.success_toast'));
+        onSuccess: (report) => {
+          setReference(report.reference);
           onReported();
-          onOpenChange(false);
         },
         onError: (err) => {
           if (err.code === 'REPORT_002') onReported();
@@ -99,10 +103,13 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
     <CardDialog
       open={shown}
       onOpenChange={onOpenChange}
-      title={t(`reports.dialog.title_${audience}`)}
-      description={t(`reports.dialog.subtitle_${audience}`)}
+      title={reference ? t('reports.success.title') : t(`reports.dialog.title_${audience}`)}
+      description={reference ? undefined : t(`reports.dialog.subtitle_${audience}`)}
       widthClassName="max-w-[480px]"
     >
+      {reference ? (
+        <ReportReceived reference={reference} onClose={() => onOpenChange(false)} />
+      ) : (
       <form onSubmit={onSubmit} noValidate>
         <fieldset aria-describedby={categoryError ? errorId : undefined}>
           <legend className="sr-only">{t('reports.dialog.heading')}</legend>
@@ -138,6 +145,27 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
           </button>
         </div>
       </form>
+      )}
     </CardDialog>
+  );
+}
+
+function ReportReceived({ reference, onClose }: { reference: string; onClose: () => void }) {
+  return (
+    <div className="mt-4 flex flex-col gap-5">
+      <p role="status" className="text-qb-caption text-qb-ink-feature">
+        {t('reports.success.reference', { reference })}
+      </p>
+      <Link href="/account/reports" className="text-qb-caption font-semibold text-qb-brand hover:underline">
+        {t('reports.success.view')}
+      </Link>
+      <button
+        type="button"
+        onClick={onClose}
+        className={cn(footerButton, 'flex-none bg-qb-brand text-qb-on-brand hover:bg-qb-brand-hover')}
+      >
+        {t('reports.success.close')}
+      </button>
+    </div>
   );
 }

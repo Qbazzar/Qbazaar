@@ -16,6 +16,7 @@ use App\Models\PurchaseRequest;
 use App\Models\User;
 use App\Services\Messaging\ConversationMessageWriter;
 use App\Services\PurchaseRequests\PurchaseRequestTransitionService;
+use App\Services\Users\BlockedPairs;
 use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ class CreatePurchaseRequestAction
         private readonly StartConversationAction $conversations,
         private readonly PurchaseRequestTransitionService $transitions,
         private readonly ConversationMessageWriter $messages,
+        private readonly BlockedPairs $blocks,
     ) {}
 
     public function __invoke(User $buyer, Ad $ad, int $quantity, ?string $note): PurchaseRequest
@@ -38,6 +40,8 @@ class CreatePurchaseRequestAction
         if ($ad->user_id === $buyer->id) {
             throw new DomainException(ErrorCode::PURCHASE_REQUEST_OWN_AD);
         }
+
+        $this->blocks->ensureNotBlocked($buyer, $ad->user_id);
 
         $conversation = $this->conversations->execute($buyer, $ad)['conversation'];
 

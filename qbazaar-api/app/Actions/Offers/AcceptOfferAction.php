@@ -17,6 +17,7 @@ use App\Services\Messaging\ConversationMessageWriter;
 use App\Services\Offers\OfferTransitionService;
 use App\Services\Orders\OrderPlacementService;
 use App\Services\PurchaseRequests\PurchaseRequestTransitionService;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,6 +35,7 @@ class AcceptOfferAction
         private readonly ConversationMessageWriter $messages,
         private readonly OrderPlacementService $orders,
         private readonly PurchaseRequestTransitionService $purchaseRequests,
+        private readonly BlockedPairs $blocks,
     ) {}
 
     public function __invoke(User $actor, Offer $offer): Offer
@@ -41,6 +43,8 @@ class AcceptOfferAction
         if ($actor->id !== $offer->responderId()) {
             throw new DomainException(ErrorCode::OFFER_FORBIDDEN);
         }
+
+        $this->blocks->ensureNotBlocked($actor, $offer->proposerId());
 
         return $this->transitions->withLockedOffer($offer, function (Offer $offer, Ad $ad) use ($actor): Offer {
             $this->transitions->assertAdIsOpenForOffers($ad);

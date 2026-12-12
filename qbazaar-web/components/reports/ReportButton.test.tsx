@@ -89,13 +89,16 @@ describe('ReportButton', () => {
     expect(submitReport).not.toHaveBeenCalled();
   });
 
-  it('sends the report and then reads "Reported!"', async () => {
-    vi.mocked(submitReport).mockResolvedValue({ id: 'r1' } as Report);
+  it('sends the report, shows its reference and then reads "Reported!"', async () => {
+    vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as Report);
     renderButton();
 
     await reportAsFraud();
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Report submitted. Thank you.'));
+    expect(await screen.findByText('Your reference: R-7K2M9Q4X')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View my reports' })).toHaveAttribute('href', '/account/reports');
+    // The dialog's corner X shares the name; the footer button comes last.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
     expect(submitReport).toHaveBeenCalledWith({ target_type: 'ad', target_id: 'ad-1', category: 'fraud', description: undefined });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Reported!' })).toHaveAttribute('aria-disabled', 'true');

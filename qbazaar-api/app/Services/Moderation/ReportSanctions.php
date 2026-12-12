@@ -49,7 +49,7 @@ class ReportSanctions
      */
     public function availableFor(Report $report, User $staff, ?ReportTargets $targets = null): array
     {
-        if ($report->status !== ReportStatus::PENDING || ! $staff->can('reports.action')) {
+        if ($report->status !== ReportStatus::PENDING || ! $staff->can('reports.action') || ! $report->isDecidableBy($staff)) {
             return [];
         }
 
@@ -67,6 +67,7 @@ class ReportSanctions
 
         if ($report->status !== ReportStatus::PENDING
             || ! $staff->can('reports.action')
+            || ! $report->isDecidableBy($staff)
             || ! in_array($action, $this->actionsOn($targets, $staff), true)) {
             throw $this->unavailable();
         }

@@ -54,6 +54,7 @@ requested locale.
 | `USER_003` | Cannot block yourself | 422 |
 | `USER_004` | Password change, or adding or removing a payout bank account: the current password is wrong (a missing one, or one sent alongside `reauth_code` or by an account without a password, is a `VALIDATION_FAILED` error) | 422 |
 | `USER_005` | Account deactivation or deletion: the password confirmation is wrong or missing (for deletion, a missing one, or one sent alongside `reauth_code` or by an account without a password, is a `VALIDATION_FAILED` error) | 422 |
+| `USER_006` | A block exists between the two users (either side blocked the other): purchase requests and orders cannot be created | 403 |
 
 ## Social (follows, business profiles)
 
@@ -163,7 +164,8 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 |------|---------|------|
 | `REPORT_001` | Cannot report yourself | 422 |
 | `REPORT_002` | Already reported this target within the duplicate-window (7 days default) | 429 |
-| `REPORT_003` | The target_type/target_id pair does not resolve to an existing record | 422 |
+| `REPORT_003` | The target_type/target_id pair does not resolve to an existing record, or a reported conversation/message the reporter is not a participant of | 422 |
+| `REPORT_004` | The report does not exist or is not the caller's own | 404 |
 
 ## Notifications (Sprint 10)
 

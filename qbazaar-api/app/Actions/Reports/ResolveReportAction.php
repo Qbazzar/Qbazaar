@@ -4,34 +4,48 @@ declare(strict_types=1);
 
 namespace App\Actions\Reports;
 
+use App\Enums\CaseEventKind;
 use App\Enums\ReportStatus;
 use App\Models\Report;
 use App\Models\User;
 use App\Notifications\Reports\ReportResolvedNotification;
+use App\Services\Moderation\ReportHistory;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
- * Records a staff decision on a report. The reporter hears about it once,
- * when the report first reaches an outcome (actioned or dismissed); a
- * "reviewed" mark is internal and a later change of mind stays silent.
+ * Records a staff decision on a report, with the reason, and writes it to the
+ * report's history. The reporter hears about it once, when the report first
+ * reaches an outcome (actioned or dismissed); a "reviewed" mark is internal
+ * and a later change of mind stays silent. A report escalated to a higher
+ * role can only be decided by that role or above.
  */
 class ResolveReportAction
 {
-    public function execute(Report $report, ReportStatus $status, User $staff, ?string $notes = null): Report
+    public function __construct(private readonly ReportHistory $history) {}
+
+    public function execute(Report $report, ReportStatus $status, User $staff, string $reason): Report
     {
-        [$resolved, $firstOutcome] = DB::transaction(function () use ($report, $status, $staff, $notes): array {
+        [$resolved, $firstOutcome] = DB::transaction(function () use ($report, $status, $staff, $reason): array {
             /** @var Report $locked */
             $locked = Report::query()->lockForUpdate()->findOrFail($report->id);
-            $hadOutcome = $this->isOutcome($locked->status);
+
+            if (! $locked->isDecidableBy($staff)) {
+                throw new AccessDeniedHttpException;
+            }
+
+            $previous = $locked->status;
 
             $locked->forceFill([
                 'status' => $status,
                 'reviewed_at' => now(),
                 'reviewed_by' => $staff->id,
-                'admin_notes' => $notes ?? $locked->admin_notes,
+                'admin_notes' => $reason,
             ])->save();
 
-            return [$locked, ! $hadOutcome && $this->isOutcome($status)];
+            $this->history->record($locked, CaseEventKind::STATUS_CHANGED, $staff, $previous->value, $status->value, $reason);
+
+            return [$locked, ! $previous->isOutcome() && $status->isOutcome()];
         });
 
         if ($firstOutcome && $resolved->reporter_id !== null) {
@@ -39,10 +53,5 @@ class ResolveReportAction
         }
 
         return $resolved;
-    }
-
-    private function isOutcome(ReportStatus $status): bool
-    {
-        return $status === ReportStatus::ACTIONED || $status === ReportStatus::DISMISSED;
     }
 }

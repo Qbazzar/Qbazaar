@@ -51,15 +51,17 @@ class ListPublicAdsAction
      * longer public are skipped rather than failing the whole lookup.
      *
      * @param list<string> $ids
+     * @param list<string> $excludeSellerIds sellers the viewer is paired with by a block
      * @return LengthAwarePaginator<int, Ad>
      */
-    public function byIds(array $ids): LengthAwarePaginator
+    public function byIds(array $ids, array $excludeSellerIds = []): LengthAwarePaginator
     {
         $position = array_flip($ids);
 
         $ads = Ad::query()
             ->publiclyListed()
             ->whereKey($ids)
+            ->when($excludeSellerIds !== [], fn ($query) => $query->whereNotIn('user_id', $excludeSellerIds))
             ->with(self::RELATIONS)
             ->get()
             ->sortBy(fn (Ad $ad): int => $position[$ad->id])

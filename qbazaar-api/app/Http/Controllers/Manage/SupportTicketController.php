@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Manage;
 
+use App\Actions\Support\AssignTicketAction;
 use App\Actions\Support\ChangeTicketStatusAction;
 use App\Actions\Support\ReplyToTicketAsStaffAction;
 use App\Enums\SupportTicketPriority;
@@ -71,6 +72,7 @@ class SupportTicketController extends Controller
             'ticket' => $ticket,
             'statuses' => SupportTicketStatus::cases(),
             'otherTickets' => rescue(fn () => $this->otherTicketsOf($ticket)),
+            'events' => $ticket->events()->with('actor:id,full_name')->get(),
             'timeline' => $request->user()?->can('activity.view')
                 ? rescue(fn () => $timeline->forSubject($ticket))
                 : null,
@@ -113,20 +115,43 @@ class SupportTicketController extends Controller
 
     public function updateStatus(Request $request, SupportTicket $ticket, ChangeTicketStatusAction $changeStatus): RedirectResponse
     {
+        $terminal = implode(',', [SupportTicketStatus::RESOLVED->value, SupportTicketStatus::CLOSED->value]);
+
         $data = $request->validate([
             'status' => ['required', 'string', 'in:' . implode(',', array_column(SupportTicketStatus::cases(), 'value'))],
+            // Resolving or closing a ticket is explained; other moves may carry a note.
+            'reason' => ['required_if:status,' . $terminal, 'nullable', 'string', 'min:3', 'max:1000'],
         ]);
 
-        $changeStatus($ticket, SupportTicketStatus::from($data['status']));
+        /** @var User $staff */
+        $staff = $request->user();
+
+        $changeStatus($ticket, SupportTicketStatus::from($data['status']), $staff, $data['reason'] ?? null);
 
         return back()->with('status', __('admin.flash.support_status_updated'));
     }
 
-    /** Assign the ticket to the current staff member. */
-    public function assignToMe(SupportTicket $ticket): RedirectResponse
+    /** Assign the ticket to a staff member (the caller when none is named): also how it is reassigned. */
+    public function assignToMe(Request $request, SupportTicket $ticket, AssignTicketAction $assign): RedirectResponse
     {
-        $ticket->forceFill(['assigned_to' => auth()->id()])->save();
+        $data = $request->validate(['assignee_id' => ['nullable', 'string', 'exists:users,id']]);
+
+        /** @var User $staff */
+        $staff = $request->user();
+        $assignee = isset($data['assignee_id']) ? User::query()->findOrFail($data['assignee_id']) : $staff;
+
+        $assign($ticket, $staff, $assignee);
 
         return back()->with('status', __('admin.flash.support_assigned'));
+    }
+
+    public function unassign(Request $request, SupportTicket $ticket, AssignTicketAction $assign): RedirectResponse
+    {
+        /** @var User $staff */
+        $staff = $request->user();
+
+        $assign($ticket, $staff, null);
+
+        return back()->with('status', __('admin.flash.support_unassigned'));
     }
 }

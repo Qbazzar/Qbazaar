@@ -3,10 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
-vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/api/reports', () => ({ submitReport: vi.fn() }));
 
-import { showDesignToast } from '@/components/design-system/design-toast';
 import { renderWithClient } from '@/components/orders/test-utils';
 import { submitReport } from '@/lib/api/reports';
 import { setClientLocale } from '@/lib/i18n/locale';
@@ -32,8 +30,8 @@ describe('ChatReportSheet', () => {
     expect(screen.queryByRole('button', { name: /close/i })).not.toBeInTheDocument();
   });
 
-  it('files the picked problem under the closest API category and confirms with the mint toast', async () => {
-    vi.mocked(submitReport).mockResolvedValue({ id: 'r1' } as never);
+  it('files the picked problem under the closest API category and shows the reference of the report', async () => {
+    vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as never);
     const onOpenChange = vi.fn();
     renderWithClient(<ChatReportSheet open onOpenChange={onOpenChange} peerId="user-2" />);
 
@@ -48,7 +46,9 @@ describe('ChatReportSheet', () => {
         description: 'Harassment or Bullying',
       }),
     );
-    expect(showDesignToast).toHaveBeenCalledWith('Your report has been sent successfully');
+    expect(await screen.findByText('Your reference: R-7K2M9Q4X')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View my reports' })).toHaveAttribute('href', '/account/reports');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

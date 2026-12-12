@@ -25,7 +25,8 @@
         ReportTarget::USER => 'فتح الملف',
         default => 'فتح المحادثة',
     };
-    $canAct = $isPending && $staff->can('reports.action');
+    $canAct = $isPending && $staff->can('reports.action') && $canDecide;
+    $roleName = fn (?string $role): string => $role === null ? '—' : (\App\Enums\StaffRole::tryFrom($role)?->value ?? $role);
 @endphp
 
 @section('content')
@@ -53,6 +54,10 @@
         {{-- Main column --}}
         <x-admin.form-section id="report-details" title="تفاصيل البلاغ" icon="flag">
             <dl class="grid gap-x-6 gap-y-4 @min-[34rem]:grid-cols-2 @min-[46rem]:grid-cols-4">
+                <div class="min-w-0">
+                    <dt class="text-xs text-ink-500">{{ __('admin.report.reference') }}</dt>
+                    <dd class="mt-0.5 text-sm font-semibold text-ink-900"><span dir="ltr" class="font-mono select-all">{{ $report->reference }}</span></dd>
+                </div>
                 <div class="min-w-0">
                     <dt class="text-xs text-ink-500">نوع الهدف</dt>
                     <dd class="mt-0.5 text-sm font-semibold text-ink-900">{{ $targetType->label()['ar'] }}</dd>
@@ -202,14 +207,12 @@
             @if ($canAct)
                 <x-admin.side-card id="report-moderation" title="إجراءات الإشراف" icon="shield">
                     <div class="grid gap-2.5">
-                        <form method="POST" action="{{ route('admin.reports.resolve', $report) }}">
+                        <form method="POST" action="{{ route('admin.reports.resolve', $report) }}" class="grid gap-2">
                             @csrf
+                            <x-admin.textarea name="reason" :label="__('admin.report.decision.reason')" :value="old('reason')" rows="3" required
+                                              :placeholder="__('admin.report.decision.reason_placeholder')" />
                             <x-admin.button variant="info" icon="check" block>تعليم كمراجَع</x-admin.button>
-                        </form>
-
-                        <form method="POST" action="{{ route('admin.reports.dismiss', $report) }}">
-                            @csrf
-                            <x-admin.button variant="secondary" icon="x-circle" block>رفض البلاغ</x-admin.button>
+                            <x-admin.button variant="secondary" icon="x-circle" block formaction="{{ route('admin.reports.dismiss', $report) }}">رفض البلاغ</x-admin.button>
                         </form>
 
                         <form method="POST" action="{{ route('admin.reports.action', $report) }}" class="grid gap-2">
@@ -248,6 +251,47 @@
                 </x-admin.side-card>
             @endif
 
+            @if ($staff->can('reports.action') && $isPending)
+                <x-admin.side-card id="report-workflow" :title="__('admin.report.workflow.title')" icon="users">
+                    <x-admin.meta-list>
+                        <x-admin.meta-item :label="__('admin.report.workflow.assigned_to')">{{ $report->assignee?->full_name ?: __('admin.report.workflow.unassigned') }}</x-admin.meta-item>
+                        @if ($report->escalated_to_role)
+                            <x-admin.meta-item :label="__('admin.report.workflow.escalated_to')">{{ $roleName($report->escalated_to_role) }}</x-admin.meta-item>
+                        @endif
+                    </x-admin.meta-list>
+                    @unless ($canDecide)
+                        <p class="mt-3 text-xs leading-relaxed text-ink-500">{{ __('admin.report.workflow.queue_only', ['role' => $roleName($report->escalated_to_role)]) }}</p>
+                    @endunless
+                    <div class="mt-4 grid gap-2.5">
+                        @if ($canDecide && $report->assigned_to !== $staff->id)
+                            <form method="POST" action="{{ route('admin.reports.assign', $report) }}">
+                                @csrf
+                                <x-admin.button variant="secondary" icon="check" block>{{ __('admin.report.workflow.assign_me') }}</x-admin.button>
+                            </form>
+                        @endif
+                        @if ($report->assigned_to)
+                            <form method="POST" action="{{ route('admin.reports.unassign', $report) }}">
+                                @csrf
+                                <x-admin.button variant="secondary" icon="x-circle" block>{{ __('admin.report.workflow.unassign') }}</x-admin.button>
+                            </form>
+                        @endif
+                        @if ($escalationTargets !== [])
+                            <form method="POST" action="{{ route('admin.reports.escalate', $report) }}" class="grid gap-2">
+                                @csrf
+                                <label class="text-sm font-semibold text-ink-700" for="escalate-role">{{ __('admin.report.workflow.escalate_role') }}</label>
+                                <select id="escalate-role" name="role" required class="w-full rounded-xl border border-ink-200 bg-cream-100 py-2.5 text-sm text-ink-900">
+                                    @foreach ($escalationTargets as $role)
+                                        <option value="{{ $role->value }}" @selected(old('role') === $role->value)>{{ $role->value }}</option>
+                                    @endforeach
+                                </select>
+                                <x-admin.textarea name="reason" id="escalate-reason" :label="__('admin.report.workflow.escalate_reason')" :value="old('reason')" rows="2" required />
+                                <x-admin.button variant="secondary" icon="flag" block>{{ __('admin.report.workflow.escalate') }}</x-admin.button>
+                            </form>
+                        @endif
+                    </div>
+                </x-admin.side-card>
+            @endif
+
             <x-admin.side-card id="report-reporter" title="المُبلِّغ" icon="users"
                                :link="$report->reporter && $staff->can('users.view') ? ['فتح الملف', route('admin.users.show', $report->reporter)] : null">
                 @if ($report->reporter)
@@ -274,6 +318,31 @@
                     </x-admin.meta-list>
                 </x-admin.side-card>
             @endif
+
+            <x-admin.side-card id="report-decisions" :title="__('admin.report.history.title')" icon="activity">
+                @forelse ($events as $event)
+                    <div class="border-b border-ink-100 py-2.5 text-[13px] last:border-0">
+                        <p class="font-semibold text-ink-900">
+                            {{ $event->kind->label()['ar'] }}
+                            @if ($event->kind === \App\Enums\CaseEventKind::STATUS_CHANGED)
+                                : {{ \App\Enums\ReportStatus::tryFrom((string) $event->from_value)?->label()['ar'] ?? '—' }} ← {{ \App\Enums\ReportStatus::tryFrom((string) $event->to_value)?->label()['ar'] ?? '—' }}
+                            @elseif ($event->kind === \App\Enums\CaseEventKind::ASSIGNED)
+                                : {{ $staffNames[$event->to_value] ?? '—' }}
+                            @elseif ($event->kind === \App\Enums\CaseEventKind::UNASSIGNED)
+                                : {{ $staffNames[$event->from_value] ?? '—' }}
+                            @elseif ($event->kind === \App\Enums\CaseEventKind::ESCALATED)
+                                : {{ $roleName($event->to_value) }}
+                            @endif
+                        </p>
+                        <p class="text-ink-500">{{ $event->actor?->full_name ?: __('admin.report.automatic_reporter') }} · <span dir="ltr">{{ $dateTime($event->created_at) }}</span></p>
+                        @if ($event->reason)
+                            <p class="mt-1 whitespace-pre-line break-words text-ink-700">{{ __('admin.report.history.reason') }}: {{ $event->reason }}</p>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-[13px] text-ink-500">{{ __('admin.report.history.empty') }}</p>
+                @endforelse
+            </x-admin.side-card>
 
             <x-admin.side-card id="report-history" title="سجل البلاغ" icon="activity">
                 @if ($timeline === null)

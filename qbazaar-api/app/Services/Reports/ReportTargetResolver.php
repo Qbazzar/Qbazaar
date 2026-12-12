@@ -9,6 +9,7 @@ use App\Models\Ad;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Maps a `(ReportTarget, target_id)` tuple to a concrete model existence
@@ -35,5 +36,31 @@ class ReportTargetResolver
             ReportTarget::CONVERSATION => Conversation::query()->whereKey($id)->exists(),
             ReportTarget::MESSAGE => Message::query()->whereKey($id)->exists(),
         };
+    }
+
+    /**
+     * Whether `$reporter` may file a report on the target: it exists and, for
+     * a conversation or a message, the reporter takes part in that conversation.
+     * A stranger gets the same answer as for a missing target, so the report
+     * form cannot be used to probe which conversations exist.
+     */
+    public function isReportableBy(User $reporter, ReportTarget $type, string $id): bool
+    {
+        return match ($type) {
+            ReportTarget::CONVERSATION => $this->participates($reporter, Conversation::query()->whereKey($id)),
+            ReportTarget::MESSAGE => $this->participates(
+                $reporter,
+                Conversation::query()->whereKey(Message::query()->whereKey($id)->select('conversation_id')),
+            ),
+            default => $this->exists($type, $id),
+        };
+    }
+
+    /** @param Builder<Conversation> $conversation */
+    private function participates(User $user, Builder $conversation): bool
+    {
+        return $conversation
+            ->where(fn (Builder $query) => $query->where('buyer_id', $user->id)->orWhere('seller_id', $user->id))
+            ->exists();
     }
 }

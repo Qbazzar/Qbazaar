@@ -77,7 +77,7 @@ it('tells the reporter once when staff take action', function (): void {
     actingAs(User::factory()->create()->assignRole('moderator'));
 
     $this->post("/admin/reports/{$report->id}/action", ['admin_notes' => 'Ad removed'])->assertRedirect();
-    $this->post("/admin/reports/{$report->id}/dismiss")->assertRedirect();
+    $this->post("/admin/reports/{$report->id}/dismiss", ['reason' => 'No violation found'])->assertRedirect();
 
     expect($report->fresh()->status)->toBe(ReportStatus::DISMISSED);
     Notification::assertSentToTimes($report->reporter, ReportResolvedNotification::class, 1);
@@ -92,7 +92,7 @@ it('keeps an internal "reviewed" mark silent', function (): void {
     $report = Report::factory()->create();
     actingAs(User::factory()->create()->assignRole('moderator'));
 
-    $this->post("/admin/reports/{$report->id}/resolve")->assertRedirect();
+    $this->post("/admin/reports/{$report->id}/resolve", ['reason' => 'Looked at it'])->assertRedirect();
 
     expect($report->fresh()->status)->toBe(ReportStatus::REVIEWED);
     Notification::assertNothingSentTo($report->reporter);
@@ -102,7 +102,7 @@ it('tells every reporter in a bulk dismiss without naming any sanction', functio
     $reports = Report::factory()->count(2)->create();
     actingAs(User::factory()->create()->assignRole('moderator'));
 
-    $this->post('/admin/reports/bulk-dismiss', ['ids' => $reports->pluck('id')->all()])->assertRedirect();
+    $this->post('/admin/reports/bulk-dismiss', ['ids' => $reports->pluck('id')->all(), 'reason' => 'Not a violation'])->assertRedirect();
 
     foreach ($reports as $report) {
         Notification::assertSentTo(
@@ -118,7 +118,7 @@ it('rejects a bulk dismiss above the configured batch size', function (): void {
     $reports = Report::factory()->count(2)->create();
     actingAs(User::factory()->create()->assignRole('moderator'));
 
-    $this->post('/admin/reports/bulk-dismiss', ['ids' => $reports->pluck('id')->all()])->assertSessionHasErrors('ids');
+    $this->post('/admin/reports/bulk-dismiss', ['ids' => $reports->pluck('id')->all(), 'reason' => 'Not a violation'])->assertSessionHasErrors('ids');
 
     expect(Report::query()->where('status', ReportStatus::PENDING->value)->count())->toBe(2);
 });

@@ -1281,6 +1281,54 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/account/reports:
+    get:
+      tags: [Account]
+      summary: Paginated list of the reports the caller filed
+      operationId: accountReportsIndex
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: The caller's own reports, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportsEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/account/reports/{id}:
+    get:
+      tags: [Account]
+      summary: One report the caller filed
+      operationId: accountReportsShow
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ULID' }
+      responses:
+        '200':
+          description: Report returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: REPORT_004 — not found, or filed by someone else
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
   /api/v1/account/reauth-code:
     post:
       tags: [Account]
@@ -4222,7 +4270,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OfferEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Forbidden, or USER_006 when either side has blocked the other', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '422':
           description: |
@@ -4343,8 +4391,10 @@ paths:
         message. The reporter may file at most one report per (target, 7-day
         window). A self-report against the caller's own user_id is refused.
 
-        Admin-side listing and resolution lives in the admin panel and is
-        intentionally not exposed in this public API. Staff who can act on
+        A conversation or message can only be reported by one of its two
+        participants (`REPORT_003`). The 201 carries the readable `reference`;
+        the reporter follows the report in `GET /account/reports`. Decisions
+        and escalation live in the admin panel. Staff who can act on
         reports get a queued bell alert; the reporter receives one
         `report.resolved` notification when the report is first actioned or
         dismissed.
@@ -4371,7 +4421,7 @@ paths:
                 $ref: '#/components/schemas/ReportEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422':
-          description: REPORT_SELF_FORBIDDEN / REPORT_INVALID_TARGET / VALIDATION_FAILED
+          description: REPORT_SELF_FORBIDDEN / REPORT_INVALID_TARGET / REPORT_003 (conversation or message the caller is not part of) / VALIDATION_FAILED
           content:
             application/json:
               schema:
@@ -4559,7 +4609,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CheckoutEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Forbidden, or USER_006 when either side has blocked the other', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Orders]
@@ -4769,7 +4819,7 @@ paths:
               schema: { $ref: '#/components/schemas/PurchaseRequestEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: MSG_BLOCKED, MSG_CHAT_DISABLED or the phone is not verified
+          description: MSG_BLOCKED, USER_006 (either side blocked the other), MSG_CHAT_DISABLED or the phone is not verified
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -4823,7 +4873,7 @@ paths:
       responses:
         '200': { description: The accepted request with its `order_id`, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseRequestEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Forbidden, or USER_006 when either side has blocked the other', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'PURCHASE_003, PURCHASE_006, PURCHASE_007, ORDER_003 or ORDER_004 (seller over the commission debt ceiling)', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
 
@@ -9052,9 +9102,13 @@ components:
 
     Report:
       type: object
-      required: [id, target_type, target_id, category, status, created_at]
+      required: [id, reference, target_type, target_id, category, status, status_label, outcome, closed_at, created_at]
       properties:
         id: { $ref: '#/components/schemas/ULID' }
+        reference:
+          type: string
+          example: R-0DJSAW12
+          description: Readable, unique report number the reporter can quote to support.
         target_type: { $ref: '#/components/schemas/ReportTarget' }
         target_id:   { $ref: '#/components/schemas/ULID' }
         category:    { $ref: '#/components/schemas/ReportCategory' }
@@ -9067,9 +9121,32 @@ components:
         description:
           type: [string, 'null']
         status: { $ref: '#/components/schemas/ReportStatus' }
+        status_label:
+          type: string
+          description: Status text in the request locale.
+        outcome:
+          type: [string, 'null']
+          enum: [actioned, dismissed, null]
+          description: Final decision; null while the report is still pending.
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+          description: When staff decided the report; null while pending.
         created_at:
           type: string
           format: date-time
+
+    ReportsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Report'
+            meta:
+              $ref: '#/components/schemas/PaginationMeta'
 
     ReportEnvelope:
       allOf:

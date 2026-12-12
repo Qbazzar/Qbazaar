@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Services\Admin\Reports;
 
+use App\Enums\CaseEventKind;
 use App\Enums\ReportTarget;
 use App\Enums\SanctionAction;
+use App\Enums\StaffRole;
 use App\Models\Ad;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Report;
+use App\Models\ReportEvent;
 use App\Models\User;
 use App\Services\Admin\EntityTimeline;
 use App\Services\Admin\TimelineEntry;
 use App\Services\Moderation\ReportSanctions;
 use App\Services\Moderation\ReportTargets;
+use App\Services\Moderation\ReportWorkflow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -40,6 +44,7 @@ final class ReportDetailPanels
         private readonly TargetReports $reports,
         private readonly EntityTimeline $timeline,
         private readonly ReportSanctions $sanctions,
+        private readonly ReportWorkflow $workflow,
     ) {}
 
     /**
@@ -53,11 +58,15 @@ final class ReportDetailPanels
      *     timeline: Collection<int, TimelineEntry>|null,
      *     canReadMessage: bool,
      *     sanctionActions: list<SanctionAction>,
+     *     events: Collection<int, ReportEvent>,
+     *     staffNames: Collection<string, string>,
+     *     escalationTargets: list<StaffRole>,
+     *     canDecide: bool,
      * }
      */
     public function forShow(Report $report, User $viewer): array
     {
-        $report->load(['reporter.avatarMedia', 'reviewer.avatarMedia']);
+        $report->load(['reporter.avatarMedia', 'reviewer.avatarMedia', 'assignee', 'events.actor']);
         // A reported private message is read only by those who can act on the report: they need it to decide.
         $canReadMessage = $viewer->can('reports.action');
         $target = rescue(fn (): ?Model => $this->targetOf($report, $canReadMessage), false);
@@ -66,6 +75,10 @@ final class ReportDetailPanels
             'report' => $report,
             'target' => $target,
             'canReadMessage' => $canReadMessage,
+            'events' => $report->events,
+            'staffNames' => $this->assigneeNames($report->events),
+            'escalationTargets' => $this->workflow->escalationTargets($viewer),
+            'canDecide' => $report->isDecidableBy($viewer),
             'otherReports' => rescue(fn (): TargetReportSummary => $this->reports->for(
                 $report->target_type,
                 $report->target_id,
@@ -81,6 +94,24 @@ final class ReportDetailPanels
                 ReportTargets::fromLoaded($report->target_type, $target),
             ), []),
         ];
+    }
+
+    /**
+     * Names behind the user ids that assignment rows carry, in one query.
+     *
+     * @param Collection<int, ReportEvent> $events
+     * @return Collection<string, string>
+     */
+    private function assigneeNames(Collection $events): Collection
+    {
+        $ids = $events
+            ->whereIn('kind', [CaseEventKind::ASSIGNED, CaseEventKind::UNASSIGNED])
+            ->flatMap(fn (ReportEvent $event): array => [$event->from_value, $event->to_value])
+            ->filter()
+            ->unique()
+            ->values();
+
+        return $ids->isEmpty() ? collect() : User::query()->whereIn('id', $ids)->pluck('full_name', 'id');
     }
 
     private function targetOf(Report $report, bool $canReadMessage): ?Model

@@ -17,6 +17,7 @@ use App\Services\Messaging\ConversationMessageWriter;
 use App\Services\Offers\OfferTransitionService;
 use App\Services\Orders\OrderPlacementService;
 use App\Services\PurchaseRequests\PurchaseRequestTransitionService;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,6 +36,7 @@ class AcceptPurchaseRequestAction
         private readonly OfferTransitionService $offers,
         private readonly OrderPlacementService $orders,
         private readonly ConversationMessageWriter $messages,
+        private readonly BlockedPairs $blocks,
     ) {}
 
     public function __invoke(User $seller, PurchaseRequest $request): PurchaseRequest
@@ -42,6 +44,8 @@ class AcceptPurchaseRequestAction
         if ($seller->id !== $request->seller_id) {
             throw new DomainException(ErrorCode::PURCHASE_REQUEST_FORBIDDEN);
         }
+
+        $this->blocks->ensureNotBlocked($seller, $request->buyer_id);
 
         return $this->transitions->withLockedPendingRequest($request, function (PurchaseRequest $request, Ad $ad) use ($seller): PurchaseRequest {
             $this->transitions->assertAdIsPurchasable($ad);

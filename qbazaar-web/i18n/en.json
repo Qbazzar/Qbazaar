@@ -291,6 +291,7 @@
       "my_ads": "My Ads",
       "orders": "My orders",
       "promotions": "Promotions",
+      "my_reports": "My reports",
       "title": "Account",
       "dashboard": "Dashboard",
       "profile": "Profile",
@@ -1539,6 +1540,8 @@
       "RATE_LIMIT_EXCEEDED": "Too many attempts. Please wait a minute and try again.",
       "FORBIDDEN": "You can't do that on this order.",
       "MSG_001": "You can't do this because one of you has blocked the other.",
+      "USER_006": "You can't do this because one of you has blocked the other.",
+      "REPORT_004": "Report not found.",
       "MSG_008": "This seller doesn't accept messages or offers.",
       "AD_001": "This ad no longer exists.",
       "AD_002": "This ad isn't live, so this isn't possible.",
@@ -2305,6 +2308,24 @@
       }
     },
     "success_toast": "Report submitted. Thank you.",
+    "success": {
+      "title": "Report received",
+      "reference": "Your reference: {reference}",
+      "view": "View my reports",
+      "close": "Close"
+    },
+    "mine": {
+      "title": "My reports",
+      "empty_title": "You have not sent any reports",
+      "empty_description": "Reports you send about ads or people will appear here.",
+      "reference": "Reference {reference}",
+      "target": {
+        "ad": "Ad",
+        "user": "User",
+        "conversation": "Conversation",
+        "message": "Message"
+      }
+    },
     "reported": "Reported!",
     "errors": {
       "invalid_target": "This item can't be reported",

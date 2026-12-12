@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\Ads\AdSummaryResource;
 use App\Models\Ad;
 use App\Services\Ads\ViewerFavorites;
 use App\Services\Catalog\CatalogCache;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -36,7 +37,7 @@ class FeaturedAdsController extends Controller
     /**
      * @unauthenticated
      */
-    public function __invoke(Request $request, ViewerFavorites $favorites): JsonResponse
+    public function __invoke(Request $request, ViewerFavorites $favorites, BlockedPairs $blocks): JsonResponse
     {
         /** @var list<string> $featuredIds */
         $featuredIds = Cache::remember(
@@ -56,9 +57,12 @@ class FeaturedAdsController extends Controller
             ]);
         }
 
+        $hidden = $blocks->hiddenFrom($this->viewer($request));
+
         $ads = Ad::query()
             ->whereIn('id', $featuredIds)
             ->publiclyListed()
+            ->when($hidden !== [], fn ($query) => $query->whereNotIn('user_id', $hidden))
             ->with(['category', 'location', 'primaryImage'])
             ->orderByDesc('published_at')
             ->orderBy('id')

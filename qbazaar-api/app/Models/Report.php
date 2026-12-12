@@ -7,12 +7,14 @@ namespace App\Models;
 use App\Enums\ReportCategory;
 use App\Enums\ReportStatus;
 use App\Enums\ReportTarget;
+use App\Enums\StaffRole;
 use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -27,6 +29,7 @@ use Illuminate\Support\Carbon;
  * A null reporter marks a report raised by auto-moderation.
  *
  * @property string $id
+ * @property string $reference
  * @property string|null $reporter_id
  * @property ReportTarget $target_type
  * @property string $target_id
@@ -36,10 +39,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $reviewed_by
  * @property Carbon|null $reviewed_at
  * @property string|null $admin_notes
+ * @property string|null $assigned_to
+ * @property string|null $escalated_to_role
+ * @property Carbon|null $escalated_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property User|null $reporter
  * @property User|null $reviewer
+ * @property User|null $assignee
  */
 class Report extends Model
 {
@@ -55,6 +62,7 @@ class Report extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'reference',
         'reporter_id',
         'target_type',
         'target_id',
@@ -64,6 +72,9 @@ class Report extends Model
         'reviewed_by',
         'reviewed_at',
         'admin_notes',
+        'assigned_to',
+        'escalated_to_role',
+        'escalated_at',
     ];
 
     /**
@@ -76,7 +87,31 @@ class Report extends Model
             'category' => ReportCategory::class,
             'status' => ReportStatus::class,
             'reviewed_at' => 'datetime',
+            'escalated_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // The reference is the tail of the id, so it is set together with it.
+        static::creating(function (Report $report): void {
+            $report->id ??= $report->newUniqueId();
+            $report->reference ??= self::referenceFor($report->id);
+        });
+    }
+
+    /** Whether the staff member's rank reaches the queue the report was escalated to. */
+    public function isDecidableBy(User $staff): bool
+    {
+        $queue = $this->escalated_to_role === null ? null : StaffRole::tryFrom($this->escalated_to_role);
+
+        return $queue === null || StaffRole::rankOf($staff) >= $queue->rank();
+    }
+
+    /** The short code a reporter quotes to support, such as R-7K2M9Q4X. */
+    public static function referenceFor(string $id): string
+    {
+        return 'R-' . strtoupper(substr($id, -8));
     }
 
     /* ──────────────────────────────────────────────────────────────────
@@ -87,6 +122,18 @@ class Report extends Model
     public function reporter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reporter_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /** @return HasMany<ReportEvent, $this> */
+    public function events(): HasMany
+    {
+        return $this->hasMany(ReportEvent::class)->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

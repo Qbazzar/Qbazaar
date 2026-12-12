@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Actions\Support;
 
+use App\Enums\CaseEventKind;
 use App\Enums\SupportTicketStatus;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\SupportReply;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Services\Support\SupportTicketHistory;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ReplyToTicketAsOwnerAction
 {
+    public function __construct(private readonly SupportTicketHistory $history) {}
+
     /**
      * @throws DomainException
      */
@@ -42,7 +46,12 @@ class ReplyToTicketAsOwnerAction
             if ($locked->status === SupportTicketStatus::WAITING_USER) {
                 $patch['status'] = SupportTicketStatus::OPEN->value;
             }
+            $previous = $locked->status;
             $locked->forceFill($patch)->save();
+
+            if (isset($patch['status'])) {
+                $this->history->record($locked, CaseEventKind::STATUS_CHANGED, $owner, $previous->value, SupportTicketStatus::OPEN->value);
+            }
 
             return $reply;
         });

@@ -15,6 +15,7 @@ final readonly class AdFeedFilters
 {
     /**
      * @param array<string, string|array{min?: mixed, max?: mixed}> $customFields
+     * @param list<string> $excludeSellerIds sellers the viewer is paired with by a block: their ads never show
      */
     public function __construct(
         public ?string $categoryId = null,
@@ -30,6 +31,7 @@ final readonly class AdFeedFilters
         public ?string $sellerType = null,
         public bool $buyNow = false,
         public array $customFields = [],
+        public array $excludeSellerIds = [],
     ) {}
 
     /**
@@ -54,7 +56,16 @@ final readonly class AdFeedFilters
             sellerType: $text('seller_type'),
             buyNow: filter_var($params['buy_now'] ?? false, FILTER_VALIDATE_BOOLEAN),
             customFields: $fields,
+            excludeSellerIds: self::ids($params['exclude_seller_ids'] ?? null),
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function ids(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, 'is_string')) : [];
     }
 
     /**
@@ -70,6 +81,7 @@ final readonly class AdFeedFilters
             || $this->shipping !== null
             || $this->sellerType !== null
             || $this->buyNow
+            || $this->excludeSellerIds !== []
             || $this->customFields !== [];
     }
 
@@ -104,7 +116,7 @@ final readonly class AdFeedFilters
         return sha1((string) json_encode([
             $this->categoryId, $this->locationId, $this->priceMin, $this->priceMax, $this->keyword,
             $this->condition, $this->priceType, $this->adType, $this->shipping, $this->sellerType,
-            $this->buyNow, $fields,
+            $this->buyNow, $fields, $this->excludeSellerIds,
         ]));
     }
 }

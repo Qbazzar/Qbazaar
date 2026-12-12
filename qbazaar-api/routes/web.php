@@ -173,6 +173,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('reports/{report}/resolve', [ReportController::class, 'resolve'])->name('reports.resolve');
             Route::post('reports/{report}/dismiss', [ReportController::class, 'dismiss'])->name('reports.dismiss');
             Route::post('reports/{report}/action', [ReportController::class, 'action'])->name('reports.action');
+            Route::post('reports/{report}/assign', [ReportController::class, 'assign'])->name('reports.assign');
+            Route::post('reports/{report}/unassign', [ReportController::class, 'unassign'])->name('reports.unassign');
+            Route::post('reports/{report}/escalate', [ReportController::class, 'escalate'])->name('reports.escalate');
             // Sanction the reported item and close the report in one step; the chosen
             // sanction's own permission (ads.suspend, ads.delete, users.ban) is checked by its request.
             Route::post('reports/{report}/sanction', [ReportController::class, 'sanction'])->name('reports.sanction');
@@ -275,6 +278,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('support/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('support.reply');
             Route::post('support/{ticket}/status', [SupportTicketController::class, 'updateStatus'])->name('support.status');
             Route::post('support/{ticket}/assign', [SupportTicketController::class, 'assignToMe'])->name('support.assign');
+            Route::post('support/{ticket}/unassign', [SupportTicketController::class, 'unassign'])->name('support.unassign');
         });
 
         // Conversations (read-only). A transcript opens only after a stated,

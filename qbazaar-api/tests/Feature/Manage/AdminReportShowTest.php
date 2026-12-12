@@ -127,7 +127,7 @@ it('says so when the reported record is gone', function (): void {
 it('hides the moderation actions once the report is closed and shows who closed it', function (): void {
     actingAs($this->admin);
 
-    $this->post(route('admin.reports.dismiss', $this->report))->assertRedirect();
+    $this->post(route('admin.reports.dismiss', $this->report), ['reason' => 'No violation found'])->assertRedirect();
 
     $html = $this->get(route('admin.reports.show', $this->report))
         ->assertOk()

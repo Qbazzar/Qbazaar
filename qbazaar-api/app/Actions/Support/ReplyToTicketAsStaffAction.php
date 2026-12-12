@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions\Support;
 
+use App\Enums\CaseEventKind;
 use App\Enums\SupportTicketStatus;
 use App\Models\SupportReply;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Notifications\Support\SupportTicketRepliedNotification;
+use App\Services\Support\SupportTicketHistory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
@@ -19,6 +21,8 @@ use Illuminate\Support\Facades\Notification;
  */
 class ReplyToTicketAsStaffAction
 {
+    public function __construct(private readonly SupportTicketHistory $history) {}
+
     public function __invoke(SupportTicket $ticket, User $staff, string $body): SupportReply
     {
         $reply = DB::transaction(function () use ($ticket, $staff, $body): SupportReply {
@@ -32,10 +36,14 @@ class ReplyToTicketAsStaffAction
                 'body' => $body,
             ]);
 
-            $locked->forceFill([
-                'last_replied_at' => now(),
-                'status' => $this->statusAfterStaffReply($locked->status)->value,
-            ])->save();
+            $next = $this->statusAfterStaffReply($locked->status);
+            $previous = $locked->status;
+
+            $locked->forceFill(['last_replied_at' => now(), 'status' => $next->value])->save();
+
+            if ($next !== $previous) {
+                $this->history->record($locked, CaseEventKind::STATUS_CHANGED, $staff, $previous->value, $next->value);
+            }
 
             return $reply;
         });

@@ -167,6 +167,40 @@ return [
         ],
         'filed' => 'Report filed',
         'automatic_reporter' => 'Automatic moderation',
+        'reference' => 'Reference',
+        'errors' => [
+            'assignee_cannot_act' => 'That staff member cannot act on this report.',
+            'already_escalated' => 'The report is already escalated to this role or a higher one.',
+            'closed' => 'The report is closed.',
+        ],
+        'workflow' => [
+            'title' => 'Assignment and escalation',
+            'assigned_to' => 'Assigned to',
+            'unassigned' => 'Not assigned',
+            'assign_me' => 'Assign to me',
+            'unassign' => 'Release',
+            'escalated_to' => 'Escalated to',
+            'escalate' => 'Escalate',
+            'escalate_role' => 'Escalate to',
+            'escalate_reason' => 'Why is it escalated?',
+            'queue_only' => 'Only :role and above can decide on this report.',
+            'filter_assignee' => 'Assignee',
+            'filter_escalated' => 'Escalation',
+            'mine' => 'Assigned to me',
+            'none' => 'Not assigned',
+            'escalated_any' => 'Escalated',
+            'escalated_no' => 'Not escalated',
+        ],
+        'history' => [
+            'title' => 'Status and decisions',
+            'empty' => 'No history yet.',
+            'reason' => 'Reason',
+        ],
+        'decision' => [
+            'reason' => 'Reason for the decision',
+            'reason_placeholder' => 'Why is the report reviewed or dismissed? The reporter does not see this note.',
+            'bulk_reason' => 'Reason for dismissing the selected reports',
+        ],
     ],
 
     'location' => [
@@ -429,6 +463,18 @@ return [
 
     'support' => [
         'assigned_to_me' => 'Assign to me',
+        'errors' => [
+            'close_reason_required' => 'Write why the ticket is resolved or closed.',
+            'assignee_cannot_reply' => 'A ticket cannot be assigned to a staff member who cannot reply to tickets.',
+        ],
+        'history' => [
+            'title' => 'Ticket history',
+            'reason' => 'Reason',
+            'empty' => 'No history yet.',
+            'unassigned' => 'Not assigned',
+        ],
+        'unassign' => 'Release',
+        'close_reason' => 'Reason for resolving or closing',
         'reply' => 'Reply',
         'change_status' => 'Change status',
         'category' => [
@@ -1068,10 +1114,14 @@ return [
         'report_resolved' => 'The report was marked as reviewed.',
         'report_dismissed' => 'The report was dismissed.',
         'report_actioned' => 'The report was acted on.',
+        'report_assigned' => 'The report was assigned.',
+        'report_unassigned' => 'The report was released.',
+        'report_escalated' => 'The report was escalated.',
         'reports_dismissed' => ':count reports were dismissed.',
         'support_replied' => 'The reply was sent.',
         'support_status_updated' => 'The ticket status was updated.',
-        'support_assigned' => 'The ticket was assigned to you.',
+        'support_assigned' => 'The ticket was assigned.',
+        'support_unassigned' => 'The ticket was released.',
     ],
 
     'validation' => [
@@ -1897,6 +1947,9 @@ return [
                 'suspend-ad' => 'Reported ad suspended',
                 'ban-user' => 'Reported user banned',
                 'sanction' => 'Acted on the reported item',
+                'assign' => 'Report assigned',
+                'unassign' => 'Report released',
+                'escalate' => 'Report escalated',
             ],
             'offers' => [
                 'cancel' => 'Offer cancelled by staff',
@@ -1905,6 +1958,7 @@ return [
                 'reply' => 'Ticket reply',
                 'status' => 'Ticket status changed',
                 'assign' => 'Ticket assigned',
+                'unassign' => 'Ticket released',
             ],
             'companies' => [
                 'verify' => 'Company verified',

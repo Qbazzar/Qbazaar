@@ -13,6 +13,7 @@ use App\Http\Requests\Api\V1\Users\ListUserAdsRequest;
 use App\Http\Resources\Api\V1\Ads\AdSummaryResource;
 use App\Models\User;
 use App\Services\Ads\ViewerFavorites;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
@@ -33,15 +34,17 @@ class UserAdsController extends Controller
      *
      * @throws DomainException
      */
-    public function __invoke(ListUserAdsRequest $request, User $user, ListSellerAdsAction $listAds, ViewerFavorites $favorites): AnonymousResourceCollection
+    public function __invoke(ListUserAdsRequest $request, User $user, ListSellerAdsAction $listAds, ViewerFavorites $favorites, BlockedPairs $blocks): AnonymousResourceCollection
     {
-        if ($user->status !== UserStatus::ACTIVE) {
+        $viewer = $this->viewer($request);
+
+        if ($user->status !== UserStatus::ACTIVE || $blocks->hides($viewer, $user->id)) {
             throw new DomainException(ErrorCode::USER_NOT_FOUND);
         }
 
         $paginator = $listAds->handle($user, $request->filters());
 
-        $favorites->mark($this->viewer($request), $paginator->items());
+        $favorites->mark($viewer, $paginator->items());
 
         return AdSummaryResource::collection($paginator);
     }
