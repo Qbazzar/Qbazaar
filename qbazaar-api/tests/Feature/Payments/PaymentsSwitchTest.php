@@ -399,6 +399,7 @@ describe('account deletion with money on the account', function (): void {
 
     it('keeps the code but sends the user to support, without amounts or wallet words, while payments are off', function (): void {
         paymentsAre(false);
+        app()->setLocale('en');
         walletHolding($this->seller);
 
         $blocker = app(AccountDeletionGuard::class)->blockerFor($this->seller);
