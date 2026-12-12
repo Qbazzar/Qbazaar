@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OtpPurpose;
 use App\Models\OtpCode;
 use App\Models\TrustedDevice;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Notifications\OtpNotification;
 use App\Notifications\SecurityAlertNotification;
 use App\Services\Auth\DeviceFingerprintService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -172,4 +174,52 @@ it('skips the challenge when the check is turned off', function (): void {
     passwordLogin(UNKNOWN_TEST_DEVICE_ID)->assertOk();
 
     Notification::assertSentTo($this->user, SecurityAlertNotification::class);
+});
+
+it('burns the SMS code after too many wrong tries, so even the right code is then refused', function (): void {
+    $this->withoutMiddleware(ThrottleRequests::class);
+    $token = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $code = smsCodeSentTo($this->user);
+    $wrong = $code === '000000' ? '111111' : '000000';
+
+    foreach (range(1, OtpPurpose::NEW_DEVICE->maxAttempts()) as $attempt) {
+        postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => $wrong])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'AUTH_005');
+    }
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => $code])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'AUTH_005');
+
+    expect(PersonalAccessToken::query()->count())->toBe(0);
+});
+
+it('refuses an SMS code that has expired, with the expired-code answer', function (): void {
+    $token = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $code = smsCodeSentTo($this->user);
+
+    OtpCode::query()->where('recipient', '+97455222333')->update(['expires_at' => Carbon::now()->subMinute()]);
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => $code])
+        ->assertStatus(410)
+        ->assertJsonPath('error.code', 'AUTH_004');
+
+    expect(PersonalAccessToken::query()->count())->toBe(0);
+});
+
+it('replaces the earlier SMS code when the user signs in again after the wait', function (): void {
+    $first = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $firstCode = smsCodeSentTo($this->user);
+
+    $this->travel(2)->minutes();
+    Notification::fake();
+    $second = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $secondCode = smsCodeSentTo($this->user);
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $first, 'code' => $firstCode])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'AUTH_005');
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $second, 'code' => $secondCode])->assertOk();
 });

@@ -7,7 +7,9 @@ namespace App\Actions\Ads;
 use App\Enums\AdStatus;
 use App\Events\Ads\AdPriceDropped;
 use App\Models\Ad;
+use App\Models\Category;
 use App\Services\Ads\AdLifecycleService;
+use App\Services\Ads\CustomFieldsValidator;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,6 +30,7 @@ class UpdateAdAction
 
     public function __construct(
         private readonly AdLifecycleService $lifecycle,
+        private readonly CustomFieldsValidator $customFields,
     ) {}
 
     /**
@@ -42,6 +45,7 @@ class UpdateAdAction
             $previousPrice = $locked->price;
 
             $locked->fill($attributes);
+            $this->dropStaleCustomFields($locked);
 
             $needsReview = $locked->status === AdStatus::ACTIVE
                 && $locked->isDirty(self::REVIEWABLE_ATTRIBUTES);
@@ -57,6 +61,21 @@ class UpdateAdAction
 
             return $locked;
         });
+    }
+
+    /** Answers that belong to the previous category must not follow the ad into the new one. */
+    private function dropStaleCustomFields(Ad $ad): void
+    {
+        if (! $ad->isDirty('category_id') || ! is_array($ad->custom_fields)) {
+            return;
+        }
+
+        $category = Category::query()->find($ad->category_id);
+
+        if ($category !== null) {
+            $kept = $this->customFields->onlyDefinedBy($category, $ad->custom_fields);
+            $ad->custom_fields = $kept === [] ? null : $kept;
+        }
     }
 
     private function isPriceDrop(?string $previous, ?string $current): bool

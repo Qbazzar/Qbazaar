@@ -59,6 +59,11 @@ class AdSummaryResource extends JsonResource
             'price_type' => $this->price_type->value,
             'currency' => $this->currency,
             'status' => $this->status->value,
+            // available | sold | unavailable: what a saved or chatted-about ad shows buyers.
+            'availability' => $this->resource->availability(),
+            'available' => $this->resource->isPubliclyListed(),
+            // Set only on the owner's own list (AdStatusReasons::mark); null elsewhere.
+            'status_reason' => $this->resource->getAttribute('status_reason'),
             'is_reserved' => $this->resource->isReserved(),
             // The strongest active paid promotion (highlight, push_up, gallery, premium), or null.
             'promotion' => $this->resource->promotionType()?->value,

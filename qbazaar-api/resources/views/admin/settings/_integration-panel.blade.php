@@ -24,7 +24,6 @@
 
 @if (in_array($group, [\App\Enums\IntegrationGroup::EMAIL, \App\Enums\IntegrationGroup::SMS, \App\Enums\IntegrationGroup::PUSH], true))
     @php($me = auth()->user())
-    @php($canSms = $me->phone_verified && $me->phone !== '')
     @php($pushDevices = $group === \App\Enums\IntegrationGroup::PUSH ? $me->deviceTokens()->withLiveSession()->count() : 0)
     <x-admin.card class="mt-4">
         <p class="mb-3 text-xs text-ink-500">{{ __('admin.integrations.save_first') }}</p>
@@ -33,14 +32,20 @@
                 <x-admin.button variant="secondary" form="test-email-form">{{ __('admin.integrations.test_email_button') }}</x-admin.button>
                 <span class="text-sm text-ink-700">{{ __('admin.integrations.test_email_to', ['to' => $me->email]) }}</span>
             @elseif ($group === \App\Enums\IntegrationGroup::SMS)
-                <x-admin.button variant="secondary" form="test-sms-form" :disabled="! $canSms">{{ __('admin.integrations.test_sms_button') }}</x-admin.button>
-                <span class="text-sm text-ink-700" dir="auto">{{ $canSms ? __('admin.integrations.test_sms_to', ['to' => '••••' . mb_substr($me->phone, -4)]) : __('admin.integrations.test_sms_no_phone') }}</span>
+                <div class="w-full sm:w-64">
+                    <x-admin.input name="test_phone" type="tel" form="test-sms-form" :label="__('admin.integrations.test_sms_number')" :hint="__('admin.integrations.test_sms_number_hint')" :value="old('test_phone')" placeholder="+974XXXXXXXX" autocomplete="off" dir="ltr" required />
+                </div>
+                <x-admin.button variant="secondary" form="test-sms-form">{{ __('admin.integrations.test_sms_button') }}</x-admin.button>
+                <a href="{{ route('admin.settings.sms-log') }}" class="text-sm font-semibold text-coral-700 hover:underline">{{ __('admin.sms_log.open') }}</a>
             @else
                 <x-admin.button variant="secondary" form="test-push-form" :disabled="$pushDevices === 0">{{ __('admin.integrations.test_push_button') }}</x-admin.button>
                 <span class="text-sm text-ink-700">{{ $pushDevices > 0 ? __('admin.integrations.test_push_to', ['count' => $pushDevices]) : __('admin.integrations.test_push_no_devices') }}</span>
             @endif
         </div>
         @php($testError = $errors->first($group === \App\Enums\IntegrationGroup::EMAIL ? 'test_email' : ($group === \App\Enums\IntegrationGroup::SMS ? 'test_phone' : 'test_push')))
+        @if ($group === \App\Enums\IntegrationGroup::SMS)
+            <p class="mt-3 text-xs text-ink-500">{{ __('admin.integrations.sms_webhook_note') }}</p>
+        @endif
         @if ($testError !== '')
             <p class="mt-2 text-xs font-semibold text-red-700">{{ $testError }}</p>
         @endif

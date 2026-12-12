@@ -53,7 +53,7 @@ Values that must hold in production:
 | Web `QBAZAAR_API_URL` | *(unset, not empty)* | An empty value counts as set |
 | `QBAZAAR_WEB_PROXY_KEY`, API and web | the same value in both (`render-env.sh` generates it) | Without it the web refreshes every browser's session from the server's one address, and the API's per-IP refresh limit signs web visitors out under load |
 
-Switches that stay off until their credentials exist (R2, Turnstile, new-device check, Google/Apple sign-in, Twilio) are in the templates; turn each on only with its own PR. While Twilio is empty the phone OTP code only goes to `storage/logs/laravel.log`, and `phone.verified` gates publishing, chatting and offers.
+Switches that stay off until their credentials exist (R2, Turnstile, new-device check, Google/Apple sign-in, Twilio) are in the templates; turn each on only with its own PR. While no SMS provider is configured (Twilio empty, Infobip not picked in the admin, see "Set up Infobip SMS" in `README.md`) the phone OTP code only goes to `storage/logs/laravel.log` outside production and is masked there in production, and `phone.verified` gates publishing, chatting and offers.
 
 ## 3. Drain the queues (only when the queue topology or job payloads change)
 

@@ -6,11 +6,16 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manage\SendIntegrationTestRequest;
+use App\Http\Requests\Manage\SendTestSmsRequest;
+use App\Models\SmsMessage;
 use App\Models\User;
 use App\Services\Settings\IntegrationTester;
+use App\Services\Sms\PhoneMask;
+use App\Services\Sms\SmsSendException;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
 
 class IntegrationTestController extends Controller
@@ -29,22 +34,24 @@ class IntegrationTestController extends Controller
         );
     }
 
-    public function sms(SendIntegrationTestRequest $request, IntegrationTester $tester): RedirectResponse
+    public function sms(SendTestSmsRequest $request, IntegrationTester $tester): RedirectResponse
     {
-        /** @var User $admin */
-        $admin = $request->user();
-
-        if (! $admin->phone_verified || $admin->phone === '') {
-            return $this->failure('sms', 'test_phone', __('admin.integrations.test_sms_no_phone'));
-        }
-
-        $to = $admin->phone;
+        $to = $request->testPhone();
+        /** @var SmsMessage|null $sent */
+        $sent = null;
 
         return $this->attempt(
-            fn () => $tester->sendSms($to),
+            function () use ($tester, $to, &$sent): void {
+                $sent = $tester->sendSms($to);
+            },
             'sms',
             'test_phone',
-            __('admin.integrations.test_sms_sent', ['to' => $to]),
+            function () use (&$sent, $to): string {
+                return __('admin.integrations.test_sms_sent', [
+                    'to' => PhoneMask::mask($to),
+                    'status' => $sent instanceof SmsMessage ? __('admin.sms_log.status.' . $sent->status->value) : '',
+                ]);
+            },
         );
     }
 
@@ -84,10 +91,36 @@ class IntegrationTestController extends Controller
         } catch (Throwable $e) {
             Log::warning('integration_settings.test_failed', ['tab' => $tab, 'exception' => $e::class]);
 
-            return $this->failure($tab, $errorKey, __('admin.integrations.test_failed'));
+            return $this->failure($tab, $errorKey, $this->failureMessage($e));
         }
 
         return redirect()->to($this->settingsUrl($tab))->with('status', $success instanceof Closure ? $success() : $success);
+    }
+
+    /** SMS provider errors carry a stored-safe code worth showing; others stay generic. */
+    private function failureMessage(Throwable $e): string
+    {
+        if ($e instanceof SmsSendException) {
+            return __('admin.integrations.test_sms_failed', ['code' => $e->errorCode, 'description' => $e->description]);
+        }
+
+        if ($e instanceof TransportExceptionInterface) {
+            return __('admin.integrations.test_email_failed', ['reason' => $this->scrub($e->getMessage())]);
+        }
+
+        return __('admin.integrations.test_failed');
+    }
+
+    /** The SMTP server's reason, minus any configured credential. */
+    private function scrub(string $message): string
+    {
+        $secrets = array_filter([
+            config('mail.mailers.smtp.username'),
+            config('mail.mailers.smtp.password'),
+            config('services.resend.key'),
+        ], fn (mixed $value): bool => is_string($value) && $value !== '');
+
+        return mb_substr(str_replace($secrets, '***', $message), 0, 300);
     }
 
     private function failure(string $tab, string $errorKey, string $message): RedirectResponse

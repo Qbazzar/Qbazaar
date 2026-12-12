@@ -64,13 +64,15 @@ class AdLifecycleService
     public function reject(Ad $ad, string $notes, ?SanctionReason $reason = null): Ad
     {
         return $this->transition($ad, AdStatus::REJECTED, function (Ad $locked) use ($notes, $reason): Closure {
+            $details = ['admin_notes' => $notes] + ($reason !== null ? ['reason' => $reason->value] : []);
+            $result = ModerationResult::rejected(['admin_manual'], $details);
+
+            // Kept on the ad so its owner can read the preset reason later, not only in the notice.
             $this->apply($locked, AdStatus::REJECTED, [
                 'published_at' => null,
                 'expires_at' => null,
+                'moderation_result' => $result,
             ]);
-
-            $details = ['admin_notes' => $notes] + ($reason !== null ? ['reason' => $reason->value] : []);
-            $result = ModerationResult::rejected(['admin_manual'], $details);
 
             return fn () => AdRejected::dispatch($locked, $result);
         });

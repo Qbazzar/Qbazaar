@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { AdStatusBadge } from '@/components/account/AdStatusBadge';
+import { AdStatusReason } from '@/components/account/AdStatusReason';
 import { Icon } from '@/components/design-system/Icon';
 import { CalendarIcon, EyeIcon, LocationPinIcon, type IconGlyph } from '@/components/design-system/icons';
 import { formatTimeAgo } from '@/lib/ads/display';
@@ -33,6 +34,7 @@ export function AdOverviewCard({ ad, locale }: AdOverviewCardProps) {
         <div className="min-w-0 flex-1">
           {/* A sold ad, or an owner's ad that isn't live, wears its status chip as on My Ads. */}
           {ad.status !== 'active' ? <AdStatusBadge status={ad.status} className="mb-3" /> : null}
+          <AdStatusReason reason={ad.status_reason} className="mb-3" />
           <h1 dir="auto" className="text-[clamp(22px,3vw,28px)] leading-[1.3] font-semibold tracking-normal text-qb-ink">
             {ad.title}
           </h1>

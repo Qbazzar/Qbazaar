@@ -104,6 +104,8 @@ class FavoriteController extends Controller
 
         $paginator = Favorite::query()
             ->where('user_id', $user->id)
+            // Filtered in SQL so a deleted ad cannot leave a short page or a wrong total.
+            ->whereHas('ad')
             ->with(['ad.category', 'ad.location', 'ad.primaryImage'])
             ->orderByDesc('created_at')
             ->paginate(self::PER_PAGE);
@@ -113,8 +115,7 @@ class FavoriteController extends Controller
             /** @var Favorite $favorite */
             $ad = $favorite->ad;
 
-            // Defensive: cascadeOnDelete should prevent orphan rows, but
-            // a soft-deleted ad would still resolve here as null.
+            // The page query already left out deleted ads; this only narrows the type.
             if ($ad === null) {
                 continue;
             }
