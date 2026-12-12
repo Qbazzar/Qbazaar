@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\IntegrationSetting;
+use App\Enums\OtpPurpose;
 use App\Enums\SmsProvider;
 use App\Models\SmsMessage;
 use App\Models\User;
@@ -17,8 +18,13 @@ use App\Services\Sms\SmsDriverManager;
 use App\Services\Sms\SmsSender;
 use App\Services\Sms\TwilioSmsDriver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Mockery;
+use RuntimeException;
+use stdClass;
+use Throwable;
 use Twilio\Rest\Client as TwilioClient;
 
 uses(RefreshDatabase::class);
@@ -60,7 +66,7 @@ function fakeTwilioClient(?Throwable $failure = null): object
 
     $client = Mockery::mock(TwilioClient::class);
     $client->shouldReceive('__get')->with('messages')->andReturn($messages);
-    app()->bind(TwilioSmsDriver::class, fn () => new class($client) extends TwilioSmsDriver
+    $driver = new class($client) extends TwilioSmsDriver
     {
         public function __construct(private readonly object $client) {}
 
@@ -68,7 +74,8 @@ function fakeTwilioClient(?Throwable $failure = null): object
         {
             return $this->client;
         }
-    });
+    };
+    app()->instance(TwilioSmsDriver::class, $driver);
 
     return $messages;
 }
@@ -158,7 +165,7 @@ it('swallows a Twilio failure instead of crashing or retrying the OTP', function
     configureTwilio();
     fakeTwilioClient(new RuntimeException('boom for ' . TEST_NUMBER));
 
-    $notifiable = (new Illuminate\Notifications\AnonymousNotifiable)->route(SmsChannel::class, TEST_NUMBER);
+    $notifiable = (new AnonymousNotifiable)->route(SmsChannel::class, TEST_NUMBER);
     $notification = new OtpNotification(TEST_NUMBER, TEST_CODE, 300);
 
     app(SmsChannel::class)->send($notifiable, $notification);
@@ -199,7 +206,7 @@ it('puts the OTP on its own queue with a short retry ladder', function (): void 
 });
 
 it('labels the new-device OTP as a device check in the SMS log', function (): void {
-    $sms = (new OtpNotification(TEST_NUMBER, TEST_CODE, 300, App\Enums\OtpPurpose::NEW_DEVICE))->toSms(new stdClass);
+    $sms = (new OtpNotification(TEST_NUMBER, TEST_CODE, 300, OtpPurpose::NEW_DEVICE))->toSms(new stdClass);
 
     expect($sms)->toBeInstanceOf(OutboundSms::class)
         ->and($sms->purpose->value)->toBe('device_check');

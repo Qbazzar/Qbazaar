@@ -158,4 +158,4 @@ function something()
     // ..
 }
 
-require_once __DIR__ . "/SmsTestHelpers.php";
+require_once __DIR__ . '/SmsTestHelpers.php';

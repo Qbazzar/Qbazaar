@@ -15,6 +15,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 
 uses(RefreshDatabase::class);
 
@@ -69,7 +70,7 @@ it('tolerates a trailing slash on the base URL', function (): void {
 
 it('leaves the callback out when the API is not served over https', function (): void {
     useInfobip();
-    Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
+    URL::forceRootUrl('http://localhost');
     fakeInfobipAccepts();
 
     app(SmsSender::class)->send(TEST_NUMBER, otpSms());

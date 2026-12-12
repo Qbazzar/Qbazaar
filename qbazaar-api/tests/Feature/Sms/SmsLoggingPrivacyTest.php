@@ -7,6 +7,7 @@ use App\Services\Sms\PhoneMask;
 use App\Services\Sms\SmsSender;
 use App\Services\Sms\SmsSendException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
@@ -63,7 +64,7 @@ it('keeps the OTP, the number and the credentials out of the log when Infobip fa
 
 it('keeps credentials out of the log when the connection fails', function (): void {
     useInfobip();
-    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('timeout calling ' . TEST_API_KEY));
+    Http::fake(fn () => throw new ConnectionException('timeout calling ' . TEST_API_KEY));
 
     $logs = capturedLogs(function (): void {
         try {

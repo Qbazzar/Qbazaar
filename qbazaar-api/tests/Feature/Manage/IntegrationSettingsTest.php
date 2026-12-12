@@ -25,13 +25,14 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-
-use function Pest\Laravel\actingAs;
-
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\Mailer\Exception\TransportException;
+
+use function Pest\Laravel\actingAs;
+
 
 uses(RefreshDatabase::class);
 
@@ -686,7 +687,7 @@ it('shows the mail server reason, without credentials, when the test email fails
     saveSmtp();
     app(IntegrationConfigApplier::class)->apply();
     $this->mock(IntegrationTester::class)->shouldReceive('sendEmail')->andThrow(
-        new Symfony\Component\Mailer\Exception\TransportException('Authentication failed for smtp-user-1234 / smtp-pass-secret-9876: 535 rejected'),
+        new TransportException('Authentication failed for smtp-user-1234 / smtp-pass-secret-9876: 535 rejected'),
     );
 
     $this->followingRedirects();

@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * Bridges Laravel's Notification system to whichever SMS provider is
- * selected in Admin → Settings → SMS (see {@see SmsSender}).
+ * selected in Admin, Settings, SMS (see {@see SmsSender}).
  *
  * Notifications opt in by listing `SmsChannel::class` in `via()`, and by
  * implementing `toSms($notifiable): OutboundSms` and

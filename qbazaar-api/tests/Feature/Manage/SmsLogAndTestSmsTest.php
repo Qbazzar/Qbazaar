@@ -8,6 +8,7 @@ use App\Enums\SmsPurpose;
 use App\Enums\SmsStatus;
 use App\Models\SmsMessage;
 use App\Models\User;
+use App\Services\Settings\IntegrationSettings;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -117,8 +118,8 @@ it('offers the Infobip fields, a test number box and the SMS log link on the SMS
 
 it('never shows a stored Infobip secret again, only that it is set with its last four characters', function (): void {
     $secret = 'ib-api-key-9f8e7d6c5b4a';
-    app(App\Services\Settings\IntegrationSettings::class)->put(IntegrationSetting::SMS_INFOBIP_API_KEY, $secret, $this->admin);
-    app(App\Services\Settings\IntegrationSettings::class)->put(IntegrationSetting::SMS_INFOBIP_PASSWORD, 'short', $this->admin);
+    app(IntegrationSettings::class)->put(IntegrationSetting::SMS_INFOBIP_API_KEY, $secret, $this->admin);
+    app(IntegrationSettings::class)->put(IntegrationSetting::SMS_INFOBIP_PASSWORD, 'short', $this->admin);
 
     actingAs($this->admin)->get('/admin/settings')
         ->assertOk()

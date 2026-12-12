@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use App\Services\Sms\OutboundSms;
+use Closure;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Log\Events\MessageLogged;
 
 const TEST_NUMBER = '+97455123456';
 const TEST_CODE = '482913';
