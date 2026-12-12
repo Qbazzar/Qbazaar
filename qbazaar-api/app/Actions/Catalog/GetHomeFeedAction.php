@@ -26,8 +26,8 @@ use Illuminate\Database\Eloquent\Collection;
  * its hand-picked ads that are still listed, in staff order; in automatic
  * mode (or when none of its picks is listed any more) it follows the
  * built-in rule: recommended = paid promotions first, then the newest ads of
- * the last 24 hours (topped up with the most viewed); best selling = most
- * favourited. Featured sellers = the companies staff feature, in their
+ * the last 24 hours (topped up with the most viewed, then the newest of any
+ * age); best selling = most favourited. Featured sellers = the companies staff feature, in their
  * order, then the business accounts with the most live ads.
  */
 class GetHomeFeedAction
@@ -78,7 +78,9 @@ class GetHomeFeedAction
 
     /**
      * Promoted ads, then the newest ads of the last day, then (only to fill
-     * the rail) the most viewed of the last month.
+     * the rail) the most viewed of the last month, then the newest of any age.
+     * The last step keeps the rail on screen in a quiet marketplace; it is
+     * empty only when nothing is listed at all.
      *
      * @return Collection<int, Ad>
      */
@@ -89,10 +91,28 @@ class GetHomeFeedAction
 
         $rail = $rail->concat($this->fresh($limit - $rail->count(), $rail->modelKeys()));
 
+        $rail = $rail->concat($this->mostViewed($limit - $rail->count(), $rail->modelKeys()));
+
         // Relations are loaded once for the whole rail, so the query count
-        // does not depend on which of the three groups happen to be empty.
-        return $rail->concat($this->mostViewed($limit - $rail->count(), $rail->modelKeys()))
+        // does not depend on which of the four groups happen to be empty.
+        return $rail->concat($this->newestOfAnyAge($limit - $rail->count(), $rail->modelKeys()))
             ->load(self::AD_RELATIONS);
+    }
+
+    /**
+     * @param array<int, int|string> $exclude
+     * @return Collection<int, Ad>
+     */
+    private function newestOfAnyAge(int $limit, array $exclude): Collection
+    {
+        if ($limit < 1) {
+            return new Collection;
+        }
+
+        return $this->railQuery($limit, $exclude)
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     /**

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Catalog\GetHomeFeedAction;
 use App\Enums\AdStatus;
 use App\Jobs\Catalog\WarmCatalogCacheJob;
 use App\Models\Ad;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Services\Ads\AdLifecycleService;
 use App\Services\Catalog\HomeFeedCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 use function Pest\Laravel\getJson;
@@ -61,15 +63,72 @@ it('puts promoted ads first and then the newest ads first', function (): void {
     expect($ids)->toBe([$promoted->id, $newest->id, $middle->id, $oldest->id]);
 });
 
-it('tops up with the most viewed ads of the last month only when fresh ads fall short', function (): void {
+it('tops up with the most viewed ads of the last month before reaching for older ones', function (): void {
     config(['qbazaar.home.recommended_limit' => 4]);
     $fresh = ($this->makeRailAd)(['published_at' => now()->subHours(3)]);
     $quiet = ($this->makeRailAd)(['published_at' => now()->subDays(3), 'views_count' => 10]);
     $popular = ($this->makeRailAd)(['published_at' => now()->subDays(10), 'views_count' => 80]);
-    ($this->makeRailAd)(['published_at' => now()->subDays(40), 'views_count' => 5000]);
+    $stale = ($this->makeRailAd)(['published_at' => now()->subDays(40), 'views_count' => 5000]);
     Ad::factory()->create(['user_id' => $this->seller->id, 'status' => AdStatus::DRAFT->value, 'views_count' => 9999]);
 
-    expect(($this->recommendedIds)())->toBe([$fresh->id, $popular->id, $quiet->id]);
+    expect(($this->recommendedIds)())->toBe([$fresh->id, $popular->id, $quiet->id, $stale->id]);
+});
+
+it('falls back to the newest listed ads of any age when nothing was published this month', function (): void {
+    config(['qbazaar.home.recommended_limit' => 3]);
+    $oldest = ($this->makeRailAd)(['published_at' => now()->subDays(200), 'views_count' => 500]);
+    $newest = ($this->makeRailAd)(['published_at' => now()->subDays(40)]);
+    $middle = ($this->makeRailAd)(['published_at' => now()->subDays(90)]);
+    $beyondLimit = ($this->makeRailAd)(['published_at' => now()->subDays(300)]);
+
+    $ids = ($this->recommendedIds)();
+
+    expect($ids)->toBe([$newest->id, $middle->id, $oldest->id])->not->toContain($beyondLimit->id);
+});
+
+it('adds no old ad when fresh ads already fill the rail', function (): void {
+    config(['qbazaar.home.recommended_limit' => 2]);
+    $first = ($this->makeRailAd)(['published_at' => now()->subHours(2)]);
+    $second = ($this->makeRailAd)(['published_at' => now()->subHours(3)]);
+    ($this->makeRailAd)(['published_at' => now()->subDays(90)]);
+
+    expect(($this->recommendedIds)())->toBe([$first->id, $second->id]);
+});
+
+it('never lets the any-age top-up show an ad that is not listed', function (): void {
+    config(['qbazaar.home.recommended_limit' => 5]);
+    $listed = ($this->makeRailAd)(['published_at' => now()->subDays(60)]);
+    $old = now()->subDays(50);
+
+    foreach ([AdStatus::DRAFT, AdStatus::REJECTED, AdStatus::SOLD, AdStatus::EXPIRED, AdStatus::PENDING] as $status) {
+        Ad::factory()->create(['user_id' => $this->seller->id, 'status' => $status->value, 'published_at' => $old]);
+    }
+    ($this->makeRailAd)(['published_at' => $old, 'seller_active' => false]);
+    ($this->makeRailAd)(['published_at' => $old])->delete();
+
+    expect(($this->recommendedIds)())->toBe([$listed->id]);
+});
+
+it('keeps the query count flat as old ads pile up', function (): void {
+    config(['qbazaar.home.recommended_limit' => 12]);
+    $measure = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(GetHomeFeedAction::class)->execute();
+
+        return count(DB::getQueryLog());
+    };
+    foreach (range(1, 3) as $day) {
+        ($this->makeRailAd)(['published_at' => now()->subDays(40 + $day)]);
+    }
+    $measure();
+    $few = $measure();
+
+    foreach (range(1, 9) as $day) {
+        ($this->makeRailAd)(['published_at' => now()->subDays(60 + $day)]);
+    }
+
+    expect($measure())->toBe($few);
 });
 
 it('never repeats an ad between the promoted, fresh and top-up groups', function (): void {
