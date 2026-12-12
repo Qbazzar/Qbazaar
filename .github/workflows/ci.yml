@@ -54,7 +54,7 @@ jobs:
           php artisan key:generate
 
       - name: Laravel Pint
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test -v
 
       - name: PHPStan (Larastan)
         run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress

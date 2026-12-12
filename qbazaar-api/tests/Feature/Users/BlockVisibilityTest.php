@@ -167,7 +167,7 @@ it('still shows a user their own ads and profile', function (): void {
 });
 
 it('applies the block to the search filter sent to the engine', function (): void {
-    $filter = app(App\Services\Search\AdSearchCriteria::class)->filter(['exclude_seller_ids' => ['seller-a', 'seller-b']]);
+    $filter = app(AdSearchCriteria::class)->filter(['exclude_seller_ids' => ['seller-a', 'seller-b']]);
 
     expect($filter)->toContain('user_id != "seller-a"')->toContain('user_id != "seller-b"');
 });
