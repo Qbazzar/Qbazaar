@@ -8,7 +8,7 @@ use App\Enums\DealSubject;
 
 /**
  * A model whose status moves are written to the deal status history.
- * Implemented by {@see \App\Models\Concerns\RecordsStatusHistory}.
+ * Implemented through the RecordsStatusHistory trait.
  */
 interface TracksDealStatus
 {
