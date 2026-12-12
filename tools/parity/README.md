@@ -328,10 +328,11 @@ harness lets it read the production API.
   request, so those counters never accumulate and no production code or limit is touched (the request ceilings are raised by environment variables).
   `CACHE_STORE=array` also means nothing survives between requests, so a future scenario that verifies a one-time code (which the API keeps in the cache)
   needs another store.
-- **The data is the same on every run.** The seeder's ids are random ULIDs, and a fresh seed pins no featured company, so the home rail
-  (`most active ads, then id`) came out in another order, with another tile colour, from run to run. The job pins the first five business
-  accounts (with a logo first, then by email) in `business_profiles.featured_position` before the API starts, and gives the demo user the two
-  saved searches of the design, so the findings of two runs on one commit are the same.
+- **The data is the same on every run.** The seeder's ids are random ULIDs, and a fresh seed pins no featured company and gives no business a
+  logo, so the home rail showed initials tiles whose colour is a hash of the id: another colour on every leg and every run. Before the API starts
+  the job gives each business account one of the design's logo files (the seeder's own media path, by email order), pins every business account
+  (up to five) in `business_profiles.featured_position`, and gives the demo user the two saved searches of the design, so the findings of two runs
+  on one commit are the same. The step fails when a business has no logo or one is not pinned.
 - **Lost coverage fails the local job.** `ci-gate.js --require-coverage` (only the local job passes it) fails when a leg's skipped list holds the demo login,
   `needs the demo login`, or a reason starting `stopped:`, `capture failed` or `run failed`, and names the leg and page in the summary, so a leg that lost its login or
   a phase cannot pass on the strength of having no findings. `--title` and `--baseline-name` give the summary the local job's own name and baseline file.
