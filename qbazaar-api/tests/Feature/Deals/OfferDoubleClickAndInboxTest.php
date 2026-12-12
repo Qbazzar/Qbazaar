@@ -45,7 +45,7 @@ it('does not repeat any side effect when the seller accepts the same offer again
 
     expect($second->json('data'))->toBe($first->json('data'))
         ->and(DealStatusChange::query()->where('subject_id', $offer->id)->where('to_status', 'accepted')->count())->toBe(1)
-        ->and(inboxCategories($this->buyer))->toBe(['offer.accepted']);
+        ->and(inboxCategories($this->buyer))->toEqualCanonicalizing(['offer.accepted', 'order.created']);
 });
 
 it('replays the first answer when accept is retried with the same idempotency key', function (): void {
