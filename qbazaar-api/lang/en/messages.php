@@ -159,7 +159,6 @@ return [
             'body_wallet' => 'We could not delete your account yet because you still have :amount QAR in your wallet. Your request stays pending and goes ahead once you withdraw it.',
             'body_open_order' => 'We could not delete your account yet because you have an order in progress. Your request stays pending and goes ahead once the order is completed or cancelled.',
             'body_payout' => 'We could not delete your account yet because a withdrawal or a settlement of yours is waiting for review. Your request stays pending and goes ahead once it is reviewed.',
-            'body_recorded_amount' => 'We could not delete your account yet because an amount is still recorded on it. Contact support and we will close it with you, then your request goes ahead.',
         ],
         'support_reply' => [
             'title' => 'Support replied to your ticket',

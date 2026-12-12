@@ -2273,8 +2273,9 @@ paths:
         the balance in `details`; withdraw it first) or has a withdrawal or
         settlement waiting for review (`ACCOUNT_006`, with its id in
         `details`). While the payments switch is off (`features.payments` is
-        false) the codes and status stay the same but the message tells the
-        user to contact support, and `details` carries no amount. The job checks all of
+        false) `ACCOUNT_003` no longer blocks (nobody can pay it) and the codes
+        `ACCOUNT_005` and `ACCOUNT_006` keep their status but the message tells
+        the user to contact support, with no amount in `details`. The job checks all of
         them again right before erasing: if one appeared during the grace
         period the account stays pending, the user is notified, and the daily
         sweep retries it.
@@ -5647,14 +5648,15 @@ paths:
         Turnstile site key. Managed in /admin/settings (Contact, Google and
         Anti-bot tabs). Credentials and secrets are never part of this
         payload. Cached server-side until an admin saves; clients may cache
-        for 5 minutes (`Cache-Control: public, max-age=300`). Any field the
+        for 1 minute (`Cache-Control: public, max-age=60`). Any field the
         admin has not filled is `null`. No auth required.
 
         `features.payments` is the payments master switch (config
         `PAYMENTS_ENABLED`, overridden by the super-admin setting). Off: no
         online payment, wallet, commission or paid promotion. Clients treat a
-        missing field as false. Unlike the rest of the payload it is read live,
-        not from the server-side cache.
+        missing field as false. If the cache or database cannot be read the
+        endpoint still answers 200 with `features.payments` false
+        (`Cache-Control: no-store`).
       operationId: publicSettings
       security: []
       responses:
@@ -5662,7 +5664,7 @@ paths:
           description: Public settings
           headers:
             Cache-Control:
-              schema: { type: string, example: 'public, max-age=300' }
+              schema: { type: string, example: 'public, max-age=60' }
           content:
             application/json:
               schema:

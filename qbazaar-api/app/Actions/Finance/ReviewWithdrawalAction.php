@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Withdrawal;
 use App\Notifications\Finance\WalletActivityNotification;
 use App\Services\Ledger\LedgerRecipes;
+use App\Services\Payments\PaymentsSwitch;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -93,6 +94,11 @@ class ReviewWithdrawalAction
 
     private function notifySeller(Withdrawal $withdrawal, FinanceNotice $notice): void
     {
+        // Finance stays readable while payments are off, but nobody is told about it.
+        if (! app(PaymentsSwitch::class)->enabled()) {
+            return;
+        }
+
         $withdrawal->user?->notify(new WalletActivityNotification($notice, $withdrawal->id, [
             'amount' => $withdrawal->amount,
             'reason' => $withdrawal->rejection_reason,

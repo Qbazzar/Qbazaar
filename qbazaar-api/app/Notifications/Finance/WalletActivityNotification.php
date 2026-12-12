@@ -39,6 +39,11 @@ class WalletActivityNotification extends Notification implements ShouldQueue
      */
     public function via(mixed $notifiable): array
     {
+        // Checked again here so a notice queued before the switch went off is dropped too.
+        if (! app(PaymentsSwitch::class)->enabled()) {
+            return [];
+        }
+
         $channels = ['mail', 'database'];
 
         if ($this->pushEnabledFor($notifiable)) {

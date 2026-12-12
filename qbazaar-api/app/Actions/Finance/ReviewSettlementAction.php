@@ -14,6 +14,7 @@ use App\Models\CommissionSettlement;
 use App\Models\User;
 use App\Notifications\Finance\WalletActivityNotification;
 use App\Services\Ledger\LedgerRecipes;
+use App\Services\Payments\PaymentsSwitch;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -96,6 +97,11 @@ class ReviewSettlementAction
 
     private function notifySeller(CommissionSettlement $settlement, FinanceNotice $notice): void
     {
+        // Finance stays readable while payments are off, but nobody is told about it.
+        if (! app(PaymentsSwitch::class)->enabled()) {
+            return;
+        }
+
         $settlement->user?->notify(new WalletActivityNotification($notice, $settlement->id, [
             'amount' => $settlement->amount,
             'reason' => $settlement->rejection_reason,

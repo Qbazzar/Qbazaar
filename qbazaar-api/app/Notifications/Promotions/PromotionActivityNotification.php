@@ -26,6 +26,16 @@ class PromotionActivityNotification extends ActivityNotification
         public readonly string $adTitle,
     ) {}
 
+    /**
+     * Checked at send time so a notice queued before the switch went off is dropped.
+     *
+     * @return array<int, string>
+     */
+    public function via(mixed $notifiable): array
+    {
+        return app(PaymentsSwitch::class)->enabled() ? parent::via($notifiable) : [];
+    }
+
     protected function topic(): NotificationTopic
     {
         return NotificationTopic::LISTING_UPDATES;

@@ -349,7 +349,7 @@ return [
     ],
 
     'account' => [
-        'recorded_amount' => 'There is still an amount recorded on your account. Contact support and we will close it with you, then you can delete your account.',
+        'recorded_amount' => 'There is still an amount recorded on your account. Contact support and we will sort it out with you, then you can delete your account.',
         'reauth' => [
             'invalid' => 'The confirmation code is wrong or has expired. Request a new code.',
         ],

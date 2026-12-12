@@ -60,11 +60,17 @@ class AccountDeletionGuard
     {
         $debt = $this->accounts->balanceOf(LedgerAccountType::USER_COMMISSION_RECEIVABLE, $user->id);
 
-        if (! Money::isPositive($debt)) {
+        // With payments off nobody can pay the debt, so it must not hold the account.
+        // The ledger rows stay either way.
+        if (! Money::isPositive($debt) || ! $this->payments->enabled()) {
             return null;
         }
 
-        return $this->moneyBlocker(ErrorCode::ACCOUNT_DEBT_OUTSTANDING, $debt);
+        return new DomainException(
+            ErrorCode::ACCOUNT_DEBT_OUTSTANDING,
+            __(ErrorCode::ACCOUNT_DEBT_OUTSTANDING->messageKey(), ['amount' => $debt]),
+            ['amount' => $debt, 'currency' => $this->currency()],
+        );
     }
 
     private function openOrderBlocker(User $user): ?DomainException
@@ -88,7 +94,13 @@ class AccountDeletionGuard
             return null;
         }
 
-        return $this->moneyBlocker(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY, $balance);
+        return $this->payments->enabled()
+            ? new DomainException(
+                ErrorCode::ACCOUNT_WALLET_NOT_EMPTY,
+                __(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY->messageKey(), ['amount' => $balance]),
+                ['amount' => $balance, 'currency' => $this->currency()],
+            )
+            : $this->neutralBlocker(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY);
     }
 
     /**
@@ -116,31 +128,15 @@ class AccountDeletionGuard
     }
 
     /**
-     * While payments are off the wallet is hidden, so "settle it" or "withdraw
-     * it" would leave the user stuck: the message sends them to support and
-     * the amount stays out of the details so no client prints it as owed.
+     * While payments are off the wallet is hidden, so "withdraw it" would
+     * leave the user stuck: the message sends them to support, and the
+     * amount stays out of the details so no client prints it.
+     *
+     * @param array<string, string>|null $details
      */
-    private function moneyBlocker(ErrorCode $code, string $amount): DomainException
+    private function neutralBlocker(ErrorCode $code, ?array $details = null): DomainException
     {
-        if (! $this->payments->enabled()) {
-            return new DomainException($code, (string) __('errors.account.recorded_amount'));
-        }
-
-        return new DomainException(
-            $code,
-            __($code->messageKey(), ['amount' => $amount]),
-            ['amount' => $amount, 'currency' => $this->currency()],
-        );
-    }
-
-    /**
-     * @param array<string, string> $details
-     */
-    private function payoutBlocker(array $details): DomainException
-    {
-        $message = $this->payments->enabled() ? null : (string) __('errors.account.recorded_amount');
-
-        return new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, $message, $details);
+        return new DomainException($code, (string) __('errors.account.recorded_amount'), $details);
     }
 
     private function currency(): string

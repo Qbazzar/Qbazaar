@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\Finance\ReviewSettlementAction;
+use App\Actions\Finance\ReviewWithdrawalAction;
 use App\Data\Ledger\LedgerActor;
 use App\Data\Ledger\LedgerReference;
 use App\Enums\AdStatus;
@@ -14,8 +16,12 @@ use App\Enums\OrderNotice;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PlatformSetting;
+use App\Enums\SettlementStatus;
+use App\Enums\UserStatus;
 use App\Enums\WithdrawalStatus;
+use App\Events\Promotions\PromotionExpired;
 use App\Exceptions\ErrorCode;
+use App\Jobs\DeleteAccountJob;
 use App\Models\AdPromotion;
 use App\Models\LedgerTransaction;
 use App\Models\Order;
@@ -32,6 +38,7 @@ use App\Services\Settings\SettingsService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
@@ -234,14 +241,37 @@ describe('with payments off', function (): void {
         expect($ad->fresh()?->featured)->toBeTrue();
     });
 
-    it('points wallet and promotion notices at the notifications page instead of hidden pages', function (): void {
-        $notice = new WalletActivityNotification(FinanceNotice::SETTLEMENT_APPROVED, 'record-1', ['amount' => '10.00']);
+    it('sends no wallet, settlement, withdrawal or promotion notice at all, even for an old record staff close', function (): void {
+        Notification::fake();
+        $settlement = $this->settlementOf($this->seller, SettlementStatus::PENDING);
+        $withdrawal = $this->withdrawalOf($this->seller, WithdrawalStatus::PENDING);
 
-        expect($notice->toArray($this->seller)['cta_url'])->toEndWith('/account/notifications');
+        app(ReviewSettlementAction::class)->reject($this->admin, $settlement, 'Old demo record');
+        app(ReviewWithdrawalAction::class)->reject($this->admin, $withdrawal, 'Old demo record');
 
+        expect($settlement->fresh()?->status)->toBe(SettlementStatus::REJECTED)
+            ->and($withdrawal->fresh()?->status)->toBe(WithdrawalStatus::REJECTED);
+        Notification::assertNothingSent();
+    });
+
+    it('drops a notice that was queued before the switch went off', function (): void {
         paymentsAre(true);
+        $notice = new WalletActivityNotification(FinanceNotice::SETTLEMENT_APPROVED, 'record-1', ['amount' => '10.00']);
+        expect($notice->via($this->seller))->not->toBe([]);
 
-        expect($notice->toArray($this->seller)['cta_url'])->toEndWith('/account/wallet');
+        paymentsAre(false);
+
+        expect($notice->via($this->seller))->toBe([]);
+    });
+
+    it('sends no promotion notice when staff end an old promotion', function (): void {
+        Notification::fake();
+        $ad = $this->makeAd($this->seller, ['status' => AdStatus::ACTIVE->value]);
+        $promotion = AdPromotion::factory()->create(['ad_id' => $ad->id, 'user_id' => $this->seller->id]);
+
+        event(new PromotionExpired($promotion));
+
+        Notification::assertNothingSent();
     });
 });
 
@@ -267,16 +297,22 @@ describe('commission on orders', function (): void {
             ->and(commissionOwedBy($this->seller))->toBe('0.00');
     });
 
-    it('keeps correct books for an order placed while payments were on, even when it completes after they are switched off', function (): void {
+    it('charges nothing for an order placed while payments were on but completed while they are off', function (): void {
         paymentsAre(true);
         $order = $this->placeOrder($this->seller, $this->buyer, '200.00');
 
         paymentsAre(false);
         $order = completeCashOrder($order);
 
-        expect($order->commission_amount)->toBe('10.00')
-            ->and(commissionOwedBy($this->seller))->toBe('10.00')
-            ->and(LedgerTransaction::query()->where('type', LedgerTransactionType::COMMISSION_CHARGED->value)->count())->toBe(1);
+        expect($order->commission_amount)->toBe('0.00')
+            ->and($order->fresh()?->commission_amount)->toBe('0.00')
+            ->and($order->fresh()?->commission_rate)->toBe('0.00')
+            ->and(commissionOwedBy($this->seller))->toBe('0.00')
+            ->and(LedgerTransaction::query()->where('type', LedgerTransactionType::COMMISSION_CHARGED->value)->exists())->toBeFalse();
+
+        paymentsAre(true);
+
+        expect(commissionOwedBy($this->seller))->toBe('0.00');
     });
 
     it('charges the commission as before while payments are on', function (): void {
@@ -405,32 +441,85 @@ describe('account deletion with money on the account', function (): void {
         $blocker = app(AccountDeletionGuard::class)->blockerFor($this->seller);
 
         expect($blocker->errorCode)->toBe(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY)
-            ->and($blocker->getMessage())->toBe(__('errors.account.recorded_amount', [], 'en'))
-            ->and($blocker->getMessage())->toContain('Contact support')
+            ->and($blocker->getMessage())->toBe('There is still an amount recorded on your account. Contact support and we will sort it out with you, then you can delete your account.')
             ->and($blocker->getMessage())->not->toMatch('/wallet|withdraw|settle|commission/i')
             ->and($blocker->details ?? [])->not->toHaveKey('amount');
-        expect(__('errors.account.recorded_amount', [], 'ar'))->not->toBe('errors.account.recorded_amount');
+        expect(__('errors.account.recorded_amount', [], 'ar'))->toBe('ما زال هناك مبلغ مسجّل على حسابك. تواصل مع الدعم لنسوّيه معك، ثم يمكنك حذف حسابك.');
     });
 
-    it('does the same for owed commission and a pending payout while payments are off', function (): void {
-        paymentsAre(false);
+    it('no longer lets owed commission hold the account while payments are off, and keeps the ledger rows', function (): void {
+        paymentsAre(true);
+        $order = $this->placeOrder($this->seller, $this->buyer, '200.00');
+        completeCashOrder($order);
         $guard = app(AccountDeletionGuard::class);
+        expect($guard->blockerFor($this->seller)?->errorCode)->toBe(ErrorCode::ACCOUNT_DEBT_OUTSTANDING);
 
-        $order = Order::factory()->status(OrderStatus::COMPLETED)->create([
-            'ad_id' => null,
-            'seller_id' => $this->seller->id,
-            'commission_amount' => '7.25',
-        ]);
-        app(LedgerRecipes::class)->chargeCommission($order, LedgerActor::system());
-        $debt = $guard->blockerFor($this->seller);
-        expect($debt->errorCode)->toBe(ErrorCode::ACCOUNT_DEBT_OUTSTANDING)
-            ->and($debt->getMessage())->toBe(__('errors.account.recorded_amount'))
-            ->and($debt->details ?? [])->not->toHaveKey('amount');
+        paymentsAre(false);
 
+        expect($guard->blockerFor($this->seller))->toBeNull()
+            ->and(commissionOwedBy($this->seller))->toBe('10.00');
+    });
+
+    it('still blocks on a pending payout with the neutral text while payments are off, and the sweep sends no notice', function (): void {
+        paymentsAre(false);
+        Notification::fake();
+        app()->setLocale('en');
         $withdrawal = $this->withdrawalOf($this->buyer, WithdrawalStatus::PENDING);
-        $payout = $guard->blockerFor($this->buyer);
+
+        $payout = app(AccountDeletionGuard::class)->blockerFor($this->buyer);
         expect($payout->errorCode)->toBe(ErrorCode::ACCOUNT_PAYOUT_PENDING)
             ->and($payout->getMessage())->toBe(__('errors.account.recorded_amount'))
             ->and($payout->details)->toBe(['withdrawal_id' => $withdrawal->id]);
+
+        $this->buyer->forceFill(['status' => UserStatus::PENDING_DELETION, 'deletion_requested_at' => now()->subDays(40)])->save();
+        app()->call([new DeleteAccountJob($this->buyer->id), 'handle']);
+
+        expect($this->buyer->fresh())->not->toBeNull();
+        Notification::assertNothingSent();
+    });
+});
+
+describe('failing closed and defaults', function (): void {
+    it('ships off when PAYMENTS_ENABLED is not set', function (): void {
+        $source = file_get_contents(config_path('qbazaar.php'));
+
+        expect($source)->toContain("env('PAYMENTS_ENABLED', false)");
+    });
+
+    it('answers off, and reports, when the settings cannot be read', function (): void {
+        $throwing = Mockery::mock(SettingsService::class);
+        $throwing->shouldReceive('enabled')->andThrow(new RuntimeException('cache down'));
+        Log::spy();
+
+        expect((new PaymentsSwitch($throwing))->enabled())->toBeFalse();
+    });
+
+    it('still answers the public settings with payments off when the cache throws', function (): void {
+        $throwing = Mockery::mock(IntegrationSettings::class);
+        $throwing->shouldReceive('publicPayload')->andThrow(new RuntimeException('cache down'));
+        $this->app->instance(IntegrationSettings::class, $throwing);
+
+        $this->getJson('/api/v1/settings/public')
+            ->assertOk()
+            ->assertJsonPath('data.features.payments', false);
+    });
+
+    it('refuses the write routes for every role, and sends a guest to sign in', function (string $role): void {
+        paymentsAre(false);
+        $user = User::factory()->create();
+
+        if ($role !== 'user') {
+            $user->assignRole($role);
+        }
+
+        foreach (['/api/v1/account/wallet/settlements', '/api/v1/account/wallet/withdrawals', '/api/v1/account/bank-accounts'] as $uri) {
+            $this->actingAs($user, 'sanctum')->postJson($uri, [])->assertForbidden()->assertJsonPath('error.code', 'PAYMENTS_001');
+        }
+    })->with(['user', 'moderator', 'support', 'super_admin']);
+
+    it('answers a guest on the write routes with 401', function (): void {
+        paymentsAre(false);
+
+        $this->postJson('/api/v1/account/wallet/withdrawals', [])->assertUnauthorized();
     });
 });
