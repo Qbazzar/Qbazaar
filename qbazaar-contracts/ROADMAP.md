@@ -9,14 +9,14 @@ QBazaar is a classifieds marketplace for Qatar (QAR, Arabic + English). The MVP 
 ## Progress
 
 <!-- progress:start -->
-**Current phase:** M0 Preparation and alignment · **Overall:** 86% (172/199 tasks)
+**Current phase:** M0 Preparation and alignment · **Overall:** 87% (174/199 tasks)
 
 ```text
 M0   █████████░   92% (23/25)   Preparation and alignment
 M1   ██████████   97% (73/75)   Closing the backend gaps
 M1b  ██████████  100% (10/10)   Orders and payments
 M2   ███████░░░   66% (10/15)   Connecting the mobile app
-M3   ████████░░   83% (15/18)   Web on the new design
+M3   █████████░   94% (17/18)   Web on the new design
 M4   ██████████  100% (26/26)   Admin additions
 M5   ██████░░░░   61% (11/18)   Deployment on the new server
 M6   ██████░░░░   60% (3/5)     Releasing the mobile app
@@ -66,7 +66,7 @@ The order and dependencies come from [`V2-PLAN.md §5`](V2-PLAN.md#5-milestones-
 | **M4** Admin additions | 17 | Companies, home sections, category fields, payments admin, remaining admin audit fixes | M1 (AD-17.7 on M1b) | Done: 26 of 26 (#249-#280, review follow-ups #289); gateway-dependent payments work waits for M7 |
 | **M5** Deployment | 18 | Full system on the new VPS behind Cloudflare, with a domain and SSL | M1–M4 + domain | Live on qbazaar.qa behind Cloudflare; launch readiness (runbook, configs, backup and restore scripts, the `/api/v1/health/ready` endpoint, k6 load test) is merged in #292 but not applied on the server; open: backups, alerts, WAF and firewall rules, load test, real SMS and push |
 | **M6** Releasing the app | 19 | TestFlight / Play internal testing, then the stores | M2, M5 | Not started |
-| **M7** Electronic payment (later) | 20+ | A gateway behind `PaymentGateway`, Safe Pay, premium subscription, reviews after orders | M5 + a gateway contract | Not started |
+| **M7** Electronic payment (later) | 20+ | A gateway behind `PaymentGateway`, Safe Pay, premium subscription, reviews after orders | M5 + a gateway contract; after launch (owner decision 2026-12-12) | Not started |
 
 M1 and M1b share Sprint 14. M1b can't start before BE-13.4 (locked offer transitions) and SEC-13.9 (admin audit log) are in, because orders come from accepted offers and settlements are admin actions.
 

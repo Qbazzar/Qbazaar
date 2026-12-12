@@ -33,7 +33,7 @@ Live now:
 
 Next:
 
-1. Web speed and a design parity round (FE-16.18, FE-16.7, FE-16.17), in review in #307 and #306.
+1. The design parity gate on the signed-in pages (FE-16.17).
 2. The owner's device check of the mobile M2 work (wallet, seller actions, promotion).
 3. TestFlight, Play internal testing and the store submission (MB-19.3, MB-19.5) wait for the owner's Expo, Apple and Google accounts, and for a decision on paid ad promotion under Apple's in-app purchase rule (see `docs/release/README.md` in Qbazaar-mobile).
 4. The M5 runbook steps, done by the owner.
@@ -44,14 +44,14 @@ See [ROADMAP.md](qbazaar-contracts/ROADMAP.md) for the full picture.
 ## Progress
 
 <!-- progress:start -->
-**Current phase:** M0 Preparation and alignment · **Overall:** 86% (172/199 tasks)
+**Current phase:** M0 Preparation and alignment · **Overall:** 87% (174/199 tasks)
 
 ```text
 M0   █████████░   92% (23/25)   Preparation and alignment
 M1   ██████████   97% (73/75)   Closing the backend gaps
 M1b  ██████████  100% (10/10)   Orders and payments
 M2   ███████░░░   66% (10/15)   Connecting the mobile app
-M3   ████████░░   83% (15/18)   Web on the new design
+M3   █████████░   94% (17/18)   Web on the new design
 M4   ██████████  100% (26/26)   Admin additions
 M5   ██████░░░░   61% (11/18)   Deployment on the new server
 M6   ██████░░░░   60% (3/5)     Releasing the mobile app
