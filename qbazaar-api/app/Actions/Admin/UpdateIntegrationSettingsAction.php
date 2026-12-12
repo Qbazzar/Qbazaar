@@ -13,6 +13,7 @@ use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\WorkerRestarter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class UpdateIntegrationSettingsAction
 {
@@ -113,11 +114,18 @@ class UpdateIntegrationSettingsAction
      */
     private function alertOtherAdmins(array $alerts, User $actor): void
     {
-        // An unchanged half of the pair is shown as itself, so the mail reads old -> new for both.
+        // An unchanged half of the pair is shown as itself, so the mail reads from/to for both.
         $pair = fn (IntegrationSetting $setting): array => $alerts[$setting->value]
             ?? ['old' => $this->settings->get($setting), 'new' => $this->settings->get($setting)];
 
-        DB::afterCommit(fn () => $this->alert->send($actor, $pair(IntegrationSetting::BANK_IBAN), $pair(IntegrationSetting::BANK_BENEFICIARY)));
+        DB::afterCommit(function () use ($actor, $pair): void {
+            // The change is already saved; a queue outage must not turn it into a 500 or skip the worker restart.
+            try {
+                $this->alert->send($actor, $pair(IntegrationSetting::BANK_IBAN), $pair(IntegrationSetting::BANK_BENEFICIARY));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     /**

@@ -89,7 +89,16 @@ class PlatformBankAccountChangedNotification extends Notification implements Sho
      */
     private function pair(array $change): array
     {
-        return ['old' => $change['old'] ?? '-', 'new' => $change['new'] ?? '-'];
+        return ['old' => self::isolate($change['old']), 'new' => self::isolate($change['new'])];
+    }
+
+    /**
+     * Wraps a Latin value in first-strong isolates so it keeps its own order
+     * inside Arabic text and does not reorder the words around it.
+     */
+    private static function isolate(?string $value): string
+    {
+        return "\u{2068}" . ($value ?? '-') . "\u{2069}";
     }
 
     private function adminLocale(): string

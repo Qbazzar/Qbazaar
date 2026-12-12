@@ -7,12 +7,15 @@ use App\Enums\PlatformSetting;
 use App\Models\User;
 use App\Notifications\Admin\PlatformBankAccountChangedNotification;
 use App\Services\Admin\AdminAuditLogger;
+use App\Services\Admin\StaffDirectory;
+use App\Services\Settings\BankAccountChangeAlert;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\WorkerRestarter;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 
 use function Pest\Laravel\actingAs;
@@ -184,10 +187,17 @@ it('alerts the other super admins, not the actor or moderators, when the IBAN or
     $moderator = User::factory()->create();
     $moderator->assignRole('moderator');
     $moderator->givePermissionTo('settings.manage');
+    $support = User::factory()->create();
+    $support->assignRole('support');
+
+    expect(app(StaffDirectory::class)->idsWithPermission('integrations.manage'))
+        ->toEqualCanonicalizing([(string) $this->admin->id, (string) $other->id]);
+
     Notification::fake();
 
     actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA94QNBA000000000012345678901']));
 
+    Notification::assertSentToTimes($other, PlatformBankAccountChangedNotification::class, 1);
     Notification::assertSentTo($other, PlatformBankAccountChangedNotification::class, function (PlatformBankAccountChangedNotification $n): bool {
         return $n->iban === ['old' => SAMPLE_QA_IBAN, 'new' => 'QA94QNBA000000000012345678901']
             && $n->beneficiary === ['old' => 'QBazaar W.L.L.', 'new' => 'QBazaar W.L.L.']
@@ -197,6 +207,31 @@ it('alerts the other super admins, not the actor or moderators, when the IBAN or
     });
     Notification::assertNotSentTo($this->admin, PlatformBankAccountChangedNotification::class);
     Notification::assertNotSentTo($moderator, PlatformBankAccountChangedNotification::class);
+    Notification::assertNotSentTo($support, PlatformBankAccountChangedNotification::class);
+});
+
+it('writes the values inside Unicode isolates so Arabic text keeps their order', function (): void {
+    $notification = new PlatformBankAccountChangedNotification('Ali', '2026-12-12T10:00:00+00:00', ['old' => 'QA58OLD', 'new' => 'QA94NEW'], ['old' => null, 'new' => 'Acme']);
+
+    expect($notification->toArray($this->admin)['body'])
+        ->toContain("\u{2068}QA58OLD\u{2069}")
+        ->toContain("\u{2068}QA94NEW\u{2069}")
+        ->toContain("\u{2068}-\u{2069}");
+});
+
+it('still saves, audits and reports when the alert cannot be dispatched', function (): void {
+    configureBankAccount($this->admin);
+    secondSuperAdmin();
+    Exceptions::fake();
+    $this->mock(BankAccountChangeAlert::class)->shouldReceive('send')->once()->andThrow(new RuntimeException('queue down'));
+
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA94QNBA000000000012345678901']))
+        ->assertRedirect('/admin/settings')
+        ->assertSessionHas('status');
+
+    expect(app(IntegrationSettings::class)->get(IntegrationSetting::BANK_IBAN))->toBe('QA94QNBA000000000012345678901')
+        ->and(Activity::query()->where('event', 'admin.settings.bank_account')->where('properties->new', 'QA94QNBA000000000012345678901')->exists())->toBeTrue();
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('alerts on a beneficiary change too', function (): void {
@@ -206,7 +241,7 @@ it('alerts on a beneficiary change too', function (): void {
 
     actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_beneficiary' => 'Someone Else']));
 
-    Notification::assertSentTo($other, PlatformBankAccountChangedNotification::class);
+    Notification::assertSentToTimes($other, PlatformBankAccountChangedNotification::class, 1);
 });
 
 it('sends nothing on a save that changes nothing or only the notes, SWIFT or bank name', function (): void {

@@ -1121,8 +1121,8 @@ return [
         'bank_alert' => [
             'title' => 'Bank transfer account changed',
             'body' => ':actor changed the bank account sellers pay into, at :at.',
-            'iban' => 'IBAN: :old -> :new.',
-            'beneficiary' => 'Beneficiary: :old -> :new.',
+            'iban' => 'IBAN: from :old to :new.',
+            'beneficiary' => 'Beneficiary: from :old to :new.',
             'not_you' => 'If you did not expect this change, check the audit log and reset the account at once.',
         ],
         'fields' => [
