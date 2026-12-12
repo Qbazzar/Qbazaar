@@ -218,6 +218,17 @@ export interface Wallet {
   commission_debt: DecimalAmount;
   debt_ceiling: DecimalAmount;
   can_accept_orders: boolean;
+  /** Where a bank transfer goes; null until an admin configures it. */
+  platform_bank_account: PlatformBankAccount | null;
+}
+
+export interface PlatformBankAccount {
+  bank_name: string;
+  beneficiary_name: string;
+  /** Normalised, no spaces. */
+  iban: string;
+  swift: string | null;
+  note: { ar: string | null; en: string | null };
 }
 
 export type LedgerTransactionType =
