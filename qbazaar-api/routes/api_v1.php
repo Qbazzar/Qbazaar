@@ -75,6 +75,7 @@ use App\Http\Controllers\Api\V1\Users\UserAdsController;
 use App\Http\Controllers\Api\V1\Wallet\SettlementController;
 use App\Http\Controllers\Api\V1\Wallet\WalletController;
 use App\Http\Controllers\Api\V1\Wallet\WithdrawalController;
+use App\Http\Controllers\Api\V1\Webhooks\InfobipDeliveryReportController;
 use App\Http\Middleware\ApiResponseWrapper;
 use App\Http\Middleware\EnsureApiDocsEnabled;
 use App\Http\Middleware\EnsurePasswordLoginEnabled;
@@ -126,6 +127,14 @@ Route::get('/health/ready', ReadinessController::class)
     ->middleware(ThrottleHealthProbe::class)
     ->withoutMiddleware(ApiResponseWrapper::class)
     ->name('api.v1.health.ready');
+
+// Provider callbacks: no user session, authenticated by a secret in the path.
+// The API group has no CSRF check; the throttle keeps a wrong guess cheap.
+Route::post('/webhooks/sms/infobip/{secret}', InfobipDeliveryReportController::class)
+    ->middleware('throttle:sms-webhook')
+    ->withoutMiddleware(ApiResponseWrapper::class)
+    ->where('secret', '[A-Za-z0-9]{1,64}')
+    ->name('api.v1.webhooks.sms.infobip');
 
 // ────────────────────────────────────────────────────────────────────────────
 // OpenAPI raw spec — served from qbazaar-contracts/openapi/v1.yaml so the spec

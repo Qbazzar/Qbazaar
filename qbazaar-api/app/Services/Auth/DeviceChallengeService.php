@@ -34,6 +34,7 @@ class DeviceChallengeService
             phone: $user->phone,
             code: $otp->rawCode,
             expiresInSeconds: $otp->expiresIn,
+            purpose: OtpPurpose::NEW_DEVICE,
         ));
 
         $token = Str::random(64);

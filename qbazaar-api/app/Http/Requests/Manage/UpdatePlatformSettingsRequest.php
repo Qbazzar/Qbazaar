@@ -7,7 +7,9 @@ namespace App\Http\Requests\Manage;
 use App\Enums\IntegrationGroup;
 use App\Enums\IntegrationSetting;
 use App\Enums\PlatformSetting;
+use App\Services\Settings\IntegrationSettings;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class UpdatePlatformSettingsRequest extends FormRequest
 {
@@ -64,6 +66,48 @@ class UpdatePlatformSettingsRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->isEmpty()) {
+                    $this->requireSmtpHost($validator);
+                }
+            },
+        ];
+    }
+
+    /**
+     * Picking the SMTP provider without a host would silently fall back to
+     * whatever host the server's .env names, so it is refused here.
+     */
+    private function requireSmtpHost(Validator $validator): void
+    {
+        if (! in_array(IntegrationGroup::EMAIL, $this->editableGroups(), true)) {
+            return;
+        }
+
+        $provider = $this->effectiveIntegration(IntegrationSetting::EMAIL_PROVIDER);
+        $host = $this->effectiveIntegration(IntegrationSetting::EMAIL_SMTP_HOST);
+
+        if ($provider === 'smtp' && $host === '') {
+            $validator->errors()->add('integrations.' . IntegrationSetting::EMAIL_SMTP_HOST->value, (string) __('admin.integrations.smtp_host_required'));
+        }
+    }
+
+    /** The submitted value when the form carries it, otherwise the stored one. */
+    private function effectiveIntegration(IntegrationSetting $setting): string
+    {
+        $submitted = (array) $this->input('integrations', []);
+
+        return array_key_exists($setting->value, $submitted)
+            ? trim((string) $submitted[$setting->value])
+            : (string) app(IntegrationSettings::class)->get($setting);
     }
 
     /**

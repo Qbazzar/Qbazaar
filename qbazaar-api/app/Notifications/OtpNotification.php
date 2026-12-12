@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Enums\Language;
+use App\Enums\OtpPurpose;
+use App\Enums\QueueName;
+use App\Enums\SmsPurpose;
 use App\Models\User;
-use App\Notifications\Channels\TwilioSmsChannel;
-use App\Notifications\Channels\TwilioSmsMessage;
-use App\Notifications\Concerns\DeliversOnNotificationsQueue;
+use App\Notifications\Channels\SmsChannel;
+use App\Services\Sms\OutboundSms;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -20,16 +22,26 @@ use Illuminate\Notifications\Notification;
  * over any other channel: emailing it to the account that claims the number
  * would let anyone verify a phone they do not own.
  *
- * Without Twilio credentials the channel logs the code instead (dev mode).
+ * It rides its own queue with a short retry ladder: a code is useless after a
+ * few minutes, so waiting 15 minutes for a retry (the general ladder) is
+ * pointless, and it must never queue behind bulk notifications.
  */
 class OtpNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable;
+    use Queueable;
+
+    public int $tries = 3;
+
+    public int $timeout = 20;
+
+    /** @var list<int> */
+    public array $backoff = [2, 5];
 
     public function __construct(
         public readonly string $phone,
         public readonly string $code,
         public readonly int $expiresInSeconds,
+        public readonly OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION,
     ) {}
 
     /**
@@ -37,21 +49,30 @@ class OtpNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return [TwilioSmsChannel::class];
+        return [SmsChannel::class];
     }
 
-    public function routeNotificationForTwilio(object $notifiable): string
+    /**
+     * @return array<string, string>
+     */
+    public function viaQueues(): array
+    {
+        return [SmsChannel::class => QueueName::OTP->value];
+    }
+
+    public function routeNotificationForSms(object $notifiable): string
     {
         return $this->phone;
     }
 
-    public function toTwilio(object $notifiable): TwilioSmsMessage
+    public function toSms(object $notifiable): OutboundSms
     {
-        return new TwilioSmsMessage(
+        return new OutboundSms(
             body: __('auth.otp.sms.body', [
                 'code' => $this->code,
                 'minutes' => (int) ceil($this->expiresInSeconds / 60),
             ], $this->resolveLocale($notifiable)),
+            purpose: SmsPurpose::forOtp($this->purpose),
         );
     }
 

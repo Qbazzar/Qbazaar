@@ -39,13 +39,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | SMS provider (OTP delivery)
+    |--------------------------------------------------------------------------
+    |
+    | Every SMS goes through App\Services\Sms. An empty driver keeps Twilio
+    | when it is configured and otherwise uses the log driver, which only
+    | writes a masked entry to the local log (dev mode).
+    */
+    'sms' => [
+        // log | twilio | infobip
+        'driver' => env('SMS_DRIVER'),
+    ],
+
+    'infobip' => [
+        'base_url' => env('INFOBIP_BASE_URL'),
+        'auth_mode' => env('INFOBIP_AUTH_MODE', 'api_key'),
+        'api_key' => env('INFOBIP_API_KEY'),
+        'username' => env('INFOBIP_USERNAME'),
+        'password' => env('INFOBIP_PASSWORD'),
+        'sender' => env('INFOBIP_SENDER'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Twilio (SMS — OTP delivery)
     |--------------------------------------------------------------------------
     |
-    | Leaving TWILIO_SID empty puts us in "dev mode": the OtpNotification's
-    | TwilioSmsChannel skips the real API call and instead emits to the local
-    | log + (optionally) the user's email so devs can grab the code without a
-    | real SMS round-trip.
+    | Used when the SMS provider resolves to Twilio.
     */
     'twilio' => [
         'sid' => env('TWILIO_SID'),

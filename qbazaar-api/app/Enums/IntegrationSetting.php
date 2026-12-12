@@ -9,8 +9,9 @@ use App\Services\Settings\ServiceAccountJsonRule;
 
 /**
  * Registry of the admin-editable integration settings (contact details and
- * third-party credentials). Infrastructure secrets (APP_KEY, DB, Redis,
- * storage, search, SMTP host) deliberately stay in .env and are not listed.
+ * third-party credentials, including the SMTP account). Infrastructure
+ * secrets (APP_KEY, DB, Redis, storage, search) deliberately stay in .env and
+ * are not listed.
  */
 enum IntegrationSetting: string
 {
@@ -29,16 +30,29 @@ enum IntegrationSetting: string
     case SOCIAL_YOUTUBE = 'social_youtube';
     case SOCIAL_LINKEDIN = 'social_linkedin';
 
+    case EMAIL_PROVIDER = 'email_provider';
     case EMAIL_ENABLED = 'email_enabled';
     case EMAIL_API_KEY = 'email_api_key';
     case EMAIL_FROM_ADDRESS = 'email_from_address';
     case EMAIL_FROM_NAME = 'email_from_name';
     case EMAIL_REPLY_TO = 'email_reply_to';
+    case EMAIL_SMTP_HOST = 'email_smtp_host';
+    case EMAIL_SMTP_PORT = 'email_smtp_port';
+    case EMAIL_SMTP_ENCRYPTION = 'email_smtp_encryption';
+    case EMAIL_SMTP_USERNAME = 'email_smtp_username';
+    case EMAIL_SMTP_PASSWORD = 'email_smtp_password';
 
+    case SMS_PROVIDER = 'sms_provider';
     case SMS_ACCOUNT_SID = 'sms_account_sid';
     case SMS_AUTH_TOKEN = 'sms_auth_token';
     case SMS_MESSAGING_SERVICE_SID = 'sms_messaging_service_sid';
     case SMS_FROM_NUMBER = 'sms_from_number';
+    case SMS_INFOBIP_BASE_URL = 'sms_infobip_base_url';
+    case SMS_INFOBIP_AUTH_MODE = 'sms_infobip_auth_mode';
+    case SMS_INFOBIP_API_KEY = 'sms_infobip_api_key';
+    case SMS_INFOBIP_USERNAME = 'sms_infobip_username';
+    case SMS_INFOBIP_PASSWORD = 'sms_infobip_password';
+    case SMS_INFOBIP_SENDER = 'sms_infobip_sender';
 
     case GOOGLE_CLIENT_ID = 'google_client_id';
     case GOOGLE_CLIENT_SECRET = 'google_client_secret';
@@ -71,6 +85,16 @@ enum IntegrationSetting: string
     /** Production for App Store and TestFlight builds, sandbox for development builds. */
     public const array APNS_ENVIRONMENTS = ['production', 'sandbox'];
 
+    /** "auto" keeps the current behaviour: Resend when switched on, otherwise the .env mailer. */
+    public const array EMAIL_PROVIDERS = ['auto', 'resend', 'smtp', 'log'];
+
+    public const array SMTP_ENCRYPTIONS = ['tls', 'ssl', 'none'];
+
+    /** "auto" keeps Twilio when it is configured and logs otherwise. */
+    public const array SMS_PROVIDERS = ['auto', 'twilio', 'infobip', 'log'];
+
+    public const array INFOBIP_AUTH_MODES = ['api_key', 'basic'];
+
     public const array PAYMENT_PROVIDERS = ['generic', 'skipcash', 'dibsy', 'tap', 'qpay', 'paytabs', 'other'];
 
     public function definition(): IntegrationField
@@ -84,15 +108,27 @@ enum IntegrationSetting: string
             self::SOCIAL_INSTAGRAM, self::SOCIAL_X, self::SOCIAL_FACEBOOK, self::SOCIAL_TIKTOK,
             self::SOCIAL_SNAPCHAT, self::SOCIAL_YOUTUBE, self::SOCIAL_LINKEDIN => IntegrationField::plain(IntegrationGroup::CONTACT, IntegrationFieldKind::URL, public: true),
 
+            self::EMAIL_PROVIDER => IntegrationField::select(IntegrationGroup::EMAIL, self::EMAIL_PROVIDERS),
             self::EMAIL_ENABLED => IntegrationField::toggle(IntegrationGroup::EMAIL),
             self::EMAIL_API_KEY => IntegrationField::secret(IntegrationGroup::EMAIL),
             self::EMAIL_FROM_ADDRESS, self::EMAIL_REPLY_TO => IntegrationField::plain(IntegrationGroup::EMAIL, IntegrationFieldKind::EMAIL),
+            self::EMAIL_SMTP_HOST => IntegrationField::plain(IntegrationGroup::EMAIL, $text, rules: ['regex:/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/']),
+            self::EMAIL_SMTP_PORT => IntegrationField::plain(IntegrationGroup::EMAIL, $text, rules: ['regex:/^([1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])$/']),
+            self::EMAIL_SMTP_ENCRYPTION => IntegrationField::select(IntegrationGroup::EMAIL, self::SMTP_ENCRYPTIONS),
+            self::EMAIL_SMTP_USERNAME, self::EMAIL_SMTP_PASSWORD => IntegrationField::secret(IntegrationGroup::EMAIL),
             self::EMAIL_FROM_NAME => IntegrationField::plain(IntegrationGroup::EMAIL, $text),
 
+            self::SMS_PROVIDER => IntegrationField::select(IntegrationGroup::SMS, self::SMS_PROVIDERS),
             self::SMS_ACCOUNT_SID => IntegrationField::secret(IntegrationGroup::SMS, rules: ['regex:/^AC[0-9a-fA-F]{32}$/']),
             self::SMS_AUTH_TOKEN => IntegrationField::secret(IntegrationGroup::SMS),
             self::SMS_MESSAGING_SERVICE_SID => IntegrationField::plain(IntegrationGroup::SMS, $text, rules: ['regex:/^MG[0-9a-fA-F]{32}$/']),
             self::SMS_FROM_NUMBER => IntegrationField::plain(IntegrationGroup::SMS, IntegrationFieldKind::PHONE),
+            // The account's own API host (https://xxxxx.api.infobip.com): scheme and host only.
+            self::SMS_INFOBIP_BASE_URL => IntegrationField::plain(IntegrationGroup::SMS, IntegrationFieldKind::URL, rules: ['regex:#^https://[A-Za-z0-9.-]+(:\d+)?/?$#']),
+            self::SMS_INFOBIP_AUTH_MODE => IntegrationField::select(IntegrationGroup::SMS, self::INFOBIP_AUTH_MODES),
+            self::SMS_INFOBIP_API_KEY, self::SMS_INFOBIP_USERNAME, self::SMS_INFOBIP_PASSWORD => IntegrationField::secret(IntegrationGroup::SMS),
+            // Alphanumeric sender ID (max 11) or a number.
+            self::SMS_INFOBIP_SENDER => IntegrationField::plain(IntegrationGroup::SMS, $text, rules: ['regex:/^([A-Za-z0-9]{1,11}|\+?[1-9]\d{6,14})$/']),
 
             self::GOOGLE_CLIENT_ID => IntegrationField::plain(IntegrationGroup::GOOGLE, $text),
             self::GOOGLE_CLIENT_SECRET => IntegrationField::secret(IntegrationGroup::GOOGLE),
