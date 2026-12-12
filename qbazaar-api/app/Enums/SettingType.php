@@ -30,16 +30,16 @@ enum SettingType: string
      */
     public function rules(int|float $min, int|float $max): array
     {
-        if ($this === self::BOOLEAN) {
-            return ['sometimes', 'boolean'];
-        }
-
         $typeRules = match ($this) {
-            self::INTEGER => ['integer'],
-            self::DECIMAL => ['numeric', 'decimal:0,2'],
-            self::BOOLEAN => ['boolean'],
+            self::INTEGER => ['required', 'integer'],
+            self::DECIMAL => ['required', 'numeric', 'decimal:0,2'],
+            self::BOOLEAN => ['sometimes', 'boolean'],
         };
 
-        return ['required', ...$typeRules, "min:{$min}", "max:{$max}"];
+        if ($this === self::BOOLEAN) {
+            return $typeRules;
+        }
+
+        return [...$typeRules, "min:{$min}", "max:{$max}"];
     }
 }
