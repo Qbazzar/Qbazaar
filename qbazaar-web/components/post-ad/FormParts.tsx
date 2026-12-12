@@ -13,7 +13,9 @@ import { cn } from '@/lib/utils';
  */
 export const controlSize = 'h-[53px] px-3.5 text-qb-body-sm text-qb-black';
 /** The same for a select, whose end padding stays clear of its chevron; a value reads in #4B4B4B. */
-export const selectSize = 'h-[53px] ps-3.5 text-qb-body-sm text-qb-ink-body';
+// The design draws its fields on the card itself, with no white fill of their own.
+export const selectSize = 'h-[53px] bg-transparent ps-3.5 text-qb-body-sm text-qb-ink-body';
+export const amountBox = 'bg-transparent';
 
 /** The HTML app sets its buttons and radio cards at a 1.15 line height (`.qb-btn`, responsive.css). */
 export const buttonLeading = 'leading-[1.15]';

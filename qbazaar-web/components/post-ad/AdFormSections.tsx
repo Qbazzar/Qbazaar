@@ -40,6 +40,7 @@ import {
   errorId,
   fieldId,
   selectSize,
+  amountBox,
 } from './FormParts';
 import { PhotoUploader } from './PhotoUploader';
 
@@ -111,7 +112,17 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
         <div className="flex items-center gap-3 qb-tablet:items-stretch">
           <div
             id={categoryValueId}
+            role="combobox"
+            tabIndex={0}
+            aria-haspopup="dialog"
+            aria-expanded={pickerOpen}
+            aria-labelledby={`${fieldId('categoryId')}-label`}
             onClick={() => setPickerOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              setPickerOpen(true);
+            }}
             className={cn(
               'min-h-[57px] flex-1 cursor-pointer rounded-qb-lg border p-4 text-qb-body-sm',
               errors.categoryId ? 'border-qb-danger' : 'border-qb-line',
@@ -161,7 +172,7 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
           placeholder={t('post_ad.basic.description_placeholder')}
           aria-required
           onChange={(event) => update({ description: event.target.value }, 'description')}
-          className="mb-2 min-h-[122px] resize-y px-3.5 text-qb-body-sm text-qb-black"
+          className="mb-2 min-h-[122px] resize-y rounded-qb-md p-3.5 text-qb-body-sm text-qb-black"
           {...describedBy('description', errors.description, descriptionHintId)}
         />
         <FieldError name="description" message={errors.description} className="mt-0 mb-2" />
@@ -306,6 +317,7 @@ export function PriceSection() {
           <AmountInput
             id={fieldId('shippingFee')}
             currency={currency}
+            className={amountBox}
             value={values.shippingFee}
             placeholder="0"
             invalid={Boolean(errors.shippingFee)}
@@ -325,6 +337,7 @@ export function PriceSection() {
           <AmountInput
             id={fieldId('price')}
             currency={currency}
+            className={amountBox}
             value={priced ? values.price : ''}
             placeholder="0"
             disabled={!priced}
