@@ -24,9 +24,9 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
-use Spatie\Activitylog\Models\Activity;
-
 use function Pest\Laravel\actingAs;
+
+use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
