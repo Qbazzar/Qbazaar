@@ -25,6 +25,7 @@ use App\Services\Ads\Views\DatabaseAdViewCounter;
 use App\Services\Ads\Views\RedisAdViewCounter;
 use App\Services\Deals\DealStageRecorder;
 use App\Services\Auth\AuthRateLimiters;
+use App\Services\Deals\DealStageRecorder;
 use App\Services\Moderation\ModerationRulesService;
 use App\Services\Payments\CashGateway;
 use App\Services\Payments\PaymentGateways;

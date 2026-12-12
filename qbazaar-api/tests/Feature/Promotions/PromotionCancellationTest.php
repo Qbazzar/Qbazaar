@@ -15,11 +15,12 @@ use App\Services\Ledger\LedgerReconciler;
 use App\Services\Promotions\PromotionLifecycleService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use function Pest\Laravel\actingAs;
+
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\CreatesAds;
 use Tests\Concerns\ManagesMoney;
-
-use function Pest\Laravel\actingAs;
 
 uses(RefreshDatabase::class, CreatesAds::class, ManagesMoney::class);
 

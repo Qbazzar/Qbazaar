@@ -14,6 +14,7 @@ use App\Models\DealStatusChange;
 use App\Models\PurchaseRequest;
 use App\Models\User;
 use App\Services\Settings\SettingsService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesAds;
 use Tests\Concerns\PlacesOrders;
@@ -139,7 +140,7 @@ it('uses the number of days the admin set for stale orders and cancels once', fu
 });
 
 it('runs both sweeps every hour', function (): void {
-    $names = collect(app(Illuminate\Console\Scheduling\Schedule::class)->events())->map(fn ($event) => $event->description);
+    $names = collect(app(Schedule::class)->events())->map(fn ($event) => $event->description);
 
     expect($names)->toContain('purchase-requests.expire-stale')->toContain('orders.cancel-stale');
 });

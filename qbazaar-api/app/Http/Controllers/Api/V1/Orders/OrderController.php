@@ -14,6 +14,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Orders\CancelOrderRequest;
 use App\Http\Requests\Api\V1\Orders\ListOrdersRequest;
 use App\Http\Requests\Api\V1\Orders\ReportOrderProblemRequest;
+use App\Http\Resources\Api\V1\Deals\DealStatusChangeResource;
 use App\Http\Resources\Api\V1\Orders\OrderResource;
 use App\Http\Resources\Api\V1\Deals\DealStatusChangeResource;
 use App\Models\DealStatusChange;
@@ -121,7 +122,7 @@ class OrderController extends Controller
     }
 
     /**
-     * GET /api/v1/orders/{id}/history — the order's timeline, oldest first
+     * GET /api/v1/orders/{id}/history - the order's timeline, oldest first
      *
      * @authenticated
      */

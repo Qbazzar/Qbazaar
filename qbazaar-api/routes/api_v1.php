@@ -601,7 +601,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])->group(functi
 // ── M1b — Orders ────────────────────────────────────────────────────────────
 //   GET  /orders/{id}                   — either participant (404 for anyone else)
 //   POST /orders/{id}/confirm-handover  — seller; completes the order and books the commission
-//   GET  /orders/{id}/history           � the order's status timeline (with its offer or request), both participants
+//   GET  /orders/{id}/history           - the order's status timeline (with its offer or request), both participants
 //   POST /orders/{id}/cancel            — either participant, before the handover
 //   POST /orders/{id}/report-problem    — buyer, within the window after the handover; opens a dispute
 //   POST /orders/{id}/confirm-receipt   — buyer of an escrow order; releases it before the window ends

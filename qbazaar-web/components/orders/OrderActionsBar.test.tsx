@@ -128,7 +128,7 @@ describe('OrderActionsBar', () => {
 
       // Reviewed already, or the seller: the API says no.
       const { container } = renderWithClient(
-        <OrderActionsBar order={buildOrder({ ...completed, can_review: false, review })} now={NOW} />,
+        <OrderActionsBar order={buildOrder({ ...completed, can_review: false, review, buyer_received_at: '2026-10-06T11:00:00Z' })} now={NOW} />,
       );
       expect(screen.queryByRole('button', { name: 'Rate the seller' })).toBeNull();
       expect(container).toBeEmptyDOMElement();

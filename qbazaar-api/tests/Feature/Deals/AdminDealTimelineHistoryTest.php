@@ -5,10 +5,11 @@ declare(strict_types=1);
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\CreatesAds;
-use Tests\Concerns\PlacesOrders;
 
 use function Pest\Laravel\actingAs;
+
+use Tests\Concerns\CreatesAds;
+use Tests\Concerns\PlacesOrders;
 
 uses(RefreshDatabase::class, CreatesAds::class, PlacesOrders::class);
 

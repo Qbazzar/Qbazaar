@@ -18,7 +18,6 @@ return new class extends Migration
         Schema::table('orders', function (Blueprint $table): void {
             $table->foreignUlid('completed_by')->nullable()->after('cancelled_by')->constrained('users')->nullOnDelete();
             $table->timestamp('buyer_received_at')->nullable()->after('handed_over_at');
-            $table->index(['status', 'created_at'], 'orders_status_created_idx');
         });
 
         Schema::table('offers', function (Blueprint $table): void {
@@ -45,7 +44,6 @@ return new class extends Migration
         });
 
         Schema::table('orders', function (Blueprint $table): void {
-            $table->dropIndex('orders_status_created_idx');
             $table->dropConstrainedForeignId('completed_by');
             $table->dropColumn('buyer_received_at');
         });
