@@ -1217,6 +1217,16 @@ return [
                 'help' => 'How many times each side (seller first, then buyer) may answer with a counter-offer in one negotiation. Zero turns counter-offers off.',
                 'unit' => 'rounds',
             ],
+            'purchase_request_expiry_days' => [
+                'label' => 'Buy request expiry',
+                'help' => 'How many days a buyer\'s purchase request waits for the seller to answer before it expires. The buyer is told.',
+                'unit' => 'days',
+            ],
+            'order_stale_expiry_days' => [
+                'label' => 'Stale order cancellation',
+                'help' => 'An order still waiting for checkout or for the handover after this many days is cancelled automatically as expired, and both sides are told.',
+                'unit' => 'days',
+            ],
             'order_dispute_window_hours' => [
                 'label' => 'Report-a-problem window',
                 'help' => 'How many hours after the seller confirms the handover of a cash order the buyer can report a problem and open a dispute.',
@@ -1281,6 +1291,7 @@ return [
     'promotion_transfers' => [
         'confirmed' => 'Transfer confirmed; the promotion has started.',
         'rejected' => 'Transfer rejected.',
+        'cancelled' => 'Promotion cancelled. A paid promotion was refunded to the seller\'s wallet.',
         'types' => [
             'highlight' => 'Highlight',
             'push_up' => 'Push up',
@@ -1962,6 +1973,36 @@ return [
             'cancelled' => 'Order cancelled',
             'disputed' => 'Dispute opened',
             'dispute_resolved' => 'Dispute ruled on',
+            'buyer_received' => 'Buyer confirmed receipt',
+        ],
+        'history' => [
+            'system' => 'System',
+            'unknown_user' => 'Deleted user',
+            'purchase_request' => [
+                'sent' => 'Buy request sent',
+                'accepted' => 'Buy request accepted',
+                'rejected' => 'Buy request declined',
+                'cancelled' => 'Buy request cancelled',
+                'expired' => 'Buy request expired',
+                'paid' => 'Buy request completed',
+            ],
+            'offer' => [
+                'sent' => 'Offer sent',
+                'accepted' => 'Offer accepted',
+                'rejected' => 'Offer declined',
+                'countered' => 'Counter-offer made',
+                'withdrawn' => 'Offer withdrawn',
+                'expired' => 'Offer expired',
+            ],
+            'order' => [
+                'buyer_received' => 'Buyer confirmed receipt',
+            ],
+        ],
+        'reasons' => [
+            'expired' => 'timed out',
+            'ad_sold' => 'ad sold',
+            'ad_unavailable' => 'ad no longer available',
+            'another_deal_accepted' => 'another deal was accepted',
         ],
         'ledger' => [
             'order_payment_received' => 'Buyer payment received',

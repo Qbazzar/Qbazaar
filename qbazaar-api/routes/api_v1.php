@@ -582,22 +582,26 @@ Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])->group(functi
         ->name('api.v1.conversations.offers.index');
 
     Route::post('/offers/{id}/accept', [OfferController::class, 'accept'])
+        ->middleware('idempotent')
         ->name('api.v1.offers.accept');
 
     Route::post('/offers/{id}/reject', [OfferController::class, 'reject'])
+        ->middleware('idempotent')
         ->name('api.v1.offers.reject');
 
     Route::post('/offers/{id}/withdraw', [OfferController::class, 'withdraw'])
+        ->middleware('idempotent')
         ->name('api.v1.offers.withdraw');
 
     Route::post('/offers/{id}/counter', [OfferController::class, 'counter'])
-        ->middleware(['phone.verified', 'throttle:offers'])
+        ->middleware(['phone.verified', 'throttle:offers', 'idempotent'])
         ->name('api.v1.offers.counter');
 });
 
 // ── M1b — Orders ────────────────────────────────────────────────────────────
 //   GET  /orders/{id}                   — either participant (404 for anyone else)
 //   POST /orders/{id}/confirm-handover  — seller; completes the order and books the commission
+//   GET  /orders/{id}/history           � the order's status timeline (with its offer or request), both participants
 //   POST /orders/{id}/cancel            — either participant, before the handover
 //   POST /orders/{id}/report-problem    — buyer, within the window after the handover; opens a dispute
 //   POST /orders/{id}/confirm-receipt   — buyer of an escrow order; releases it before the window ends
@@ -608,6 +612,7 @@ Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])
     ->name('api.v1.orders.')
     ->group(function (): void {
         Route::get('/{id}', [OrderController::class, 'show'])->name('show');
+        Route::get('/{id}/history', [OrderController::class, 'history'])->name('history');
         Route::post('/{id}/confirm-handover', [OrderController::class, 'confirmHandover'])->middleware('idempotent')->name('confirm-handover');
         Route::post('/{id}/cancel', [OrderController::class, 'cancel'])->middleware('idempotent')->name('cancel');
         Route::post('/{id}/report-problem', [OrderController::class, 'reportProblem'])->middleware('idempotent')->name('report-problem');

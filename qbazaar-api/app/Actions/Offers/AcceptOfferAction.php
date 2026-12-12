@@ -6,6 +6,7 @@ namespace App\Actions\Offers;
 
 use App\Data\Messaging\ChatMessageDraft;
 use App\Enums\ChatMessageKey;
+use App\Enums\DealReason;
 use App\Enums\OfferStatus;
 use App\Events\Offers\OfferAccepted;
 use App\Exceptions\DomainException;
@@ -42,11 +43,15 @@ class AcceptOfferAction
             throw new DomainException(ErrorCode::OFFER_FORBIDDEN);
         }
 
+        if ($this->alreadyAccepted($offer)) {
+            return $offer->refresh();
+        }
+
         return $this->transitions->withLockedOffer($offer, function (Offer $offer, Ad $ad) use ($actor): Offer {
             $this->transitions->assertAdIsOpenForOffers($ad);
-            $this->transitions->moveTo($offer, OfferStatus::ACCEPTED);
-            $this->transitions->expireOpenOffersOnAd($ad->id, exceptOfferId: $offer->id);
-            $this->purchaseRequests->cancelOpenRequestsOnAd($ad->id);
+            $this->transitions->moveTo($offer, OfferStatus::ACCEPTED, ['accepted_by' => $actor->id]);
+            $this->transitions->expireOpenOffersOnAd($ad->id, exceptOfferId: $offer->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
+            $this->purchaseRequests->cancelOpenRequestsOnAd($ad->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
             $this->orders->placeFromAcceptedOffer($offer, $ad);
 
             $this->messages->append($offer->conversation, $actor, ChatMessageDraft::system(ChatMessageKey::OFFER_ACCEPTED));
@@ -55,5 +60,14 @@ class AcceptOfferAction
 
             return $offer;
         });
+    }
+
+    /**
+     * A second click or a retry after a lost response finds the offer already
+     * accepted; that is the same success, not an error.
+     */
+    private function alreadyAccepted(Offer $offer): bool
+    {
+        return Offer::query()->whereKey($offer->getKey())->value('status') === OfferStatus::ACCEPTED->value;
     }
 }

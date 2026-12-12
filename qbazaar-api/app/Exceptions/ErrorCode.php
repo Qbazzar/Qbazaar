@@ -183,6 +183,7 @@ enum ErrorCode: string
     // ── Paid promotion (M1b) ───────────────────────────────────────────────
     case PROMOTION_ALREADY_OPEN = 'PROMOTION_001';
     case PROMOTION_INVALID_TRANSITION = 'PROMOTION_002';
+    case PROMOTION_AD_NOT_LISTED = 'PROMOTION_003';
 
     // ── Business accounts and home curation (M4) ───────────────────────────
     case BUSINESS_APPLICATION_OPEN = 'BIZ_002';
@@ -262,6 +263,7 @@ enum ErrorCode: string
             self::WALLET_EXCEEDS_COMMISSION_DEBT,
             self::PROMOTION_ALREADY_OPEN,
             self::PROMOTION_INVALID_TRANSITION,
+            self::PROMOTION_AD_NOT_LISTED,
             self::WALLET_EXCEEDS_WITHDRAWABLE,
             self::SETTLEMENT_PENDING_EXISTS,
             self::SETTLEMENT_NOT_PENDING,

@@ -195,6 +195,10 @@ return [
             'title' => 'تم إلغاء طلب الشراء',
             'body' => 'تم إلغاء طلب شراء ":title".',
         ],
+        'purchase_request_expired' => [
+            'title' => 'انتهت مهلة طلب الشراء',
+            'body' => 'لم يرد البائع على طلب شراء ":title" في الوقت المحدد، لذلك تم إغلاق الطلب.',
+        ],
         'purchase_request_paid' => [
             'title' => 'تمت عملية الشراء',
             'body' => 'اكتملت عملية شراء ":title".',
@@ -267,6 +271,18 @@ return [
             'title' => 'تم إلغاء الطلب',
             'body' => 'تم إلغاء الطلب على ":title".',
         ],
+        'cancelled_expired' => [
+            'title' => 'انتهت مهلة الطلب',
+            'body' => 'تم إلغاء طلب ":title" لأنه لم يكتمل في الوقت المحدد.',
+        ],
+        'cancelled_ad_sold' => [
+            'title' => 'تم إلغاء الطلب: الإعلان مُباع',
+            'body' => 'وضع البائع ":title" كمُباع في مكان آخر، لذلك تم إلغاء طلبك.',
+        ],
+        'receipt_confirmed' => [
+            'title' => 'أكّد المشتري الاستلام',
+            'body' => 'أكّد المشتري أنه استلم ":title".',
+        ],
         'commission_due' => [
             'title' => 'عمولة مستحقة',
             'body' => 'أُضيفت عمولة بقيمة :commission :currency عن ":title" إلى رصيدك المستحق.',
@@ -302,6 +318,14 @@ return [
         'expired' => [
             'title' => 'انتهى ترويجك',
             'body' => 'انتهى ترويج :type لـ ":title".',
+        ],
+        'cancelled' => [
+            'title' => 'تم إلغاء ترويجك',
+            'body' => 'ألغى فريقنا ترويج :type لإعلان ":title". السبب: :reason',
+        ],
+        'cancelled_refunded' => [
+            'title' => 'تم إلغاء ترويجك وإعادة المبلغ',
+            'body' => 'ألغى فريقنا ترويج :type لإعلان ":title" وأعاد :price :currency إلى محفظتك. السبب: :reason',
         ],
         'rejected' => [
             'title' => 'لم يتم تأكيد دفعة الترويج',

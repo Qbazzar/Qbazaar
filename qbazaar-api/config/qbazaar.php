@@ -390,9 +390,16 @@ return [
         // handover an escrow order is released to the seller on its own.
         'dispute_window_hours' => 48,
         'escrow_auto_release_days' => 3,
+
+        // Default for the admin setting: an order still waiting for checkout or
+        // the handover after this many days is cancelled by the hourly sweep.
+        'stale_expiry_days' => 14,
     ],
 
     'purchase_requests' => [
+        // Default for the admin setting: a request the seller has not answered
+        // after this many days expires (same window as offers).
+        'expiry_days' => 7,
         'max_per_minute' => 10,
         'max_per_day' => 50,
         'note_max_length' => 280,

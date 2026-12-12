@@ -13,6 +13,8 @@ enum PromotionNotice: string
     case ACTIVATED = 'activated';
     case EXPIRED = 'expired';
     case REJECTED = 'rejected';
+    case CANCELLED = 'cancelled';
+    case CANCELLED_REFUNDED = 'cancelled_refunded';
 
     public function category(): string
     {

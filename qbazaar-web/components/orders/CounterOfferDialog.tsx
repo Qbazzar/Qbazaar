@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast';
 import { Button } from '@/components/design-system/Button';
 import { Modal } from '@/components/design-system/Modal';
 import type { DealOffer } from '@/lib/api/commerce-types';
+import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { t } from '@/lib/i18n/messages';
 import { dealErrorMessage, fieldErrors, isHandledGlobally } from '@/lib/orders/errors';
 import { LIMITS, validateAmount, validateText } from '@/lib/orders/validation';
@@ -45,6 +46,7 @@ interface FormErrors {
 
 function CounterOfferForm({ offer, onDone }: { offer: DealOffer; onDone: () => void }) {
   const counter = useCounterOfferMutation();
+  const idempotency = useIdempotencyKey();
   const formRef = useRef<HTMLFormElement>(null);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -61,7 +63,12 @@ function CounterOfferForm({ offer, onDone }: { offer: DealOffer; onDone: () => v
     }
 
     try {
-      await counter.mutateAsync({ offerId: offer.id, payload: { amount: checked.amount, note: note.trim() || null } });
+      await counter.mutateAsync({
+        offerId: offer.id,
+        payload: { amount: checked.amount, note: note.trim() || null },
+        idempotencyKey: idempotency.key,
+      });
+      idempotency.renew();
       toast.success(t('orders.card.toast.offer_countered'));
       onDone();
     } catch (error) {

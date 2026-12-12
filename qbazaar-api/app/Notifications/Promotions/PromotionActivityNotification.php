@@ -51,7 +51,7 @@ class PromotionActivityNotification extends ActivityNotification
             'days' => $this->promotion->duration_days,
             'price' => $this->promotion->price,
             'currency' => $this->promotion->currency,
-            'reason' => (string) $this->promotion->rejection_reason,
+            'reason' => (string) ($this->promotion->rejection_reason ?? $this->promotion->cancellation_reason),
         ];
     }
 

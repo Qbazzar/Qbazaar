@@ -1,8 +1,9 @@
 import { Icon } from '@/components/design-system/Icon';
 import { CheckIcon } from '@/components/design-system/icons';
-import type { Order } from '@/lib/api/commerce-types';
+import type { Order, OrderHistoryEntry } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
 import { formatDateTime, isoDate } from '@/lib/orders/dates';
+import { historyLines } from '@/lib/orders/history';
 import { orderTimeline } from '@/lib/orders/status';
 import { cn } from '@/lib/utils';
 
@@ -50,5 +51,37 @@ export function OrderTimeline({ order }: { order: Order }) {
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * Every recorded stage change of the deal (request or offer, then the order)
+ * with who did it, when and why. Old orders have none, so nothing shows.
+ */
+export function OrderHistoryList({ history, viewerRole }: { history: OrderHistoryEntry[]; viewerRole: Order['viewer_role'] }) {
+  if (history.length === 0) return null;
+  const lines = historyLines(history, viewerRole);
+
+  return (
+    <section aria-labelledby="order-history" className="flex flex-col gap-3 border-t border-qb-line pt-4 font-qb">
+      <h3 id="order-history" className="text-qb-caption font-medium text-qb-ink-subtle">
+        {t('orders.detail.history.title')}
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {lines.map((line) => (
+          <li key={line.id} className="text-qb-caption">
+            <p className="font-medium text-qb-ink">{line.title}</p>
+            <p className="mt-0.5 text-qb-ink-subtle">
+              {t('orders.detail.history.meta', { actor: line.actor, date: formatDateTime(line.at) })}
+            </p>
+            {line.reason ? (
+              <p dir="auto" className="mt-0.5 text-start break-words whitespace-pre-wrap text-qb-ink-secondary">
+                {line.reason}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

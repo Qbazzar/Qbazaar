@@ -15,6 +15,7 @@ import { showDesignToast } from '@/components/design-system/design-toast';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { BookmarkIcon, ClockIcon, EyeIcon, HeartIcon, LoaderCircleIcon, PencilIcon, RefreshCwIcon, TagIcon, TrashIcon } from '@/components/design-system/icons';
 import { Modal } from '@/components/design-system/Modal';
+import { ConfirmDialog } from '@/components/orders/ConfirmDialog';
 import {
   useDeleteAdMutation,
   useMarkSoldMutation,
@@ -53,6 +54,7 @@ const reserveButton = (reserved: boolean) =>
 
 export function MyAdsRow({ ad, category }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmSold, setConfirmSold] = useState(false);
   const deleteMutation = useDeleteAdMutation();
   const markSoldMutation = useMarkSoldMutation();
   const renewMutation = useRenewAdMutation();
@@ -76,6 +78,8 @@ export function MyAdsRow({ ad, category }: Props) {
       showDesignToast(t('ads.actions.mark_sold_success', 'تم تعليم الإعلان كمباع'));
     } catch (err) {
       toast.error(apiErrorMessage(err));
+    } finally {
+      setConfirmSold(false);
     }
   };
 
@@ -169,7 +173,7 @@ export function MyAdsRow({ ad, category }: Props) {
             type="button"
             className={cn(rowButton, focusRing)}
             disabled={markSoldMutation.isPending}
-            onClick={() => void onMarkSold()}
+            onClick={() => setConfirmSold(true)}
           >
             {markSoldMutation.isPending ? <LoaderCircleIcon className="animate-spin" aria-hidden="true" /> : <TagIcon aria-hidden="true" />}
             {t('ads.actions.mark_sold', 'تم البيع')}
@@ -198,6 +202,19 @@ export function MyAdsRow({ ad, category }: Props) {
           <TrashIcon aria-hidden="true" className="size-[18px]" />
         </button>
       </div>
+
+      <ConfirmDialog
+        open={confirmSold}
+        onOpenChange={(open) => {
+          if (!open && !markSoldMutation.isPending) setConfirmSold(false);
+        }}
+        title={t('ads.actions.mark_sold_confirm_title')}
+        description={t('ads.actions.mark_sold_confirm_body')}
+        confirmLabel={t('ads.actions.mark_sold_confirm')}
+        cancelLabel={t('common.cancel', 'إلغاء')}
+        busy={markSoldMutation.isPending}
+        onConfirm={() => void onMarkSold()}
+      />
 
       <Modal
         open={confirmDelete}

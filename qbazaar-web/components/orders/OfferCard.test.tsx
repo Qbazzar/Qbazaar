@@ -54,7 +54,7 @@ describe('OfferCard', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Accept this offer?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Accept offer' }));
 
-    await waitFor(() => expect(acceptOffer).toHaveBeenCalledWith('offer-1'));
+    await waitFor(() => expect(acceptOffer).toHaveBeenCalledWith('offer-1', expect.any(String)));
     expect(showDesignToast).toHaveBeenCalledWith('Offer accepted. The order is placed.');
   });
 
@@ -72,7 +72,7 @@ describe('OfferCard', () => {
     await userEvent.type(amount, '١٬٢٥٠');
     await userEvent.click(screen.getByRole('button', { name: 'Send counter-offer' }));
 
-    await waitFor(() => expect(counterOffer).toHaveBeenCalledWith('offer-1', { amount: '1250.00', note: null }));
+    await waitFor(() => expect(counterOffer).toHaveBeenCalledWith('offer-1', { amount: '1250.00', note: null }, expect.any(String)));
   });
 
   it('lets the proposer cancel a pending offer', async () => {
@@ -88,7 +88,7 @@ describe('OfferCard', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Withdraw your offer?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Withdraw offer' }));
 
-    await waitFor(() => expect(withdrawOffer).toHaveBeenCalledWith('offer-1'));
+    await waitFor(() => expect(withdrawOffer).toHaveBeenCalledWith('offer-1', expect.any(String)));
   });
 
   it('titles a counter-offer and says who wrote the note', () => {
@@ -131,7 +131,7 @@ describe('OfferCard', () => {
       <OfferCard offer={buildOffer({ status: 'accepted' })} role="buyer" ad={ad} listedPrice={null} align="end" now={NOW} />,
     );
 
-    expect(await screen.findByRole('link', { name: 'Proceed to payment' })).toHaveAttribute('href', '/checkout/order-7');
+    expect(await screen.findByRole('link', { name: 'Continue to order' })).toHaveAttribute('href', '/checkout/order-7');
     expect(screen.getByText('Accepted')).toBeInTheDocument();
     expect(screen.queryByText('Offer accepted. An order was placed.')).not.toBeInTheDocument();
     expect(listOrders).toHaveBeenCalledWith({ role: 'buyer', status: undefined, cursor: null });
@@ -145,12 +145,12 @@ describe('OfferCard', () => {
       <OfferCard offer={buildOffer({ status: 'accepted' })} role="seller" ad={ad} listedPrice={null} align="start" now={NOW} />,
     );
 
-    expect(await screen.findByText("Request Accepted, Waiting for buyer's payment")).toBeInTheDocument();
+    expect(await screen.findByText("Request Accepted, Waiting for the buyer to confirm the order")).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('shows only "Payment Successful" once the order is paid', async () => {
+  it('shows only "Handover confirmed" once the order is paid', async () => {
     vi.mocked(listOrders).mockResolvedValue(
       ordersPage([buildOrder({ id: 'order-7', source: 'offer', source_id: 'offer-1', status: 'awaiting_handover' })]),
     );
@@ -158,7 +158,7 @@ describe('OfferCard', () => {
       <OfferCard offer={buildOffer({ status: 'accepted' })} role="buyer" ad={ad} listedPrice={null} align="end" now={NOW} />,
     );
 
-    expect(await screen.findByText('Payment Successful')).toBeInTheDocument();
+    expect(await screen.findByText('Handover confirmed')).toBeInTheDocument();
     expect(screen.getByText('Paid')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

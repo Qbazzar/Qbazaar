@@ -531,5 +531,10 @@ return [
         'invalid' => [
             'transition' => 'This promotion cannot move to that status.',
         ],
+        'ad' => [
+            'not' => [
+                'listed' => 'This ad is no longer listed, so its promotion cannot start. Reject the transfer with a reason instead.',
+            ],
+        ],
     ],
 ];

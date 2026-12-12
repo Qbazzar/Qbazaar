@@ -43,6 +43,8 @@ function validSettingsPayload(array $overrides = []): array
         'offer_counter_rounds_per_side' => 1,
         'order_dispute_window_hours' => (int) config('qbazaar.orders.dispute_window_hours'),
         'escrow_auto_release_days' => (int) config('qbazaar.orders.escrow_auto_release_days'),
+        'purchase_request_expiry_days' => (int) config('qbazaar.purchase_requests.expiry_days'),
+        'order_stale_expiry_days' => (int) config('qbazaar.orders.stale_expiry_days'),
         ...$overrides,
     ];
 }

@@ -26,6 +26,7 @@ export const PURCHASE_REQUEST_TONE: Record<PurchaseRequestStatus, StatusTone> = 
   paid: 'success',
   rejected: 'danger',
   cancelled: 'danger',
+  expired: 'danger',
 };
 
 export const OFFER_TONE: Record<DealOfferStatus, StatusTone> = {
@@ -58,6 +59,8 @@ export interface OrderActions {
   reportProblem: boolean;
   /** Rate the seller: the API's `can_review`, true only for the buyer of a completed, unreviewed order. */
   rate: boolean;
+  /** Optional "I received it" of the buyer of a completed order, until they have confirmed. */
+  confirmReceipt: boolean;
 }
 
 /** What the viewer may do with the order now; the API enforces the same rules. */
@@ -73,6 +76,7 @@ export function orderActions(order: Order, now: number = Date.now()): OrderActio
     reportProblem:
       isBuyer && order.status !== 'disputed' && order.status !== 'cancelled' && !Number.isNaN(reportUntil) && now < reportUntil,
     rate: order.can_review,
+    confirmReceipt: isBuyer && order.status === 'completed' && order.buyer_received_at === null,
   };
 }
 

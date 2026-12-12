@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DealSubject;
 use App\Enums\DisputeResolution;
 use App\Enums\Fulfillment;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Models\Concerns\RecordsStatusHistory;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -45,6 +47,8 @@ use Illuminate\Support\Carbon;
  * @property Fulfillment|null $fulfillment
  * @property array<string, string|null>|null $delivery_address
  * @property string|null $cancelled_by
+ * @property string|null $completed_by
+ * @property Carbon|null $buyer_received_at
  * @property string|null $cancellation_reason
  * @property Carbon|null $awaiting_handover_at
  * @property Carbon|null $handed_over_at
@@ -67,7 +71,7 @@ use Illuminate\Support\Carbon;
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, RecordsStatusHistory;
 
     protected $table = 'orders';
 
@@ -80,6 +84,7 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'buyer_received_at' => 'datetime',
             'source' => OrderSource::class,
             'status' => OrderStatus::class,
             'payment_method' => PaymentMethod::class,
@@ -99,6 +104,20 @@ class Order extends Model
             'dispute_resolution' => DisputeResolution::class,
             'dispute_resolved_at' => 'datetime',
         ];
+    }
+
+    public function dealSubject(): DealSubject
+    {
+        return DealSubject::ORDER;
+    }
+
+    public function historyReason(): ?string
+    {
+        return match ($this->status) {
+            OrderStatus::CANCELLED => $this->cancellation_reason,
+            OrderStatus::DISPUTED => $this->dispute_reason,
+            default => null,
+        };
     }
 
     protected static function booted(): void

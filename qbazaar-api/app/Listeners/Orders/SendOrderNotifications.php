@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Listeners\Orders;
 
+use App\Enums\DealReason;
 use App\Enums\OfferParty;
 use App\Enums\OrderNotice;
 use App\Enums\OrderSource;
@@ -12,6 +13,7 @@ use App\Events\Orders\OrderCancelled;
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderCreated;
 use App\Events\Orders\OrderDisputed;
+use App\Events\Orders\OrderReceiptConfirmed;
 use App\Events\Orders\OrderReviewed;
 use App\Models\Offer;
 use App\Models\Order;
@@ -32,7 +34,7 @@ class SendOrderNotifications
     public function __construct(private readonly PaymentGateways $gateways) {}
 
     public function handle(
-        OrderCreated|OrderAwaitingHandover|OrderCompleted|OrderCancelled|OrderDisputed|OrderReviewed $event,
+        OrderCreated|OrderAwaitingHandover|OrderCompleted|OrderCancelled|OrderDisputed|OrderReviewed|OrderReceiptConfirmed $event,
     ): void {
         $order = $event->order;
         $notices = match (true) {
@@ -42,6 +44,7 @@ class SendOrderNotifications
             $event instanceof OrderCompleted => $this->completionNotices($order),
             $event instanceof OrderCancelled => [$this->cancellationNotice($order)],
             $event instanceof OrderReviewed => [[OrderNotice::REVIEW_RECEIVED, [$order->seller_id]]],
+            $event instanceof OrderReceiptConfirmed => [[OrderNotice::RECEIPT_CONFIRMED, [$order->seller_id]]],
         };
 
         $this->send($order, $notices, $event instanceof OrderReviewed ? $event->review->rating : null);
@@ -100,7 +103,13 @@ class SendOrderNotifications
             return [OrderNotice::DISPUTE_RESOLVED, $participants];
         }
 
-        return [OrderNotice::CANCELLED, array_values(array_filter(
+        $notice = match ($order->cancellation_reason) {
+            DealReason::EXPIRED->value => OrderNotice::CANCELLED_EXPIRED,
+            DealReason::AD_SOLD->value => OrderNotice::CANCELLED_AD_SOLD,
+            default => OrderNotice::CANCELLED,
+        };
+
+        return [$notice, array_values(array_filter(
             $participants,
             fn (?string $userId): bool => $userId !== $order->cancelled_by,
         ))];

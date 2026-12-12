@@ -7,6 +7,7 @@ namespace App\Listeners\PurchaseRequests;
 use App\Events\PurchaseRequests\PurchaseRequestAccepted;
 use App\Events\PurchaseRequests\PurchaseRequestCancelled;
 use App\Events\PurchaseRequests\PurchaseRequestCreated;
+use App\Events\PurchaseRequests\PurchaseRequestExpired;
 use App\Events\PurchaseRequests\PurchaseRequestRejected;
 use App\Events\PurchaseRequests\PurchaseRequestUpdated;
 use App\Models\User;
@@ -21,7 +22,7 @@ use App\Notifications\PurchaseRequests\PurchaseRequestInboxNotification;
 class SendPurchaseRequestInboxNotifications
 {
     public function handle(
-        PurchaseRequestCreated|PurchaseRequestUpdated|PurchaseRequestAccepted|PurchaseRequestRejected|PurchaseRequestCancelled $event,
+        PurchaseRequestCreated|PurchaseRequestUpdated|PurchaseRequestAccepted|PurchaseRequestRejected|PurchaseRequestCancelled|PurchaseRequestExpired $event,
     ): void {
         User::query()->find($event->otherUserId)
             ?->notify(new PurchaseRequestInboxNotification($event->purchaseRequest, $event->broadcastAs()));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Offers;
 
+use App\Enums\DealReason;
 use App\Enums\OfferStatus;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
@@ -13,6 +14,7 @@ use App\Exceptions\ErrorCode;
 use App\Models\Ad;
 use App\Models\Offer;
 use App\Models\Order;
+use App\Services\Deals\DealStageRecorder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -91,13 +93,16 @@ class OfferTransitionService
         }
     }
 
-    public function moveTo(Offer $offer, OfferStatus $next): void
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function moveTo(Offer $offer, OfferStatus $next, array $attributes = []): void
     {
         if (! $offer->status->canTransitionTo($next)) {
             throw new DomainException(ErrorCode::OFFER_NOT_PENDING);
         }
 
-        $attributes = ['status' => $next];
+        $attributes['status'] = $next;
         $timestampColumn = $next->timestampColumn();
 
         if ($timestampColumn !== null) {
@@ -111,9 +116,9 @@ class OfferTransitionService
      * Expires every open offer on the ad, except the one being accepted.
      * Callers must already hold the ad lock or be changing the ad itself.
      */
-    public function expireOpenOffersOnAd(string $adId, ?string $exceptOfferId = null): void
+    public function expireOpenOffersOnAd(string $adId, ?string $exceptOfferId = null, DealReason $reason = DealReason::AD_UNAVAILABLE): void
     {
-        DB::transaction(function () use ($adId, $exceptOfferId): void {
+        DB::transaction(function () use ($adId, $exceptOfferId, $reason): void {
             $openOffers = Offer::query()
                 ->where('ad_id', $adId)
                 ->where('status', OfferStatus::PENDING->value)
@@ -121,7 +126,7 @@ class OfferTransitionService
                 ->lockForUpdate()
                 ->get();
 
-            $openOffers->each(fn (Offer $offer) => $this->expire($offer));
+            $openOffers->each(fn (Offer $offer) => $this->expire($offer, $reason));
         });
     }
 
@@ -139,15 +144,15 @@ class OfferTransitionService
                 return false;
             }
 
-            $this->expire($locked);
+            $this->expire($locked, DealReason::EXPIRED);
 
             return true;
         });
     }
 
-    private function expire(Offer $offer): void
+    private function expire(Offer $offer, DealReason $reason): void
     {
-        $this->moveTo($offer, OfferStatus::EXPIRED);
+        app(DealStageRecorder::class)->asPlatform($reason->value, fn () => $this->moveTo($offer, OfferStatus::EXPIRED));
 
         DB::afterCommit(fn () => OfferExpired::dispatch($offer, $offer->buyer_id));
     }

@@ -13,7 +13,12 @@ import { dealErrorMessage, isHandledGlobally } from '@/lib/orders/errors';
 import { formatMoney } from '@/lib/orders/money';
 import { orderActions } from '@/lib/orders/status';
 import { LIMITS, validateText } from '@/lib/orders/validation';
-import { useCancelOrderMutation, useConfirmHandoverMutation, useReportProblemMutation } from '@/lib/queries/orders';
+import {
+  useCancelOrderMutation,
+  useConfirmHandoverMutation,
+  useConfirmReceiptMutation,
+  useReportProblemMutation,
+} from '@/lib/queries/orders';
 import { cn } from '@/lib/utils';
 
 import { ConfirmDialog } from './ConfirmDialog';
@@ -24,23 +29,26 @@ const actionButton = 'h-11 rounded-qb-sm text-qb-caption';
 
 /**
  * The order's next steps for the viewer: check out (buyer), confirm the
- * handover (seller), rate the seller of a completed order (buyer), report a
- * problem within the window (buyer) or cancel while it is still open (both).
- * Each asks before it acts.
+ * handover (seller), rate the seller of a completed order (buyer), say the item
+ * arrived (buyer, optional), report a problem within the window (buyer) or
+ * cancel while it is still open (both). The destructive ones ask before they act.
  */
 export function OrderActionsBar({ order, now }: { order: Order; now?: number }) {
   const actions = orderActions(order, now);
   const confirm = useConfirmHandoverMutation(order.id);
   const cancel = useCancelOrderMutation(order.id);
   const report = useReportProblemMutation(order.id);
+  const receipt = useConfirmReceiptMutation(order.id);
   const handoverKey = useIdempotencyKey();
   const cancelKey = useIdempotencyKey();
   const reportKey = useIdempotencyKey();
+  const receiptKey = useIdempotencyKey();
   const [dialog, setDialog] = useState<'handover' | 'cancel' | 'report' | 'rate' | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
 
-  if (!actions.checkout && !actions.confirmHandover && !actions.rate && !actions.reportProblem && !actions.cancel) return null;
+  const hasAction = Object.values(actions).some(Boolean);
+  if (!hasAction) return null;
 
   const open = (next: 'handover' | 'cancel' | 'report') => {
     setReason('');
@@ -87,6 +95,13 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
     );
   };
 
+  const confirmReceipt = () =>
+    void run(
+      () => receipt.mutateAsync({ idempotencyKey: receiptKey.key }),
+      t('orders.detail.receipt.toast'),
+      receiptKey.renew,
+    );
+
   const total = formatMoney(order.total, order.currency);
   const commission = order.commission ? formatMoney(order.commission.amount, order.currency) : formatMoney('0', order.currency);
 
@@ -106,6 +121,11 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
         {actions.rate ? (
           <Button className={actionButton} onClick={() => setDialog('rate')}>
             {t('reviews.rate_seller')}
+          </Button>
+        ) : null}
+        {actions.confirmReceipt ? (
+          <Button variant="outline" className={actionButton} disabled={receipt.isPending} onClick={confirmReceipt}>
+            {t('orders.detail.receipt.action')}
           </Button>
         ) : null}
         {actions.reportProblem ? (

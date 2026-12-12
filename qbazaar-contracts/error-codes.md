@@ -272,6 +272,7 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 |------|---------|------|
 | `PROMOTION_001` | The ad already has an open promotion of this type (active, or waiting for the bank transfer to be confirmed) | 422 |
 | `PROMOTION_002` | The promotion's status does not allow this move (e.g. confirming a transfer that was already confirmed or rejected) | 422 |
+| `PROMOTION_003` | A bank-transfer promotion cannot be confirmed because its ad is no longer publicly listed; finance rejects the transfer with a reason instead | 422 |
 
 ---
 

@@ -2870,6 +2870,11 @@ paths:
     post:
       tags: [Ads]
       summary: Mark an ad as sold
+      description: |
+        Open offers and purchase requests on the ad are closed, and an order
+        still waiting for checkout or the handover is cancelled with the
+        reason `ad_sold` (the buyer is told, `order.cancelled_ad_sold`).
+        Clients ask the seller to confirm first.
       operationId: adsMarkSold
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -4211,9 +4216,13 @@ paths:
         status `created`) at the agreed price, with the commission rate and
         amount frozen, and reserves the ad. If the order cannot be placed
         nothing changes and the offer stays pending.
+
+        Accepting an offer that is already accepted answers the same 200 (a
+        double click is not an error).
       operationId: offersAccept
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '200':
           description: Offer accepted
@@ -4243,6 +4252,7 @@ paths:
       operationId: offersReject
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '200':
           description: Offer rejected
@@ -4274,6 +4284,7 @@ paths:
       operationId: offersCounter
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4314,6 +4325,7 @@ paths:
       operationId: offersWithdraw
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+        - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '200':
           description: Offer withdrawn
@@ -4465,6 +4477,37 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OrderEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/orders/{id}/history:
+    get:
+      tags: [Orders]
+      summary: The order's status timeline, oldest first
+      description: |
+        The moves of the order and of the offer or purchase request it grew
+        out of: who did each one (a role relative to the order, never an
+        account), why and when. Both participants see the same list; anyone
+        else gets 404 `ORDER_001`. `to_status` `buyer_received` is the
+        buyer's optional receipt confirmation. `reason` is a key
+        (`expired`, `ad_sold`, `ad_unavailable`, `another_deal_accepted`)
+        or the user's own text.
+      operationId: ordersHistory
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
+      responses:
+        '200':
+          description: The history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DealStatusChange' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -4717,12 +4760,19 @@ paths:
   /api/v1/orders/{id}/confirm-receipt:
     post:
       tags: [Orders]
-      summary: The buyer of an escrow order confirms receipt
+      summary: The buyer confirms they received the item
       description: |
-        Escrow orders only (bank transfer or card, M7): after the seller's
-        handover the buyer can release the held money to the seller before
-        the automatic release. Cash orders answer 403 `ORDER_005`: only the
-        seller confirms a cash handover.
+        Cash order (the launch case): an optional acknowledgement after the
+        seller confirmed the handover. It changes no status; it stamps
+        `buyer_received_at`, adds a `buyer_received` step to the order
+        history and tells the seller (`order.receipt_confirmed`). Repeating
+        it keeps the first time. A buyer with a problem uses
+        `report-problem` within the window instead. Before the seller's
+        handover, or on a cancelled or disputed order, it answers 422
+        `ORDER_002`.
+
+        Escrow order (dormant at launch): releases the held money to the
+        seller before the automatic release.
       operationId: ordersConfirmReceipt
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -8445,6 +8495,17 @@ components:
         completed → disputed (a cash order, within the report-a-problem window);
         disputed → completed | cancelled (admin ruling only).
 
+    DealStatusChange:
+      type: object
+      required: [id, subject, from_status, to_status, actor_role, reason, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/ULID' }
+        subject: { type: string, enum: [purchase_request, offer, order] }
+        from_status: { type: [string, 'null'], description: NULL for the first row (the request, offer or order was created). }
+        to_status: { type: string }
+        actor_role: { type: string, enum: [buyer, seller, platform, system] }
+        reason: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
     Order:
       type: object
       required: [id, status, source, source_id, ad, viewer_role, currency, unit_price, quantity, shipping_fee, total, payment_method, created_at, review, can_review]
@@ -8509,6 +8570,14 @@ components:
           type: [string, 'null']
           format: date-time
           description: When the seller confirmed the handover; starts the report-a-problem window.
+        completed_by:
+          type: [string, 'null']
+          enum: [buyer, seller, platform, null]
+          description: Who completed the order, as a role (the seller for a cash handover; platform for an admin ruling).
+        buyer_received_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the buyer confirmed receipt (optional, cash orders).
         report_problem_until:
           type: [string, 'null']
           format: date-time
@@ -8575,7 +8644,7 @@ components:
     # ─── Purchase requests and checkout (M1b) ───────────────────────
     PurchaseRequestStatus:
       type: string
-      enum: [pending, accepted, rejected, cancelled, paid]
+      enum: [pending, accepted, rejected, cancelled, paid, expired]
       description: |
         pending → accepted (seller; the order is placed) → paid (the order was handed over);
         pending → rejected (seller) | cancelled (buyer, or the platform when another deal
@@ -8986,8 +9055,8 @@ components:
         type: { $ref: '#/components/schemas/PromotionType' }
         status:
           type: string
-          enum: [pending_payment, active, expired, rejected]
-          description: pending_payment → active → expired; pending_payment → rejected.
+          enum: [pending_payment, active, expired, rejected, cancelled]
+          description: pending_payment → active → expired; pending_payment → rejected; pending_payment or active → cancelled (an admin, with a reason; a paid one is refunded to the wallet).
         payment_method:
           type: string
           enum: [wallet, bank_transfer]

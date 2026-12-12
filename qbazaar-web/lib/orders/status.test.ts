@@ -14,6 +14,7 @@ describe('orderActions', () => {
       confirmHandover: false,
       reportProblem: false,
       rate: false,
+      confirmReceipt: false,
     });
   });
 
@@ -48,7 +49,17 @@ describe('orderActions', () => {
       confirmHandover: false,
       reportProblem: false,
       rate: false,
+      confirmReceipt: false,
     });
+  });
+
+  it('offers the receipt confirmation only to the buyer of a completed order that is not confirmed yet', () => {
+    const completed = { status: 'completed' as const, completed_at: '2026-10-05T10:00:00Z' };
+    expect(orderActions(buildOrder(completed), NOW).confirmReceipt).toBe(true);
+    expect(orderActions(buildOrder({ ...completed, buyer_received_at: '2026-10-06T08:00:00Z' }), NOW).confirmReceipt).toBe(false);
+    expect(orderActions(buildOrder({ ...completed, viewer_role: 'seller' }), NOW).confirmReceipt).toBe(false);
+    expect(orderActions(buildOrder({ status: 'cancelled' }), NOW).confirmReceipt).toBe(false);
+    expect(orderActions(buildOrder({ status: 'disputed' }), NOW).confirmReceipt).toBe(false);
   });
 });
 

@@ -174,5 +174,5 @@ it('leaves cash orders alone: the seller\'s confirmation already completed them'
     dispatch_sync(new ReleaseDueEscrowOrdersJob);
 
     expect($order->refresh()->status)->toBe(OrderStatus::AWAITING_HANDOVER)
-        ->and($this->actingAs($this->buyer, 'sanctum')->postJson('/api/v1/orders/' . $order->id . '/confirm-receipt')->assertForbidden())->not->toBeNull();
+        ->and($this->actingAs($this->buyer, 'sanctum')->postJson('/api/v1/orders/' . $order->id . '/confirm-receipt')->assertUnprocessable())->not->toBeNull();
 });

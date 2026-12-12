@@ -12,6 +12,7 @@ use App\Enums\PromotionPaymentMethod;
 use App\Enums\PromotionStatus;
 use App\Enums\PromotionType;
 use App\Events\Promotions\PromotionActivated;
+use App\Events\Promotions\PromotionCancelled;
 use App\Events\Promotions\PromotionExpired;
 use App\Events\Promotions\PromotionRejected;
 use App\Exceptions\DomainException;
@@ -96,6 +97,13 @@ class PromotionLifecycleService
     {
         return $this->withLockedPromotion($promotion, function (?Ad $lockedAd, AdPromotion $locked) use ($admin): Closure {
             $this->assertCanMove($locked, PromotionStatus::ACTIVE);
+
+            // Revenue booked for an ad nobody can see would buy nothing and
+            // could not be undone quietly; finance rejects the transfer instead.
+            if ($lockedAd === null || ! $lockedAd->isPubliclyListed()) {
+                throw new DomainException(ErrorCode::PROMOTION_AD_NOT_LISTED);
+            }
+
             $locked->forceFill(['reviewed_by' => $admin->id]);
 
             $this->recipes->purchasePromotionByBankTransfer($locked->price, $this->referenceOf($locked), LedgerActor::admin($admin));
@@ -117,6 +125,44 @@ class PromotionLifecycleService
 
             return fn () => PromotionRejected::dispatch($locked);
         });
+    }
+
+    /**
+     * An admin cancels a pending or active promotion with a written reason.
+     * An active one was paid (wallet, or a bank transfer already booked), so
+     * its price goes back to the seller's wallet through the ledger in the
+     * same transaction; a pending one has nothing booked. Cancelling twice is
+     * refused, so the seller is never refunded twice.
+     */
+    public function cancel(AdPromotion $promotion, User $admin, string $reason): AdPromotion
+    {
+        return $this->withLockedPromotion($promotion, function (?Ad $lockedAd, AdPromotion $locked) use ($admin, $reason): Closure {
+            $this->assertCanMove($locked, PromotionStatus::CANCELLED);
+
+            $attributes = ['cancelled_by' => $admin->id, 'cancellation_reason' => $reason];
+
+            if ($locked->status === PromotionStatus::ACTIVE) {
+                $this->refundToWallet($locked, $admin, $reason);
+                $attributes['refunded_at'] = now();
+            }
+
+            $this->moveTo($locked, PromotionStatus::CANCELLED, $attributes);
+            $this->refreshRank($lockedAd);
+
+            return function () use ($locked): void {
+                PromotionCancelled::dispatch($locked);
+                WarmCatalogCacheJob::dispatch();
+            };
+        });
+    }
+
+    private function refundToWallet(AdPromotion $promotion, User $admin, string $reason): void
+    {
+        if ($promotion->user_id === null) {
+            throw new DomainException(ErrorCode::PROMOTION_INVALID_TRANSITION, details: ['from' => $promotion->status->value, 'to' => PromotionStatus::CANCELLED->value]);
+        }
+
+        $this->recipes->refundPromotionToWallet($promotion->user_id, $promotion->price, $this->referenceOf($promotion), LedgerActor::admin($admin), $reason);
     }
 
     /**

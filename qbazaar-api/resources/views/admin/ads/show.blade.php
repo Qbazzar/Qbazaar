@@ -321,6 +321,15 @@
                                         <span dir="ltr">{{ $promotion->created_at->format('Y-m-d') }}</span>
                                     @endif
                                 </div>
+                                @can('finance.manage')
+                                    @if ($promotion->status->canTransitionTo(\App\Enums\PromotionStatus::CANCELLED))
+                                        <form method="POST" action="{{ route('admin.finance.promotions.cancel', $promotion) }}" data-confirm="إلغاء الترويج؟ الترويج المدفوع يُعاد مبلغه إلى محفظة البائع." class="flex items-end gap-2 pt-1">
+                                            @csrf
+                                            <x-admin.input name="reason" :id="'cancel-' . $promotion->id" label="سبب الإلغاء (يظهر للبائع)" label-hidden placeholder="سبب الإلغاء (مطلوب)" maxlength="500" required class="min-w-40" />
+                                            <x-admin.button variant="danger" size="sm" icon="x-circle">إلغاء</x-admin.button>
+                                        </form>
+                                    @endif
+                                @endcan
                             </li>
                         @endforeach
                     </ul>
