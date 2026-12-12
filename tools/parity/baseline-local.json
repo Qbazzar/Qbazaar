@@ -808,6 +808,8 @@
       "98991577d7b3": {"severity":"low","what":"wallet 744 en text:payment method transition"},
       "29e77b701c98": {"severity":"high","what":"wishlist 1440 en flow:wishlist.empty-state missing-clickable"},
       "8c0fa6e969c8": {"severity":"medium","what":"wishlist 1440 en header pixel-mismatch"},
+      "bfac4d561501": {"severity":"medium","what":"add-ads 1440 en scenario:addads-boost-toggle:unchecked pixel-mismatch","why":"The design text promises 5x visibility for Frequent Push up and shows the price as 9,99 QAR; the owner asked for honest copy (#353), so the text and the price format differ from the prototype on purpose."},
+      "74c6d394b772": {"severity":"medium","what":"add-ads 1440 en scenario:addads-boost-toggle:checked pixel-mismatch","why":"The design text promises 5x visibility for Frequent Push up and shows the price as 9,99 QAR; the owner asked for honest copy (#353), so the text and the price format differ from the prototype on purpose."},
       "efccaac1a5f9": {"severity":"high","what":"wishlist 390 en flow:wishlist.empty-state missing-clickable"}
     }
   }
