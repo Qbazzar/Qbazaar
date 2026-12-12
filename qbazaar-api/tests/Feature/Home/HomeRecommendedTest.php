@@ -63,15 +63,15 @@ it('puts promoted ads first and then the newest ads first', function (): void {
     expect($ids)->toBe([$promoted->id, $newest->id, $middle->id, $oldest->id]);
 });
 
-it('tops up with the most viewed ads of the last month only when fresh ads fall short', function (): void {
+it('tops up with the most viewed ads of the last month before reaching for older ones', function (): void {
     config(['qbazaar.home.recommended_limit' => 4]);
     $fresh = ($this->makeRailAd)(['published_at' => now()->subHours(3)]);
     $quiet = ($this->makeRailAd)(['published_at' => now()->subDays(3), 'views_count' => 10]);
     $popular = ($this->makeRailAd)(['published_at' => now()->subDays(10), 'views_count' => 80]);
-    ($this->makeRailAd)(['published_at' => now()->subDays(40), 'views_count' => 5000]);
+    $stale = ($this->makeRailAd)(['published_at' => now()->subDays(40), 'views_count' => 5000]);
     Ad::factory()->create(['user_id' => $this->seller->id, 'status' => AdStatus::DRAFT->value, 'views_count' => 9999]);
 
-    expect(($this->recommendedIds)())->toBe([$fresh->id, $popular->id, $quiet->id]);
+    expect(($this->recommendedIds)())->toBe([$fresh->id, $popular->id, $quiet->id, $stale->id]);
 });
 
 it('falls back to the newest listed ads of any age when nothing was published this month', function (): void {
