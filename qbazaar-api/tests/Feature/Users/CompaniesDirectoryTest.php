@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\AdStatus;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
 use App\Services\Users\FollowGraph;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -164,4 +165,45 @@ it('puts featured matches first in a search', function (): void {
         ->assertOk()
         ->assertJsonPath('data.0.id', $featured->id)
         ->assertJsonPath('data.1.id', $plain->id);
+});
+
+it('keeps a company out of the directory for the shopper it is paired with by a block, in both directions', function (bool $shopperBlocked): void {
+    $shopper = User::factory()->create();
+    $paired = User::factory()->business()->create(['full_name' => 'Paired Shop']);
+    $other = User::factory()->business()->create(['full_name' => 'Other Shop']);
+    [$blocker, $blocked] = $shopperBlocked ? [$shopper, $paired] : [$paired, $shopper];
+    $blocker->blockedUsers()->attach($blocked->id, ['created_at' => now()]);
+
+    Sanctum::actingAs($shopper, ['*']);
+
+    getJson('/api/v1/companies')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $other->id)
+        ->assertJsonPath('meta.total', 1);
+    getJson('/api/v1/companies?q=Paired')->assertOk()->assertJsonCount(0, 'data');
+})->with(['the shopper blocked the company' => true, 'the company blocked the shopper' => false]);
+
+it('keeps a blocked featured company out of the featured block and shows it again after the unblock', function (): void {
+    $shopper = User::factory()->create();
+    $featured = User::factory()->business()->create(['full_name' => 'Featured Paired']);
+    $featured->businessProfile()->create(['business_name' => 'Featured Paired']);
+    DB::table('business_profiles')->where('user_id', $featured->id)->update(['featured_position' => 1]);
+    $shopper->blockedUsers()->attach($featured->id, ['created_at' => now()]);
+
+    Sanctum::actingAs($shopper, ['*']);
+    getJson('/api/v1/companies')->assertOk()->assertJsonCount(0, 'data');
+
+    $shopper->blockedUsers()->detach($featured->id);
+    app(BlockedPairs::class)->forget($shopper->id, $featured->id);
+
+    getJson('/api/v1/companies')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $featured->id);
+});
+
+it('shows every company to a guest', function (): void {
+    $blocker = User::factory()->create();
+    $company = User::factory()->business()->create();
+    $blocker->blockedUsers()->attach($company->id, ['created_at' => now()]);
+
+    getJson('/api/v1/companies')->assertOk()->assertJsonCount(1, 'data');
 });

@@ -191,7 +191,7 @@ export function MessageList({ conversationId }: Props) {
           isMine
           showAvatar={false}
           isLastInOwnStreak={false}
-          failure={{ onRetry: () => retry(item), onDiscard: () => removeFailed(item.id) }}
+          failure={{ onRetry: () => retry(item), onDiscard: () => removeFailed(item.id), refusedReason: item.refusedReason }}
         />
       ))}
       <p role="status" className="sr-only">

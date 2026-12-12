@@ -117,5 +117,5 @@ it('lists the companies directory within budget', function (): void {
         app(FollowGraph::class)->link($this->viewer, $company);
     }
 
-    $this->assertQueryBudget(6, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(7, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
 });

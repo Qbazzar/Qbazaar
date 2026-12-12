@@ -15,12 +15,15 @@ export interface FailedMessage {
   type: MessageType;
   idempotencyKey: string;
   failedAt: string;
+  /** Set when the server refused the message for good: why, in words, and no Retry. */
+  refusedReason?: string;
 }
 
 interface FailedMessagesState {
   items: FailedMessage[];
   add: (message: Omit<FailedMessage, 'id' | 'failedAt'>) => void;
   remove: (id: string) => void;
+  clear: () => void;
 }
 
 export const useFailedMessagesStore = create<FailedMessagesState>((set) => ({
@@ -33,4 +36,5 @@ export const useFailedMessagesStore = create<FailedMessagesState>((set) => ({
       return { items: [...others, entry] };
     }),
   remove: (id) => set((state) => ({ items: state.items.filter((item) => item.id !== id) })),
+  clear: () => set({ items: [] }),
 }));

@@ -9,6 +9,9 @@ vi.mock('@/lib/api/messaging', async (importOriginal) => ({
 }));
 
 import { sendMessage } from '@/lib/api/messaging';
+import { ApiClientError } from '@/lib/api/auth';
+import { setClientLocale } from '@/lib/i18n/locale';
+import { t } from '@/lib/i18n/messages';
 import { useFailedMessagesStore } from '@/store/failed-messages';
 
 import { useSendMessageMutation } from './messaging';
@@ -61,5 +64,42 @@ describe('sending a chat message', () => {
     const keys = vi.mocked(sendMessage).mock.calls.map((call) => call[3]);
     expect(keys).toEqual(['send-key-0000000000001', 'send-key-0000000000001']);
     await waitFor(() => expect(useFailedMessagesStore.getState().items).toHaveLength(1));
+  });
+
+  function refusal(status: number, code: string): ApiClientError {
+    return new ApiClientError({ status, code, messageKey: `errors.${code}`, message: 'refused' });
+  }
+
+  it.each([
+    ['a chat between users who blocked each other', 403, 'MSG_001'],
+    ['a chat the seller does not take', 403, 'MSG_008'],
+    ['an unknown error code', 422, 'SOMETHING_ELSE'],
+  ])('gives %s its reason and no Retry', async (_name, status, code) => {
+    setClientLocale('en');
+    vi.mocked(sendMessage).mockRejectedValue(refusal(status, code));
+    const { result } = renderHook(() => useSendMessageMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(vars).catch(() => undefined);
+    });
+
+    const [item] = useFailedMessagesStore.getState().items;
+    expect(item.refusedReason).toBe(t(`messaging.refused.${code}`, t('messaging.refused.default')));
+    expect(item.refusedReason).not.toBe(`messaging.refused.${code}`);
+  });
+
+  it.each([
+    ['timed out', 408],
+    ['too many requests', 429],
+    ['a server fault', 500],
+  ])('still offers Retry when the answer was %s', async (_name, status) => {
+    vi.mocked(sendMessage).mockRejectedValue(refusal(status, 'WHATEVER'));
+    const { result } = renderHook(() => useSendMessageMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(vars).catch(() => undefined);
+    });
+
+    expect(useFailedMessagesStore.getState().items[0].refusedReason).toBeUndefined();
   });
 });

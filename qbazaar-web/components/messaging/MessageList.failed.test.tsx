@@ -40,6 +40,22 @@ describe('a chat message that could not be sent', () => {
     expect(screen.getByRole('button', { name: t('messaging.discard_unsent') })).toBeInTheDocument();
   });
 
+  it('shows the reason and Delete but no Retry when the server refused it for good', () => {
+    useFailedMessagesStore.setState({ items: [] });
+    useFailedMessagesStore.getState().add({
+      conversationId: 'c1',
+      body: 'Is it still available?',
+      type: 'text',
+      idempotencyKey: 'send-key-0000000000002',
+      refusedReason: t('messaging.refused.MSG_001'),
+    });
+    render(<MessageList conversationId="c1" />);
+
+    expect(screen.getByText(t('messaging.refused.MSG_001'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('messaging.retry_send') })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('messaging.discard_unsent') })).toBeInTheDocument();
+  });
+
   it('is not shown in another conversation', () => {
     render(<MessageList conversationId="c2" />);
 

@@ -53,6 +53,7 @@ import type {
   UnreadCountResponse,
 } from '@/lib/api/types';
 import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
+import { t } from '@/lib/i18n/messages';
 import { useAuthStore } from '@/store/auth';
 import { useFailedMessagesStore } from '@/store/failed-messages';
 import { useMessagingStore } from '@/store/messaging';
@@ -188,6 +189,16 @@ interface SendVars {
 }
 
 /**
+ * A 4xx answer other than "timed out" or "too many requests" will not change on a second try
+ * (a blocked pair, a chat the seller closed), so the message gets its reason and no Retry.
+ */
+function refusedReasonOf(err: unknown): string | undefined {
+  const { status, code } = (err ?? {}) as { status?: unknown; code?: unknown };
+  if (typeof status !== 'number' || status < 400 || status >= 500 || status === 408 || status === 429) return undefined;
+  return t(`messaging.refused.${String(code)}`, t('messaging.refused.default'));
+}
+
+/**
  * Optimistically appends a temporary message into the infinite cache so the
  * UI feels instant. On success the real server payload replaces the temp
  * row; on error we roll back to the previous snapshot.
@@ -250,6 +261,7 @@ export function useSendMessageMutation(): UseMutationResult<
           body: vars.body,
           type: vars.type ?? 'text',
           idempotencyKey: vars.idempotencyKey,
+          refusedReason: refusedReasonOf(err),
         });
       }
       if (!context) return;

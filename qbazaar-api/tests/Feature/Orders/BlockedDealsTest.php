@@ -35,7 +35,7 @@ function sendPurchaseRequest(User $buyer, Ad $ad): TestResponse
 it('refuses a purchase request from a buyer the seller has blocked', function (): void {
     blockUser($this->seller, $this->buyer);
 
-    sendPurchaseRequest($this->buyer, $this->ad)->assertForbidden()->assertJsonPath('error.code', 'USER_006');
+    sendPurchaseRequest($this->buyer, $this->ad)->assertNotFound()->assertJsonPath('error.code', 'AD_001');
 
     expect(PurchaseRequest::query()->count())->toBe(0);
 });
@@ -43,7 +43,7 @@ it('refuses a purchase request from a buyer the seller has blocked', function ()
 it('refuses a purchase request to a seller the buyer has blocked', function (): void {
     blockUser($this->buyer, $this->seller);
 
-    sendPurchaseRequest($this->buyer, $this->ad)->assertForbidden()->assertJsonPath('error.code', 'USER_006');
+    sendPurchaseRequest($this->buyer, $this->ad)->assertNotFound()->assertJsonPath('error.code', 'AD_001');
 });
 
 it('accepts a purchase request again once the block is lifted', function (): void {

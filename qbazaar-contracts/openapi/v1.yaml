@@ -4903,7 +4903,7 @@ paths:
               schema: { $ref: '#/components/schemas/PurchaseRequestEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: MSG_BLOCKED, USER_006 (either side blocked the other), MSG_CHAT_DISABLED or the phone is not verified
+          description: MSG_BLOCKED, MSG_CHAT_DISABLED or the phone is not verified
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }

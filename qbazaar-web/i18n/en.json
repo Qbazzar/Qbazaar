@@ -2192,6 +2192,12 @@
     "attach_photo": "Attach photo",
     "not_sent": "Not sent",
     "retry_send": "Retry",
+    "refused": {
+      "MSG_001": "This message can't be sent. One of you has blocked the other.",
+      "USER_006": "This message can't be sent. One of you has blocked the other.",
+      "MSG_008": "You can't message this person.",
+      "default": "This message can't be sent."
+    },
     "discard_unsent": "Delete",
     "photo_too_large": "The photo is too large (max 12 MB)",
     "photo_alt": "Photo",
