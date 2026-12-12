@@ -38,7 +38,11 @@ class PurchaseRequestController extends Controller
     public function store(SavePurchaseRequestRequest $request, string $id, CreatePurchaseRequestAction $create): JsonResponse
     {
         $ad = Ad::query()->find($id) ?? throw new DomainException(ErrorCode::AD_NOT_FOUND);
-        $this->authorize('create', [PurchaseRequest::class, $ad]);
+
+        // Same answer as GET /ads/{id}: an ad the caller cannot see does not exist for them.
+        if (! Gate::forUser($this->user($request))->allows('create', [PurchaseRequest::class, $ad])) {
+            throw new DomainException(ErrorCode::AD_NOT_FOUND);
+        }
 
         $purchaseRequest = $create($this->user($request), $ad, $request->quantity(), $request->note());
 
