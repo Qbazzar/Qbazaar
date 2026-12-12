@@ -6,10 +6,10 @@ namespace App\Jobs;
 
 use App\Enums\QueueName;
 use App\Exceptions\DomainException;
+use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Account\AccountDeletionOnHoldNotification;
 use App\Services\Account\AccountDeletionGuard;
-use App\Exceptions\ErrorCode;
 use App\Services\Account\AccountEraser;
 use App\Services\Payments\PaymentsSwitch;
 use Illuminate\Contracts\Queue\ShouldQueue;
