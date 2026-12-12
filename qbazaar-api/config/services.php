@@ -146,4 +146,11 @@ return [
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
     ],
 
+    // Demo accounts carry made-up addresses and numbers: nothing real is ever
+    // delivered to them. Keep this on in production.
+    'demo_guard' => [
+        'enabled' => (bool) env('DEMO_DELIVERY_GUARD', true),
+        'email_domains' => ['demo.qbazaar.qa'],
+    ],
+
 ];

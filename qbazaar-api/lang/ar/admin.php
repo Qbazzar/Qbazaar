@@ -1138,7 +1138,7 @@ return [
         'all_statuses' => 'كل الحالات',
         'empty' => 'لم تُرسل أي رسالة نصية بعد.',
         'columns' => ['created' => 'الوقت', 'provider' => 'المزوّد', 'purpose' => 'الغرض', 'recipient' => 'المستلم', 'status' => 'الحالة', 'error' => 'رمز الخطأ', 'delivered' => 'وقت التسليم'],
-        'status' => ['pending' => 'قيد الإرسال', 'sent' => 'أُرسلت', 'delivered' => 'سُلّمت', 'failed' => 'فشلت', 'unknown' => 'بلا تقرير'],
+        'status' => ['pending' => 'قيد الإرسال', 'sent' => 'أُرسلت', 'delivered' => 'سُلّمت', 'failed' => 'فشلت', 'unknown' => 'بلا تقرير', 'skipped_demo' => 'تم التخطي (حساب تجريبي)'],
         'purpose' => ['otp' => 'رمز تحقق', 'device_check' => 'التحقق من جهاز جديد', 'test' => 'تجربة من الإدارة'],
     ],
 

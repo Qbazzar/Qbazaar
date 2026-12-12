@@ -1197,7 +1197,7 @@ return [
         'all_statuses' => 'All statuses',
         'empty' => 'No SMS has been sent yet.',
         'columns' => ['created' => 'Time', 'provider' => 'Provider', 'purpose' => 'Purpose', 'recipient' => 'Recipient', 'status' => 'Status', 'error' => 'Error code', 'delivered' => 'Delivered at'],
-        'status' => ['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'failed' => 'Failed', 'unknown' => 'No report'],
+        'status' => ['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'failed' => 'Failed', 'unknown' => 'No report', 'skipped_demo' => 'Skipped (demo account)'],
         'purpose' => ['otp' => 'Verification code', 'device_check' => 'New-device check', 'test' => 'Admin test'],
     ],
 
