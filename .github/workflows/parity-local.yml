@@ -35,10 +35,18 @@ env:
   DEMO_EMAIL: buyer@demo.qbazaar.qa
 
 jobs:
-  parity-local:
-    name: Parity · signed-in and write pages (local stack)
+  parity-local-leg:
+    name: Parity · local stack · ${{ matrix.leg.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        leg:
+          - { id: en-1440, name: en 1440, locale: en, viewports: '1440' }
+          - { id: en-744, name: en 744, locale: en, viewports: '744' }
+          - { id: en-390, name: en 390, locale: en, viewports: '390' }
+          - { id: ar, name: ar RTL 1440/744/390, locale: ar, viewports: '1440,744,390' }
 
     services:
       mariadb:
@@ -217,7 +225,7 @@ jobs:
           tail -n 20 "$RUNNER_TEMP/api-serve.log" || true
 
   parity-local:
-    name: Parity � local stack
+    name: Parity · local stack
     needs: parity-local-leg
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
