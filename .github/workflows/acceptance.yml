@@ -128,6 +128,21 @@ jobs:
         working-directory: qbazaar-api
         run: composer install --prefer-dist --no-progress --no-interaction
 
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: qbazaar-web/package-lock.json
+
+      - name: Use npm 11
+        run: npm install -g npm@11 --no-audit --no-fund && npm --version
+
+      # The staff screens (/admin) are server-rendered pages styled by a Vite build, as in deploy-api.sh.
+      - name: Build the admin assets
+        working-directory: qbazaar-api
+        run: npm install --no-audit --no-fund && npm run build
+
       - name: Prepare the API (.env, key, storage link)
         working-directory: qbazaar-api
         run: |
@@ -173,16 +188,6 @@ jobs:
           nohup php artisan queue:work database --queue=realtime,otp,notifications,default,search,media,low --sleep=1 --tries=1 --timeout=120 > "$RUNNER_TEMP/queue-work.log" 2>&1 &
           sleep 3
           pgrep -f "queue:work" > /dev/null || { cat "$RUNNER_TEMP/queue-work.log"; exit 1; }
-
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: qbazaar-web/package-lock.json
-
-      - name: Use npm 11
-        run: npm install -g npm@11 --no-audit --no-fund && npm --version
 
       - name: Restore the Next.js build cache
         uses: actions/cache@v4

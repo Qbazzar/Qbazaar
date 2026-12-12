@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 
 import { account, apiAs, type Account, type ApiClient } from './accounts';
-import { EVIDENCE_DIR, isLocalUrl, isProductionUrl, WEB_URL } from './env';
+import { API_URL, EVIDENCE_DIR, isLocalUrl, isProductionUrl, WEB_URL } from './env';
 import { tr, trPattern, type Locale } from './i18n';
 
 export type Device = 'desktop' | 'phone';
@@ -83,6 +83,11 @@ export class Actor {
     await this.page.goto(`${WEB_URL}${pathName}`);
   }
 
+  /** A page of the API's own server (the staff screens under /admin), not of the web app. */
+  async gotoApiPage(pathName: string): Promise<void> {
+    await this.page.goto(`${API_URL}${pathName}`);
+  }
+
   /** Signs in through the real sign-in screen (the way a person does). */
   async signIn(options: { from?: string } = {}): Promise<void> {
     if (!this.who) throw new Error('A guest cannot sign in');
@@ -136,10 +141,10 @@ export class ScenarioContext {
   }
 
   /** A person with their own browser and video. `accountKey` null is a guest. */
-  async actor(name: string, accountKey: string | null, options: { locale?: Locale } = {}): Promise<Actor> {
+  async actor(name: string, accountKey: string | null, options: { locale?: Locale; device?: Device } = {}): Promise<Actor> {
     const locale = options.locale ?? this.locale;
-    const device = this.variant.device;
-    const width = this.variant.width;
+    const device = options.device ?? this.variant.device;
+    const width = options.device ? undefined : this.variant.width;
     const viewport = width ? { width, height: 844 } : VIEWPORTS[device];
     const context = await this.browser.newContext({
       viewport,
