@@ -199,7 +199,7 @@ paths:
       tags: [Webhooks]
       summary: Infobip SMS delivery report callback
       description: |
-        Called by Infobip (the `notifyUrl` QBazaar sets on every SMS), never by
+        Called by Infobip (the `webhooks.delivery.url` QBazaar sets on every SMS), never by
         a client. `{secret}` is a per-install secret derived from the server's
         key; a wrong value answers 404. Reports are idempotent: a message that
         is already `delivered` or `failed` is never changed, so repeated or

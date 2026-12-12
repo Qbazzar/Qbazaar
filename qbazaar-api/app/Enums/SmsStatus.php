@@ -10,6 +10,8 @@ enum SmsStatus: string
     case SENT = 'sent';
     case DELIVERED = 'delivered';
     case FAILED = 'failed';
+    /** Sent, but no delivery report ever came back; a late report can still settle it. */
+    case UNKNOWN = 'unknown';
 
     public function isFinal(): bool
     {

@@ -185,6 +185,12 @@ Copy these values from the Infobip portal (the reseller account) into the admin,
 
 Delivery status needs no portal setup: each message carries its own callback URL (`POST /api/v1/webhooks/sms/infobip/{secret}`, the secret is derived from `APP_KEY`, so rotating `APP_KEY` rotates it). Allow that path through Cloudflare (no challenge or bot rule on `POST /api/v1/webhooks/*`). If the callback never arrives, `sms.poll-infobip-reports` fetches the reports every 5 minutes. **Admin → Settings → SMS / OTP → Open the SMS log** lists every SMS (masked number, status, provider error code); message texts and full numbers are never stored or logged.
 
+The callback path contains the secret, so treat it as sensitive: it shows up in web-server and Cloudflare access logs, and it only changes when `APP_KEY` changes. Do not paste it into tickets or chat.
+
+The poll only looks at messages sent in the last 24 hours. A message with no report after that is marked **No report** in the SMS log, and the poll stops asking about it (a late callback still updates it). The poll reads the account's whole unconsumed report queue, and Infobip drops each report once it has been fetched, so use an API key that belongs to a sub-account or application dedicated to QBazaar, not one shared with other senders: reports for messages QBazaar does not know are consumed and lost to whoever else relies on them.
+
+**Check after the first real code SMS:** open the SMS log and confirm that row reaches **Delivered** within about a minute. If it stays **Sent** and only changes after the next 5 minute poll, the callback is not arriving: on the Cloudflare free plan Bot Fight Mode can challenge Infobip's server-to-server call, so add a skip rule for `POST /api/v1/webhooks/*`. The poll keeps statuses correct in the meantime, it is only slower.
+
 Optional `.env` fallbacks (the admin values win): `SMS_DRIVER` (`log`, `twilio`, `infobip`), `INFOBIP_BASE_URL`, `INFOBIP_AUTH_MODE`, `INFOBIP_API_KEY`, `INFOBIP_USERNAME`, `INFOBIP_PASSWORD`, `INFOBIP_SENDER`.
 
 ### Email through your own SMTP account
@@ -196,7 +202,7 @@ Optional `.env` fallbacks (the admin values win): `SMS_DRIVER` (`log`, `twilio`,
 | Email provider | **SMTP server** |
 | SMTP host | `smtp-api.infobip.com` (or the host the provider gives) |
 | SMTP port | `587` (STARTTLS, the default) or `465` for SSL/TLS |
-| SMTP encryption | **STARTTLS (port 587)**, or **SSL/TLS (port 465)** |
+| SMTP encryption | **STARTTLS, required (port 587)**, or **SSL/TLS (port 465)**. STARTTLS is enforced: if the server does not offer it the send fails instead of going out unencrypted. "No encryption (not recommended)" sends the password and mail as plain text; use it only on a trusted private network |
 | SMTP username / SMTP password | The SMTP credentials from the portal (stored encrypted, never shown again) |
 | From address / From name / Reply-to address | A mailbox on `qbazaar.qa`, for example `no-reply@qbazaar.qa` |
 

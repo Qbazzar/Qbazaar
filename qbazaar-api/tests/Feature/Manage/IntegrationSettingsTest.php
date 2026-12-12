@@ -33,6 +33,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 
 uses(RefreshDatabase::class);
 
@@ -707,4 +708,77 @@ it('sends the test email through the smtp mailer when SMTP is picked', function 
     app(IntegrationTester::class)->sendEmail('admin@example.com');
 
     expect(Mail::mailer('smtp')->getSymfonyTransport()->messages())->toHaveCount(1);
+});
+
+function smtpTransportFor(string $encryption): EsmtpTransport
+{
+    saveSmtp(['EMAIL_SMTP_ENCRYPTION' => $encryption]);
+    app(IntegrationConfigApplier::class)->apply();
+    app('mail.manager')->purge('smtp');
+
+    $transport = Mail::mailer('smtp')->getSymfonyTransport();
+    assert($transport instanceof EsmtpTransport);
+
+    return $transport;
+}
+
+it('refuses to continue without encryption when STARTTLS is chosen', function (): void {
+    $transport = smtpTransportFor('tls');
+
+    expect($transport->isTlsRequired())->toBeTrue()
+        ->and($transport->isAutoTls())->toBeTrue();
+});
+
+it('requires STARTTLS when no encryption has been saved at all', function (): void {
+    saveSmtp();
+    integrations()->forget(IntegrationSetting::EMAIL_SMTP_ENCRYPTION);
+    app(IntegrationConfigApplier::class)->apply();
+    app('mail.manager')->purge('smtp');
+
+    $transport = Mail::mailer('smtp')->getSymfonyTransport();
+
+    expect($transport->isTlsRequired())->toBeTrue();
+});
+
+it('uses implicit TLS for SSL and does not need STARTTLS on top', function (): void {
+    $transport = smtpTransportFor('ssl');
+
+    expect($transport->isTlsRequired())->toBeFalse()
+        ->and(config('mail.mailers.smtp.scheme'))->toBe('smtps');
+});
+
+it('sends plain text only when the owner explicitly picks no encryption', function (): void {
+    $transport = smtpTransportFor('none');
+
+    expect($transport->isTlsRequired())->toBeFalse()
+        ->and($transport->isAutoTls())->toBeFalse();
+});
+
+it('labels the no-encryption choice as not recommended in English and Arabic', function (): void {
+    expect(__('admin.integrations.options.email_smtp_encryption.none', [], 'en'))->toBe('No encryption (not recommended)')
+        ->and(__('admin.integrations.options.email_smtp_encryption.none', [], 'ar'))->toContain('غير موصى به');
+});
+
+it('refuses to save the SMTP provider without a host', function (): void {
+    actingAs($this->admin)->put('/admin/settings', settingsWith(['email_provider' => 'smtp']))
+        ->assertSessionHasErrors('integrations.email_smtp_host');
+
+    expect(integrations()->get(IntegrationSetting::EMAIL_PROVIDER))->toBeNull();
+});
+
+it('refuses to clear the host while the SMTP provider is in use', function (): void {
+    saveSmtp();
+
+    actingAs($this->admin)->put('/admin/settings', settingsWith(['email_smtp_host' => '']))
+        ->assertSessionHasErrors('integrations.email_smtp_host');
+
+    expect(integrations()->get(IntegrationSetting::EMAIL_SMTP_HOST))->toBe('smtp-api.infobip.com');
+});
+
+it('accepts the SMTP provider when the host is already saved', function (): void {
+    integrations()->put(IntegrationSetting::EMAIL_SMTP_HOST, 'smtp-api.infobip.com', $this->admin);
+    $this->restarter->shouldReceive('restart')->once();
+
+    actingAs($this->admin)->put('/admin/settings', settingsWith(['email_provider' => 'smtp']))
+        ->assertSessionHasNoErrors();
 });

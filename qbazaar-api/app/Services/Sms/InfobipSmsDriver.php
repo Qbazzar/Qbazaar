@@ -68,7 +68,7 @@ class InfobipSmsDriver implements SmsDriver
             return [];
         }
 
-        $response = $this->request()->get('/sms/3/reports', ['limit' => $limit]);
+        $response = $this->get('/sms/3/reports', ['limit' => $limit]);
         $this->guardStatus($response);
 
         /** @var list<array<string, mixed>> */
@@ -107,6 +107,18 @@ class InfobipSmsDriver implements SmsDriver
         }
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
+    private function get(string $path, array $query): Response
+    {
+        try {
+            return $this->request()->get($path, $query);
+        } catch (ConnectionException) {
+            throw new SmsSendException('connection_failed', 'Infobip did not answer in time.', retryable: true);
+        }
+    }
+
     private function parse(Response $response, string $reference): SmsDriverResult
     {
         $this->guardStatus($response);
@@ -130,12 +142,36 @@ class InfobipSmsDriver implements SmsDriver
             return;
         }
 
-        $detail = (array) ($response->json('requestError.serviceException') ?? []);
-        $code = 'http_' . $response->status() . (isset($detail['messageId']) ? ':' . $detail['messageId'] : '');
-        $description = $this->clean((string) ($detail['text'] ?? 'Infobip returned an error.'));
+        [$providerCode, $text] = $this->errorDetail($response);
+        $code = 'http_' . $response->status() . ($providerCode !== '' ? ':' . $providerCode : '');
+        $description = $this->clean($text !== '' ? $text : 'Infobip returned an error.');
         $retryable = $response->serverError() || in_array($response->status(), [408, 429], true);
 
         throw new SmsSendException($code, $description, $retryable);
+    }
+
+    /**
+     * v3 answers `{errorCode, description, violations[]}`; the older APIs
+     * answer `{requestError: {serviceException: {messageId, text}}}`.
+     *
+     * @return array{string, string} provider code and human text
+     */
+    private function errorDetail(Response $response): array
+    {
+        $errorCode = $response->json('errorCode');
+        if (is_string($errorCode) && $errorCode !== '') {
+            $violations = array_map(
+                fn (mixed $v): string => is_array($v) ? trim((string) ($v['property'] ?? '') . ' ' . (string) ($v['violation'] ?? '')) : '',
+                (array) ($response->json('violations') ?? []),
+            );
+            $text = trim((string) $response->json('description') . ' ' . implode('; ', array_filter($violations)));
+
+            return [mb_substr($this->clean($errorCode), 0, 60), $text];
+        }
+
+        $legacy = (array) ($response->json('requestError.serviceException') ?? []);
+
+        return [mb_substr($this->clean((string) ($legacy['messageId'] ?? '')), 0, 60), (string) ($legacy['text'] ?? '')];
     }
 
     /** Provider text can echo a number; never keep one. */
@@ -180,7 +216,8 @@ class InfobipSmsDriver implements SmsDriver
 
     private function sender(): string
     {
-        return $this->setting('sender');
+        // A numeric sender is sent without its "+", as Infobip expects.
+        return ltrim($this->setting('sender'), '+');
     }
 
     private function setting(string $name): string

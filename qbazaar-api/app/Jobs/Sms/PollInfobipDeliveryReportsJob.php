@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Log;
  * Fallback for when Infobip cannot reach the delivery webhook (for example
  * behind Cloudflare rules): fetches the unconsumed v3 reports and applies
  * them. Does nothing, and makes no HTTP call, unless some Infobip message
- * from the last two days is still waiting for a report.
+ * from the last day is still waiting for a report. Older ones that never got
+ * a report are marked unknown, so the poll stops calling Infobip for them.
  */
 class PollInfobipDeliveryReportsJob implements ShouldBeUnique, ShouldQueue
 {
@@ -35,6 +36,8 @@ class PollInfobipDeliveryReportsJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 300;
 
+    private const int WINDOW_HOURS = 24;
+
     public function __construct()
     {
         $this->onQueue(QueueName::NOTIFICATIONS);
@@ -42,13 +45,14 @@ class PollInfobipDeliveryReportsJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(InfobipSmsDriver $driver, DeliveryReportApplier $applier): void
     {
-        $waiting = SmsMessage::query()
+        $sent = SmsMessage::query()
             ->where('provider', SmsProvider::INFOBIP->value)
-            ->where('status', SmsStatus::SENT->value)
-            ->where('sent_at', '>=', now()->subDays(2))
-            ->exists();
+            ->where('status', SmsStatus::SENT->value);
 
-        if (! $waiting) {
+        (clone $sent)->where('sent_at', '<', now()->subHours(self::WINDOW_HOURS))
+            ->update(['status' => SmsStatus::UNKNOWN->value, 'error_code' => 'no_report']);
+
+        if (! $sent->where('sent_at', '>=', now()->subHours(self::WINDOW_HOURS))->exists()) {
             return;
         }
 

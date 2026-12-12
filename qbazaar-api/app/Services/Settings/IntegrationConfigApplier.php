@@ -83,12 +83,24 @@ class IntegrationConfigApplier
     {
         $this->set('mail.mailers.smtp.host', $this->settings->get(IntegrationSetting::EMAIL_SMTP_HOST));
         $this->config->set('mail.mailers.smtp.port', (int) ($this->settings->get(IntegrationSetting::EMAIL_SMTP_PORT) ?? 587));
-        // Symfony starts STARTTLS by itself when the server offers it; only implicit TLS needs a scheme.
-        $this->config->set('mail.mailers.smtp.scheme', $this->settings->get(IntegrationSetting::EMAIL_SMTP_ENCRYPTION) === 'ssl' ? 'smtps' : 'smtp');
+        $this->smtpEncryption((string) $this->settings->get(IntegrationSetting::EMAIL_SMTP_ENCRYPTION));
         $this->set('mail.mailers.smtp.username', $this->settings->get(IntegrationSetting::EMAIL_SMTP_USERNAME));
         $this->set('mail.mailers.smtp.password', $this->settings->get(IntegrationSetting::EMAIL_SMTP_PASSWORD));
         $this->config->set('mail.mailers.smtp.url', null);
         $this->config->set('mail.mailers.smtp.timeout', 10);
+    }
+
+    /**
+     * Symfony's own default is opportunistic STARTTLS, which an attacker on the
+     * path can strip and then read the SMTP password. So "tls" (also the default
+     * when nothing is saved) requires it, "ssl" is implicit TLS, and "none" is
+     * plain text on purpose.
+     */
+    private function smtpEncryption(string $encryption): void
+    {
+        $this->config->set('mail.mailers.smtp.scheme', $encryption === 'ssl' ? 'smtps' : 'smtp');
+        $this->config->set('mail.mailers.smtp.require_tls', ! in_array($encryption, ['ssl', 'none'], true));
+        $this->config->set('mail.mailers.smtp.auto_tls', $encryption !== 'none');
     }
 
     private function sms(): void

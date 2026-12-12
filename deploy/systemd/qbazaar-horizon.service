@@ -1,5 +1,5 @@
 # QBazaar Horizon (queue workers) — systemd unit
-# Runs one supervisor per queue: realtime, notifications, default, search,
+# Runs one supervisor per queue: realtime, otp, notifications, default, search,
 # media, low (see deploy/README.md "Queues").
 # Install (as root):
 #   cp deploy/systemd/qbazaar-horizon.service /etc/systemd/system/

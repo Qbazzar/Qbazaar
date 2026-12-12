@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Infobip's delivery-report callback (the notifyUrl we send with each SMS).
+ * Infobip's delivery-report callback (the `webhooks.delivery.url` we send with each SMS).
  * A wrong secret answers 404 so the route does not reveal itself. Reports
  * are applied idempotently, so Infobip re-delivering one is harmless.
  */
