@@ -352,8 +352,8 @@ describe('the admin panel', function (): void {
 
     it('does not let an admin who can edit settings but is not a super admin change the switch', function (): void {
         paymentsAre(false);
-        Role::findOrCreate('settings-editor', 'web')->givePermissionTo('settings.manage');
-        $editor = User::factory()->create()->assignRole('settings-editor');
+        Role::findByName('support', 'web')->givePermissionTo('settings.manage');
+        $editor = User::factory()->create()->assignRole('support');
 
         $this->actingAs($editor, 'web')->get(route('admin.settings.edit'))
             ->assertOk()
