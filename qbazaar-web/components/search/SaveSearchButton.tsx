@@ -54,9 +54,11 @@ interface SaveSearchButtonProps {
   params: SearchQueryParams;
   variant?: keyof typeof TRIGGER;
   className?: string;
+  /** Runs once the search is saved (the category pages take the visitor to their saved searches, as the design does). */
+  onSaved?: () => void;
 }
 
-export function SaveSearchButton({ params, variant = 'header', className }: SaveSearchButtonProps) {
+export function SaveSearchButton({ params, variant = 'header', className, onSaved }: SaveSearchButtonProps) {
   const { isAuthenticated, isHydrated } = useAuth();
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -69,6 +71,10 @@ export function SaveSearchButton({ params, variant = 'header', className }: Save
 
   const saveLabel = t('catalog.save_search', 'احفظ البحث');
   const savedLabel = t('search.save_search.saved', 'تم الحفظ');
+  const handleSaved = (savedParams: SearchQueryParams) => {
+    setJustSaved(savedParams);
+    onSaved?.();
+  };
   const trigger = TRIGGER[variant];
   const triggerClass = cn(
     'shrink-0 font-qb disabled:pointer-events-none disabled:opacity-50',
@@ -123,7 +129,7 @@ export function SaveSearchButton({ params, variant = 'header', className }: Save
       >
         {content}
       </button>
-      {requested || loaded ? <SaveSearchDialog open={open} onOpenChange={setOpen} params={params} onSaved={setJustSaved} /> : null}
+      {requested || loaded ? <SaveSearchDialog open={open} onOpenChange={setOpen} params={params} onSaved={handleSaved} /> : null}
     </>
   );
 }

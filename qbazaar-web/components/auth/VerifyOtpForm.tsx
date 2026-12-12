@@ -59,12 +59,15 @@ export function VerifyOtpForm() {
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // The boxes take the focus only after the person pressed Send; opened straight on the code, the page shows them at rest as the design does.
+  const [focusCode, setFocusCode] = useState(false);
 
   // The cooldown is a deadline so background tabs don't drift.
   const [resendDeadline, setResendDeadline] = useState<number | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
   const autoSendDone = useRef(false);
   const turnstile = useRef<TurnstileHandle>(null);
+  const codeForm = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (resendDeadline === null) return;
@@ -137,6 +140,7 @@ export function VerifyOtpForm() {
       return;
     }
     setNumberProblem(null);
+    setFocusCode(true);
     if (phone === sentTo && resendSeconds > 0) {
       setStep('code');
       return;
@@ -144,9 +148,16 @@ export function VerifyOtpForm() {
     void sendCode(phone);
   };
 
+  /** An incomplete code sends the person back to the box that still needs a digit. */
+  const focusFirstEmptyBox = () => {
+    const boxes = Array.from(codeForm.current?.querySelectorAll<HTMLInputElement>('input[data-otp-box]') ?? []);
+    boxes.find((box) => box.value === '')?.focus();
+  };
+
   const submitCode = async (value: string) => {
     if (value.length !== CODE_LENGTH) {
       setCodeError(t('auth.errors.otp_invalid_format'));
+      focusFirstEmptyBox();
       return;
     }
     setCodeError(null);
@@ -249,6 +260,7 @@ export function VerifyOtpForm() {
             }
           />
           <form
+            ref={codeForm}
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
@@ -269,7 +281,7 @@ export function VerifyOtpForm() {
               disabled={submitting}
               ariaInvalid={Boolean(codeError)}
               ariaDescribedBy={codeError ? 'otp-error' : undefined}
-              autoFocus
+              autoFocus={focusCode}
               className="mt-[34px] mb-1.5"
             />
             <FieldError id="otp-error" message={codeError ?? undefined} />
@@ -292,7 +304,7 @@ export function VerifyOtpForm() {
             <Button
               type="submit"
               fullWidth
-              disabled={submitting || code.length !== CODE_LENGTH}
+              disabled={submitting}
               className={cn(authSubmitClass, 'mx-auto mt-[30px] flex max-w-[420px]', submitting && 'cursor-progress')}
             >
               {submitting ? (
