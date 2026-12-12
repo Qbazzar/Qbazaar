@@ -21,11 +21,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Mockery;
 use RuntimeException;
 use stdClass;
 use Throwable;
-use Twilio\Rest\Client as TwilioClient;
 
 uses(RefreshDatabase::class);
 
@@ -64,15 +62,13 @@ function fakeTwilioClient(?Throwable $failure = null): object
         }
     };
 
-    $client = Mockery::mock(TwilioClient::class);
-    $client->shouldReceive('__get')->with('messages')->andReturn($messages);
-    $driver = new class($client) extends TwilioSmsDriver
+    $driver = new class($messages) extends TwilioSmsDriver
     {
-        public function __construct(private readonly object $client) {}
+        public function __construct(private readonly object $fake) {}
 
-        protected function client(): TwilioClient
+        protected function messages(): object
         {
-            return $this->client;
+            return $this->fake;
         }
     };
     app()->instance(TwilioSmsDriver::class, $driver);

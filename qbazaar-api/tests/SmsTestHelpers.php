@@ -20,6 +20,7 @@ const TEST_API_KEY = 'key-secret-xyz-0001';
 function useInfobip(array $overrides = []): void
 {
     URL::forceRootUrl('https://api.qbazaar.qa');
+    URL::forceScheme('https');
     config([
         'services.sms.driver' => 'infobip',
         'services.infobip' => array_merge([

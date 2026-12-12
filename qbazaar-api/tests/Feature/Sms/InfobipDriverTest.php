@@ -71,6 +71,7 @@ it('tolerates a trailing slash on the base URL', function (): void {
 it('leaves the callback out when the API is not served over https', function (): void {
     useInfobip();
     URL::forceRootUrl('http://localhost');
+    URL::forceScheme('http');
     fakeInfobipAccepts();
 
     app(SmsSender::class)->send(TEST_NUMBER, otpSms());

@@ -113,7 +113,7 @@ enum IntegrationSetting: string
             self::EMAIL_API_KEY => IntegrationField::secret(IntegrationGroup::EMAIL),
             self::EMAIL_FROM_ADDRESS, self::EMAIL_REPLY_TO => IntegrationField::plain(IntegrationGroup::EMAIL, IntegrationFieldKind::EMAIL),
             self::EMAIL_SMTP_HOST => IntegrationField::plain(IntegrationGroup::EMAIL, $text, rules: ['regex:/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/']),
-            self::EMAIL_SMTP_PORT => IntegrationField::plain(IntegrationGroup::EMAIL, $text, rules: ['integer', 'between:1,65535']),
+            self::EMAIL_SMTP_PORT => IntegrationField::plain(IntegrationGroup::EMAIL, $text, rules: ['regex:/^([1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])$/']),
             self::EMAIL_SMTP_ENCRYPTION => IntegrationField::select(IntegrationGroup::EMAIL, self::SMTP_ENCRYPTIONS),
             self::EMAIL_SMTP_USERNAME, self::EMAIL_SMTP_PASSWORD => IntegrationField::secret(IntegrationGroup::EMAIL),
             self::EMAIL_FROM_NAME => IntegrationField::plain(IntegrationGroup::EMAIL, $text),

@@ -23,7 +23,7 @@ class TwilioSmsDriver implements SmsDriver
     public function send(string $to, OutboundSms $sms, string $reference): SmsDriverResult
     {
         try {
-            $message = $this->client()->messages->create($to, [
+            $message = $this->messages()->create($to, [
                 ...($this->serviceSid() !== '' ? ['messagingServiceSid' => $this->serviceSid()] : ['from' => $this->from()]),
                 'body' => $sms->body,
             ]);
@@ -35,9 +35,10 @@ class TwilioSmsDriver implements SmsDriver
         return new SmsDriverResult(is_string($message->sid ?? null) ? $message->sid : null);
     }
 
-    protected function client(): TwilioClient
+    /** The SDK's message resource; a seam so tests never build a real client. */
+    protected function messages(): object
     {
-        return new TwilioClient($this->sid(), $this->token());
+        return (new TwilioClient($this->sid(), $this->token()))->messages;
     }
 
     private function sid(): string

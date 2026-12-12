@@ -24,7 +24,7 @@ it('masks phone numbers', function (string $phone, string $masked): void {
     expect(PhoneMask::mask($phone))->toBe($masked);
 })->with([
     ['+97455123456', '+974******56'],
-    ['+4915112345678', '+491*******78'],
+    ['+4915112345678', '+491********78'],
     ['123456', '******'],
 ]);
 

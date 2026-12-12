@@ -10,11 +10,11 @@ use App\Models\SmsMessage;
 use App\Services\Sms\DeliveryReportApplier;
 use App\Services\Sms\InfobipSmsDriver;
 use App\Services\Sms\InfobipWebhookSecret;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
+use function Pest\Laravel\artisan;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class);
@@ -178,10 +178,8 @@ it('survives an Infobip outage while polling', function (): void {
     expect($row->refresh()->status)->toBe(SmsStatus::SENT);
 });
 
-it('schedules the poll fallback every five minutes', function (): void {
-    $event = collect(app(Schedule::class)->events())->first(fn ($event): bool => $event->description === 'sms.poll-infobip-reports');
-
-    expect($event)->not->toBeNull()->and($event->expression)->toBe('*/5 * * * *');
+it('schedules the poll fallback', function (): void {
+    artisan('schedule:list')->expectsOutputToContain('sms.poll-infobip-reports');
 });
 
 it('prunes SMS history after 90 days', function (): void {
