@@ -70,6 +70,20 @@ describe('SaveSearchButton', () => {
     expect(toast.success).toHaveBeenCalledWith('Search saved');
   });
 
+  it('tells its page once the search is saved, so a category page can open the saved searches', async () => {
+    signIn(true);
+    mutate.mockImplementation((_payload, options) => options.onSuccess());
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    render(<SaveSearchButton params={{ q: 'car' }} onSaved={onSaved} />);
+
+    await user.click(screen.getByRole('button', { name: 'Save Search' }));
+    await user.type(await screen.findByLabelText(/Search name/), 'Cars');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  });
+
   it('turns into the "Saved" pill linking to the saved searches, until the filters change', async () => {
     signIn(true);
     mutate.mockImplementation((_payload, options) => options.onSuccess());

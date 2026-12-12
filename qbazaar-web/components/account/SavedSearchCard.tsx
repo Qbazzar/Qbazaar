@@ -80,7 +80,8 @@ export function SavedSearchCard({ search, labels }: Props) {
               <Menu.Trigger
                 aria-label={t('account.saved_searches.menu_label', { name: search.name })}
                 className={cn(
-                  'qb-motion flex h-7 shrink-0 cursor-pointer items-start px-1 text-[22px] leading-none text-qb-ink-subtle hover:text-qb-brand',
+                  // The design's bare glyph, with a wider invisible tap area.
+                  "qb-motion relative flex h-7 shrink-0 cursor-pointer items-start text-[22px] leading-none text-qb-ink-subtle before:absolute before:-inset-2 before:content-[''] hover:text-qb-brand",
                   focusRing,
                 )}
               >
@@ -143,7 +144,7 @@ export function SavedSearchCard({ search, labels }: Props) {
         <Link
           href={href}
           className={cn(
-            'qb-motion rounded-qb-md bg-qb-brand px-6 py-2.5 text-qb-caption font-semibold text-qb-on-brand hover:bg-qb-brand-hover',
+            'qb-motion rounded-qb-md bg-qb-brand px-6 py-2.5 text-qb-caption leading-[1.15] font-semibold text-qb-on-brand hover:bg-qb-brand-hover',
             focusRing,
           )}
         >

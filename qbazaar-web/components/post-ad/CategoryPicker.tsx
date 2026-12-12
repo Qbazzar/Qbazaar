@@ -20,6 +20,8 @@ export interface CategoryPickerProps {
   tree: readonly CategoryNode[];
   value: string | null;
   onSelect: (categoryId: string) => void;
+  /** The dialog's id, so the field that opens it can point at it with aria-controls. */
+  id?: string;
 }
 
 const COLUMN_TITLES = ['post_ad.picker.category', 'post_ad.picker.subcategory', 'post_ad.picker.items'];
@@ -33,12 +35,13 @@ const PHONE_QUERY = '(max-width: 600.98px)';
  * reference's deep shadow fades in as its dialogs do (qbFade .2s). Only a leaf category can carry
  * an ad, so "Add" waits for one.
  */
-export function CategoryPicker({ open, onOpenChange, tree, value, onSelect }: CategoryPickerProps) {
+export function CategoryPicker({ open, onOpenChange, tree, value, onSelect, id }: CategoryPickerProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className={modalBackdrop} />
         <Dialog.Popup
+          id={id}
           className={cn(
             'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-40px)] w-[calc(100%-40px)] max-w-[760px] -translate-1/2 flex-col overflow-hidden',
             'rounded-[18px] bg-qb-surface font-qb text-qb-ink shadow-qb-modal',
@@ -53,7 +56,7 @@ export function CategoryPicker({ open, onOpenChange, tree, value, onSelect }: Ca
   );
 }
 
-function PickerBody({ tree, value, onSelect }: Omit<CategoryPickerProps, 'open' | 'onOpenChange'>) {
+function PickerBody({ tree, value, onSelect }: Omit<CategoryPickerProps, 'open' | 'onOpenChange' | 'id'>) {
   const initialPath = findPath(tree, value).map((node) => node.id);
   const [path, setPath] = useState<string[]>(initialPath);
   // The column shown on phones: the one holding the current choice.

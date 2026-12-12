@@ -46,7 +46,7 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
   const [mode, setMode] = useState<Mode>('closed');
   const rootRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<HTMLAnchorElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputKind = useRef<InputKind>('mouse');
   const focusFirstRow = useRef(false);
   const panelId = useId();
@@ -135,9 +135,10 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
         <Avatar name={name} decorative />
       </Link>
       {open ? (
-        <nav
+        <div
           ref={panelRef}
           id={panelId}
+          role="navigation"
           aria-label={t('layout.menu.account_menu', 'قائمة الحساب')}
           className={cn(
             'absolute end-0 top-full z-50 mt-3 w-[270px] rounded-qb-xl border border-qb-line bg-qb-surface p-2 font-qb shadow-qb-menu before:absolute before:inset-x-0 before:-top-3 before:h-3',
@@ -167,7 +168,7 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
               </button>
             </li>
           </ul>
-        </nav>
+        </div>
       ) : null}
     </div>
   );
