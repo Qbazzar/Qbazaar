@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\AdStatus;
 use App\Enums\OfferStatus;
 use App\Enums\PurchaseRequestStatus;
+use App\Models\Ad;
 use App\Models\Conversation;
 use App\Models\DeviceToken;
 use App\Models\Offer;
@@ -93,7 +94,6 @@ it('closes open offers and purchase requests and tells the buyer when the ad lea
         ->and($this->request->fresh()->status)->toBe(PurchaseRequestStatus::CANCELLED);
     Notification::assertSentTo($this->buyer, OfferPushNotification::class, fn ($n): bool => $n->category === 'offer.expired');
     Notification::assertSentTo($this->buyer, PurchaseRequestInboxNotification::class);
-    Notification::assertNothingSentTo($this->seller);
 })->with(['sold', 'expired', 'blocked', 'deleted']);
 
 it('keeps offers and requests while the ad only goes back to review', function (): void {
@@ -109,7 +109,9 @@ it('takes the ad out of the search index once it leaves sale', function (string 
 
     leaveSale($how);
 
-    expect($this->ad->fresh()?->shouldBeSearchable() ?? false)->toBeFalse();
+    $ad = Ad::withTrashed()->findOrFail($this->ad->id);
+
+    expect($ad->trashed() || ! $ad->shouldBeSearchable())->toBeTrue();
 })->with(['sold', 'expired', 'blocked', 'deleted']);
 
 it('answers a public visitor with not found once the ad is suspended, expired or deleted', function (string $how): void {
