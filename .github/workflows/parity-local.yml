@@ -171,6 +171,13 @@ jobs:
           q "INSERT INTO saved_searches (id, user_id, name, query_params, alerts_enabled, created_at, updated_at) VALUES
             (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 320d Touring M-Sport', '{\"q\":\"BMW 320\",\"max_price\":300000}', 1, NOW(), NOW()),
             (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 330e Touring M-Sport', '{\"q\":\"BMW 330\",\"max_price\":320000}', 1, NOW(), NOW())"
+          # The home rail lists the five featured companies. Nothing is pinned in a fresh seed, so the rail falls back to
+          # "most active ads, then id", and the ids are random ULIDs: the same rail came out in a different order, with a
+          # different tile colour, on every run. Pinning the first five (companies with a logo first, then by email) makes
+          # the rail the same on every run.
+          q "UPDATE business_profiles bp JOIN (SELECT u.id, ROW_NUMBER() OVER (ORDER BY (u.avatar_url IS NULL), u.email) AS pos FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active') ranked ON ranked.id = bp.user_id SET bp.featured_position = ranked.pos WHERE ranked.pos <= 5"
+          echo "Featured companies:"
+          q "SELECT bp.featured_position, u.email, IF(u.avatar_url IS NULL, 'no logo', 'logo') FROM business_profiles bp JOIN users u ON u.id = bp.user_id WHERE bp.featured_position IS NOT NULL ORDER BY bp.featured_position"
           q "UPDATE orders SET buyer_id = '$demo' WHERE status = 'created' AND seller_id <> '$demo' AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created') AS own) ORDER BY created_at DESC LIMIT 1"
           order="$(q "SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created' ORDER BY created_at DESC LIMIT 1")"
           printf '{"ad":"%s","privateSeller":"%s","businessSeller":"%s","order":"%s"}\n' "$ad" "$private" "$business" "$order" > "$RUNNER_TEMP/parity-ids.json"
