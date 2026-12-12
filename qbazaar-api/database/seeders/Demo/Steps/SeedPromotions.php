@@ -21,8 +21,8 @@ use Illuminate\Support\Str;
 
 /**
  * Paid promotions bought the two ways sellers can pay: from the wallet,
- * which starts at once, or by bank transfer that an admin confirms or
- * rejects. One expired promotion was bought a full term ago and ended by
+ * which starts at once (one is later cancelled and refunded), or by bank
+ * transfer that an admin confirms or rejects. One expired promotion was bought a full term ago and ended by
  * the same expiry the scheduler runs.
  */
 final class SeedPromotions
@@ -33,11 +33,14 @@ final class SeedPromotions
         [PromotionStatus::EXPIRED, PromotionPaymentMethod::WALLET],
         [PromotionStatus::ACTIVE, PromotionPaymentMethod::BANK_TRANSFER],
         [PromotionStatus::REJECTED, PromotionPaymentMethod::BANK_TRANSFER],
+        [PromotionStatus::CANCELLED, PromotionPaymentMethod::WALLET],
     ];
 
     private const float PROMOTED_SHARE = 0.05;
 
     private const string TRANSFER_REJECTION = 'No transfer with this reference reached our account.';
+
+    private const string CANCELLATION_REASON = 'The photos did not match the item.';
 
     public function __construct(
         private readonly PurchasePromotionAction $purchase,
@@ -83,6 +86,7 @@ final class SeedPromotions
 
         match (true) {
             $status === PromotionStatus::EXPIRED => $this->lifecycle->expireIfDue($promotion),
+            $status === PromotionStatus::CANCELLED => $context->clock->at($reviewedAt, fn () => $this->reviewTransfer->cancel($promotion, $admin, self::CANCELLATION_REASON)),
             $status === PromotionStatus::REJECTED => $context->clock->at($reviewedAt, fn () => $this->reviewTransfer->reject($promotion, $admin, self::TRANSFER_REJECTION)),
             $status === PromotionStatus::ACTIVE && $method === PromotionPaymentMethod::BANK_TRANSFER => $context->clock->at($reviewedAt, fn () => $this->reviewTransfer->confirm($promotion, $admin)),
             default => null,
