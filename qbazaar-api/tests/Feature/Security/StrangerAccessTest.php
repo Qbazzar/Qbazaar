@@ -164,7 +164,7 @@ it('tells the buyer a sold ad can no longer be bought', function (): void {
     $this->actingAs($this->stranger, 'sanctum')
         ->postJson('/api/v1/ads/' . $sold->id . '/purchase-requests', ['quantity' => 1])
         ->assertStatus(422)
-        ->assertJsonPath('error.code', ErrorCode::PURCHASE_REQUEST_AD_NOT_AVAILABLE->value);
+        ->assertJsonPath('error.code', ErrorCode::AD_NOT_ACTIVE->value);
 
     expect(PurchaseRequest::query()->count())->toBe(0);
 });
@@ -225,6 +225,7 @@ it('stops a stranger from reporting a problem with, or confirming receipt of, so
 it('keeps each side of an order to its own action', function (): void {
     $buyer = User::factory()->phoneVerified()->create();
     $order = $this->placeOrder($this->owner, $buyer);
+    $status = $order->fresh()->status;
 
     $this->actingAs($buyer, 'sanctum')->postJson('/api/v1/orders/' . $order->id . '/confirm-handover')->assertForbidden();
     $this->actingAs($this->owner, 'sanctum')
