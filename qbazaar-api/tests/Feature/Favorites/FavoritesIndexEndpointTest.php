@@ -88,15 +88,20 @@ it('says whether each saved ad can still be bought, is sold, or is no longer ava
     $seller = User::factory()->create();
     $states = ['active' => 'available', 'sold' => 'sold', 'expired' => 'unavailable', 'blocked' => 'unavailable'];
     $byAd = [];
+    $statusOf = [];
     foreach ($states as $status => $expected) {
         $ad = $this->makeAd($seller, ['status' => $status, 'published_at' => now()]);
         Favorite::query()->create(['user_id' => $this->user->id, 'ad_id' => $ad->id, 'created_at' => now()]);
         $byAd[$ad->id] = $expected;
+        $statusOf[$ad->id] = $status;
     }
 
     $rows = collect(getJson('/api/v1/account/favorites')->assertOk()->json('data'));
 
     foreach ($byAd as $id => $expected) {
-        expect($rows->firstWhere('id', $id)['availability'])->toBe($expected);
+        $row = $rows->firstWhere('id', $id);
+        expect($row['availability'])->toBe($expected)
+            ->and($row['available'])->toBe($expected === 'available')
+            ->and($row['status'])->toBe($statusOf[$id]);
     }
 });

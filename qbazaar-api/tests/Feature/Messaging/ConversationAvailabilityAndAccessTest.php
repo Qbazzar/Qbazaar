@@ -49,8 +49,13 @@ it('marks the chat ad as available, sold or unavailable in the inbox and in the 
 
     $row = collect(getJson('/api/v1/conversations')->assertOk()->json('data'))->firstWhere('id', $this->conversation->id);
 
-    expect($row['ad']['availability'])->toBe($expected);
-    getJson("/api/v1/conversations/{$this->conversation->id}")->assertOk()->assertJsonPath('data.ad.availability', $expected);
+    expect($row['ad']['availability'])->toBe($expected)
+        ->and($row['ad']['status'])->toBe($status)
+        ->and($row['ad']['available'])->toBe($expected === 'available');
+    getJson("/api/v1/conversations/{$this->conversation->id}")->assertOk()
+        ->assertJsonPath('data.ad.availability', $expected)
+        ->assertJsonPath('data.ad.status', $status)
+        ->assertJsonPath('data.ad.available', $expected === 'available');
 })->with([
     'live' => ['active', 'available'],
     'sold' => ['sold', 'sold'],

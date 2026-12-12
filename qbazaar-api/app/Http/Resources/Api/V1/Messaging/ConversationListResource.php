@@ -49,6 +49,7 @@ class ConversationListResource extends JsonResource
                 'title' => $ad->title,
                 'status' => $ad->status->value,
                 'availability' => $ad->availability(),
+                'available' => $ad->isPubliclyListed(),
                 'thumb_url' => $primary instanceof Media
                     ? app(MediaStorage::class)->conversionUrl($primary, 'thumbnail')
                     : null,

@@ -7618,6 +7618,7 @@ components:
         currency: { type: string, example: QAR }
         status: { $ref: '#/components/schemas/AdStatus' }
         availability: { $ref: '#/components/schemas/AdAvailability' }
+        available: { type: boolean, description: 'True only while the ad can still be bought or messaged about.' }
         status_reason: { $ref: '#/components/schemas/AdStatusReason' }
         is_reserved: { type: boolean, description: 'The seller holds this active ad for a buyer ("Reserved" badge).' }
         promotion:
@@ -8146,6 +8147,7 @@ components:
             title: { type: string }
             status: { $ref: '#/components/schemas/AdStatus' }
             availability: { $ref: '#/components/schemas/AdAvailability' }
+            available: { type: boolean, description: 'True only while the ad can still be bought or messaged about.' }
             thumb_url: { type: [string, 'null'], format: uri }
         other_participant:
           type: [object, 'null']

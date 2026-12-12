@@ -61,6 +61,7 @@ class AdSummaryResource extends JsonResource
             'status' => $this->status->value,
             // available | sold | unavailable: what a saved or chatted-about ad shows buyers.
             'availability' => $this->resource->availability(),
+            'available' => $this->resource->isPubliclyListed(),
             // Set only on the owner's own list (AdStatusReasons::mark); null elsewhere.
             'status_reason' => $this->resource->getAttribute('status_reason'),
             'is_reserved' => $this->resource->isReserved(),

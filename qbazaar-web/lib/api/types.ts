@@ -708,6 +708,7 @@ export interface AdSummary {
   status_reason?: AdStatusReason | null;
   /** Sold or no longer available, for saved ads and chats. */
   availability?: AdAvailability;
+  available?: boolean;
   views_count: number;
   favorites_count: number;
   /** The seller holds this live ad for a buyer. */
@@ -926,6 +927,7 @@ export interface ConversationListItem {
     price_type: PriceType;
     currency: 'QAR';
     availability?: AdAvailability;
+    available?: boolean;
   } | null;
   other_participant: {
     id: string;
