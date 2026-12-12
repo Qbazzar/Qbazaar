@@ -130,9 +130,13 @@ export async function getAd(id: string, locale?: Locale): Promise<Ad> {
 
 // ── Owner CRUD ─────────────────────────────────────────────────────────────
 
-export async function createAd(payload: CreateAdRequest): Promise<Ad> {
+/**
+ * Creates a draft. The same `idempotencyKey` on a retry returns the draft the
+ * first call made, so a lost response cannot leave the seller with two drafts.
+ */
+export async function createAd(payload: CreateAdRequest, idempotencyKey?: string): Promise<Ad> {
   try {
-    const { data } = await api.post<SuccessEnvelope<Ad>>(BASE, payload);
+    const { data } = await api.post<SuccessEnvelope<Ad>>(BASE, payload, idempotent(idempotencyKey));
     return data.data;
   } catch (err) {
     throw toApiClientError(err);

@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { FavoriteButton } from '@/components/ads/FavoriteButton';
 import { Badge, Chip } from '@/components/design-system/Badge';
+import { AdAvailabilityBadge } from '@/components/ads/AdAvailabilityBadge';
 import { cardHover } from '@/components/design-system/card-hover';
 import { Icon } from '@/components/design-system/Icon';
 import { LocationPinIcon } from '@/components/design-system/icons';
@@ -93,6 +94,7 @@ export function ListingCard({ ad, variant, favorited = false, headingLevel: Head
         <Badge tone="solid" className={cn('absolute start-3 top-3 py-[5px]', look.price)}>
           {formatAdPrice(ad, locale)}
         </Badge>
+        {variant === 'saved' ? <AdAvailabilityBadge availability={ad.availability} className="absolute start-3 bottom-3" /> : null}
       </div>
 
       <div className="flex flex-1 flex-col p-4">

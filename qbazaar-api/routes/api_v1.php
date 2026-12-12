@@ -400,7 +400,7 @@ Route::get('/media/{media}/conversions/{conversion}', MediaConversionController:
 
 Route::middleware(['auth:sanctum', 'active.user'])->group(function (): void {
     Route::post('/ads', [AdController::class, 'store'])
-        ->middleware('throttle:drafts')
+        ->middleware(['throttle:drafts', 'idempotent'])
         ->name('api.v1.ads.store');
 
     Route::put('/ads/{id}', [AdController::class, 'update'])

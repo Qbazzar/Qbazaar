@@ -4,6 +4,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 
 import { CloseIcon } from '@/components/design-system/icons';
+import { t } from "@/lib/i18n/messages"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
@@ -72,7 +73,7 @@ function SheetContent({
           >
             <CloseIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{t("ui.close")}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>
