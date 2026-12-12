@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/design-system/Button';
+import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { FieldSelect, type FieldSelectOption } from '@/components/design-system/FieldSelect';
 import { InfoCircleTipIcon } from '@/components/design-system/icons';
@@ -71,6 +72,7 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
     .map((node) => localized(node.name))
     .join(' > ');
   const categoryValueId = `${fieldId('categoryId')}-value`;
+  const categoryPickerId = `${fieldId('categoryId')}-picker`;
   const titleHintId = `${fieldId('title')}-hint`;
   const descriptionHintId = `${fieldId('description')}-hint`;
 
@@ -110,13 +112,17 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
       <div className={fieldGap}>
         <FieldLabel id={`${fieldId('categoryId')}-label`}>{t('post_ad.basic.category')}</FieldLabel>
         <div className="flex items-center gap-3 qb-tablet:items-stretch">
+          {/* The one tab stop of the field: the box shows the choice, the "Select" button beside it is for the mouse. */}
           <div
-            id={categoryValueId}
+            id={fieldId('categoryId')}
             role="combobox"
             tabIndex={0}
             aria-haspopup="dialog"
             aria-expanded={pickerOpen}
-            aria-labelledby={`${fieldId('categoryId')}-label`}
+            aria-controls={pickerOpen ? categoryPickerId : undefined}
+            aria-labelledby={`${fieldId('categoryId')}-label ${categoryValueId}`}
+            aria-invalid={errors.categoryId ? true : undefined}
+            aria-describedby={errors.categoryId ? errorId('categoryId') : undefined}
             onClick={() => setPickerOpen(true)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -125,18 +131,17 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
             }}
             className={cn(
               'min-h-[57px] flex-1 cursor-pointer rounded-qb-lg border p-4 text-qb-body-sm',
+              focusRing,
               errors.categoryId ? 'border-qb-danger' : 'border-qb-line',
               categoryPath ? 'text-qb-ink' : 'text-qb-ink-subtle',
             )}
           >
-            <span>{categoryPath || t('post_ad.basic.category_placeholder')}</span>
+            <span id={categoryValueId}>{categoryPath || t('post_ad.basic.category_placeholder')}</span>
           </div>
           <Button
-            id={fieldId('categoryId')}
             variant="soft"
-            aria-haspopup="dialog"
-            aria-labelledby={`${fieldId('categoryId')}-label ${fieldId('categoryId')}`}
-            aria-describedby={[categoryValueId, errors.categoryId ? errorId('categoryId') : null].filter(Boolean).join(' ')}
+            tabIndex={-1}
+            aria-hidden="true"
             onClick={() => setPickerOpen(true)}
             className={cn(
               'h-auto shrink-0 px-[26px] text-qb-body-sm font-medium shadow-(--shadow-qb-brand-tight)',
@@ -151,6 +156,7 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
         <CategoryPicker
           open={pickerOpen}
           onOpenChange={setPickerOpen}
+          id={categoryPickerId}
           tree={tree}
           value={values.categoryId}
           onSelect={(categoryId) => {
@@ -172,7 +178,7 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
           placeholder={t('post_ad.basic.description_placeholder')}
           aria-required
           onChange={(event) => update({ description: event.target.value }, 'description')}
-          className="mb-2 min-h-[122px] resize-y rounded-qb-md p-3.5 text-qb-body-sm text-qb-black"
+          className="mb-2 min-h-[122px] resize-y px-3.5 text-qb-body-sm text-qb-black"
           {...describedBy('description', errors.description, descriptionHintId)}
         />
         <FieldError name="description" message={errors.description} className="mt-0 mb-2" />
@@ -337,7 +343,7 @@ export function PriceSection() {
           <AmountInput
             id={fieldId('price')}
             currency={currency}
-            className={amountBox}
+            className={priced ? amountBox : undefined}
             value={priced ? values.price : ''}
             placeholder="0"
             disabled={!priced}

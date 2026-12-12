@@ -2,9 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const search = vi.hoisted(() => ({ value: 'phone=%2B97455123456' }));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams({ phone: '+97455123456' }),
+  useSearchParams: () => new URLSearchParams(search.value),
 }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
@@ -32,6 +34,7 @@ describe('VerifyOtpForm on the code screen', () => {
   beforeEach(() => {
     setClientLocale('en');
     vi.clearAllMocks();
+    search.value = 'phone=%2B97455123456';
     vi.mocked(sendOtp).mockResolvedValue({ can_resend_in: 60 } as never);
   });
 
@@ -52,5 +55,28 @@ describe('VerifyOtpForm on the code screen', () => {
 
     expect(await screen.findByText(t('auth.errors.otp_invalid_format'))).toBeInTheDocument();
     expect(verifyOtp).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.querySelector('[data-otp-box="0"]'));
+  });
+
+  it('moves the focus to the first empty box after an incomplete code', async () => {
+    renderForm();
+    await waitFor(() => expect(sendOtp).toHaveBeenCalled());
+    const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[data-otp-box]'));
+    fireEvent.change(boxes()[0], { target: { value: '1' } });
+    fireEvent.change(boxes()[1], { target: { value: '2' } });
+
+    fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.submit') }));
+
+    await waitFor(() => expect(document.activeElement).toBe(boxes()[2]));
+  });
+
+  it('puts the focus in the first box after Send on the number step', async () => {
+    search.value = '';
+    renderForm();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '55123456' } });
+    fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.send') }));
+
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-otp-box="0"]')));
   });
 });

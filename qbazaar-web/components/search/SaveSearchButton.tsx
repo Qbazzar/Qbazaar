@@ -71,6 +71,10 @@ export function SaveSearchButton({ params, variant = 'header', className, onSave
 
   const saveLabel = t('catalog.save_search', 'احفظ البحث');
   const savedLabel = t('search.save_search.saved', 'تم الحفظ');
+  const handleSaved = (savedParams: SearchQueryParams) => {
+    setJustSaved(savedParams);
+    onSaved?.();
+  };
   const trigger = TRIGGER[variant];
   const triggerClass = cn(
     'shrink-0 font-qb disabled:pointer-events-none disabled:opacity-50',
@@ -125,10 +129,7 @@ export function SaveSearchButton({ params, variant = 'header', className, onSave
       >
         {content}
       </button>
-      {requested || loaded ? <SaveSearchDialog open={open} onOpenChange={setOpen} params={params} onSaved={(saved) => {
-          setJustSaved(saved);
-          onSaved?.();
-        }} /> : null}
+      {requested || loaded ? <SaveSearchDialog open={open} onOpenChange={setOpen} params={params} onSaved={handleSaved} /> : null}
     </>
   );
 }

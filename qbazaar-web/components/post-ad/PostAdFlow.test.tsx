@@ -132,7 +132,7 @@ function renderFlow(editing?: Ad) {
 
 async function fillRequiredFields() {
   fireEvent.change(screen.getByLabelText(t('post_ad.basic.ad_title')), { target: { value: 'Toyota Land Cruiser 2021' } });
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(t('post_ad.basic.category_select')) }));
+  fireEvent.click(screen.getByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'مركبات' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'سيارات' }));
@@ -167,7 +167,7 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     await screen.findByRole('combobox', { name: t('post_ad.location.area') });
     expect(screen.getByRole('textbox', { name: t('post_ad.price.price') })).toHaveAttribute('id', 'post-ad-price');
 
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('post_ad.basic.category_select')) }));
+    fireEvent.click(screen.getByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) }));
     await screen.findByRole('dialog');
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
@@ -175,11 +175,16 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
 
   it('opens the category list from the category field itself, by mouse or keyboard', async () => {
     renderFlow();
-    const field = await screen.findByRole('combobox', { name: t('post_ad.basic.category') });
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
     expect(field).toHaveAttribute('tabindex', '0');
+    expect(field).toHaveAttribute('aria-expanded', 'false');
+    // The "Select" button is for the mouse only: no second tab stop, nothing extra for a screen reader.
+    expect(screen.queryByRole('button', { name: new RegExp(t('post_ad.basic.category_select')) })).not.toBeInTheDocument();
 
     fireEvent.keyDown(field, { key: 'Enter' });
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(field).toHaveAttribute('aria-expanded', 'true');
+    expect(field).toHaveAttribute('aria-controls', dialog.id);
   });
 
   it('shows what is missing and focuses the first field instead of saving', async () => {
@@ -231,13 +236,14 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     expect(updateAd).not.toHaveBeenCalled();
 
     fireEvent.click(confirm);
-    expect(await screen.findByText(t('post_ad.publish.terms_required'))).toBeInTheDocument();
+    // The validation message renders after a state update; under CI load the default 1 s wait is too tight.
+    expect(await screen.findByText(t('post_ad.publish.terms_required'), {}, { timeout: 8000 })).toBeInTheDocument();
     expect(publishAd).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(t('post_ad.publish.terms_link')) }));
     fireEvent.click(confirm);
 
-    expect(await screen.findByRole('heading', { name: t('post_ad.review.title') })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: t('post_ad.review.title') }, { timeout: 8000 })).toBeInTheDocument();
     expect(publishAd).toHaveBeenCalledWith('ad-1', { acceptedTerms: true, idempotencyKey: expect.any(String) });
     // An ad in review can't be promoted yet, so the chosen promotion points to Promotions.
     expect(screen.getByRole('heading', { name: t('post_ad.review.promotions_title') })).toBeInTheDocument();

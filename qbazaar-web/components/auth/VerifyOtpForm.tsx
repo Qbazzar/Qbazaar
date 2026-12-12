@@ -67,6 +67,7 @@ export function VerifyOtpForm() {
   const [now, setNow] = useState<number>(() => Date.now());
   const autoSendDone = useRef(false);
   const turnstile = useRef<TurnstileHandle>(null);
+  const codeForm = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (resendDeadline === null) return;
@@ -147,9 +148,16 @@ export function VerifyOtpForm() {
     void sendCode(phone);
   };
 
+  /** An incomplete code sends the person back to the box that still needs a digit. */
+  const focusFirstEmptyBox = () => {
+    const boxes = Array.from(codeForm.current?.querySelectorAll<HTMLInputElement>('input[data-otp-box]') ?? []);
+    boxes.find((box) => box.value === '')?.focus();
+  };
+
   const submitCode = async (value: string) => {
     if (value.length !== CODE_LENGTH) {
       setCodeError(t('auth.errors.otp_invalid_format'));
+      focusFirstEmptyBox();
       return;
     }
     setCodeError(null);
@@ -252,6 +260,7 @@ export function VerifyOtpForm() {
             }
           />
           <form
+            ref={codeForm}
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
