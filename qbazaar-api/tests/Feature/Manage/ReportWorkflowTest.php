@@ -9,9 +9,10 @@ use App\Models\ReportEvent;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Spatie\Activitylog\Models\Activity;
 
 use function Pest\Laravel\actingAs;
+
+use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
