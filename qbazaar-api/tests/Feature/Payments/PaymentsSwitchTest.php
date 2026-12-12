@@ -243,7 +243,14 @@ describe('with payments off', function (): void {
     it('sends no wallet, settlement, withdrawal or promotion notice at all, even for an old record staff close', function (): void {
         Notification::fake();
         $settlement = $this->settlementOf($this->seller, SettlementStatus::PENDING);
+        $this->fundWallet($this->seller, '50.00');
         $withdrawal = $this->withdrawalOf($this->seller, WithdrawalStatus::PENDING);
+        app(LedgerRecipes::class)->requestWithdrawal(
+            $this->seller->id,
+            $withdrawal->amount,
+            new LedgerReference(LedgerReferenceType::WITHDRAWAL, $withdrawal->id),
+            LedgerActor::user($this->seller),
+        );
 
         app(ReviewSettlementAction::class)->reject($this->admin, $settlement, 'Old demo record');
         app(ReviewWithdrawalAction::class)->reject($this->admin, $withdrawal, 'Old demo record');
