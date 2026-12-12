@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\Ads\AdSummaryResource;
 use App\Models\Ad;
 use App\Services\Ads\ViewerFavorites;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -45,12 +46,12 @@ class SimilarAdsController extends Controller
      *
      * @throws DomainException
      */
-    public function __invoke(Request $request, string $id, ViewerFavorites $favorites): JsonResponse
+    public function __invoke(Request $request, string $id, ViewerFavorites $favorites, BlockedPairs $blocks): JsonResponse
     {
         $ad = Ad::query()->find($id);
         $viewer = $this->viewer($request);
 
-        if ($ad === null || Gate::forUser($viewer)->denies('view', $ad)) {
+        if ($ad === null || Gate::forUser($viewer)->denies('view', $ad) || $blocks->hides($viewer, $ad->user_id)) {
             throw new DomainException(ErrorCode::AD_NOT_FOUND);
         }
 
@@ -73,9 +74,12 @@ class SimilarAdsController extends Controller
             ]);
         }
 
+        $hidden = $blocks->hiddenFrom($viewer);
+
         $ads = Ad::query()
             ->whereIn('id', $similarIds)
             ->publiclyListed()
+            ->when($hidden !== [], fn ($query) => $query->whereNotIn('user_id', $hidden))
             ->with(['category', 'location', 'primaryImage'])
             ->orderByDesc('published_at')
             ->get();

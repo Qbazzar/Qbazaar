@@ -361,6 +361,8 @@ export const UserErrorCode = {
   UserNotFound: 'USER_001',
   BlockAdminForbidden: 'USER_002',
   BlockSelfForbidden: 'USER_003',
+  /** Blocked either way between the two users. */
+  BlockedBetweenUsers: 'USER_006',
   /** Wrong current password on `PUT /account/password`. */
   PasswordCurrentRequired: 'USER_004',
   /**
@@ -1093,11 +1095,18 @@ export type ReportStatus = 'pending' | 'reviewed' | 'dismissed' | 'actioned';
 
 export interface Report {
   id: string;
+  /** Public reference the reporter quotes, like "R-7K2M9Q4X". */
+  reference: string;
   target_type: ReportTarget;
   target_id: string;
   category: ReportCategory;
+  category_label: { ar: string; en: string };
   description: string | null;
   status: ReportStatus;
+  /** Already localized by the API. */
+  status_label: string;
+  outcome: 'actioned' | 'dismissed' | null;
+  closed_at: string | null;
   created_at: string;
 }
 
@@ -1108,8 +1117,8 @@ export interface MakeReportRequest {
   description?: string;
 }
 
-/** REPORT_001 reporting yourself, REPORT_002 a repeat within the window, REPORT_003 an unknown target. */
-export type ReportErrorCode = 'REPORT_001' | 'REPORT_002' | 'REPORT_003';
+/** REPORT_001 reporting yourself, REPORT_002 a repeat within the window, REPORT_003 an unknown target, REPORT_004 a report that is not yours. */
+export type ReportErrorCode = 'REPORT_001' | 'REPORT_002' | 'REPORT_003' | 'REPORT_004';
 
 // ── CMS Pages / Help center / Support (Sprint 12) ──────────────────────────
 // Pages are admin-authored static content (about, terms, privacy, contact).

@@ -1,25 +1,53 @@
 /**
  * TanStack Query hook for the reports domain (Sprint 10).
  *
- * Reports are write-only from the client — there's no read endpoint surfaced
- * to end users, so we expose just the submit mutation. The mutation handles
+ * Submitting a report and reading back the caller's own reports. The mutation handles
  * the two soft-error codes (`REPORT_002` duplicate, `REPORT_001` self) by
  * surfacing localised toasts rather than letting them bubble as red errors.
  */
-import { useMutation, type UseMutationResult } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { submitReport } from '@/lib/api/reports';
+import { listMyReports, submitReport, type ListMyReportsParams } from '@/lib/api/reports';
+import { useAuthStore } from '@/store/auth';
 import { ApiClientError } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
-import type { MakeReportRequest, Report } from '@/lib/api/types';
+import type { MakeReportRequest, PaginatedResponse, Report } from '@/lib/api/types';
+
+export const reportKeys = {
+  all: ['reports'] as const,
+  list: (params: ListMyReportsParams) => [...reportKeys.all, 'list', params] as const,
+};
+
+export function useMyReportsQuery(
+  params: ListMyReportsParams = {},
+): UseQueryResult<PaginatedResponse<Report>, ApiClientError> {
+  const isAuthenticated = useAuthStore((s) => Boolean(s.user && s.accessToken));
+  return useQuery<PaginatedResponse<Report>, ApiClientError>({
+    queryKey: reportKeys.list(params),
+    queryFn: () => listMyReports(params),
+    enabled: isAuthenticated,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+  });
+}
 
 export function useSubmitReportMutation(): UseMutationResult<
   Report,
   ApiClientError,
   MakeReportRequest
 > {
+  const queryClient = useQueryClient();
   return useMutation<Report, ApiClientError, MakeReportRequest>({
     mutationFn: (payload) => submitReport(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all });
+    },
     onError: (err) => {
       if (err.code === 'REPORT_002') {
         toast.warning(t('reports.errors.recent_duplicate', 'تم الإبلاغ مسبقاً'));

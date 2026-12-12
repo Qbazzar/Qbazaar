@@ -108,6 +108,40 @@ return [
         ],
         'filed' => 'تقديم البلاغ',
         'automatic_reporter' => 'الإشراف التلقائي',
+        'reference' => 'الرقم المرجعي',
+        'errors' => [
+            'assignee_cannot_act' => 'لا يمكن لهذا الموظف التصرف في هذا البلاغ.',
+            'already_escalated' => 'البلاغ مُصعَّد بالفعل إلى هذا الدور أو إلى دور أعلى.',
+            'closed' => 'البلاغ مغلق.',
+        ],
+        'workflow' => [
+            'title' => 'التعيين والتصعيد',
+            'assigned_to' => 'مُعيَّن إلى',
+            'unassigned' => 'غير مُعيَّن',
+            'assign_me' => 'تعيين البلاغ لي',
+            'unassign' => 'إلغاء التعيين',
+            'escalated_to' => 'مُصعَّد إلى',
+            'escalate' => 'تصعيد',
+            'escalate_role' => 'تصعيد إلى',
+            'escalate_reason' => 'سبب التصعيد',
+            'queue_only' => 'القرار في هذا البلاغ لدور :role فما فوق فقط.',
+            'filter_assignee' => 'المُعيَّن',
+            'filter_escalated' => 'التصعيد',
+            'mine' => 'المُعيَّنة لي',
+            'none' => 'غير مُعيَّنة',
+            'escalated_any' => 'مُصعَّدة',
+            'escalated_no' => 'غير مُصعَّدة',
+        ],
+        'history' => [
+            'title' => 'الحالة والقرارات',
+            'empty' => 'لا يوجد سجل بعد.',
+            'reason' => 'السبب',
+        ],
+        'decision' => [
+            'reason' => 'سبب القرار',
+            'reason_placeholder' => 'لماذا يُعلَّم البلاغ كمراجَع أو يُرفض؟ لا يظهر هذا السبب للمُبلِّغ.',
+            'bulk_reason' => 'سبب رفض البلاغات المحددة',
+        ],
     ],
 
     'location' => [
@@ -370,6 +404,18 @@ return [
 
     'support' => [
         'assigned_to_me' => 'تكليفي بالتذكرة',
+        'errors' => [
+            'close_reason_required' => 'اكتب سبب حلّ التذكرة أو إغلاقها.',
+            'assignee_cannot_reply' => 'لا يمكن إسناد التذكرة لموظف لا يملك صلاحية الرد.',
+        ],
+        'history' => [
+            'title' => 'سجل التذكرة',
+            'reason' => 'السبب',
+            'empty' => 'لا يوجد سجل بعد.',
+            'unassigned' => 'غير مُسنَدة',
+        ],
+        'unassign' => 'إلغاء الإسناد',
+        'close_reason' => 'سبب الحل أو الإغلاق',
         'reply' => 'الرد',
         'change_status' => 'تغيير الحالة',
         'category' => [
@@ -1009,10 +1055,15 @@ return [
         'report_resolved' => 'تم تعليم البلاغ كمراجَع.',
         'report_dismissed' => 'تم رفض البلاغ.',
         'report_actioned' => 'تم اتخاذ إجراء على البلاغ.',
-        'reports_dismissed' => 'تم رفض :count بلاغاً.',
+        'report_assigned' => 'تم تعيين البلاغ.',
+        'report_unassigned' => 'تم إلغاء تعيين البلاغ.',
+        'report_escalated' => 'تم تصعيد البلاغ.',
+        'reports_dismissed' => 'تم رفض :count بلاغاً وتخطّي :skipped (بلاغات سبق البتّ فيها أو محوّلة إلى دور أعلى من دورك).',
         'support_replied' => 'تم إرسال الرد',
         'support_status_updated' => 'تم تحديث حالة التذكرة',
         'support_assigned' => 'تم إسناد التذكرة إليك',
+        'support_assigned_other' => 'تم إسناد التذكرة.',
+        'support_unassigned' => 'تم إلغاء إسناد التذكرة.',
     ],
 
     'validation' => [
@@ -1899,6 +1950,9 @@ return [
                 'suspend-ad' => 'إيقاف الإعلان المُبلَّغ عنه',
                 'ban-user' => 'حظر المستخدم المُبلَّغ عنه',
                 'sanction' => 'إجراء من البلاغ على المُبلَّغ عنه',
+                'assign' => 'تعيين البلاغ',
+                'unassign' => 'إلغاء تعيين البلاغ',
+                'escalate' => 'تصعيد البلاغ',
             ],
             'offers' => [
                 'cancel' => 'إلغاء العرض من الإدارة',
@@ -1907,6 +1961,7 @@ return [
                 'reply' => 'رد على التذكرة',
                 'status' => 'تغيير حالة التذكرة',
                 'assign' => 'إسناد التذكرة',
+                'unassign' => 'إلغاء إسناد التذكرة',
             ],
             'companies' => [
                 'verify' => 'توثيق الشركة',

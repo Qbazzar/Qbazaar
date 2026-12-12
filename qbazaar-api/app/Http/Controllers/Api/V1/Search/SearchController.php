@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Search\SearchRequest;
 use App\Http\Resources\Api\V1\Ads\AdSearchPage;
 use App\Services\Search\AdSearchService;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -29,7 +30,10 @@ class SearchController extends Controller
 {
     private const SUGGESTION_TTL = 300; // 5 minutes
 
-    public function __construct(private readonly AdSearchService $search) {}
+    public function __construct(
+        private readonly AdSearchService $search,
+        private readonly BlockedPairs $blocks,
+    ) {}
 
     /**
      * GET /api/v1/search — paginated search results + facet aggregations.
@@ -41,7 +45,7 @@ class SearchController extends Controller
         /** @var array<string, mixed> $params */
         $params = $request->validated();
 
-        $result = $this->search->search($params);
+        $result = $this->search->search([...$params, ...$this->blocks->searchExclusion($this->viewer($request))]);
 
         // The wrapper leaves a payload with a `success` key as is, so the
         // sibling `facets` block survives (it would drop keys other than data + meta).

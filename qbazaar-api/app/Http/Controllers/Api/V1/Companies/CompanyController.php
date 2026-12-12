@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Companies\ListCompaniesRequest;
 use App\Http\Resources\Api\V1\Companies\CompanyCollection;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
 use App\Services\Users\CompanyDirectory;
 use App\Services\Users\FollowQueries;
 
@@ -22,11 +23,10 @@ class CompanyController extends Controller
      *
      * @unauthenticated
      */
-    public function __invoke(ListCompaniesRequest $request, CompanyDirectory $directory, FollowQueries $follows): CompanyCollection
+    public function __invoke(ListCompaniesRequest $request, CompanyDirectory $directory, FollowQueries $follows, BlockedPairs $blocks): CompanyCollection
     {
-        $page = $directory->search($request->filters());
-
         $viewer = $this->viewer($request);
+        $page = $directory->search($request->filters(), $blocks->hiddenFrom($viewer));
 
         $companyIds = array_values(array_map(static fn (User $company): string => $company->id, $page->items()));
 

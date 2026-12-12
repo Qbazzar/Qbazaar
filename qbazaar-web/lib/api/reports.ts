@@ -12,11 +12,13 @@ import { ApiClientError } from './auth';
 import type {
   ErrorEnvelope,
   MakeReportRequest,
+  PaginatedResponse,
   Report,
   SuccessEnvelope,
 } from './types';
 
 const REPORTS_BASE = '/api/v1/reports';
+const ACCOUNT_REPORTS_BASE = '/api/v1/account/reports';
 
 function toApiClientError(err: unknown): ApiClientError {
   if (isAxiosError<ErrorEnvelope>(err) && err.response?.data?.error) {
@@ -53,6 +55,36 @@ export async function submitReport(
     const { data } = await api.post<SuccessEnvelope<Report>>(
       REPORTS_BASE,
       payload,
+    );
+    return data.data;
+  } catch (err) {
+    throw toApiClientError(err);
+  }
+}
+
+export interface ListMyReportsParams {
+  /** The API pages at a fixed 20 and ignores any page size. */
+  page?: number;
+}
+
+export async function listMyReports(
+  params: ListMyReportsParams = {},
+): Promise<PaginatedResponse<Report>> {
+  try {
+    const { data } = await api.get<PaginatedResponse<Report>>(
+      ACCOUNT_REPORTS_BASE,
+      { params },
+    );
+    return data;
+  } catch (err) {
+    throw toApiClientError(err);
+  }
+}
+
+export async function getMyReport(id: string): Promise<Report> {
+  try {
+    const { data } = await api.get<SuccessEnvelope<Report>>(
+      `${ACCOUNT_REPORTS_BASE}/${encodeURIComponent(id)}`,
     );
     return data.data;
   } catch (err) {

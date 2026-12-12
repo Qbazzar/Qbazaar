@@ -13,6 +13,8 @@ use App\Http\Resources\Api\V1\Ads\AdSummaryResource;
 use App\Models\Ad;
 use App\Models\Favorite;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -41,9 +43,17 @@ class FavoriteController extends Controller
      *
      * @throws DomainException
      */
-    public function toggle(Request $request, ToggleFavoriteAction $action, string $id): JsonResponse
+    public function toggle(Request $request, ToggleFavoriteAction $action, BlockedPairs $blocks, string $id): JsonResponse
     {
-        return response()->json($action->execute($this->caller($request), $this->findAdOrFail($id)));
+        $user = $this->caller($request);
+        $ad = $this->findAdOrFail($id);
+
+        // A hidden ad cannot be saved, but one already saved can still be taken off the list.
+        if (! Favorite::query()->where('user_id', $user->id)->where('ad_id', $ad->id)->exists()) {
+            $this->ensureVisible($blocks, $user, $ad);
+        }
+
+        return response()->json($action->execute($user, $ad));
     }
 
     /**
@@ -53,9 +63,13 @@ class FavoriteController extends Controller
      *
      * @throws DomainException
      */
-    public function add(Request $request, SetFavoriteAction $action, string $id): JsonResponse
+    public function add(Request $request, SetFavoriteAction $action, BlockedPairs $blocks, string $id): JsonResponse
     {
-        return response()->json($action->execute($this->caller($request), $this->findAdOrFail($id), true));
+        $user = $this->caller($request);
+        $ad = $this->findAdOrFail($id);
+        $this->ensureVisible($blocks, $user, $ad);
+
+        return response()->json($action->execute($user, $ad, true));
     }
 
     /**
@@ -97,15 +111,17 @@ class FavoriteController extends Controller
      *
      * @authenticated
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, BlockedPairs $blocks): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
+        $hidden = $blocks->hiddenFrom($user);
 
         $paginator = Favorite::query()
             ->where('user_id', $user->id)
             // Filtered in SQL so a deleted ad cannot leave a short page or a wrong total.
-            ->whereHas('ad')
+            // The rows stay, so the ads come back after an unblock.
+            ->whereHas('ad', fn (Builder $ads) => $ads->when($hidden !== [], fn (Builder $query) => $query->whereNotIn('user_id', $hidden)))
             ->with(['ad.category', 'ad.location', 'ad.primaryImage'])
             ->orderByDesc('created_at')
             ->paginate(self::PER_PAGE);
@@ -144,6 +160,19 @@ class FavoriteController extends Controller
         $user = $request->user();
 
         return $user;
+    }
+
+    /**
+     * @throws DomainException
+     */
+    /**
+     * @throws DomainException
+     */
+    private function ensureVisible(BlockedPairs $blocks, User $user, Ad $ad): void
+    {
+        if ($blocks->hides($user, $ad->user_id)) {
+            throw new DomainException(ErrorCode::AD_NOT_FOUND);
+        }
     }
 
     /**

@@ -255,6 +255,9 @@ Route::prefix('account')
 
         Route::get('/blocked-users', BlockedUsersController::class)->name('blocked-users');
 
+        Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
+        Route::get('/reports/{id}', [ReportsController::class, 'show'])->name('reports.show');
+
         Route::middleware('throttle:contact-change')->group(function (): void {
             Route::post('/reauth-code', [ContactChangeController::class, 'sendReauthCode'])->name('reauth-code');
             Route::post('/email', [ContactChangeController::class, 'requestEmailChange'])->name('email.change');
@@ -681,9 +684,9 @@ Route::prefix('account/notifications')
     });
 
 // ── Sprint 10 — Reports ─────────────────────────────────────────────────────
-//   POST /reports — file an abuse report. Single endpoint; admin-side
-//   listing/inspection lives in the admin panel (intentionally not surfaced
-//   in the public API).
+//   POST /reports — file an abuse report.
+//   GET /account/reports[/{id}] — the reporter's own reports (status and outcome).
+//   The moderation queue itself lives in the admin panel.
 Route::post('/reports', [ReportsController::class, 'store'])
     ->middleware(['auth:sanctum', 'active.user', 'throttle:api'])
     ->name('api.v1.reports.store');

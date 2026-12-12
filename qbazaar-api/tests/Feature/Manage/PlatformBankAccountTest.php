@@ -215,12 +215,24 @@ it('alerts the other super admins, not the actor or moderators, when the IBAN or
 });
 
 it('writes the values inside Unicode isolates so Arabic text keeps their order', function (): void {
+    config(['app.admin_locale' => 'ar']);
     $notification = new PlatformBankAccountChangedNotification('Ali', '2026-12-12T10:00:00+00:00', ['old' => 'QA58OLD', 'new' => 'QA94NEW'], ['old' => null, 'new' => 'Acme']);
 
     expect($notification->toArray($this->admin)['body'])
         ->toContain("\u{2068}QA58OLD\u{2069}")
         ->toContain("\u{2068}QA94NEW\u{2069}")
         ->toContain("\u{2068}-\u{2069}");
+});
+
+it('writes the values plain, without invisible characters, when the alert is in English', function (): void {
+    config(['app.admin_locale' => 'en']);
+    $notification = new PlatformBankAccountChangedNotification('Ali', '2026-12-12T10:00:00+00:00', ['old' => 'QA58OLD', 'new' => 'QA94NEW'], ['old' => null, 'new' => 'Acme']);
+
+    $body = $notification->toArray($this->admin)['body'];
+    $mail = implode(' ', $notification->toMail($this->admin)->introLines);
+
+    expect($body)->toContain('QA58OLD')->toContain('QA94NEW')->not->toContain("\u{2068}")->not->toContain("\u{2069}")
+        ->and($mail)->toContain('QA94NEW')->not->toContain("\u{2068}");
 });
 
 it('still saves, audits and reports when the alert cannot be dispatched', function (): void {
