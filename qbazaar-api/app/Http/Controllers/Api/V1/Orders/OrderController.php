@@ -16,7 +16,6 @@ use App\Http\Requests\Api\V1\Orders\ListOrdersRequest;
 use App\Http\Requests\Api\V1\Orders\ReportOrderProblemRequest;
 use App\Http\Resources\Api\V1\Deals\DealStatusChangeResource;
 use App\Http\Resources\Api\V1\Orders\OrderResource;
-use App\Http\Resources\Api\V1\Deals\DealStatusChangeResource;
 use App\Models\DealStatusChange;
 use App\Models\Order;
 use App\Models\User;
