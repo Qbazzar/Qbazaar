@@ -78,7 +78,7 @@ describe('CheckoutView', () => {
     renderWithClient(<CheckoutView orderId="order-1" />);
 
     const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
-    const adLink = within(trail).getByRole('link', { name: /200 L aquarium with fish/ });
+    const adLink = await within(trail).findByRole('link', { name: /200 L aquarium with fish/ });
     expect(adLink).toHaveAttribute('href', '/ads/01m48bam2zb1w4zm15wjes1esj');
     expect(within(trail).queryByRole('link', { name: 'My orders' })).not.toBeInTheDocument();
   });
