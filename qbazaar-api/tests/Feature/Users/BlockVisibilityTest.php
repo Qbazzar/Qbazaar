@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Ad;
 use App\Models\User;
+use App\Services\Search\AdSearchCriteria;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
