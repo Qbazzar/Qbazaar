@@ -29,7 +29,7 @@ beforeEach(function (): void {
 
 function requestSentDaysAgo($test, int $days, PurchaseRequestStatus $status = PurchaseRequestStatus::PENDING): PurchaseRequest
 {
-    $ad = $test->makeAd($test->seller, ['status' => AdStatus::ACTIVE->value]);
+    $ad = (fn () => $this->makeAd($this->seller, ['status' => AdStatus::ACTIVE->value]))->call($test);
     $conversation = Conversation::query()->create(['ad_id' => $ad->id, 'buyer_id' => $test->buyer->id, 'seller_id' => $test->seller->id]);
 
     return PurchaseRequest::factory()->create([

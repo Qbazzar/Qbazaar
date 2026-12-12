@@ -38,7 +38,7 @@ beforeEach(function (): void {
 
 function walletPromotion($test): AdPromotion
 {
-    $test->fundWallet($test->owner, '80.00');
+    (fn () => $this->fundWallet($this->owner, '80.00'))->call($test);
 
     return $test->lifecycle->purchase($test->owner, $test->ad, PromotionType::PREMIUM, PromotionPaymentMethod::WALLET, null);
 }

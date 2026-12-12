@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\PaymentMethod;
 use App\Models\DealStatusChange;
 use App\Models\Offer;
 use App\Models\User;
+use App\Services\Orders\OrderTransitionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesAds;
 use Tests\Concerns\PlacesOrders;
@@ -25,6 +27,7 @@ function historyOf($test, User $viewer, string $orderId)
 it('records who accepted an offer and who completed the order', function (): void {
     $offer = $this->pendingOffer($this->seller, $this->buyer);
     $order = $this->acceptOffer($offer);
+    app(OrderTransitionService::class)->awaitHandover($order, PaymentMethod::CASH);
     $this->actingAs($this->seller, 'sanctum')->postJson('/api/v1/orders/' . $order->id . '/confirm-handover')->assertOk();
 
     expect($offer->refresh()->accepted_by)->toBe($this->seller->id)

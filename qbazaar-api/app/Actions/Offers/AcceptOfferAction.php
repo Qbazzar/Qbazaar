@@ -68,6 +68,6 @@ class AcceptOfferAction
      */
     private function alreadyAccepted(Offer $offer): bool
     {
-        return Offer::query()->whereKey($offer->getKey())->value('status') === OfferStatus::ACCEPTED->value;
+        return Offer::query()->whereKey($offer->getKey())->where('status', OfferStatus::ACCEPTED->value)->exists();
     }
 }

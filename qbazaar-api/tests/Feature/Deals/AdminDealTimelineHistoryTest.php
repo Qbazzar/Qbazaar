@@ -32,9 +32,9 @@ it('shows the admin who accepted, who confirmed the handover and that the buyer 
 
     actingAs($this->admin)->get(route('admin.finance.orders.show', $order))
         ->assertOk()
-        ->assertSee('Offer accepted')
-        ->assertSee('Buyer confirmed receipt')
-        ->assertSee('Order completed')
+        ->assertSee(__('admin.deal.history.offer.accepted', [], 'ar'))
+        ->assertSee(__('admin.deal.events.buyer_received', [], 'ar'))
+        ->assertSee(__('admin.deal.events.completed', [], 'ar'))
         ->assertSee('Maryam Seller')
         ->assertSee('Omar Buyer');
 });
