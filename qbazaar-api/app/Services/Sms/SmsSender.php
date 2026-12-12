@@ -33,7 +33,9 @@ class SmsSender
         ]);
 
         if ($this->demo->isDemoPhone($to)) {
-            return $row->forceFill(['status' => SmsStatus::SKIPPED_DEMO, 'error_code' => 'demo_account'])->tap(fn ($r) => $r->save());
+            $row->forceFill(['status' => SmsStatus::SKIPPED_DEMO, 'error_code' => 'demo_account'])->save();
+
+            return $row;
         }
 
         try {

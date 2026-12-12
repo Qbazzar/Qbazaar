@@ -7,7 +7,6 @@ namespace App\Listeners\Mail;
 use App\Services\Sms\DemoRecipientGuard;
 use Illuminate\Mail\Events\MessageSending;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 
 /**
  * Runs for every outgoing message, queued or sync, so no Mailable or
@@ -23,7 +22,7 @@ class DropDemoRecipients
     {
         $message = $event->message;
 
-        if (! $this->demo->enabled() || ! $message instanceof Email) {
+        if (! $this->demo->enabled()) {
             return null;
         }
 
@@ -43,7 +42,7 @@ class DropDemoRecipients
     }
 
     /**
-     * @param list<Address> $addresses
+     * @param array<Address> $addresses
      * @return list<Address>
      */
     private function real(array $addresses): array
