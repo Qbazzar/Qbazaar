@@ -238,6 +238,8 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: |
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          # Chrome comes with the runner; only the encoder that records the videos is fetched.
+          npx playwright install ffmpeg
 
       - name: Run the acceptance scenarios
         id: scenarios

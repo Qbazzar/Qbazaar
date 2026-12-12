@@ -14,11 +14,23 @@
     { "key": "a_other", "kind": "buyer", "name": "Acceptance Other User", "language": "en" },
 
     { "key": "b_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller", "language": "en" },
+    { "key": "b1_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 1", "language": "en" },
+    { "key": "b2_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 2", "language": "en" },
+    { "key": "b3_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 3", "language": "en" },
+    { "key": "b4_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 4", "language": "en" },
+    { "key": "b5_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 5", "language": "en" },
+    { "key": "b6_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 6", "language": "en" },
+    { "key": "b7_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 7", "language": "en" },
+    { "key": "b8_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller 8", "language": "en" },
     { "key": "b_buyer", "kind": "buyer", "name": "Acceptance Ads Buyer", "language": "en" },
 
     { "key": "c_buyer", "kind": "buyer", "name": "Acceptance Deal Buyer", "language": "en" },
     { "key": "c_buyer2", "kind": "buyer", "name": "Acceptance Deal Buyer Two", "language": "en" },
     { "key": "c_seller", "kind": "individual_seller", "name": "Acceptance Deal Seller", "language": "en" },
+    { "key": "c_seller2", "kind": "individual_seller", "name": "Acceptance Deal Seller 2", "language": "en" },
+    { "key": "c_seller3", "kind": "individual_seller", "name": "Acceptance Deal Seller 3", "language": "en" },
+    { "key": "c_seller4", "kind": "individual_seller", "name": "Acceptance Deal Seller 4", "language": "en" },
+    { "key": "c_seller5", "kind": "individual_seller", "name": "Acceptance Deal Seller 5", "language": "en" },
     { "key": "c_seller_biz", "kind": "business_seller", "name": "Acceptance Deal Business", "language": "en", "business_name": "Acceptance Deals Co" },
 
     { "key": "d_buyer", "kind": "buyer", "name": "Acceptance Chat Buyer", "language": "en" },

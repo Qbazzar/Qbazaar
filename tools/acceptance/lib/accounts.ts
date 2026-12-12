@@ -68,7 +68,7 @@ export class ApiClient {
     return this;
   }
 
-  async request<T = unknown>(method: string, path: string, payload?: unknown, headers: Record<string, string> = {}): Promise<ApiResult<T>> {
+  async request<T = unknown>(method: string, path: string, payload?: unknown, headers: Record<string, string> = {}, signedInAgain = false): Promise<ApiResult<T>> {
     if (!this.token) await this.signIn();
     const response = await fetch(`${API_URL}/api/v1${path}`, {
       method,
@@ -81,6 +81,11 @@ export class ApiClient {
       },
       body: payload === undefined ? undefined : JSON.stringify(payload),
     });
+    // An access token lives for minutes only; a long run signs in once more and repeats the call.
+    if (response.status === 401 && !signedInAgain) {
+      this.token = null;
+      return this.request<T>(method, path, payload, headers, true);
+    }
     const text = await response.text();
     return { status: response.status, body: (text ? JSON.parse(text) : null) as T };
   }
@@ -102,6 +107,14 @@ export class ApiClient {
   }
 }
 
+const clients = new Map<string, ApiClient>();
+
+/** One client per account for the whole run: the token is reused, so the sign-in throttle is never the story. */
 export function apiAs(key: string): ApiClient {
-  return new ApiClient(account(key));
+  let client = clients.get(key);
+  if (!client) {
+    client = new ApiClient(account(key));
+    clients.set(key, client);
+  }
+  return client;
 }
