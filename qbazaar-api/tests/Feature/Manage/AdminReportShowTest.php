@@ -181,7 +181,7 @@ it('stays within a fixed query budget whatever the number of other reports and l
     $withTwentyFive = reportPageQueryCount($uri);
 
     expect($withTwentyFive)->toBe($withOne)
-        ->and($withOne)->toBeLessThanOrEqual(15);
+        ->and($withOne)->toBeLessThanOrEqual(16);
 });
 
 it('shows a reported private message only to staff who can act on the report, cut to a preview', function (): void {

@@ -50,11 +50,11 @@ return new class extends Migration
         Schema::dropIfExists('report_events');
 
         Schema::table('reports', function (Blueprint $table): void {
+            $table->dropForeign(['assigned_to']);
             $table->dropIndex('reports_assigned_status_idx');
             $table->dropIndex('reports_escalated_status_idx');
             $table->dropUnique('reports_reference_unique');
-            $table->dropConstrainedForeignId('assigned_to');
-            $table->dropColumn(['reference', 'escalated_to_role', 'escalated_at']);
+            $table->dropColumn(['assigned_to', 'reference', 'escalated_to_role', 'escalated_at']);
         });
     }
 
