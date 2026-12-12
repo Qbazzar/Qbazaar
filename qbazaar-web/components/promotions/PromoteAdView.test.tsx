@@ -19,7 +19,7 @@ import { listPromotionOffers, purchasePromotion } from '@/lib/api/promotions';
 import type { Ad, User } from '@/lib/api/types';
 import { getWallet } from '@/lib/api/wallet';
 import { setClientLocale } from '@/lib/i18n/locale';
-import { buildWallet } from '@/lib/orders/test-fixtures';
+import { buildBankAccount, buildWallet } from '@/lib/orders/test-fixtures';
 import { renderWithClient } from '@/components/orders/test-utils';
 import { useAuthStore } from '@/store/auth';
 
@@ -104,6 +104,23 @@ describe('PromoteAdView', () => {
         expect.any(String),
       ),
     );
+  });
+
+  it('shows where to send the transfer once the bank transfer is chosen', async () => {
+    vi.mocked(getWallet).mockResolvedValue(buildWallet({ withdrawable_balance: '60.00', platform_bank_account: buildBankAccount() }));
+    renderWithClient(<PromoteAdView adId="ad-2" />);
+
+    expect(screen.queryByText('QA58 DOHB 0000 1234 5678 90AB CDEF G')).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('radio', { name: /Bank transfer/ }));
+
+    expect(screen.getByText('QA58 DOHB 0000 1234 5678 90AB CDEF G')).toBeInTheDocument();
+  });
+
+  it('points to the Help Centre when the bank account is not configured', async () => {
+    vi.mocked(getWallet).mockResolvedValue(buildWallet({ available_balance: '10.00', withdrawable_balance: '0.00' }));
+    renderWithClient(<PromoteAdView adId="ad-2" />);
+
+    expect(await screen.findByRole('link', { name: 'Contact support to get them' })).toHaveAttribute('href', '/help');
   });
 
   it('switches to a bank transfer when the API answers WALLET_003', async () => {

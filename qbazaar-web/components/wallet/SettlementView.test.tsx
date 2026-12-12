@@ -9,7 +9,7 @@ import type { Settlement } from '@/lib/api/commerce-types';
 import type { User } from '@/lib/api/types';
 import { createSettlement, getWallet, listSettlements } from '@/lib/api/wallet';
 import { setClientLocale } from '@/lib/i18n/locale';
-import { buildWallet } from '@/lib/orders/test-fixtures';
+import { buildBankAccount, buildWallet } from '@/lib/orders/test-fixtures';
 import { renderWithClient } from '@/components/orders/test-utils';
 import { useAuthStore } from '@/store/auth';
 
@@ -63,6 +63,31 @@ describe('SettlementView', () => {
         expect.any(String),
       ),
     );
+  });
+
+  it('shows where to send the transfer, or the support line when it is not configured', async () => {
+    vi.mocked(listSettlements).mockResolvedValue(page());
+    vi.mocked(getWallet).mockResolvedValue(buildWallet({ platform_bank_account: buildBankAccount() }));
+    const view = renderWithClient(<SettlementView />);
+
+    expect(await screen.findByText('QA58 DOHB 0000 1234 5678 90AB CDEF G')).toBeInTheDocument();
+    expect(screen.getByText('Example Bank')).toBeInTheDocument();
+    view.unmount();
+
+    vi.mocked(getWallet).mockResolvedValue(buildWallet());
+    renderWithClient(<SettlementView />);
+
+    expect(await screen.findByRole('link', { name: 'Contact support to get them' })).toBeInTheDocument();
+  });
+
+  it('hides the account while paying from the wallet', async () => {
+    vi.mocked(listSettlements).mockResolvedValue(page());
+    vi.mocked(getWallet).mockResolvedValue(buildWallet({ available_balance: '100.00', platform_bank_account: buildBankAccount() }));
+    renderWithClient(<SettlementView />);
+
+    await userEvent.click(await screen.findByRole('radio', { name: /From my wallet/ }));
+
+    expect(screen.queryByText('QA58 DOHB 0000 1234 5678 90AB CDEF G')).not.toBeInTheDocument();
   });
 
   it('pays from the wallet, capped at the smaller of the debt and the balance', async () => {
