@@ -97,7 +97,7 @@ class Report extends Model
         // The reference is the tail of the id, so it is set together with it.
         static::creating(function (Report $report): void {
             $report->id ??= $report->newUniqueId();
-            $report->reference ??= self::referenceFor($report->id);
+            $report->reference = ($report->getAttributes()['reference'] ?? null) ?? self::referenceFor($report->id);
         });
 
         // Reports written by the previous release during the deploy have no reference yet.
