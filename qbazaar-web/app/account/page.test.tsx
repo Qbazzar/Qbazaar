@@ -67,6 +67,7 @@ describe('AccountHubPage', () => {
 
     expect(within(hub).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/account/profile',
+      '/account/reports',
       '/account/security',
       '/account/privacy',
       '/account/email-messages',
