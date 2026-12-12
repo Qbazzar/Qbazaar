@@ -9,7 +9,7 @@ import { AccountMenu } from './AccountMenu';
 vi.mock('@/components/account/useSignOut', () => ({ useSignOut: () => ({ signOut: vi.fn(), pending: false }) }));
 
 const avatar = () => screen.getByRole('link', { name: 'SA, Account' });
-const panel = () => document.querySelector('nav');
+const panel = () => document.querySelector('[role="navigation"]');
 const rowLinks = () => [...(panel()?.querySelectorAll<HTMLElement>('a, button') ?? [])];
 
 function setup() {
