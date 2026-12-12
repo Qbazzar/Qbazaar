@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Concerns;
 
 use App\Enums\DealSubject;
+use App\Models\Contracts\TracksDealStatus;
 use App\Services\Deals\DealStageRecorder;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
