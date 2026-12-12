@@ -196,6 +196,7 @@
       "terms_required": "You must accept the terms to continue",
       "otp_invalid_format": "Enter the full 6-digit code",
       "reset_token_required": "Reset token is missing",
+      "reset_link_invalid": "This reset link has expired or was already used. Please request a new one.",
       "AUTH_001": "Invalid credentials",
       "AUTH_002": "Your account is suspended — please contact support",
       "AUTH_003": "Please verify your phone number first",

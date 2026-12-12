@@ -139,3 +139,14 @@ it('validates the request shape', function (): void {
                 ->etc(),
         );
 });
+
+it('refuses a phone code that already worked once', function (): void {
+    User::factory()->create(['phone' => '+97455123456', 'phone_verified' => false]);
+    $code = issueOtp('+97455123456');
+
+    postJson('/api/v1/auth/verify-otp', ['phone' => '+97455123456', 'code' => $code])->assertOk();
+
+    postJson('/api/v1/auth/verify-otp', ['phone' => '+97455123456', 'code' => $code])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'AUTH_005');
+});
