@@ -20,9 +20,14 @@ class OfferPolicy
         return $user->id === $offer->buyer_id || $user->id === $offer->seller_id;
     }
 
+    /**
+     * An offer the responder already accepted stays allowed: the action
+     * answers a second click with the same success instead of an error.
+     */
     public function accept(User $user, Offer $offer): bool
     {
-        return $this->isOpenFor($user, $offer->responderId(), $offer);
+        return $this->isOpenFor($user, $offer->responderId(), $offer)
+            || ($user->id === $offer->responderId() && $offer->status === OfferStatus::ACCEPTED);
     }
 
     public function reject(User $user, Offer $offer): bool

@@ -204,6 +204,19 @@ class LedgerRecipes
         ]);
     }
 
+    /**
+     * An admin cancelled a paid promotion: the price goes back from the
+     * platform's revenue to the seller's wallet. Keyed on the promotion, so
+     * a repeated call returns the first posting instead of paying twice.
+     */
+    public function refundPromotionToWallet(string $userId, string $amount, LedgerReference $promotion, LedgerActor $admin, ?string $reason): LedgerTransaction
+    {
+        return $this->postFor($promotion, Flow::REFUND, $admin, [
+            LedgerLine::debit(Account::PLATFORM_REVENUE, $amount),
+            LedgerLine::credit(Account::USER_WALLET, $amount, $userId),
+        ], $reason);
+    }
+
     public function purchasePromotionByBankTransfer(string $amount, LedgerReference $promotion, LedgerActor $admin): LedgerTransaction
     {
         return $this->postFor($promotion, Flow::PROMOTION_PURCHASED, $admin, [

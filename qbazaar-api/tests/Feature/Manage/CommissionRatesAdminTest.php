@@ -57,6 +57,8 @@ it('changes the general commission rate from the settings page and logs who did 
         'offer_counter_rounds_per_side' => (int) config('qbazaar.offers.counter_rounds_per_side'),
         'order_dispute_window_hours' => (int) config('qbazaar.orders.dispute_window_hours'),
         'escrow_auto_release_days' => (int) config('qbazaar.orders.escrow_auto_release_days'),
+        'purchase_request_expiry_days' => (int) config('qbazaar.purchase_requests.expiry_days'),
+        'order_stale_expiry_days' => (int) config('qbazaar.orders.stale_expiry_days'),
     ])->assertRedirect('/admin/settings');
 
     $entry = Activity::query()->where('log_name', 'settings')->where('properties->key', 'commission_rate')->sole();

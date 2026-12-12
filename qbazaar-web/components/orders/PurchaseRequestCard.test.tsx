@@ -89,7 +89,7 @@ describe('PurchaseRequestCard', () => {
       />,
     );
 
-    expect(await screen.findByRole('link', { name: 'Proceed to payment' })).toHaveAttribute('href', '/checkout/order-9');
+    expect(await screen.findByRole('link', { name: 'Continue to order' })).toHaveAttribute('href', '/checkout/order-9');
     expect(screen.queryByRole('link', { name: 'View order' })).not.toBeInTheDocument();
     expect(getOrder).toHaveBeenCalledWith('order-9');
   });
@@ -105,7 +105,7 @@ describe('PurchaseRequestCard', () => {
       />,
     );
 
-    expect(await screen.findByText("Request Accepted, Waiting for buyer's payment")).toBeInTheDocument();
+    expect(await screen.findByText("Request Accepted, Waiting for the buyer to confirm the order")).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -121,13 +121,14 @@ describe('PurchaseRequestCard', () => {
     );
 
     expect(await screen.findByText('The buyer checked out. Hand over the item, then confirm it in the order.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Proceed to payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue to order' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View order' })).toBeInTheDocument();
   });
 
   it.each([
-    [{ status: 'paid' as const, order_id: 'order-9' }, 'Payment Successful'],
+    [{ status: 'paid' as const, order_id: 'order-9' }, 'Handover confirmed'],
     [{ status: 'rejected' as const }, 'This request was rejected'],
+    [{ status: 'expired' as const }, 'You did not answer this request in time'],
     [{ status: 'cancelled' as const, cancelled_by: null }, 'This request is no longer active'],
     [{ status: 'cancelled' as const, cancelled_by: 'buyer-1' }, 'This request is no longer active'],
   ])('explains a closed request (%o)', (overrides, line) => {
@@ -149,5 +150,17 @@ describe('PurchaseRequestCard', () => {
     );
 
     expect(screen.getByText('2 × QAR 775.00')).toBeInTheDocument();
+  });
+});
+
+describe('PurchaseRequestCard expired request', () => {
+  it('tells the buyer the seller did not answer in time', () => {
+    renderWithClient(
+      <PurchaseRequestCard request={buildPurchaseRequest({ status: 'expired', viewer_role: 'buyer' })} role="buyer" ad={ad} align="end" />,
+    );
+
+    expect(screen.getByText('Expired')).toBeInTheDocument();
+    expect(screen.getByText('The seller did not answer in time')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

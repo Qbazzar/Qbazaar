@@ -227,7 +227,7 @@ function useIncomingAnnouncement(conversationId: string, messages: Message[], vi
   return announcement;
 }
 
-/** "Safe Pay" reminder of messages.html: centred, left-aligned on phones as chat.js has it. */
+/** Safety reminder of messages.html: centred, left-aligned on phones as chat.js has it. */
 function SafetyNotice() {
   return (
     <p className="flex max-w-[80%] items-center gap-2.5 self-center rounded-[14px] border border-qb-brand bg-qb-brand-soft px-[18px] py-3.5 text-start text-qb-body-sm text-qb-brand-active qb-tablet:text-center">

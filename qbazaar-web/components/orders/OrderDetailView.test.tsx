@@ -3,9 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/lib/api/orders', () => ({ getOrder: vi.fn(), createOrderReview: vi.fn() }));
+vi.mock('@/lib/api/orders', () => ({
+  getOrder: vi.fn(),
+  getOrderHistory: vi.fn(),
+  createOrderReview: vi.fn(),
+  confirmReceipt: vi.fn(),
+}));
 
-import { createOrderReview, getOrder } from '@/lib/api/orders';
+import { confirmReceipt, createOrderReview, getOrder, getOrderHistory } from '@/lib/api/orders';
+import type { OrderHistoryEntry } from '@/lib/api/commerce-types';
 import type { User } from '@/lib/api/types';
 import { setClientLocale } from '@/lib/i18n/locale';
 import { buildOrder } from '@/lib/orders/test-fixtures';
@@ -25,6 +31,7 @@ const review = { id: 'rev-1', rating: 4, comment: 'Smooth handover', created_at:
 beforeEach(() => {
   setClientLocale('en');
   vi.clearAllMocks();
+  vi.mocked(getOrderHistory).mockResolvedValue([]);
   useAuthStore.setState({ user: { id: 'buyer-1' } as User, accessToken: 'AT', isHydrated: true });
 });
 
@@ -74,5 +81,73 @@ describe('OrderDetailView reviews', () => {
 
     expect(await screen.findByRole('region', { name: 'Order progress' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your review' })).toBeNull();
+  });
+});
+
+const entry = (overrides: Partial<OrderHistoryEntry>): OrderHistoryEntry => ({
+  id: 'h-1',
+  subject: 'purchase_request',
+  from_status: null,
+  to_status: 'pending',
+  actor_role: 'buyer',
+  reason: null,
+  created_at: '2026-10-04T09:00:00Z',
+  ...overrides,
+});
+
+describe('OrderDetailView history', () => {
+  it('shows each step of the deal with who did it and why, from the buyer\'s side', async () => {
+    vi.mocked(getOrder).mockResolvedValue(completed);
+    vi.mocked(getOrderHistory).mockResolvedValue([
+      entry({ id: 'h-1' }),
+      entry({ id: 'h-2', from_status: 'pending', to_status: 'accepted', actor_role: 'seller' }),
+      entry({ id: 'h-3', subject: 'order', from_status: 'created', to_status: 'cancelled', actor_role: 'system', reason: 'ad_sold' }),
+    ]);
+    renderWithClient(<OrderDetailView orderId={completed.id} />);
+
+    const panel = await screen.findByRole('region', { name: 'Activity' });
+    expect(within(panel).getByText('Purchase request: Pending')).toBeInTheDocument();
+    expect(within(panel).getByText(/^You · /)).toBeInTheDocument();
+    expect(within(panel).getByText('Purchase request: Accepted')).toBeInTheDocument();
+    expect(within(panel).getByText(/^The seller · /)).toBeInTheDocument();
+    expect(within(panel).getByText(/^Automatic · /)).toBeInTheDocument();
+    expect(within(panel).getByText('Reason: The ad was sold')).toBeInTheDocument();
+  });
+
+  it('shows the plain timeline only when the order has no history yet', async () => {
+    vi.mocked(getOrder).mockResolvedValue(completed);
+    renderWithClient(<OrderDetailView orderId={completed.id} />);
+
+    expect(await screen.findByRole('region', { name: 'Order progress' })).toBeInTheDocument();
+    await waitFor(() => expect(getOrderHistory).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'Activity' })).toBeNull();
+  });
+});
+
+describe('OrderDetailView receipt confirmation', () => {
+  it('lets the buyer say the item arrived and then shows the date instead of the button', async () => {
+    const received = { ...completed, buyer_received_at: '2026-10-06T08:00:00Z' };
+    vi.mocked(getOrder).mockResolvedValue(completed);
+    vi.mocked(confirmReceipt).mockResolvedValue(received);
+    renderWithClient(<OrderDetailView orderId={completed.id} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'I received it' }));
+
+    await waitFor(() => expect(confirmReceipt).toHaveBeenCalledWith(completed.id, expect.any(String)));
+    expect(await screen.findByText(/^You confirmed receipt on /)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I received it' })).toBeNull();
+  });
+
+  it('tells the seller that the buyer confirmed receipt, without a button', async () => {
+    vi.mocked(getOrder).mockResolvedValue({
+      ...completed,
+      viewer_role: 'seller',
+      can_review: false,
+      buyer_received_at: '2026-10-06T08:00:00Z',
+    });
+    renderWithClient(<OrderDetailView orderId={completed.id} />);
+
+    expect(await screen.findByText(/^The buyer confirmed receipt on /)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I received it' })).toBeNull();
   });
 });

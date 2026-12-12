@@ -6,6 +6,7 @@ namespace App\Actions\PurchaseRequests;
 
 use App\Data\Messaging\ChatMessageDraft;
 use App\Enums\ChatMessageKey;
+use App\Enums\DealReason;
 use App\Enums\PurchaseRequestStatus;
 use App\Events\PurchaseRequests\PurchaseRequestAccepted;
 use App\Exceptions\DomainException;
@@ -51,12 +52,12 @@ class AcceptPurchaseRequestAction
             $this->transitions->assertAdIsPurchasable($ad);
             $this->transitions->assertQuantityAvailable($ad, $request->quantity);
 
-            $this->transitions->cancelOpenRequestsOnAd($ad->id, exceptRequestId: $request->id);
-            $this->offers->expireOpenOffersOnAd($ad->id);
+            $this->transitions->cancelOpenRequestsOnAd($ad->id, exceptRequestId: $request->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
+            $this->offers->expireOpenOffersOnAd($ad->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
 
             $order = $this->orders->placeFromPurchaseRequest($request->id, $request->buyer_id, $ad, $request->unit_price, $request->quantity);
 
-            $this->transitions->moveTo($request, PurchaseRequestStatus::ACCEPTED, ['order_id' => $order->id]);
+            $this->transitions->moveTo($request, PurchaseRequestStatus::ACCEPTED, ['order_id' => $order->id, 'accepted_by' => $seller->id]);
 
             $this->messages->append($request->conversation, $seller, ChatMessageDraft::system(ChatMessageKey::PURCHASE_REQUEST_ACCEPTED));
 

@@ -14,9 +14,13 @@ use App\Services\Orders\OrderTransitionService;
 use App\Services\Payments\PaymentGateways;
 
 /**
- * The buyer of an escrow order confirms they received the item, which
- * releases the held money to the seller without waiting for the release
- * window. Cash orders are confirmed by the seller only.
+ * The buyer confirms they received the item.
+ *
+ *  - Escrow order: releases the held money to the seller without waiting
+ *    for the release window.
+ *  - Cash order: only the seller completes it, so this is an optional,
+ *    recorded acknowledgement (who and when) after the seller's handover.
+ *    A buyer with a problem reports it within the dispute window instead.
  */
 class ConfirmOrderReceiptAction
 {
@@ -27,8 +31,12 @@ class ConfirmOrderReceiptAction
 
     public function __invoke(User $buyer, Order $order): Order
     {
-        if ($buyer->id !== $order->buyer_id || ! $this->gateways->for($order->payment_method)->holdsFundsInEscrow()) {
+        if ($buyer->id !== $order->buyer_id) {
             throw new DomainException(ErrorCode::ORDER_FORBIDDEN);
+        }
+
+        if (! $this->gateways->for($order->payment_method)->holdsFundsInEscrow()) {
+            return $this->transitions->recordBuyerReceipt($order);
         }
 
         if ($order->handed_over_at === null) {

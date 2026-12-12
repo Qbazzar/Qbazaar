@@ -8,12 +8,13 @@ vi.mock('@/lib/api/orders', () => ({
   cancelOrder: vi.fn(),
   reportOrderProblem: vi.fn(),
   createOrderReview: vi.fn(),
+  confirmReceipt: vi.fn(),
 }));
 
 import { toast } from '@/lib/toast';
 
 import { ApiClientError } from '@/lib/api/auth';
-import { cancelOrder, confirmHandover, createOrderReview, reportOrderProblem } from '@/lib/api/orders';
+import { cancelOrder, confirmHandover, confirmReceipt, createOrderReview, reportOrderProblem } from '@/lib/api/orders';
 import { setClientLocale } from '@/lib/i18n/locale';
 import { buildOrder } from '@/lib/orders/test-fixtures';
 import { orderKeys } from '@/lib/queries/orders';
@@ -83,6 +84,44 @@ describe('OrderActionsBar', () => {
     await waitFor(() => expect(cancelOrder).toHaveBeenCalledWith(order.id, null, expect.any(String)));
   });
 
+  describe('confirming receipt', () => {
+    const completed = { status: 'completed' as const, completed_at: '2026-10-05T10:00:00Z' };
+
+    it('lets the buyer of a completed order say "I received it" with an idempotency key', async () => {
+      const order = buildOrder(completed);
+      vi.mocked(confirmReceipt).mockResolvedValue({ ...order, buyer_received_at: '2026-10-06T08:00:00Z' });
+      renderWithClient(<OrderActionsBar order={order} now={NOW} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'I received it' }));
+
+      await waitFor(() => expect(confirmReceipt).toHaveBeenCalledWith(order.id, expect.any(String)));
+      expect(toast.success).toHaveBeenCalledWith('Thanks, we noted that you received the item.');
+      expect(await screen.findByRole('status')).toHaveTextContent('Thanks, we noted that you received the item.');
+    });
+
+    it('marks the button busy while the confirmation is on its way', async () => {
+      const order = buildOrder(completed);
+      vi.mocked(confirmReceipt).mockReturnValue(new Promise(() => {}));
+      renderWithClient(<OrderActionsBar order={order} now={NOW} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'I received it' }));
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'I received it' })).toHaveAttribute('aria-busy', 'true'));
+    });
+
+    it.each([
+      ['already confirmed', buildOrder({ ...completed, buyer_received_at: '2026-10-06T08:00:00Z' })],
+      ['seen by the seller', buildOrder({ ...completed, viewer_role: 'seller' })],
+      ['cancelled', buildOrder({ status: 'cancelled' })],
+      ['disputed', buildOrder({ status: 'disputed' })],
+      ['settled by the platform', buildOrder({ ...completed, completed_by: 'platform' })],
+    ])('does not offer it when the order is %s', (_label, order) => {
+      renderWithClient(<OrderActionsBar order={order} now={NOW} />);
+
+      expect(screen.queryByRole('button', { name: 'I received it' })).toBeNull();
+    });
+  });
+
   describe('rating the seller', () => {
     const completed = { status: 'completed' as const, completed_at: '2026-10-05T10:00:00Z' };
     const review = { id: 'rev-1', rating: 4, comment: 'Smooth handover', created_at: '2026-10-06T12:00:00Z' };
@@ -101,7 +140,7 @@ describe('OrderActionsBar', () => {
 
       // Reviewed already, or the seller: the API says no.
       const { container } = renderWithClient(
-        <OrderActionsBar order={buildOrder({ ...completed, can_review: false, review })} now={NOW} />,
+        <OrderActionsBar order={buildOrder({ ...completed, can_review: false, review, buyer_received_at: '2026-10-06T11:00:00Z' })} now={NOW} />,
       );
       expect(screen.queryByRole('button', { name: 'Rate the seller' })).toBeNull();
       expect(container).toBeEmptyDOMElement();

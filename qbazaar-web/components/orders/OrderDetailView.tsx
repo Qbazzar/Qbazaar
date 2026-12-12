@@ -14,14 +14,14 @@ import { formatDate, formatDateTime } from '@/lib/orders/dates';
 import { formatMoney, formatRate, isPositiveAmount } from '@/lib/orders/money';
 import { ORDER_STATUS_TONE, orderActions } from '@/lib/orders/status';
 import { isolate } from '@/lib/orders/text';
-import { useOrderQuery } from '@/lib/queries/orders';
+import { useOrderHistoryQuery, useOrderQuery } from '@/lib/queries/orders';
 import { cn } from '@/lib/utils';
 
 import { AccountPageFrame } from './AccountPageFrame';
 import { CheckoutPanel, panelClass } from './CheckoutPanel';
 import { OrderActionsBar } from './OrderActionsBar';
 import { orderNumber } from './order-number';
-import { OrderTimeline } from './OrderTimeline';
+import { OrderHistoryList, OrderTimeline } from './OrderTimeline';
 import { PageState } from './PageState';
 import { StatusPill } from './StatusPill';
 
@@ -75,6 +75,7 @@ function nextStepKey(order: Order): string {
 
 function OrderDetail({ order }: { order: Order }) {
   const number = orderNumber(order.id);
+  const history = useOrderHistoryQuery(order.id);
 
   return (
     <>
@@ -98,11 +99,19 @@ function OrderDetail({ order }: { order: Order }) {
           <CheckoutPanel title={t('orders.detail.progress')} titleId="order-progress">
             <div className="flex flex-col gap-6">
               <OrderTimeline order={order} />
+              <OrderHistoryList history={history.data ?? []} viewerRole={order.viewer_role} />
               <Notice tone={order.status === 'disputed' ? 'danger' : 'brand'} icon={<InfoCircleIcon aria-hidden="true" />} role="status">
                 {t(`orders.detail.next.${nextStepKey(order)}`, {
                   date: order.report_problem_until ? formatDateTime(order.report_problem_until) : '',
                 })}
               </Notice>
+              {order.buyer_received_at ? (
+                <p className="text-qb-caption text-qb-ink-secondary">
+                  {t(order.viewer_role === 'buyer' ? 'orders.detail.receipt.buyer_done' : 'orders.detail.receipt.seller_done', {
+                    date: formatDateTime(order.buyer_received_at),
+                  })}
+                </p>
+              ) : null}
               {order.cancellation_reason && !order.dispute ? (
                 <p className="text-qb-caption text-qb-ink-secondary">
                   {t('orders.detail.cancellation_reason', { reason: isolate(order.cancellation_reason) })}

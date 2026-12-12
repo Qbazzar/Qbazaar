@@ -331,6 +331,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('withdrawals/{withdrawal}/reject', [Finance\WithdrawalController::class, 'reject'])->name('withdrawals.reject');
                 Route::post('promotions/{promotion}/confirm', [Finance\PromotionTransferController::class, 'confirm'])->name('promotions.confirm');
                 Route::post('promotions/{promotion}/reject', [Finance\PromotionTransferController::class, 'reject'])->name('promotions.reject');
+                Route::post('promotions/{promotion}/cancel', [Finance\PromotionTransferController::class, 'cancel'])->name('promotions.cancel');
                 Route::post('disputes/{order}/resolve', [Finance\DisputeController::class, 'resolve'])->name('disputes.resolve');
             });
         });

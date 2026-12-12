@@ -15,6 +15,7 @@
 import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
+import { idempotent } from './request';
 import type { DealOffer } from './commerce-types';
 import type {
   CreateOfferRequest,
@@ -92,10 +93,12 @@ export async function listConversationOffers(
   }
 }
 
-export async function acceptOffer(offerId: string): Promise<Offer> {
+export async function acceptOffer(offerId: string, idempotencyKey?: string): Promise<Offer> {
   try {
     const { data } = await api.post<SuccessEnvelope<Offer>>(
       `${OFFERS_BASE}/${encodeURIComponent(offerId)}/accept`,
+      undefined,
+      idempotent(idempotencyKey),
     );
     return normaliseOffer(data.data);
   } catch (err) {
@@ -103,10 +106,12 @@ export async function acceptOffer(offerId: string): Promise<Offer> {
   }
 }
 
-export async function rejectOffer(offerId: string): Promise<Offer> {
+export async function rejectOffer(offerId: string, idempotencyKey?: string): Promise<Offer> {
   try {
     const { data } = await api.post<SuccessEnvelope<Offer>>(
       `${OFFERS_BASE}/${encodeURIComponent(offerId)}/reject`,
+      undefined,
+      idempotent(idempotencyKey),
     );
     return normaliseOffer(data.data);
   } catch (err) {
@@ -114,10 +119,12 @@ export async function rejectOffer(offerId: string): Promise<Offer> {
   }
 }
 
-export async function withdrawOffer(offerId: string): Promise<Offer> {
+export async function withdrawOffer(offerId: string, idempotencyKey?: string): Promise<Offer> {
   try {
     const { data } = await api.post<SuccessEnvelope<Offer>>(
       `${OFFERS_BASE}/${encodeURIComponent(offerId)}/withdraw`,
+      undefined,
+      idempotent(idempotencyKey),
     );
     return normaliseOffer(data.data);
   } catch (err) {
@@ -132,11 +139,13 @@ export async function withdrawOffer(offerId: string): Promise<Offer> {
 export async function counterOffer(
   offerId: string,
   payload: CreateOfferRequest,
+  idempotencyKey?: string,
 ): Promise<DealOffer> {
   try {
     const { data } = await api.post<SuccessEnvelope<DealOffer>>(
       `${OFFERS_BASE}/${encodeURIComponent(offerId)}/counter`,
       payload,
+      idempotent(idempotencyKey),
     );
     return data.data;
   } catch (err) {

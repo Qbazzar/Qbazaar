@@ -281,7 +281,7 @@
         "other": "{count} Following"
       },
       "sales_title": "Overview of your sales",
-      "sales_body": "Your earnings via our payment system"
+      "sales_body": "Your sales and the commission you owe"
     },
     "nav": {
       "settings": "Settings",
@@ -1193,7 +1193,7 @@
       "title_start": "Find Anything",
       "title_accent": "Near",
       "title_end": "You",
-      "tagline": "Buy and sell locally — cars, apartments, electronics, furniture & more. Trusted by millions."
+      "tagline": "Buy and sell locally — cars, apartments, electronics, furniture & more. Made for Qatar."
     },
     "sections": {
       "top_categories": "Top categories",
@@ -1374,6 +1374,9 @@
       "edit": "Edit",
       "mark_sold": "Mark as sold",
       "mark_sold_success": "Ad marked as sold",
+      "mark_sold_confirm_title": "Mark this ad as sold?",
+      "mark_sold_confirm_body": "Open purchase requests and offers on this ad, and any order still waiting for checkout or handover, will be cancelled, and the buyers will be told.",
+      "mark_sold_confirm": "Yes, mark as sold",
       "renew": "Renew",
       "renew_success": "Ad renewed",
       "delete": "Delete",
@@ -1600,9 +1603,10 @@
       "request": {
         "pending": "Pending",
         "accepted": "Accepted",
-        "paid": "Paid",
+        "paid": "Completed",
         "rejected": "Rejected",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "expired": "Expired"
       },
       "offer": {
         "pending": "Pending",
@@ -1622,7 +1626,8 @@
         "pending_payment": "Awaiting payment",
         "active": "Active",
         "expired": "Ended",
-        "rejected": "Rejected"
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
       }
     },
     "card": {
@@ -1636,7 +1641,7 @@
       "accept_request": "Accept Request",
       "decline": "Reject",
       "cancel_request": "Cancel",
-      "checkout": "Proceed to payment",
+      "checkout": "Continue to order",
       "view_order": "View order",
       "view_orders": "View my orders",
       "accept": "Accept",
@@ -1648,12 +1653,14 @@
         "other": "Expires in {count} hours"
       },
       "outcome": {
-        "request_accepted_seller": "Request Accepted, Waiting for buyer's payment",
-        "request_paid": "Payment Successful",
+        "request_accepted_seller": "Request Accepted, Waiting for the buyer to confirm the order",
+        "request_paid": "Handover confirmed",
         "request_rejected": "This request was rejected",
         "request_cancelled": "This request is no longer active",
         "request_cancelled_self": "This request is no longer active",
         "request_closed": "This request is no longer active",
+        "request_expired": "The seller did not answer in time",
+        "request_expired_seller": "You did not answer this request in time",
         "offer_accepted": "Offer accepted. An order was placed.",
         "offer_countered": "Answered with a counter-offer.",
         "offer_rejected": "This request was rejected",
@@ -1718,7 +1725,7 @@
       "suggested": "Suggested offers",
       "suggested_label": "{amount}, {percent}% below the asking price",
       "how_it_works": "How it works",
-      "buy_step_1": "Your purchase request will be sent securely to the seller.",
+      "buy_step_1": "Your purchase request will be sent to the seller.",
       "buy_step_2": "The seller can confirm or reject the request.",
       "buy_step_3": "No payment happens now: you pay the seller in cash at handover.",
       "offer_step_1": "The seller can accept, reject, or send a counter-offer.",
@@ -1829,7 +1836,7 @@
       "step": {
         "placed": "Order placed",
         "checked_out": "Checkout completed",
-        "handed_over": "Handed over and paid",
+        "handed_over": "Handed over",
         "cancelled": "Order cancelled",
         "disputed": "Problem reported",
         "resolved": "QBazaar's ruling"
@@ -1895,6 +1902,37 @@
         "reported": "Problem reported. QBazaar will review it."
       },
       "not_found": "We couldn't find this order, or it isn't yours.",
+      "receipt": {
+        "action": "I received it",
+        "toast": "Thanks, we noted that you received the item.",
+        "buyer_done": "You confirmed receipt on {date}",
+        "seller_done": "The buyer confirmed receipt on {date}"
+      },
+      "history": {
+        "title": "Activity",
+        "entry": "{subject}: {status}",
+        "meta": "{actor} · {date}",
+        "reason_line": "Reason: {reason}",
+        "buyer_received": "Receipt confirmed",
+        "subject": {
+          "purchase_request": "Purchase request",
+          "offer": "Offer",
+          "order": "Order"
+        },
+        "actor": {
+          "you": "You",
+          "buyer": "The buyer",
+          "seller": "The seller",
+          "platform": "QBazaar team",
+          "system": "Automatic"
+        },
+        "reason": {
+          "expired": "Not answered in time",
+          "ad_sold": "The ad was sold",
+          "ad_unavailable": "The ad is no longer available",
+          "another_deal_accepted": "Another deal for this ad was accepted"
+        }
+      },
       "back": "Back to my orders"
     },
     "wallet": {
@@ -1933,8 +1971,8 @@
         "commission_receivable": "Commission owed"
       },
       "type": {
-        "order_payment_received": "Payment received",
-        "escrow_released": "Sale proceeds",
+        "order_payment_received": "Cash received",
+        "escrow_released": "Sale recorded",
         "commission_charged": "Commission on a cash sale",
         "commission_settled": "Commission paid",
         "withdrawal_requested": "Withdrawal requested",
@@ -2069,13 +2107,13 @@
       "subtitle": "Lift your ads in search and on the home page for a while.",
       "types": {
         "highlight": "Highlight Points",
-        "highlight_body": "Visibility reaches up to double! Your ad will be highlighted in colors.",
+        "highlight_body": "Your ad is shown with a coloured highlight in the lists.",
         "push_up": "Frequent Push up",
-        "push_up_body": "Visibility reaches up to 5x! Your ad will be moved to the top every day for a week.",
+        "push_up_body": "Your ad is listed higher in search results and on the home page for the days you choose.",
         "gallery": "Image Gallery",
-        "gallery_body": "Visibility reaches up to 15x! Your ad will appear on the main page!",
+        "gallery_body": "Your ad appears in featured spots in search results and on the home page for the days you choose.",
         "premium": "Premium Ad",
-        "premium_body": "Visibility reaches up to 10x! Your ad will appear at the top of the list!"
+        "premium_body": "Your ad appears in featured spots in search results and on the home page, with priority, for the days you choose."
       },
       "duration": {
         "one": "{count} day",
@@ -2137,7 +2175,7 @@
     "incoming_message": "New message from {name}: {message}",
     "chat_label": "Conversation",
     "unread_label": "unread messages",
-    "safety_notice": "With “Safe Pay”, you don’t need to share your email, phone number, or bank details with anyone.",
+    "safety_notice": "For your safety, don’t share your email, phone number or bank details in chat. Pay the seller in cash only at handover. QBazaar never holds your money.",
     "title": "My inbox",
     "empty": {
       "view": "Pick a conversation to see its messages.",

@@ -21,8 +21,10 @@ use App\Jobs\Ads\FlushAdViewCountsJob;
 use App\Jobs\Catalog\WarmCatalogCacheJob;
 use App\Jobs\Ledger\ReconcileLedgerJob;
 use App\Jobs\Offers\ExpireOldOffersJob;
+use App\Jobs\Orders\CancelStaleOrdersJob;
 use App\Jobs\Orders\ReleaseDueEscrowOrdersJob;
 use App\Jobs\Promotions\ExpirePromotionsJob;
+use App\Jobs\PurchaseRequests\ExpireStalePurchaseRequestsJob;
 use App\Jobs\Search\SyncAdViewCountsJob;
 use App\Jobs\Sms\PollInfobipDeliveryReportsJob;
 use App\Jobs\SweepDueAccountDeletionsJob;
@@ -122,6 +124,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->job(new ExpireOldOffersJob)
             ->hourlyAt(30)
             ->name('offers.expire-old');
+
+        $schedule->job(new ExpireStalePurchaseRequestsJob)
+            ->hourlyAt(35)
+            ->name('purchase-requests.expire-stale');
+
+        $schedule->job(new CancelStaleOrdersJob)
+            ->hourlyAt(40)
+            ->name('orders.cancel-stale');
 
         $schedule->job(new ReleaseDueEscrowOrdersJob)
             ->hourlyAt(45)

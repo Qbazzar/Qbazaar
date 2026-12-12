@@ -14,9 +14,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Orders\CancelOrderRequest;
 use App\Http\Requests\Api\V1\Orders\ListOrdersRequest;
 use App\Http\Requests\Api\V1\Orders\ReportOrderProblemRequest;
+use App\Http\Resources\Api\V1\Deals\DealStatusChangeResource;
 use App\Http\Resources\Api\V1\Orders\OrderResource;
+use App\Models\DealStatusChange;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Deals\DealHistoryQueries;
 use App\Services\Orders\OrderQueries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -115,6 +118,21 @@ class OrderController extends Controller
         $this->authorize('confirmReceipt', $order);
 
         return $this->respond($request, $confirm($this->user($request), $order));
+    }
+
+    /**
+     * GET /api/v1/orders/{id}/history - the order's timeline, oldest first
+     *
+     * @authenticated
+     */
+    public function history(Request $request, string $id, DealHistoryQueries $history): JsonResponse
+    {
+        $order = $this->findOrFail($request, $id);
+        $this->authorize('view', $order);
+
+        return response()->json($history->forOrder($order)
+            ->map(fn (DealStatusChange $change): array => (new DealStatusChangeResource($change, $order))->resolve($request))
+            ->all());
     }
 
     private function respond(Request $request, Order $order): JsonResponse

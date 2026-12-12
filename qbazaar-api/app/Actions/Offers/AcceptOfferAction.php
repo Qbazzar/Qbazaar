@@ -6,6 +6,7 @@ namespace App\Actions\Offers;
 
 use App\Data\Messaging\ChatMessageDraft;
 use App\Enums\ChatMessageKey;
+use App\Enums\DealReason;
 use App\Enums\OfferStatus;
 use App\Events\Offers\OfferAccepted;
 use App\Exceptions\DomainException;
@@ -47,10 +48,14 @@ class AcceptOfferAction
         $this->blocks->ensureNotBlocked($actor, $offer->proposerId());
 
         return $this->transitions->withLockedOffer($offer, function (Offer $offer, Ad $ad) use ($actor): Offer {
+            if ($offer->status === OfferStatus::ACCEPTED) {
+                return $offer;
+            }
+
             $this->transitions->assertAdIsOpenForOffers($ad);
-            $this->transitions->moveTo($offer, OfferStatus::ACCEPTED);
-            $this->transitions->expireOpenOffersOnAd($ad->id, exceptOfferId: $offer->id);
-            $this->purchaseRequests->cancelOpenRequestsOnAd($ad->id);
+            $this->transitions->moveTo($offer, OfferStatus::ACCEPTED, ['accepted_by' => $actor->id]);
+            $this->transitions->expireOpenOffersOnAd($ad->id, exceptOfferId: $offer->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
+            $this->purchaseRequests->cancelOpenRequestsOnAd($ad->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
             $this->orders->placeFromAcceptedOffer($offer, $ad);
 
             $this->messages->append($offer->conversation, $actor, ChatMessageDraft::system(ChatMessageKey::OFFER_ACCEPTED));
@@ -58,6 +63,6 @@ class AcceptOfferAction
             DB::afterCommit(fn () => OfferAccepted::dispatch($offer, $offer->proposerId()));
 
             return $offer;
-        });
+        }, replayAccepted: true);
     }
 }

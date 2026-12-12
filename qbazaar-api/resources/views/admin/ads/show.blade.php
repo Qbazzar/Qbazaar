@@ -318,6 +318,11 @@
                                         <span dir="ltr">{{ $promotion->created_at->format('Y-m-d') }}</span>
                                     @endif
                                 </div>
+                                @can('finance.manage')
+                                    @if ($promotion->status->canTransitionTo(\App\Enums\PromotionStatus::CANCELLED))
+                                        @include('admin.ads.partials.promotion-cancel', ['promotion' => $promotion])
+                                    @endif
+                                @endcan
                             </li>
                         @endforeach
                     </ul>
