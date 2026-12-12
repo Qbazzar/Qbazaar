@@ -188,6 +188,9 @@ function handleSubmitError(
             message: messages[0],
           });
           mapped = true;
+          // The link's email and token have no field on screen, so a refused
+          // (expired or already used) link must be said out loud.
+          if (field === 'email' || field === 'token') toast.error(messages[0]);
         }
       }
       if (mapped) return;

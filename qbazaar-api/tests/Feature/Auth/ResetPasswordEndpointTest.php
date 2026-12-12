@@ -149,3 +149,38 @@ it('validates that email + token + password are required', function (): void {
                 ->etc(),
         );
 });
+
+it('refuses a reset link that was already used once', function (): void {
+    $token = Password::broker()->createToken($this->user);
+    $payload = fn (string $password): array => [
+        'email' => 'reset@example.qa',
+        'token' => $token,
+        'password' => $password,
+        'password_confirmation' => $password,
+    ];
+
+    postJson('/api/v1/auth/reset-password', $payload('New!Pass5678'))->assertOk();
+
+    postJson('/api/v1/auth/reset-password', $payload('Other!Pass9012'))
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+    expect(Hash::check('New!Pass5678', $this->user->fresh()->password))->toBeTrue();
+});
+
+it('refuses a reset link after its lifetime has passed', function (): void {
+    $token = Password::broker()->createToken($this->user);
+
+    $this->travel(config('auth.passwords.users.expire') + 1)->minutes();
+
+    postJson('/api/v1/auth/reset-password', [
+        'email' => 'reset@example.qa',
+        'token' => $token,
+        'password' => 'New!Pass5678',
+        'password_confirmation' => 'New!Pass5678',
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+    expect(Hash::check('Old!Pass1234', $this->user->fresh()->password))->toBeTrue();
+});
