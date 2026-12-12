@@ -57,7 +57,7 @@ class FollowListCollection extends ResourceCollection
         return [
             'id' => $user->id,
             'full_name' => $user->full_name,
-            'avatar_url' => $user->avatar_url,
+            'avatar_url' => $user->publicAvatarUrl(),
             'account_type' => $user->account_type->value,
             'followers_count' => $user->followers_count,
             'is_following' => isset($this->viewerFollows[$user->id]),

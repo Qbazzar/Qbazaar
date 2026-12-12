@@ -455,14 +455,34 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
         return $this->avatarFile()?->getUrl() ?: null;
     }
 
+    /**
+     * The thumb once its conversion exists, otherwise the original, so a
+     * conversion that is still being written never gives a broken image.
+     */
     public function avatarThumbUrl(): ?string
     {
-        return $this->avatarFile()?->getUrl('thumb') ?: null;
+        return $this->avatarConversionOrOriginal('thumb');
+    }
+
+    /**
+     * The one picture every public payload shows for this user: the uploaded
+     * thumb, else the uploaded original, else the legacy `avatar_url` column
+     * (imports and old rows), else null. Eager-load `avatarMedia` on lists.
+     */
+    public function publicAvatarUrl(): ?string
+    {
+        return $this->avatarThumbUrl() ?? $this->avatar_url;
+    }
+
+    /** Same order as {@see publicAvatarUrl()} but the 480px version, for profile headers and seller cards. */
+    public function publicAvatarLargeUrl(): ?string
+    {
+        return $this->avatarMediumUrl() ?? $this->avatar_url;
     }
 
     public function avatarMediumUrl(): ?string
     {
-        return $this->avatarFile()?->getUrl('medium') ?: null;
+        return $this->avatarConversionOrOriginal('medium');
     }
 
     private function avatarFile(): ?Media
@@ -470,5 +490,16 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
         return $this->relationLoaded('avatarMedia')
             ? $this->avatarMedia
             : $this->getFirstMedia('avatar');
+    }
+
+    private function avatarConversionOrOriginal(string $conversion): ?string
+    {
+        $media = $this->avatarFile();
+
+        if ($media === null) {
+            return null;
+        }
+
+        return ($media->hasGeneratedConversion($conversion) ? $media->getUrl($conversion) : $media->getUrl()) ?: null;
     }
 }

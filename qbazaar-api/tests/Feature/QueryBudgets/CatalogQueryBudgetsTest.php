@@ -45,7 +45,7 @@ beforeEach(function (): void {
 });
 
 it('builds the home feed within budget and serves it warm from the cache', function (): void {
-    $home = $this->assertQueryBudget(23, fn () => getJson('/api/v1/home')->assertOk());
+    $home = $this->assertQueryBudget(24, fn () => getJson('/api/v1/home')->assertOk());
 
     expect($home->json('data.recommended'))->not->toBeEmpty()
         ->and($home->json('data.best_selling'))->not->toBeEmpty()
@@ -102,7 +102,7 @@ it('opens an ad with a full gallery within budget, then warm from the cache', fu
     $ad = $this->ads->first();
     $this->attachImageRows($ad, 5);
 
-    $detail = $this->assertQueryBudget(14, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
+    $detail = $this->assertQueryBudget(15, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
 
     expect($detail->json('data.images'))->toHaveCount(8);
 
@@ -118,7 +118,7 @@ it('shows a business seller profile within budget', function (): void {
     $seller = $this->sellers->first();
     app(FollowGraph::class)->link($this->viewer, $seller);
 
-    $this->assertQueryBudget(5, fn () => getJson("/api/v1/users/{$seller->id}/public-profile")->assertOk());
+    $this->assertQueryBudget(6, fn () => getJson("/api/v1/users/{$seller->id}/public-profile")->assertOk());
 });
 
 it('lists a seller ads within budget', function (): void {
@@ -134,5 +134,5 @@ it('lists the companies directory within budget', function (): void {
         app(FollowGraph::class)->link($this->viewer, $company);
     }
 
-    $this->assertQueryBudget(7, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(8, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
 });

@@ -58,7 +58,7 @@ class CompanyCollection extends ResourceCollection
             'id' => $company->id,
             'business_name' => $profile->business_name ?? $company->full_name,
             'about' => $profile?->about !== null ? Str::limit($profile->about, self::ABOUT_EXCERPT_LENGTH) : null,
-            'avatar_url' => $company->avatar_url,
+            'avatar_url' => $company->publicAvatarUrl(),
             'business_verified' => $company->isVerifiedBusiness(),
             'is_featured' => $profile?->featured_position !== null,
             'cover_url' => $company->businessCoverUrl(),
