@@ -9,7 +9,11 @@ use Illuminate\Support\Arr;
  */
 function langFiles(string $locale): array
 {
-    return collect(glob(dirname(__DIR__, 3) . '/lang/' . $locale . '/*.php'))->map(fn (string $path): string => basename($path))->sort()->values()->all();
+    $paths = glob(dirname(__DIR__, 3) . '/lang/' . $locale . '/*.php') ?: [];
+    $names = array_map('basename', $paths);
+    sort($names);
+
+    return array_values($names);
 }
 
 it('ships the same translation files in English and Arabic', function (): void {
