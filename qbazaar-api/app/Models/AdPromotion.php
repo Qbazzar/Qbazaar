@@ -40,6 +40,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $cancellation_reason
  * @property Carbon|null $cancelled_at
  * @property Carbon|null $refunded_at
+ * @property string|null $refunded_amount
+ * @property string|null $refund_mode
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Ad|null $ad
@@ -73,6 +75,7 @@ class AdPromotion extends Model
             'rejected_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'refunded_amount' => 'decimal:2',
         ];
     }
 

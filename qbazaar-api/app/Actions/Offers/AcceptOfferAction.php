@@ -43,11 +43,11 @@ class AcceptOfferAction
             throw new DomainException(ErrorCode::OFFER_FORBIDDEN);
         }
 
-        if ($this->alreadyAccepted($offer)) {
-            return $offer->refresh();
-        }
-
         return $this->transitions->withLockedOffer($offer, function (Offer $offer, Ad $ad) use ($actor): Offer {
+            if ($offer->status === OfferStatus::ACCEPTED) {
+                return $offer;
+            }
+
             $this->transitions->assertAdIsOpenForOffers($ad);
             $this->transitions->moveTo($offer, OfferStatus::ACCEPTED, ['accepted_by' => $actor->id]);
             $this->transitions->expireOpenOffersOnAd($ad->id, exceptOfferId: $offer->id, reason: DealReason::ANOTHER_DEAL_ACCEPTED);
@@ -59,15 +59,6 @@ class AcceptOfferAction
             DB::afterCommit(fn () => OfferAccepted::dispatch($offer, $offer->proposerId()));
 
             return $offer;
-        });
-    }
-
-    /**
-     * A second click or a retry after a lost response finds the offer already
-     * accepted; that is the same success, not an error.
-     */
-    private function alreadyAccepted(Offer $offer): bool
-    {
-        return Offer::query()->whereKey($offer->getKey())->where('status', OfferStatus::ACCEPTED->value)->exists();
+        }, replayAccepted: true);
     }
 }

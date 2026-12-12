@@ -213,7 +213,7 @@ export function MyAdsRow({ ad, category }: Props) {
         title={t('ads.actions.mark_sold_confirm_title')}
         description={t('ads.actions.mark_sold_confirm_body')}
         confirmLabel={t('ads.actions.mark_sold_confirm')}
-        cancelLabel={t('common.cancel', 'إلغاء')}
+        cancelLabel={t('common.cancel')}
         busy={markSoldMutation.isPending}
         onConfirm={() => void onMarkSold()}
       />
@@ -235,7 +235,7 @@ export function MyAdsRow({ ad, category }: Props) {
             {t('common.delete', 'حذف')}
           </Button>
           <Button variant="muted" size="sm" disabled={deleteMutation.isPending} onClick={() => setConfirmDelete(false)}>
-            {t('common.cancel', 'إلغاء')}
+            {t('common.cancel')}
           </Button>
         </ModalActions>
       </Modal>

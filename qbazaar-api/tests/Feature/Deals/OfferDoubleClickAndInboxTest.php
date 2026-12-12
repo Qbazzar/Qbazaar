@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\OfferStatus;
 use App\Jobs\Offers\ExpireOldOffersJob;
 use App\Models\Conversation;
+use App\Models\DealStatusChange;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\User;
@@ -33,6 +34,18 @@ it('answers a second click on accept with the same success and one order', funct
     $this->postJson('/api/v1/offers/' . $offer->id . '/accept')->assertOk()->assertJsonPath('data.status', 'accepted');
 
     expect(Order::query()->where('source_id', $offer->id)->count())->toBe(1);
+});
+
+it('does not repeat any side effect when the seller accepts the same offer again', function (): void {
+    $offer = $this->pendingOffer($this->seller, $this->buyer);
+    $this->actingAs($this->seller, 'sanctum');
+
+    $first = $this->postJson('/api/v1/offers/' . $offer->id . '/accept')->assertOk();
+    $second = $this->postJson('/api/v1/offers/' . $offer->id . '/accept')->assertOk();
+
+    expect($second->json('data'))->toBe($first->json('data'))
+        ->and(DealStatusChange::query()->where('subject_id', $offer->id)->where('to_status', 'accepted')->count())->toBe(1)
+        ->and(inboxCategories($this->buyer))->toBe(['offer.accepted']);
 });
 
 it('replays the first answer when accept is retried with the same idempotency key', function (): void {

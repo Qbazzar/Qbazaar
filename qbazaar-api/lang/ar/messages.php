@@ -281,7 +281,7 @@ return [
         ],
         'cancelled_ad_sold' => [
             'title' => 'تم إلغاء الطلب: الإعلان مُباع',
-            'body' => 'وضع البائع ":title" كمُباع في مكان آخر، لذلك تم إلغاء طلبك.',
+            'body' => 'وضع البائع ":title" كمُباع، لذلك أُلغي طلبك.',
         ],
         'receipt_confirmed' => [
             'title' => 'أكّد المشتري الاستلام',
@@ -329,7 +329,7 @@ return [
         ],
         'cancelled_refunded' => [
             'title' => 'تم إلغاء ترويجك وإعادة المبلغ',
-            'body' => 'ألغى فريقنا ترويج :type لإعلان ":title" وأعاد :price :currency إلى محفظتك. السبب: :reason',
+            'body' => 'ألغى فريقنا ترويج :type لإعلان ":title" وأعاد :refunded :currency إلى محفظتك. السبب: :reason',
         ],
         'rejected' => [
             'title' => 'لم يتم تأكيد دفعة الترويج',

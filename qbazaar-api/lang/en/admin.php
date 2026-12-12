@@ -1325,7 +1325,7 @@ return [
     'promotion_transfers' => [
         'confirmed' => 'Transfer confirmed; the promotion has started.',
         'rejected' => 'Transfer rejected.',
-        'cancelled' => 'Promotion cancelled. A paid promotion was refunded to the seller\'s wallet.',
+        'cancelled' => 'Promotion cancelled. Any refund was added to the seller\'s wallet.',
         'types' => [
             'highlight' => 'Highlight',
             'push_up' => 'Push up',

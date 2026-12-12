@@ -1190,7 +1190,7 @@
       "title_start": "Find Anything",
       "title_accent": "Near",
       "title_end": "You",
-      "tagline": "Buy and sell locally — cars, apartments, electronics, furniture & more. Trusted by millions."
+      "tagline": "Buy and sell locally — cars, apartments, electronics, furniture & more. Made for Qatar."
     },
     "sections": {
       "top_categories": "Top categories",
@@ -1598,7 +1598,7 @@
       "request": {
         "pending": "Pending",
         "accepted": "Accepted",
-        "paid": "Paid",
+        "paid": "Completed",
         "rejected": "Rejected",
         "cancelled": "Cancelled",
         "expired": "Expired"
@@ -1720,7 +1720,7 @@
       "suggested": "Suggested offers",
       "suggested_label": "{amount}, {percent}% below the asking price",
       "how_it_works": "How it works",
-      "buy_step_1": "Your purchase request will be sent securely to the seller.",
+      "buy_step_1": "Your purchase request will be sent to the seller.",
       "buy_step_2": "The seller can confirm or reject the request.",
       "buy_step_3": "No payment happens now: you pay the seller in cash at handover.",
       "offer_step_1": "The seller can accept, reject, or send a counter-offer.",
@@ -1831,7 +1831,7 @@
       "step": {
         "placed": "Order placed",
         "checked_out": "Checkout completed",
-        "handed_over": "Handed over and paid",
+        "handed_over": "Handed over",
         "cancelled": "Order cancelled",
         "disputed": "Problem reported",
         "resolved": "QBazaar's ruling"
@@ -2093,9 +2093,9 @@
         "push_up": "Frequent Push up",
         "push_up_body": "Your ad is listed higher in search results and on the home page for the days you choose.",
         "gallery": "Image Gallery",
-        "gallery_body": "Your ad is listed even higher in search results and on the home page for the days you choose.",
+        "gallery_body": "Your ad appears in featured spots in search results and on the home page for the days you choose.",
         "premium": "Premium Ad",
-        "premium_body": "Your ad gets the highest placement in search results and on the home page for the days you choose."
+        "premium_body": "Your ad appears in featured spots in search results and on the home page, with priority, for the days you choose."
       },
       "duration": {
         "one": "{count} day",

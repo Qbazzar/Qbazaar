@@ -126,7 +126,7 @@ class OrderTransitionService
                 return null;
             }
 
-            if ($locked->status !== OrderStatus::COMPLETED) {
+            if ($locked->status !== OrderStatus::COMPLETED || $this->ruledByPlatform($locked)) {
                 throw $this->invalidTransition($locked->status, OrderStatus::COMPLETED);
             }
 
@@ -135,6 +135,16 @@ class OrderTransitionService
 
             return fn () => OrderReceiptConfirmed::dispatch($locked);
         });
+    }
+
+    /**
+     * A disputed order, or one an admin completed, was settled by the platform:
+     * there is no handover left for the buyer to acknowledge.
+     */
+    private function ruledByPlatform(Order $order): bool
+    {
+        return $order->disputed_at !== null
+            || ($order->completed_by !== null && ! in_array($order->completed_by, [$order->buyer_id, $order->seller_id], true));
     }
 
     /**

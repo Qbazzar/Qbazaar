@@ -87,7 +87,7 @@ fields without breaking older clients.
 | `promotion.activated`   | An admin confirms a bank-transfer promotion (a wallet purchase starts at the seller's own tap and is not announced). | yes |
 | `promotion.expired`     | The promotion's time is up. The body only says it ended (no call to promote again). | yes |
 | `promotion.rejected`    | An admin rejects the transfer. | yes |
-| `promotion.cancelled` / `promotion.cancelled_refunded` | An admin cancels a promotion with a reason; a paid one is refunded to the seller's wallet (`_refunded`). | yes |
+| `promotion.cancelled` / `promotion.cancelled_refunded` | An admin cancels a promotion with a reason; a paid one is refunded to the seller's wallet (`_refunded`); the message states the amount actually refunded (pro rata for an active promotion unless the admin chose a full refund). | yes |
 | `purchase_request.created` / `.updated` / `.accepted` / `.rejected` / `.cancelled` / `.expired` | A purchase request changes (`.expired`: the seller did not answer within `purchase_requests.expiry_days`, default 7; the buyer is told); the inbox row goes to the side that did not act (the buyer when the platform cancelled it because the ad was sold, expired or removed). Database only: no email, and the push is the chat push below. Queued on the notifications queue, in the recipient's language. | via chat push |
 
 FCM push only goes out when `FIREBASE_CREDENTIALS` is set and the user has a registered device token.

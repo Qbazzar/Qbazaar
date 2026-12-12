@@ -4852,8 +4852,9 @@ paths:
         history and tells the seller (`order.receipt_confirmed`). Repeating
         it keeps the first time. A buyer with a problem uses
         `report-problem` within the window instead. Before the seller's
-        handover, or on a cancelled or disputed order, it answers 422
-        `ORDER_002`.
+        handover, on a cancelled or disputed order, or on one a dispute
+        ruling or an admin settled (`completed_by` is not the buyer or
+        seller), it answers 422 `ORDER_002`.
 
         Escrow order (dormant at launch): releases the held money to the
         seller before the automatic release.
@@ -8619,6 +8620,7 @@ components:
         actor_role: { type: string, enum: [buyer, seller, platform, system] }
         reason: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
+
     Order:
       type: object
       required: [id, status, source, source_id, ad, viewer_role, currency, unit_price, quantity, shipping_fee, total, payment_method, created_at, review, can_review]

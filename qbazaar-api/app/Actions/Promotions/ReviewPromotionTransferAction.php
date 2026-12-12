@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Promotions;
 
+use App\Enums\PromotionRefundMode;
 use App\Models\AdPromotion;
 use App\Models\User;
 use App\Services\Promotions\PromotionLifecycleService;
@@ -36,10 +37,15 @@ class ReviewPromotionTransferAction
         return $promotion;
     }
 
-    public function cancel(AdPromotion $promotion, User $admin, string $reason): AdPromotion
+    public function cancel(AdPromotion $promotion, User $admin, string $reason, PromotionRefundMode $mode = PromotionRefundMode::PRO_RATA, ?string $quotedAmount = null): AdPromotion
     {
-        $promotion = $this->promotions->cancel($promotion, $admin, $reason);
-        $this->log($admin, $promotion, 'cancelled', ['reason' => $reason, 'refunded' => $promotion->refunded_at !== null]);
+        $promotion = $this->promotions->cancel($promotion, $admin, $reason, $mode, $quotedAmount);
+        $this->log($admin, $promotion, 'cancelled', [
+            'reason' => $reason,
+            'refunded' => $promotion->refunded_at !== null,
+            'refund_mode' => $promotion->refund_mode,
+            'refunded_amount' => $promotion->refunded_amount,
+        ]);
 
         return $promotion;
     }

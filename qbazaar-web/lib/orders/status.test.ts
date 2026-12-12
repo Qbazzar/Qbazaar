@@ -60,6 +60,9 @@ describe('orderActions', () => {
     expect(orderActions(buildOrder({ ...completed, viewer_role: 'seller' }), NOW).confirmReceipt).toBe(false);
     expect(orderActions(buildOrder({ status: 'cancelled' }), NOW).confirmReceipt).toBe(false);
     expect(orderActions(buildOrder({ status: 'disputed' }), NOW).confirmReceipt).toBe(false);
+    const ruled = { reason: 'Not as described', resolution: 'completed' as const, resolution_note: null, resolved_at: '2026-10-06T09:00:00Z' };
+    expect(orderActions(buildOrder({ ...completed, dispute: ruled }), NOW).confirmReceipt).toBe(false);
+    expect(orderActions(buildOrder({ ...completed, completed_by: 'platform' }), NOW).confirmReceipt).toBe(false);
   });
 });
 

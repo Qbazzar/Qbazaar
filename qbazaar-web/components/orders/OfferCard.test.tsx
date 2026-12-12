@@ -159,7 +159,7 @@ describe('OfferCard', () => {
     );
 
     expect(await screen.findByText('Handover confirmed')).toBeInTheDocument();
-    expect(screen.getByText('Paid')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 

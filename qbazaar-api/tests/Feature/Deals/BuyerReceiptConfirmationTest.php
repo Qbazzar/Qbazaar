@@ -81,3 +81,15 @@ it('still lets the buyer report a problem after confirming receipt', function ()
 
     expect($this->order->refresh()->status)->toBe(OrderStatus::DISPUTED);
 });
+
+it('refuses the acknowledgement on an order a dispute ruling or an admin settled', function (): void {
+    $this->actingAs($this->seller, 'sanctum')->postJson('/api/v1/orders/' . $this->order->id . '/confirm-handover')->assertOk();
+    $this->order->forceFill(['disputed_at' => now()])->save();
+
+    receipt($this->buyer, $this->order->id)->assertUnprocessable();
+
+    $this->order->forceFill(['disputed_at' => null, 'completed_by' => User::factory()->create()->id])->save();
+
+    receipt($this->buyer, $this->order->id)->assertUnprocessable();
+    expect($this->order->refresh()->buyer_received_at)->toBeNull();
+});

@@ -47,8 +47,16 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
 
+  const [announcement, setAnnouncement] = useState('');
+  // Kept mounted after the last action goes away so the success is still read out.
+  const liveRegion = (
+    <p role="status" aria-live="polite" className="sr-only">
+      {announcement}
+    </p>
+  );
+
   const hasAction = Object.values(actions).some(Boolean);
-  if (!hasAction) return null;
+  if (!hasAction) return announcement ? liveRegion : null;
 
   const open = (next: 'handover' | 'cancel' | 'report') => {
     setReason('');
@@ -61,6 +69,7 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
       await action();
       renew();
       setDialog(null);
+      setAnnouncement(success);
       toast.success(success);
     } catch (error) {
       if (!isHandledGlobally(error)) toast.error(dealErrorMessage(error));
@@ -107,6 +116,7 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
 
   return (
     <>
+      {liveRegion}
       <div className="flex flex-col gap-3 qb-tablet:flex-row qb-tablet:flex-wrap">
         {actions.checkout ? (
           <Link href={`/checkout/${encodeURIComponent(order.id)}`} className={cn(buttonVariants(), actionButton)}>
@@ -124,7 +134,7 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
           </Button>
         ) : null}
         {actions.confirmReceipt ? (
-          <Button variant="outline" className={actionButton} disabled={receipt.isPending} onClick={confirmReceipt}>
+          <Button variant="outline" className={actionButton} disabled={receipt.isPending} aria-busy={receipt.isPending} onClick={confirmReceipt}>
             {t('orders.detail.receipt.action')}
           </Button>
         ) : null}

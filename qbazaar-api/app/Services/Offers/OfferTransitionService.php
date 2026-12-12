@@ -42,22 +42,24 @@ class OfferTransitionService
 
     /**
      * Locks the offer's ad and the offer, refusing when the offer is no
-     * longer open.
+     * longer open. With `$replayAccepted` an offer that is already accepted
+     * still reaches the callback, so a repeated accept can answer the same
+     * success from inside the lock.
      *
      * @template TResult
      *
      * @param callable(Offer, Ad): TResult $callback
      * @return TResult
      */
-    public function withLockedOffer(Offer $offer, callable $callback): mixed
+    public function withLockedOffer(Offer $offer, callable $callback, bool $replayAccepted = false): mixed
     {
-        return DB::transaction(function () use ($offer, $callback): mixed {
+        return DB::transaction(function () use ($offer, $callback, $replayAccepted): mixed {
             $ad = $this->lockAd($offer->ad_id);
 
             /** @var Offer $locked */
             $locked = Offer::query()->whereKey($offer->getKey())->lockForUpdate()->firstOrFail();
 
-            if (! $locked->isActive()) {
+            if (! $locked->isActive() && ! ($replayAccepted && $locked->status === OfferStatus::ACCEPTED)) {
                 throw new DomainException(ErrorCode::OFFER_NOT_PENDING);
             }
 

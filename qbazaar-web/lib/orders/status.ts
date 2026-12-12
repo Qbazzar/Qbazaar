@@ -77,7 +77,9 @@ export function orderActions(order: Order, now: number = Date.now()): OrderActio
     reportProblem:
       isBuyer && order.status !== 'disputed' && order.status !== 'cancelled' && !Number.isNaN(reportUntil) && now < reportUntil,
     rate: order.can_review,
-    confirmReceipt: isBuyer && order.status === 'completed' && order.buyer_received_at === null,
+    // The API refuses it once a dispute was ruled or an admin completed the order.
+    confirmReceipt:
+      isBuyer && order.status === 'completed' && order.buyer_received_at === null && order.dispute === null && order.completed_by !== 'platform',
   };
 }
 

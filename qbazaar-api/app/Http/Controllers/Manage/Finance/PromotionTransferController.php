@@ -44,7 +44,7 @@ class PromotionTransferController extends Controller
 
     public function cancel(CancelPromotionRequest $request, AdPromotion $promotion, ReviewPromotionTransferAction $review): RedirectResponse
     {
-        $review->cancel($promotion, $this->admin($request), $request->reason());
+        $review->cancel($promotion, $this->admin($request), $request->reason(), $request->refundMode(), $request->quotedAmount());
 
         return back()->with('status', __('admin.promotion_transfers.cancelled'));
     }

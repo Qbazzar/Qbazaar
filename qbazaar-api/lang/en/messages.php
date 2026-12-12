@@ -303,7 +303,7 @@ return [
         ],
         'cancelled_ad_sold' => [
             'title' => 'Order cancelled: ad sold',
-            'body' => 'The seller marked ":title" as sold elsewhere, so your order was cancelled.',
+            'body' => 'The seller marked ":title" as sold, so your order was cancelled.',
         ],
         'receipt_confirmed' => [
             'title' => 'Buyer confirmed receipt',
@@ -351,7 +351,7 @@ return [
         ],
         'cancelled_refunded' => [
             'title' => 'Your promotion was cancelled and refunded',
-            'body' => 'Our team cancelled the :type promotion of ":title" and returned :price :currency to your wallet. Reason: :reason',
+            'body' => 'Our team cancelled the :type promotion of ":title" and returned :refunded :currency to your wallet. Reason: :reason',
         ],
         'rejected' => [
             'title' => 'Promotion payment not confirmed',

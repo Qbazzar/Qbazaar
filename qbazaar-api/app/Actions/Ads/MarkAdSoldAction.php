@@ -30,8 +30,12 @@ class MarkAdSoldAction
     public function __invoke(User $seller, Ad $ad): Ad
     {
         return DB::transaction(function () use ($seller, $ad): Ad {
+            // The ad row first, like every purchase and accept action: a deal being
+            // placed on this ad waits here and then finds it sold.
+            $locked = Ad::withTrashed()->whereKey($ad->getKey())->lockForUpdate()->firstOrFail();
+
             Order::query()
-                ->where('ad_id', $ad->id)
+                ->where('ad_id', $locked->id)
                 ->whereIn('status', [OrderStatus::CREATED->value, OrderStatus::AWAITING_HANDOVER->value])
                 ->get()
                 ->each(fn (Order $order) => $this->orders->cancel(
@@ -41,7 +45,7 @@ class MarkAdSoldAction
                     DealReason::AD_SOLD->value,
                 ));
 
-            return $this->lifecycle->markSold($ad);
+            return $this->lifecycle->markSold($locked);
         });
     }
 }

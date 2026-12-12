@@ -3,7 +3,7 @@ import { CheckIcon } from '@/components/design-system/icons';
 import type { Order, OrderHistoryEntry } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
 import { formatDateTime, isoDate } from '@/lib/orders/dates';
-import { historyLines } from '@/lib/orders/history';
+import { historyActor, historyLines } from '@/lib/orders/history';
 import { orderTimeline } from '@/lib/orders/status';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +45,9 @@ export function OrderTimeline({ order }: { order: Order }) {
               </p>
               <p className="mt-0.5 text-qb-caption text-qb-ink-subtle">
                 {step.at ? <time dateTime={isoDate(step.at)}>{formatDateTime(step.at)}</time> : t('orders.detail.step_pending')}
+                {step.key === 'handed_over' && step.at && order.completed_by
+                  ? ` · ${historyActor(order.completed_by, order.viewer_role)}`
+                  : null}
               </p>
             </div>
           </li>

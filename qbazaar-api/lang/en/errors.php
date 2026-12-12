@@ -536,5 +536,8 @@ return [
                 'listed' => 'This ad is no longer listed, so its promotion cannot start. Reject the transfer with a reason instead.',
             ],
         ],
+        'refund' => [
+            'changed' => 'The refund amount changed since you reviewed it. Open the promotion again and confirm the new amount.',
+        ],
     ],
 ];

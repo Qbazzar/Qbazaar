@@ -96,6 +96,17 @@ describe('OrderActionsBar', () => {
 
       await waitFor(() => expect(confirmReceipt).toHaveBeenCalledWith(order.id, expect.any(String)));
       expect(toast.success).toHaveBeenCalledWith('Thanks, we noted that you received the item.');
+      expect(await screen.findByRole('status')).toHaveTextContent('Thanks, we noted that you received the item.');
+    });
+
+    it('marks the button busy while the confirmation is on its way', async () => {
+      const order = buildOrder(completed);
+      vi.mocked(confirmReceipt).mockReturnValue(new Promise(() => {}));
+      renderWithClient(<OrderActionsBar order={order} now={NOW} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'I received it' }));
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'I received it' })).toHaveAttribute('aria-busy', 'true'));
     });
 
     it.each([
@@ -103,6 +114,7 @@ describe('OrderActionsBar', () => {
       ['seen by the seller', buildOrder({ ...completed, viewer_role: 'seller' })],
       ['cancelled', buildOrder({ status: 'cancelled' })],
       ['disputed', buildOrder({ status: 'disputed' })],
+      ['settled by the platform', buildOrder({ ...completed, completed_by: 'platform' })],
     ])('does not offer it when the order is %s', (_label, order) => {
       renderWithClient(<OrderActionsBar order={order} now={NOW} />);
 
