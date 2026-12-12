@@ -22,11 +22,11 @@ trait RecordsStatusHistory
 
     public static function bootRecordsStatusHistory(): void
     {
-        static::created(function (Model $model): void {
+        static::created(function (Model&TracksDealStatus $model): void {
             app(DealStageRecorder::class)->record($model, null, self::historyStatus($model->getAttribute('status') ?? $model->newQuery()->whereKey($model->getKey())->value('status')));
         });
 
-        static::updated(function (Model $model): void {
+        static::updated(function (Model&TracksDealStatus $model): void {
             if (! $model->wasChanged('status')) {
                 return;
             }

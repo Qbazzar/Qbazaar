@@ -11,6 +11,7 @@ use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Concerns\RecordsStatusHistory;
+use App\Models\Contracts\TracksDealStatus;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -68,7 +69,7 @@ use Illuminate\Support\Carbon;
  * @property User|null $seller
  * @property Review|null $review
  */
-class Order extends Model
+class Order extends Model implements TracksDealStatus
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory, HasUlids, RecordsStatusHistory;

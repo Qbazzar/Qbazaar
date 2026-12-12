@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\DealSubject;
 use App\Enums\PurchaseRequestStatus;
 use App\Models\Concerns\RecordsStatusHistory;
+use App\Models\Contracts\TracksDealStatus;
 use App\Support\Money;
 use Database\Factories\PurchaseRequestFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -47,7 +48,7 @@ use Illuminate\Support\Carbon;
  * @property User $buyer
  * @property User $seller
  */
-class PurchaseRequest extends Model
+class PurchaseRequest extends Model implements TracksDealStatus
 {
     /** @use HasFactory<PurchaseRequestFactory> */
     use HasFactory, HasUlids, RecordsStatusHistory;

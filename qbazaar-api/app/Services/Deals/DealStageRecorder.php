@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Deals;
 
-use App\Models\Concerns\RecordsStatusHistory;
+use App\Models\Contracts\TracksDealStatus;
 use App\Models\DealStatusChange;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -24,10 +24,7 @@ class DealStageRecorder
 
     private ?string $platformReason = null;
 
-    /**
-     * @param Model&RecordsStatusHistory $subject
-     */
-    public function record(Model $subject, ?string $from, string $to, ?string $reason = null): void
+    public function record(Model&TracksDealStatus $subject, ?string $from, string $to, ?string $reason = null): void
     {
         DealStatusChange::query()->create([
             'subject_type' => $subject->dealSubject(),

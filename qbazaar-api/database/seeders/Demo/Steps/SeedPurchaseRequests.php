@@ -73,7 +73,7 @@ final class SeedPurchaseRequests
         $request = $context->clock->at($requestedAt, fn (): PurchaseRequest => ($this->create)($buyer, $ad, 1, $note));
 
         match ($target) {
-            PurchaseRequestStatus::PENDING => null,
+            PurchaseRequestStatus::PENDING, PurchaseRequestStatus::EXPIRED => null,
             PurchaseRequestStatus::REJECTED => $context->clock->at($answeredAt, fn () => ($this->reject)($seller, $request)),
             PurchaseRequestStatus::CANCELLED => $context->clock->at($answeredAt, fn () => ($this->cancel)($buyer, $request)),
             PurchaseRequestStatus::ACCEPTED => $this->acceptAndPlace($context, $request, $ad, $buyer, $index % 2 === 0 ? OrderOutcome::AWAITING_HANDOVER : OrderOutcome::CREATED, $answeredAt),
