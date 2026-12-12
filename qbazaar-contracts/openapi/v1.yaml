@@ -8722,7 +8722,7 @@ components:
       properties:
         bank_name: { type: string }
         beneficiary_name: { type: string }
-        iban: { type: string, minLength: 29, maxLength: 29, description: Qatari IBAN, normalised (no spaces). Group in fours to display. }
+        iban: { type: string, minLength: 29, maxLength: 29, description: 'Qatari IBAN, normalised (no spaces). Group in fours to display.' }
         swift: { type: [string, 'null'], description: 8 or 11 characters. }
         note:
           type: object
