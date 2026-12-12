@@ -221,6 +221,10 @@ return [
             'title' => 'Buy request cancelled',
             'body' => 'The buy request for ":title" was cancelled.',
         ],
+        'purchase_request_expired' => [
+            'title' => 'Buy request expired',
+            'body' => 'The seller did not answer your request to buy ":title" in time, so it was closed.',
+        ],
         'purchase_request_paid' => [
             'title' => 'Purchase completed',
             'body' => 'The purchase of ":title" is complete.',
@@ -293,6 +297,18 @@ return [
             'title' => 'Order cancelled',
             'body' => 'The order for ":title" was cancelled.',
         ],
+        'cancelled_expired' => [
+            'title' => 'Order expired',
+            'body' => 'The order for ":title" was cancelled because it was not completed in time.',
+        ],
+        'cancelled_ad_sold' => [
+            'title' => 'Order cancelled: ad sold',
+            'body' => 'The seller marked ":title" as sold, so your order was cancelled.',
+        ],
+        'receipt_confirmed' => [
+            'title' => 'Buyer confirmed receipt',
+            'body' => 'The buyer confirmed they received ":title".',
+        ],
         'commission_due' => [
             'title' => 'Commission due',
             'body' => 'A commission of :commission :currency for ":title" was added to your balance due.',
@@ -328,6 +344,14 @@ return [
         'expired' => [
             'title' => 'Your promotion ended',
             'body' => 'The :type promotion of ":title" has ended.',
+        ],
+        'cancelled' => [
+            'title' => 'Your promotion was cancelled',
+            'body' => 'Our team cancelled the :type promotion of ":title". Reason: :reason',
+        ],
+        'cancelled_refunded' => [
+            'title' => 'Your promotion was cancelled and refunded',
+            'body' => 'Our team cancelled the :type promotion of ":title" and returned :refunded :currency to your wallet. Reason: :reason',
         ],
         'rejected' => [
             'title' => 'Promotion payment not confirmed',

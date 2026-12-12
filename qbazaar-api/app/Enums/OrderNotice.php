@@ -14,6 +14,9 @@ enum OrderNotice: string
     case AWAITING_HANDOVER = 'awaiting_handover';
     case HANDED_OVER = 'handed_over';
     case CANCELLED = 'cancelled';
+    case CANCELLED_EXPIRED = 'cancelled_expired';
+    case CANCELLED_AD_SOLD = 'cancelled_ad_sold';
+    case RECEIPT_CONFIRMED = 'receipt_confirmed';
     case COMMISSION_DUE = 'commission_due';
     case DISPUTE_OPENED = 'dispute_opened';
     case DISPUTE_RESOLVED = 'dispute_resolved';
@@ -29,8 +32,8 @@ enum OrderNotice: string
         return match ($this) {
             self::COMMISSION_DUE => 'wallet',
             self::DISPUTE_OPENED, self::DISPUTE_RESOLVED => 'shield-alert',
-            self::CANCELLED => 'circle-x',
-            self::HANDED_OVER => 'package-check',
+            self::CANCELLED, self::CANCELLED_EXPIRED, self::CANCELLED_AD_SOLD => 'circle-x',
+            self::HANDED_OVER, self::RECEIPT_CONFIRMED => 'package-check',
             self::CREATED, self::AWAITING_HANDOVER => 'shopping-bag',
             self::REVIEW_RECEIVED => 'star',
         };

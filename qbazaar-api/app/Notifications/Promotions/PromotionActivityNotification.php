@@ -50,8 +50,9 @@ class PromotionActivityNotification extends ActivityNotification
             'type' => (string) __('messages.promotion_types.' . $this->promotion->type->value, [], $locale),
             'days' => $this->promotion->duration_days,
             'price' => $this->promotion->price,
+            'refunded' => $this->promotion->refunded_amount ?? $this->promotion->price,
             'currency' => $this->promotion->currency,
-            'reason' => (string) $this->promotion->rejection_reason,
+            'reason' => (string) ($this->promotion->rejection_reason ?? $this->promotion->cancellation_reason),
         ];
     }
 

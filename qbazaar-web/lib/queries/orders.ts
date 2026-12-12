@@ -12,14 +12,25 @@ import {
 } from '@tanstack/react-query';
 
 import type { ApiClientError } from '@/lib/api/auth';
-import type { Checkout, CheckoutAddressInput, CheckoutPayload, DealRole, Order, OrderStatus, SavedAddress } from '@/lib/api/commerce-types';
+import type {
+  Checkout,
+  CheckoutAddressInput,
+  CheckoutPayload,
+  DealRole,
+  Order,
+  OrderHistoryEntry,
+  OrderStatus,
+  SavedAddress,
+} from '@/lib/api/commerce-types';
 import type { CreateReviewRequest } from '@/lib/api/types';
 import {
   cancelOrder,
   confirmHandover,
+  confirmReceipt,
   createOrderReview,
   getCheckout,
   getOrder,
+  getOrderHistory,
   listOrders,
   reportOrderProblem,
   saveAddress,
@@ -38,6 +49,7 @@ export const orderKeys = {
   lists: () => [...orderKeys.all, 'list'] as const,
   list: (role: DealRole, status?: OrderStatus) => [...orderKeys.lists(), role, status ?? 'all'] as const,
   detail: (id: string) => [...orderKeys.all, 'detail', id] as const,
+  history: (id: string) => [...orderKeys.all, 'history', id] as const,
   checkout: (id: string) => [...orderKeys.all, 'checkout', id] as const,
 };
 
@@ -63,6 +75,18 @@ export function useOrderQuery(id: string) {
   });
 }
 
+/** The stage history of the order's deal; empty for old orders, and a failure just leaves the timeline as it was. */
+export function useOrderHistoryQuery(id: string) {
+  const enabled = useIsAuthenticated();
+  return useQuery<OrderHistoryEntry[], ApiClientError>({
+    queryKey: orderKeys.history(id),
+    queryFn: () => getOrderHistory(id),
+    enabled: enabled && Boolean(id),
+    staleTime: 30 * SECOND,
+    retry: false,
+  });
+}
+
 export function useCheckoutQuery(orderId: string) {
   const enabled = useIsAuthenticated();
   return useQuery<Checkout, ApiClientError>({
@@ -77,6 +101,7 @@ export function useCheckoutQuery(orderId: string) {
 function settleOrder(qc: QueryClient, order: Order): void {
   qc.setQueryData(orderKeys.detail(order.id), order);
   qc.invalidateQueries({ queryKey: orderKeys.lists() });
+  qc.invalidateQueries({ queryKey: orderKeys.history(order.id) });
   qc.invalidateQueries({ queryKey: orderKeys.checkout(order.id) });
   qc.invalidateQueries({ queryKey: [...messagingKeys.all, 'messages'] });
 }
@@ -114,6 +139,14 @@ export function useConfirmHandoverMutation(orderId: string) {
       settleOrder(qc, order);
       qc.invalidateQueries({ queryKey: walletKeys.all });
     },
+  });
+}
+
+export function useConfirmReceiptMutation(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation<Order, ApiClientError, WithKey>({
+    mutationFn: ({ idempotencyKey }) => confirmReceipt(orderId, idempotencyKey),
+    onSuccess: (order) => settleOrder(qc, order),
   });
 }
 

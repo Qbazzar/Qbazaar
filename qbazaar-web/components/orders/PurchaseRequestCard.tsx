@@ -50,6 +50,8 @@ export function requestOutcome(
       return { tone: 'success', text: t('orders.card.outcome.request_paid', { total: formatMoney(request.total, request.currency) }) };
     case 'rejected':
       return { tone: 'danger', text: t('orders.card.outcome.request_rejected') };
+    case 'expired':
+      return { tone: 'danger', text: t(role === 'buyer' ? 'orders.card.outcome.request_expired' : 'orders.card.outcome.request_expired_seller') };
     case 'cancelled':
       if (!request.cancelled_by) return { tone: 'danger', text: t('orders.card.outcome.request_closed') };
       return {
@@ -61,7 +63,7 @@ export function requestOutcome(
 
 function acceptedOutcome(role: DealRole, orderStatus?: OrderStatus): { tone: StatusTone; text: string } | null {
   if (orderStatus === 'cancelled') return { tone: 'danger', text: t('orders.card.outcome.request_order_cancelled') };
-  // 721:42157: the buyer gets "Proceed to payment" instead of a state line.
+  // 721:42157: the buyer gets "Continue to order" instead of a state line.
   if (orderStatus === 'created') {
     return role === 'buyer' ? null : { tone: 'success', text: t('orders.card.outcome.request_accepted_seller') };
   }
@@ -136,7 +138,7 @@ export function PurchaseRequestCard({ request, role, ad, align }: PurchaseReques
     const orderId = request.order_id;
     if (!orderId || request.status !== 'accepted') return null;
     if (orderStatus === 'created' && role === 'buyer') {
-      // 721:42157: one full-width "Proceed to payment".
+      // 721:42157: one full-width "Continue to order".
       return (
         <Link href={`/checkout/${encodeURIComponent(orderId)}`} className={cn(buttonVariants({ size: 'sm' }), cardButton)}>
           {t('orders.card.checkout')}

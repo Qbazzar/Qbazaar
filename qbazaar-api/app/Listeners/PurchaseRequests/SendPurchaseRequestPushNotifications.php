@@ -8,6 +8,7 @@ use App\Enums\QueueName;
 use App\Events\PurchaseRequests\PurchaseRequestAccepted;
 use App\Events\PurchaseRequests\PurchaseRequestCancelled;
 use App\Events\PurchaseRequests\PurchaseRequestCreated;
+use App\Events\PurchaseRequests\PurchaseRequestExpired;
 use App\Events\PurchaseRequests\PurchaseRequestPaid;
 use App\Events\PurchaseRequests\PurchaseRequestRejected;
 use App\Events\PurchaseRequests\PurchaseRequestUpdated;
@@ -36,7 +37,7 @@ class SendPurchaseRequestPushNotifications implements ShouldQueue
     public function __construct(private readonly RealtimePresence $presence) {}
 
     public function handle(
-        PurchaseRequestCreated|PurchaseRequestUpdated|PurchaseRequestAccepted|PurchaseRequestRejected|PurchaseRequestCancelled|PurchaseRequestPaid $event,
+        PurchaseRequestCreated|PurchaseRequestUpdated|PurchaseRequestAccepted|PurchaseRequestRejected|PurchaseRequestCancelled|PurchaseRequestExpired|PurchaseRequestPaid $event,
     ): void {
         if ($this->presence->isOnline($event->otherUserId)) {
             return;

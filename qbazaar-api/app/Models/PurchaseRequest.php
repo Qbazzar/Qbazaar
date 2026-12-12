@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DealSubject;
 use App\Enums\PurchaseRequestStatus;
+use App\Models\Concerns\RecordsStatusHistory;
+use App\Models\Contracts\TracksDealStatus;
 use App\Support\Money;
 use Database\Factories\PurchaseRequestFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -45,10 +48,10 @@ use Illuminate\Support\Carbon;
  * @property User $buyer
  * @property User $seller
  */
-class PurchaseRequest extends Model
+class PurchaseRequest extends Model implements TracksDealStatus
 {
     /** @use HasFactory<PurchaseRequestFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, RecordsStatusHistory;
 
     protected $table = 'purchase_requests';
 
@@ -61,6 +64,7 @@ class PurchaseRequest extends Model
     protected function casts(): array
     {
         return [
+            'expired_at' => 'datetime',
             'status' => PurchaseRequestStatus::class,
             'is_open' => 'boolean',
             'unit_price' => 'decimal:2',
@@ -70,6 +74,11 @@ class PurchaseRequest extends Model
             'cancelled_at' => 'datetime',
             'paid_at' => 'datetime',
         ];
+    }
+
+    public function dealSubject(): DealSubject
+    {
+        return DealSubject::PURCHASE_REQUEST;
     }
 
     protected static function booted(): void

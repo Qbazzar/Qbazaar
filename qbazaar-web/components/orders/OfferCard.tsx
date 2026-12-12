@@ -7,6 +7,7 @@ import { toast } from '@/lib/toast';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
 import { showDesignToast } from '@/components/design-system/design-toast';
+import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import type { DealCardAd, DealOffer, DealRole, Order } from '@/lib/api/commerce-types';
 import { payloadField, useDealEvents } from '@/lib/echo/useDealEvents';
 import { t } from '@/lib/i18n/messages';
@@ -71,8 +72,8 @@ export interface AcceptedOfferState {
 
 /**
  * An accepted offer follows the order it placed (721:42157, 721:41875): the
- * buyer gets "Proceed to payment", the seller waits for the payment, and a
- * paid order shows "Payment Successful" alone. Without the order (beyond the
+ * buyer gets "Continue to order", the seller waits for the buyer to confirm, and a
+ * paid order shows "Handover confirmed" alone. Without the order (beyond the
  * first page of the viewer's orders) the card links to the orders instead.
  */
 export function acceptedOfferState(role: DealRole, order: Order | undefined, loading: boolean): AcceptedOfferState {
@@ -113,6 +114,9 @@ export function OfferCard({ offer, role, ad, listedPrice, align, now = Date.now(
   const accept = useAcceptOfferMutation();
   const reject = useRejectOfferMutation();
   const withdraw = useWithdrawOfferMutation();
+  const acceptKey = useIdempotencyKey();
+  const rejectKey = useIdempotencyKey();
+  const withdrawKey = useIdempotencyKey();
   const [dialog, setDialog] = useState<'accept' | 'counter' | 'withdraw' | null>(null);
   const { order, loading: orderLoading } = useOfferOrder(offer, role);
 
@@ -131,9 +135,10 @@ export function OfferCard({ offer, role, ad, listedPrice, align, now = Date.now(
   const busy = accept.isPending || reject.isPending || withdraw.isPending;
   const amount = formatMoney(offer.amount, offer.currency);
 
-  const run = async (action: () => Promise<unknown>, success: string) => {
+  const run = async (action: () => Promise<unknown>, success: string, renew: () => void) => {
     try {
       await action();
+      renew();
       setDialog(null);
       showDesignToast(success);
     } catch (error) {
@@ -157,7 +162,7 @@ export function OfferCard({ offer, role, ad, listedPrice, align, now = Date.now(
             className={cardButton}
             disabled={busy}
             aria-busy={reject.isPending}
-            onClick={() => run(() => reject.mutateAsync(offer.id), t('orders.card.toast.offer_rejected'))}
+            onClick={() => run(() => reject.mutateAsync({ offerId: offer.id, idempotencyKey: rejectKey.key }), t('orders.card.toast.offer_rejected'), rejectKey.renew)}
           >
             {t('orders.card.reject')}
           </Button>
@@ -231,7 +236,7 @@ export function OfferCard({ offer, role, ad, listedPrice, align, now = Date.now(
             confirmLabel={t('orders.card.accept_offer_confirm.confirm')}
             cancelLabel={t('common.cancel')}
             busy={accept.isPending}
-            onConfirm={() => run(() => accept.mutateAsync(offer.id), t('orders.card.toast.offer_accepted'))}
+            onConfirm={() => run(() => accept.mutateAsync({ offerId: offer.id, idempotencyKey: acceptKey.key }), t('orders.card.toast.offer_accepted'), acceptKey.renew)}
           />
           <CounterOfferDialog offer={offer} open={dialog === 'counter'} onOpenChange={(open) => setDialog(open ? 'counter' : null)} />
         </>
@@ -247,7 +252,7 @@ export function OfferCard({ offer, role, ad, listedPrice, align, now = Date.now(
           cancelLabel={t('orders.card.withdraw_confirm.keep')}
           tone="danger"
           busy={withdraw.isPending}
-          onConfirm={() => run(() => withdraw.mutateAsync(offer.id), t('orders.card.toast.offer_withdrawn'))}
+          onConfirm={() => run(() => withdraw.mutateAsync({ offerId: offer.id, idempotencyKey: withdrawKey.key }), t('orders.card.toast.offer_withdrawn'), withdrawKey.renew)}
         />
       ) : null}
     </>

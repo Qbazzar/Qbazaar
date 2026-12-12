@@ -6,6 +6,7 @@ namespace App\Services\Orders;
 
 use App\Data\Ledger\LedgerActor;
 use App\Enums\AdStatus;
+use App\Enums\DealReason;
 use App\Enums\DisputeResolution;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
@@ -13,13 +14,16 @@ use App\Events\Orders\OrderAwaitingHandover;
 use App\Events\Orders\OrderCancelled;
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderDisputed;
+use App\Events\Orders\OrderReceiptConfirmed;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\Ad;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Ads\AdLifecycleService;
+use App\Services\Deals\DealStageRecorder;
 use App\Services\Payments\PaymentGateways;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +39,9 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderTransitionService
 {
+    /** The history entry that records the buyer's confirmation of receipt. */
+    public const string BUYER_RECEIVED = 'buyer_received';
+
     public function __construct(
         private readonly PaymentGateways $gateways,
         private readonly AdLifecycleService $ads,
@@ -96,7 +103,7 @@ class OrderTransitionService
                 throw $this->invalidTransition($locked->status, OrderStatus::COMPLETED);
             }
 
-            $this->moveTo($locked, OrderStatus::COMPLETED, ['handed_over_at' => $locked->handed_over_at ?? now()]);
+            $this->moveTo($locked, OrderStatus::COMPLETED, ['handed_over_at' => $locked->handed_over_at ?? now(), 'completed_by' => $actor->id]);
             $this->gateways->for($locked->payment_method)->settleHandover($locked, $actor);
 
             if ($ad !== null && ! $ad->trashed() && $ad->status->canTransitionTo(AdStatus::SOLD)) {
@@ -105,6 +112,66 @@ class OrderTransitionService
 
             return fn () => OrderCompleted::dispatch($locked);
         });
+    }
+
+    /**
+     * The buyer says they received the item of a handed-over cash order. It
+     * is a record, not a transition: the order stays completed, the moment
+     * is stamped once, and the history shows who confirmed and when.
+     */
+    public function recordBuyerReceipt(Order $order): Order
+    {
+        return $this->transition($order, function (Order $locked): ?Closure {
+            if ($locked->buyer_received_at !== null) {
+                return null;
+            }
+
+            if ($locked->status !== OrderStatus::COMPLETED || $this->ruledByPlatform($locked)) {
+                throw $this->invalidTransition($locked->status, OrderStatus::COMPLETED);
+            }
+
+            $locked->forceFill(['buyer_received_at' => now()])->save();
+            app(DealStageRecorder::class)->record($locked, OrderStatus::COMPLETED->value, self::BUYER_RECEIVED);
+
+            return fn () => OrderReceiptConfirmed::dispatch($locked);
+        });
+    }
+
+    /**
+     * A disputed order, or one an admin completed, was settled by the platform:
+     * there is no handover left for the buyer to acknowledge.
+     */
+    private function ruledByPlatform(Order $order): bool
+    {
+        return $order->disputed_at !== null
+            || ($order->completed_by !== null && ! in_array($order->completed_by, [$order->buyer_id, $order->seller_id], true));
+    }
+
+    /**
+     * Cancels an order the participants left waiting past the admin-set
+     * time. Returns false when it was answered in the meantime.
+     */
+    public function cancelIfStale(Order $order, CarbonInterface $cutoff): bool
+    {
+        $stale = Order::query()->whereKey($order->getKey())
+            ->whereIn('status', [OrderStatus::CREATED->value, OrderStatus::AWAITING_HANDOVER->value])
+            ->where('created_at', '<=', $cutoff)
+            ->exists();
+
+        if (! $stale) {
+            return false;
+        }
+
+        try {
+            app(DealStageRecorder::class)->asPlatform(
+                DealReason::EXPIRED->value,
+                fn () => $this->cancel($order, LedgerActor::system(), null, DealReason::EXPIRED->value),
+            );
+        } catch (DomainException) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

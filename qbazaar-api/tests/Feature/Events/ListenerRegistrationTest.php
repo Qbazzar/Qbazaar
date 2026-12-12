@@ -43,6 +43,7 @@ use App\Listeners\Ads\QueueAdModeration;
 use App\Listeners\Ads\SendAdNotifications;
 use App\Listeners\Messaging\ScreenChatMessage;
 use App\Listeners\Messaging\SendChatPushNotifications;
+use App\Listeners\Messaging\SendOfferInboxNotifications;
 use App\Listeners\Notifications\BroadcastDatabaseNotificationCreated;
 use App\Listeners\Orders\SendOrderNotifications;
 use App\Listeners\Promotions\SendPromotionNotifications;
@@ -97,12 +98,12 @@ it('wires each event to its listeners', function (string $event, array $listener
     'AdModerated' => [AdModerated::class, [NotifyAdminsOfPendingAd::class]],
     'NotificationSent' => [NotificationSent::class, [BroadcastDatabaseNotificationCreated::class]],
     'MessageSent' => [MessageSent::class, [SendChatPushNotifications::class, ScreenChatMessage::class]],
-    'OfferCreated' => [OfferCreated::class, [SendChatPushNotifications::class]],
-    'OfferCountered' => [OfferCountered::class, [SendChatPushNotifications::class]],
-    'OfferAccepted' => [OfferAccepted::class, [SendChatPushNotifications::class]],
-    'OfferRejected' => [OfferRejected::class, [SendChatPushNotifications::class]],
-    'OfferWithdrawn' => [OfferWithdrawn::class, [SendChatPushNotifications::class]],
-    'OfferExpired' => [OfferExpired::class, [SendChatPushNotifications::class]],
+    'OfferCreated' => [OfferCreated::class, [SendChatPushNotifications::class, SendOfferInboxNotifications::class]],
+    'OfferCountered' => [OfferCountered::class, [SendChatPushNotifications::class, SendOfferInboxNotifications::class]],
+    'OfferAccepted' => [OfferAccepted::class, [SendChatPushNotifications::class, SendOfferInboxNotifications::class]],
+    'OfferRejected' => [OfferRejected::class, [SendChatPushNotifications::class, SendOfferInboxNotifications::class]],
+    'OfferWithdrawn' => [OfferWithdrawn::class, [SendChatPushNotifications::class, SendOfferInboxNotifications::class]],
+    'OfferExpired' => [OfferExpired::class, [SendChatPushNotifications::class, SendOfferInboxNotifications::class]],
     'ReportCreated' => [ReportCreated::class, [NotifyModeratorsOfReport::class]],
     'OrderAwaitingHandover' => [OrderAwaitingHandover::class, [SendOrderNotifications::class]],
     'OrderCancelled' => [OrderCancelled::class, [SendOrderNotifications::class]],

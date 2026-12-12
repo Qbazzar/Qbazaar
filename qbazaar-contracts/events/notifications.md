@@ -78,13 +78,17 @@ fields without breaking older clients.
 | `order.handed_over`     | The order is completed; the buyer is told. | yes |
 | `order.commission_due`  | A cash order is completed with a commission to pay; the seller is told. | yes |
 | `order.cancelled`       | An order is cancelled; the other side is told (both when nobody of them cancelled). | yes |
+| `order.cancelled_expired` | A created or awaiting-handover order is cancelled by the hourly sweep after the admin-set days (`orders.stale_expiry_days`, default 14); buyer and seller are told. | yes |
+| `order.cancelled_ad_sold` | The seller marked the ad sold while the order was waiting; the buyer is told. | yes |
+| `order.receipt_confirmed` | The buyer confirmed they received a handed-over cash order; the seller is told. | yes |
 | `order.dispute_opened`  | The buyer reports a problem; the seller is told. | yes |
 | `order.dispute_resolved` | An admin ruling; buyer and seller are told, and only about the ruling. | yes |
 | `order.review_received` | The buyer rates the seller of a completed order; the seller is told, with the stars in the body (`data.order_id`). Database + mail + push. | yes |
 | `promotion.activated`   | An admin confirms a bank-transfer promotion (a wallet purchase starts at the seller's own tap and is not announced). | yes |
 | `promotion.expired`     | The promotion's time is up. The body only says it ended (no call to promote again). | yes |
 | `promotion.rejected`    | An admin rejects the transfer. | yes |
-| `purchase_request.created` / `.updated` / `.accepted` / `.rejected` / `.cancelled` | A purchase request changes; the inbox row goes to the side that did not act (the buyer when the platform cancelled it because the ad was sold, expired or removed). Database only: no email, and the push is the chat push below. Queued on the notifications queue, in the recipient's language. | via chat push |
+| `promotion.cancelled` / `promotion.cancelled_refunded` | An admin cancels a promotion with a reason; a paid one is refunded to the seller's wallet (`_refunded`); the message states the amount actually refunded (pro rata for an active promotion unless the admin chose a full refund). | yes |
+| `purchase_request.created` / `.updated` / `.accepted` / `.rejected` / `.cancelled` / `.expired` | A purchase request changes (`.expired`: the seller did not answer within `purchase_requests.expiry_days`, default 7; the buyer is told); the inbox row goes to the side that did not act (the buyer when the platform cancelled it because the ad was sold, expired or removed). Database only: no email, and the push is the chat push below. Queued on the notifications queue, in the recipient's language. | via chat push |
 
 FCM push only goes out when `FIREBASE_CREDENTIALS` is set and the user has a registered device token.
 

@@ -105,14 +105,20 @@ function invalidateOfferCaches(
   qc.invalidateQueries({ queryKey: messagingKeys.lists() });
 }
 
+/** An offer answer carries one key per user action, so a retried click never runs twice. */
+export interface OfferActionVars {
+  offerId: string;
+  idempotencyKey: string;
+}
+
 export function useAcceptOfferMutation(): UseMutationResult<
   Offer,
   ApiClientError,
-  string
+  OfferActionVars
 > {
   const qc = useQueryClient();
-  return useMutation<Offer, ApiClientError, string>({
-    mutationFn: (offerId) => acceptOffer(offerId),
+  return useMutation<Offer, ApiClientError, OfferActionVars>({
+    mutationFn: ({ offerId, idempotencyKey }) => acceptOffer(offerId, idempotencyKey),
     onSuccess: (offer) => {
       invalidateOfferCaches(qc, offer);
       // Accepting places an order and reserves the ad.
@@ -125,11 +131,11 @@ export function useAcceptOfferMutation(): UseMutationResult<
 export function useRejectOfferMutation(): UseMutationResult<
   Offer,
   ApiClientError,
-  string
+  OfferActionVars
 > {
   const qc = useQueryClient();
-  return useMutation<Offer, ApiClientError, string>({
-    mutationFn: (offerId) => rejectOffer(offerId),
+  return useMutation<Offer, ApiClientError, OfferActionVars>({
+    mutationFn: ({ offerId, idempotencyKey }) => rejectOffer(offerId, idempotencyKey),
     onSuccess: (offer) => invalidateOfferCaches(qc, offer),
   });
 }
@@ -137,17 +143,16 @@ export function useRejectOfferMutation(): UseMutationResult<
 export function useWithdrawOfferMutation(): UseMutationResult<
   Offer,
   ApiClientError,
-  string
+  OfferActionVars
 > {
   const qc = useQueryClient();
-  return useMutation<Offer, ApiClientError, string>({
-    mutationFn: (offerId) => withdrawOffer(offerId),
+  return useMutation<Offer, ApiClientError, OfferActionVars>({
+    mutationFn: ({ offerId, idempotencyKey }) => withdrawOffer(offerId, idempotencyKey),
     onSuccess: (offer) => invalidateOfferCaches(qc, offer),
   });
 }
 
-interface CounterOfferVars {
-  offerId: string;
+interface CounterOfferVars extends OfferActionVars {
   payload: CreateOfferRequest;
 }
 
@@ -158,7 +163,7 @@ export function useCounterOfferMutation(): UseMutationResult<
 > {
   const qc = useQueryClient();
   return useMutation<DealOffer, ApiClientError, CounterOfferVars>({
-    mutationFn: ({ offerId, payload }) => counterOffer(offerId, payload),
+    mutationFn: ({ offerId, payload, idempotencyKey }) => counterOffer(offerId, payload, idempotencyKey),
     onSuccess: (offer) => invalidateOfferCaches(qc, offer),
   });
 }

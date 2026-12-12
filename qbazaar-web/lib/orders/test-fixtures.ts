@@ -43,6 +43,8 @@ export function buildOrder(overrides: Partial<Order> = {}): Order {
     dispute: null,
     review: null,
     can_review: false,
+    completed_by: null,
+    buyer_received_at: null,
     ...overrides,
   };
 }

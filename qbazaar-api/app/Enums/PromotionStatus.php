@@ -11,7 +11,11 @@ use App\Enums\Contracts\Badgeable;
  *
  *   pending_payment ──► active ──► expired
  *          │
- *          └──► rejected
+ *          ├──► rejected
+ *          └──► cancelled
+ *
+ * An admin can cancel a pending or active promotion; an active one is
+ * refunded to the seller's wallet.
  *
  * A wallet purchase starts active; a bank transfer waits in
  * PENDING_PAYMENT until an admin confirms or rejects the transfer.
@@ -22,12 +26,15 @@ enum PromotionStatus: string implements Badgeable
     case ACTIVE = 'active';
     case EXPIRED = 'expired';
     case REJECTED = 'rejected';
+    case CANCELLED = 'cancelled';
 
     public function canTransitionTo(self $next): bool
     {
         return match ([$this, $next]) {
             [self::PENDING_PAYMENT, self::ACTIVE],
             [self::PENDING_PAYMENT, self::REJECTED],
+            [self::PENDING_PAYMENT, self::CANCELLED],
+            [self::ACTIVE, self::CANCELLED],
             [self::ACTIVE, self::EXPIRED] => true,
             default => false,
         };
@@ -52,6 +59,7 @@ enum PromotionStatus: string implements Badgeable
             self::ACTIVE => ['ar' => 'نشط', 'en' => 'Active'],
             self::EXPIRED => ['ar' => 'منتهي', 'en' => 'Expired'],
             self::REJECTED => ['ar' => 'مرفوض', 'en' => 'Rejected'],
+            self::CANCELLED => ['ar' => 'ملغى', 'en' => 'Cancelled'],
         };
     }
 
@@ -61,7 +69,7 @@ enum PromotionStatus: string implements Badgeable
             self::PENDING_PAYMENT => 'warning',
             self::ACTIVE => 'success',
             self::EXPIRED => 'neutral',
-            self::REJECTED => 'danger',
+            self::REJECTED, self::CANCELLED => 'danger',
         };
     }
 
@@ -71,6 +79,7 @@ enum PromotionStatus: string implements Badgeable
             self::ACTIVE => 'activated_at',
             self::EXPIRED => 'expired_at',
             self::REJECTED => 'rejected_at',
+            self::CANCELLED => 'cancelled_at',
             self::PENDING_PAYMENT => null,
         };
     }

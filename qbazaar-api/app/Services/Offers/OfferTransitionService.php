@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Offers;
 
+use App\Enums\DealReason;
 use App\Enums\OfferStatus;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
@@ -13,6 +14,7 @@ use App\Exceptions\ErrorCode;
 use App\Models\Ad;
 use App\Models\Offer;
 use App\Models\Order;
+use App\Services\Deals\DealStageRecorder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,22 +42,24 @@ class OfferTransitionService
 
     /**
      * Locks the offer's ad and the offer, refusing when the offer is no
-     * longer open.
+     * longer open. With `$replayAccepted` an offer that is already accepted
+     * still reaches the callback, so a repeated accept can answer the same
+     * success from inside the lock.
      *
      * @template TResult
      *
      * @param callable(Offer, Ad): TResult $callback
      * @return TResult
      */
-    public function withLockedOffer(Offer $offer, callable $callback): mixed
+    public function withLockedOffer(Offer $offer, callable $callback, bool $replayAccepted = false): mixed
     {
-        return DB::transaction(function () use ($offer, $callback): mixed {
+        return DB::transaction(function () use ($offer, $callback, $replayAccepted): mixed {
             $ad = $this->lockAd($offer->ad_id);
 
             /** @var Offer $locked */
             $locked = Offer::query()->whereKey($offer->getKey())->lockForUpdate()->firstOrFail();
 
-            if (! $locked->isActive()) {
+            if (! $locked->isActive() && ! ($replayAccepted && $locked->status === OfferStatus::ACCEPTED)) {
                 throw new DomainException(ErrorCode::OFFER_NOT_PENDING);
             }
 
@@ -91,13 +95,16 @@ class OfferTransitionService
         }
     }
 
-    public function moveTo(Offer $offer, OfferStatus $next): void
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function moveTo(Offer $offer, OfferStatus $next, array $attributes = []): void
     {
         if (! $offer->status->canTransitionTo($next)) {
             throw new DomainException(ErrorCode::OFFER_NOT_PENDING);
         }
 
-        $attributes = ['status' => $next];
+        $attributes['status'] = $next;
         $timestampColumn = $next->timestampColumn();
 
         if ($timestampColumn !== null) {
@@ -111,9 +118,9 @@ class OfferTransitionService
      * Expires every open offer on the ad, except the one being accepted.
      * Callers must already hold the ad lock or be changing the ad itself.
      */
-    public function expireOpenOffersOnAd(string $adId, ?string $exceptOfferId = null): void
+    public function expireOpenOffersOnAd(string $adId, ?string $exceptOfferId = null, DealReason $reason = DealReason::AD_UNAVAILABLE): void
     {
-        DB::transaction(function () use ($adId, $exceptOfferId): void {
+        DB::transaction(function () use ($adId, $exceptOfferId, $reason): void {
             $openOffers = Offer::query()
                 ->where('ad_id', $adId)
                 ->where('status', OfferStatus::PENDING->value)
@@ -121,7 +128,7 @@ class OfferTransitionService
                 ->lockForUpdate()
                 ->get();
 
-            $openOffers->each(fn (Offer $offer) => $this->expire($offer));
+            $openOffers->each(fn (Offer $offer) => $this->expire($offer, $reason));
         });
     }
 
@@ -139,15 +146,15 @@ class OfferTransitionService
                 return false;
             }
 
-            $this->expire($locked);
+            $this->expire($locked, DealReason::EXPIRED);
 
             return true;
         });
     }
 
-    private function expire(Offer $offer): void
+    private function expire(Offer $offer, DealReason $reason): void
     {
-        $this->moveTo($offer, OfferStatus::EXPIRED);
+        app(DealStageRecorder::class)->asPlatform($reason->value, fn () => $this->moveTo($offer, OfferStatus::EXPIRED));
 
         DB::afterCommit(fn () => OfferExpired::dispatch($offer, $offer->buyer_id));
     }

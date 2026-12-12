@@ -23,6 +23,7 @@ enum PurchaseRequestStatus: string
     case REJECTED = 'rejected';
     case CANCELLED = 'cancelled';
     case PAID = 'paid';
+    case EXPIRED = 'expired';
 
     public function canTransitionTo(self $next): bool
     {
@@ -30,6 +31,7 @@ enum PurchaseRequestStatus: string
             [self::PENDING, self::ACCEPTED],
             [self::PENDING, self::REJECTED],
             [self::PENDING, self::CANCELLED],
+            [self::PENDING, self::EXPIRED],
             [self::ACCEPTED, self::PAID] => true,
             default => false,
         };
@@ -42,6 +44,7 @@ enum PurchaseRequestStatus: string
             self::REJECTED => 'rejected_at',
             self::CANCELLED => 'cancelled_at',
             self::PAID => 'paid_at',
+            self::EXPIRED => 'expired_at',
             self::PENDING => null,
         };
     }
