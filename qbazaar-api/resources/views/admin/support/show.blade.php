@@ -90,6 +90,7 @@
                                 <option value="{{ $case->value }}" @selected($ticket->status === $case)>{{ $case->label()['ar'] }}</option>
                             @endforeach
                         </x-admin.select>
+                        <x-admin.textarea name="reason" id="status-reason" :label="__('admin.support.close_reason')" :value="old('reason')" rows="2" />
                         <x-admin.button variant="secondary" icon="check" block>تحديث الحالة</x-admin.button>
                     </form>
 
@@ -101,6 +102,31 @@
                             <x-admin.user :user="$ticket->assignee" size="xs" fallback="غير مُسنَدة" />
                         @endif
                     </div>
+                    @if ($ticket->assigned_to)
+                        <form method="POST" action="{{ route('admin.support.unassign', $ticket) }}" class="mt-3">
+                            @csrf
+                            <x-admin.button variant="secondary" icon="x-circle" block>{{ __('admin.support.unassign') }}</x-admin.button>
+                        </form>
+                    @endif
+                </x-admin.side-card>
+
+                <x-admin.side-card :title="__('admin.support.history.title')" icon="activity" id="side-history">
+                    @forelse ($events as $event)
+                        <div class="border-b border-ink-100 py-2.5 text-[13px] last:border-0">
+                            <p class="font-semibold text-ink-900">
+                                {{ $event->kind->label()['ar'] }}
+                                @if ($event->kind === \App\Enums\CaseEventKind::STATUS_CHANGED)
+                                    : {{ \App\Enums\SupportTicketStatus::tryFrom((string) $event->from_value)?->label()['ar'] ?? '—' }} ← {{ \App\Enums\SupportTicketStatus::tryFrom((string) $event->to_value)?->label()['ar'] ?? '—' }}
+                                @endif
+                            </p>
+                            <p class="text-ink-500">{{ $event->actor?->full_name ?: '—' }} · <span dir="ltr">{{ $event->created_at->format('Y-m-d H:i') }}</span></p>
+                            @if ($event->reason)
+                                <p class="mt-1 whitespace-pre-line break-words text-ink-700">{{ __('admin.support.history.reason') }}: {{ $event->reason }}</p>
+                            @endif
+                        </div>
+                    @empty
+                        <p class="text-[13px] text-ink-500">{{ __('admin.support.history.empty') }}</p>
+                    @endforelse
                 </x-admin.side-card>
             @endif
 

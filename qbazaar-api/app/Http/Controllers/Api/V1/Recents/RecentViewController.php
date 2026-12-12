@@ -13,6 +13,7 @@ use App\Models\Ad;
 use App\Models\RecentView;
 use App\Models\User;
 use App\Services\Ads\ViewerFavorites;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -46,7 +47,7 @@ class RecentViewController extends Controller
      *
      * @throws DomainException
      */
-    public function track(Request $request, TrackAdViewAction $action, string $id): Response
+    public function track(Request $request, TrackAdViewAction $action, BlockedPairs $blocks, string $id): Response
     {
         /** @var Ad|null $ad */
         $ad = Ad::query()->find($id);
@@ -60,6 +61,10 @@ class RecentViewController extends Controller
         // to their account while anonymous callers fall back to `X-Session-Id`.
         $resolved = Auth::guard('sanctum')->user();
         $user = $resolved instanceof User ? $resolved : null;
+
+        if ($blocks->hides($user, $ad->user_id)) {
+            throw new DomainException(ErrorCode::AD_NOT_FOUND);
+        }
 
         $sessionId = $this->resolveSessionId($request);
 

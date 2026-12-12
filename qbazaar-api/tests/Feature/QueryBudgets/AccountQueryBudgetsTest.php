@@ -119,7 +119,8 @@ it('lists favourites within budget, live and sold ads alike', function (): void 
     $sold = $this->listBusyAds($this->sellers, 2, ['status' => AdStatus::SOLD->value]);
     $this->favoriteEach($this->viewer, $live->concat($sold));
 
-    $this->assertQueryBudget(10, fn () => getJson('/api/v1/account/favorites')->assertOk()->assertJsonCount(20, 'data'));
+    // One more than before: the viewer's block pairs (cached afterwards).
+    $this->assertQueryBudget(11, fn () => getJson('/api/v1/account/favorites')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists the seller own ads within budget', function (): void {

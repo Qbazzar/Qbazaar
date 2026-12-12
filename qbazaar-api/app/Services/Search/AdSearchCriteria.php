@@ -52,6 +52,11 @@ class AdSearchCriteria
             }
         }
 
+        // Sellers paired with the viewer by a block (either direction) never show.
+        foreach ($this->stringList($params['exclude_seller_ids'] ?? null) as $sellerId) {
+            $clauses[] = sprintf('user_id != "%s"', $this->quote($sellerId));
+        }
+
         // Only `true` narrows; `false` is the same as not asking.
         if (filter_var($params['buy_now'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $clauses[] = 'buy_now = true';
@@ -71,6 +76,14 @@ class AdSearchCriteria
         }
 
         return implode(' AND ', [...$clauses, ...$this->customFieldClauses($params['custom_fields'] ?? null)]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function stringList(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, 'is_string')) : [];
     }
 
     /**

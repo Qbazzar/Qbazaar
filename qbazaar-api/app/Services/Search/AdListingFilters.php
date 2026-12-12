@@ -59,6 +59,7 @@ class AdListingFilters
             ->when($filters->adType !== null, fn (Builder $q) => $q->where('ad_type', $filters->adType))
             ->when($filters->shipping !== null, fn (Builder $q) => $q->where('shipping', $filters->shipping))
             ->when($filters->sellerType !== null, fn (Builder $q) => $q->where('seller_type', $filters->sellerType))
+            ->when($filters->excludeSellerIds !== [], fn (Builder $q) => $q->whereNotIn('user_id', $filters->excludeSellerIds))
             ->when($filters->buyNow, fn (Builder $q) => $q->whereRaw(self::buyNowSql()))
             ->tap(fn (Builder $q) => $this->keyword($q, $filters->keyword))
             ->tap(fn (Builder $q) => $this->customFields($q, $filters->customFields));

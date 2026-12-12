@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\UserAddress;
 use App\Services\Orders\CheckoutCalculator;
 use App\Services\Orders\OrderTransitionService;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,12 +33,17 @@ class CheckoutOrderAction
     public function __construct(
         private readonly CheckoutCalculator $calculator,
         private readonly OrderTransitionService $transitions,
+        private readonly BlockedPairs $blocks,
     ) {}
 
     public function __invoke(User $buyer, Order $order, CheckoutDetails $details): Order
     {
         if ($buyer->id !== $order->buyer_id) {
             throw new DomainException(ErrorCode::ORDER_FORBIDDEN);
+        }
+
+        if ($order->seller_id !== null) {
+            $this->blocks->ensureNotBlocked($buyer, $order->seller_id);
         }
 
         $deliveryAddress = $details->fulfillment === Fulfillment::DELIVERY ? $this->deliveryAddress($buyer, $details) : null;

@@ -1,4 +1,4 @@
-import { AlertCircleDotIcon, GearIcon, MailNavIcon, MegaphoneIcon, ShieldCheckDataIcon, TrashIcon, UserNavIcon, WalletIcon, type IconGlyph } from '@/components/design-system/icons';
+import { AlertCircleDotIcon, FlagReportIcon, GearIcon, MailNavIcon, MegaphoneIcon, ShieldCheckDataIcon, TrashIcon, UserNavIcon, WalletIcon, type IconGlyph } from '@/components/design-system/icons';
 
 export interface AccountNavItem {
   href: string;
@@ -24,6 +24,7 @@ export const SETTINGS_NAV: readonly AccountNavItem[] = [
   { href: '/account/profile', labelKey: 'account.nav.profile_settings', icon: UserNavIcon },
   { href: '/account/wallet', labelKey: 'account.nav.wallet', icon: WalletIcon, exact: true },
   { href: '/account/promotions', labelKey: 'account.nav.promotions', icon: MegaphoneIcon, link: true },
+  { href: '/account/reports', labelKey: 'account.nav.my_reports', icon: FlagReportIcon, link: true },
   {
     href: '/account/security',
     labelKey: 'account.nav.account_settings',

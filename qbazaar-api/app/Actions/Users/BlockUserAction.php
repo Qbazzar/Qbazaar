@@ -7,6 +7,7 @@ namespace App\Actions\Users;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
 use App\Services\Users\FollowGraph;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class BlockUserAction
 {
     public function __construct(
         private readonly FollowGraph $follows,
+        private readonly BlockedPairs $pairs,
     ) {}
 
     public function execute(User $blocker, User $blocked): void
@@ -48,6 +50,8 @@ class BlockUserAction
 
             $this->follows->severBetween($blocker, $blocked);
         });
+
+        $this->pairs->forget($blocker->id, $blocked->id);
     }
 
     /**

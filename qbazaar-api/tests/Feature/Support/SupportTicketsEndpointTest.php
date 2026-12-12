@@ -195,7 +195,7 @@ it('lets support staff set any status by hand', function (): void {
     $ticket = SupportTicket::query()->create(supportTicketPayload(['email' => 'guest@example.com']));
 
     actingAs(staffWithRole('support'))
-        ->post("/admin/support/{$ticket->id}/status", ['status' => SupportTicketStatus::RESOLVED->value])
+        ->post("/admin/support/{$ticket->id}/status", ['status' => SupportTicketStatus::RESOLVED->value, 'reason' => 'Fixed by the support team'])
         ->assertRedirect();
 
     expect($ticket->refresh()->status)->toBe(SupportTicketStatus::RESOLVED);

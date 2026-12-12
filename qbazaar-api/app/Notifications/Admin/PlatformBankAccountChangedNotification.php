@@ -46,8 +46,8 @@ class PlatformBankAccountChangedNotification extends Notification implements Sho
         return (new MailMessage)
             ->subject($this->title($locale))
             ->line($this->body($locale))
-            ->line(__('admin.integrations.bank_alert.iban', $this->pair($this->iban), $locale))
-            ->line(__('admin.integrations.bank_alert.beneficiary', $this->pair($this->beneficiary), $locale))
+            ->line(__('admin.integrations.bank_alert.iban', $this->pair($this->iban, $locale), $locale))
+            ->line(__('admin.integrations.bank_alert.beneficiary', $this->pair($this->beneficiary, $locale), $locale))
             ->line(__('admin.integrations.bank_alert.not_you', [], $locale));
     }
 
@@ -62,8 +62,8 @@ class PlatformBankAccountChangedNotification extends Notification implements Sho
             'category' => 'admin.bank_account_changed',
             'title' => $this->title($locale),
             'body' => $this->body($locale) . ' '
-                . __('admin.integrations.bank_alert.iban', $this->pair($this->iban), $locale) . ' '
-                . __('admin.integrations.bank_alert.beneficiary', $this->pair($this->beneficiary), $locale),
+                . __('admin.integrations.bank_alert.iban', $this->pair($this->iban, $locale), $locale) . ' '
+                . __('admin.integrations.bank_alert.beneficiary', $this->pair($this->beneficiary, $locale), $locale),
             'cta_url' => route('admin.settings.edit') . '#bank',
             'icon' => 'shield-alert',
             'actor' => $this->actorName,
@@ -87,18 +87,22 @@ class PlatformBankAccountChangedNotification extends Notification implements Sho
      * @param array{old: ?string, new: ?string} $change
      * @return array{old: string, new: string}
      */
-    private function pair(array $change): array
+    private function pair(array $change, string $locale): array
     {
-        return ['old' => self::isolate($change['old']), 'new' => self::isolate($change['new'])];
+        return ['old' => self::isolate($change['old'], $locale), 'new' => self::isolate($change['new'], $locale)];
     }
 
     /**
-     * Wraps a Latin value in first-strong isolates so it keeps its own order
-     * inside Arabic text and does not reorder the words around it.
+     * In Arabic text a Latin value is wrapped in first-strong isolates so it
+     * keeps its own order and does not reorder the words around it. English
+     * text gets the plain value: the invisible characters would only end up
+     * inside a copied IBAN.
      */
-    private static function isolate(?string $value): string
+    private static function isolate(?string $value, string $locale): string
     {
-        return "\u{2068}" . ($value ?? '-') . "\u{2069}";
+        $text = $value ?? '-';
+
+        return $locale === 'ar' ? "\u{2068}" . $text . "\u{2069}" : $text;
     }
 
     private function adminLocale(): string

@@ -40,6 +40,22 @@ describe('a chat message that could not be sent', () => {
     expect(screen.getByRole('button', { name: t('messaging.discard_unsent') })).toBeInTheDocument();
   });
 
+  it('shows the reason and Delete but no Retry when the server refused it for good', () => {
+    useFailedMessagesStore.setState({ items: [] });
+    useFailedMessagesStore.getState().add({
+      conversationId: 'c1',
+      body: 'Is it still available?',
+      type: 'text',
+      idempotencyKey: 'send-key-0000000000002',
+      refusedCode: 'MSG_001',
+    });
+    render(<MessageList conversationId="c1" />);
+
+    expect(screen.getByText(t('messaging.refused.MSG_001'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('messaging.retry_send') })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('messaging.discard_unsent') })).toBeInTheDocument();
+  });
+
   it('is not shown in another conversation', () => {
     render(<MessageList conversationId="c2" />);
 
@@ -67,5 +83,27 @@ describe('a chat message that could not be sent', () => {
 
     expect(mutate).not.toHaveBeenCalled();
     expect(screen.queryByText('Is it still available?')).not.toBeInTheDocument();
+  });
+
+  it('translates the refusal when it is shown, so a language switch changes it', () => {
+    useFailedMessagesStore.setState({ items: [] });
+    useFailedMessagesStore.getState().add({
+      conversationId: 'c1', body: 'Hi', type: 'text', idempotencyKey: 'send-key-0000000000003', refusedCode: 'MSG_001',
+    });
+    setClientLocale('ar');
+    render(<MessageList conversationId="c1" />);
+
+    expect(screen.getByText(t('messaging.refused.MSG_001'))).toBeInTheDocument();
+  });
+
+  it('shows the server validation message of a 422, else a clear invalid text', () => {
+    useFailedMessagesStore.setState({ items: [] });
+    const { add } = useFailedMessagesStore.getState();
+    add({ conversationId: 'c1', body: 'a', type: 'text', idempotencyKey: 'send-key-0000000000004', refusedCode: 'invalid', refusedDetail: 'The message is too long.' });
+    add({ conversationId: 'c1', body: 'b', type: 'text', idempotencyKey: 'send-key-0000000000005', refusedCode: 'invalid' });
+    render(<MessageList conversationId="c1" />);
+
+    expect(screen.getByText('The message is too long.')).toBeInTheDocument();
+    expect(screen.getByText(t('messaging.refused.invalid'))).toBeInTheDocument();
   });
 });
