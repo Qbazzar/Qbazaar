@@ -27,9 +27,17 @@ const byLocale = new Map();
 for (const leg of legs.filter((l) => l.report)) byLocale.set(leg.report.meta.locale, [...(byLocale.get(leg.report.meta.locale) || []), legDir(leg.id)]);
 for (const [locale, dirs] of byLocale) mergeRuns(path.join(outDir, locale), dirs);
 
-const verdict = judgeGate(legs, { demoAccount: process.env.DEMO_ACCOUNT === 'true', baseline });
+// --title / --baseline-name / --require-coverage: the local-stack job names itself and its own baseline, and fails when a
+// leg lost pages (demo login failed, a phase stopped, a capture broke); the production job passes none of them.
+const verdict = judgeGate(legs, {
+  demoAccount: process.env.DEMO_ACCOUNT === 'true',
+  baseline,
+  ...(args.title && { title: String(args.title) }),
+  ...(args['baseline-name'] && { baselineFile: String(args['baseline-name']) }),
+  requireCoverage: Boolean(args['require-coverage']),
+});
 process.stdout.write(`${verdict.markdown}\n`);
 if (!verdict.passed) {
-  console.error(`parity gate: ${verdict.fresh} new findings (${verdict.findings} in all)${verdict.broken.length ? `, no report from ${verdict.broken.join(', ')}` : ''}`);
+  console.error(`parity gate: ${verdict.fresh} new findings (${verdict.findings} in all)${verdict.lost.length ? `, ${verdict.lost.length} skipped for lost coverage` : ''}${verdict.broken.length ? `, no report from ${verdict.broken.join(', ')}` : ''}`);
   process.exitCode = 1;
 }

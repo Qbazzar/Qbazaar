@@ -19,11 +19,18 @@ on:
       - '.github/actions/web-serve/**'
   push:
     branches: [main]
+    paths:
+      - 'qbazaar-web/**'
+      - 'tools/parity/**'
+      - 'qbazaar-api/database/**'
+      - '.github/workflows/parity-local.yml'
+      - '.github/actions/web-serve/**'
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to main is a measurement of main itself: it is not cancelled by the next one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -76,7 +83,9 @@ jobs:
       DB_DATABASE: qbazaar_parity
       DB_USERNAME: root
       DB_PASSWORD: ''
-      CACHE_STORE: file
+      # `array` lives for one request, so the send limits (3 code sends a minute per phone and address, the resend
+      # cooldown) never accumulate across the gate's requests, and no production code or limit is touched.
+      CACHE_STORE: array
       SESSION_DRIVER: file
       QUEUE_CONNECTION: sync
       SCOUT_DRIVER: collection
@@ -103,6 +112,7 @@ jobs:
         with:
           php-version: '8.4'
           extensions: mbstring, intl, pdo_mysql, pcntl, posix, gd, exif, zip, bcmath
+          ini-values: zend.exception_ignore_args=On
           coverage: none
           tools: composer:v2
 
@@ -142,7 +152,8 @@ jobs:
           umask 077
           printf '%s' "$password" > "$RUNNER_TEMP/demo-password"
           hash="$(DEMO_PASSWORD="$password" php -r 'echo password_hash(getenv("DEMO_PASSWORD"), PASSWORD_BCRYPT);')"
-          mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -e "UPDATE users SET password = '$hash' WHERE email = '$DEMO_EMAIL'; SELECT ROW_COUNT() AS demo_user_updated;"
+          changed="$(mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -N -B -e "UPDATE users SET password = '$hash' WHERE email = '$DEMO_EMAIL'; SELECT ROW_COUNT();")"
+          [ "$changed" = "1" ] || { echo "::error::the demo login changed $changed rows, expected exactly 1"; exit 1; }
 
       # pages.json names production rows; the job points the gate at the ones it seeded (tools/parity/src/pages.js).
       - name: Resolve the sample rows
@@ -154,6 +165,12 @@ jobs:
           demo="$(q "SELECT id FROM users WHERE email = '$DEMO_EMAIL'")"
           # /checkout/{order} opens only for the order's buyer. The seeded orders go to random members, so when the demo
           # user has none waiting for checkout, one that waits is handed to her (a fixture of this throwaway database).
+          # The seeder gives a member saved searches by chance. The design's account page lists two (BMW 320d and 330e,
+          # manifest.json saved_searches), so the demo user gets exactly those in this throwaway database.
+          q "DELETE FROM saved_searches WHERE user_id = '$demo'"
+          q "INSERT INTO saved_searches (id, user_id, name, query_params, alerts_enabled, created_at, updated_at) VALUES
+            (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 320d Touring M-Sport', '{\"q\":\"BMW 320\",\"max_price\":300000}', 1, NOW(), NOW()),
+            (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 330e Touring M-Sport', '{\"q\":\"BMW 330\",\"max_price\":320000}', 1, NOW(), NOW())"
           q "UPDATE orders SET buyer_id = '$demo' WHERE status = 'created' AND seller_id <> '$demo' AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created') AS own) ORDER BY created_at DESC LIMIT 1"
           order="$(q "SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created' ORDER BY created_at DESC LIMIT 1")"
           printf '{"ad":"%s","privateSeller":"%s","businessSeller":"%s","order":"%s"}\n' "$ad" "$private" "$business" "$order" > "$RUNNER_TEMP/parity-ids.json"
@@ -178,16 +195,18 @@ jobs:
       - name: Build and serve the web for the local API
         uses: ./.github/actions/web-serve
         with:
-          api-url: http://localhost:8000
-          app-url: http://localhost:3000
+          api-url: ${{ env.API }}
+          app-url: ${{ env.TARGET }}
           cache-scope: local-
 
-      # A code is allowed 3 sends a minute per phone and address; the page audits open the code step more often than
-      # that. The limits live in the file cache of this throwaway stack, which a loop empties every two seconds.
-      - name: Keep the send limits of the stack open
-        working-directory: qbazaar-api
+      # The build must read the stack, never production: its client bundle and its server output are searched for the
+      # API host only (a canonical link or legal text may name qbazaar.qa, which is not the API).
+      - name: Check the web build does not call the production API
         run: |
-          nohup sh -c 'while true; do find storage/framework/cache/data -type f -delete 2>/dev/null; sleep 2; done' > /dev/null 2>&1 &
+          if grep -rIl --exclude-dir=cache 'api\.qbazaar\.qa' qbazaar-web/.next; then
+            echo "::error::the web build still holds the production API origin (files above)"; exit 1
+          fi
+          grep -rIl --exclude-dir=cache "localhost:8000" qbazaar-web/.next/static > /dev/null || { echo "::error::the web build does not name the local API"; exit 1; }
 
       # --confirm: a finding outside the baseline is captured once more and reported only when the second capture
       # finds it too (tools/parity/src/confirm.js), as in web-quality.yml.
@@ -195,7 +214,7 @@ jobs:
         working-directory: tools/parity
         env:
           QB_PARITY_IDS: ${{ runner.temp }}/parity-ids.json
-          QB_DEMO_EMAIL: buyer@demo.qbazaar.qa
+          QB_DEMO_EMAIL: ${{ env.DEMO_EMAIL }}
           LEG_LOCALE: ${{ matrix.leg.locale }}
           LEG_VIEWPORTS: ${{ matrix.leg.viewports }}
           LEG_OUT: ${{ github.workspace }}/parity-out/parity-${{ matrix.leg.id }}
@@ -252,7 +271,7 @@ jobs:
       - name: Judge the gate (no finding outside baseline-local.json)
         env:
           DEMO_ACCOUNT: 'true'
-        run: node tools/parity/scripts/ci-gate.js parity-legs parity-report --legs en-1440,en-744,en-390,ar --baseline tools/parity/baseline-local.json >> "$GITHUB_STEP_SUMMARY"
+        run: node tools/parity/scripts/ci-gate.js parity-legs parity-report --legs en-1440,en-744,en-390,ar --baseline tools/parity/baseline-local.json --baseline-name tools/parity/baseline-local.json --title "Parity · local stack" --require-coverage >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the merged report
         if: always()
@@ -261,4 +280,5 @@ jobs:
           name: parity-local-report
           path: parity-report
           if-no-files-found: warn
+          retention-days: 30
           overwrite: true

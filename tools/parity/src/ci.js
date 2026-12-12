@@ -108,16 +108,34 @@ function acceptedLines(accepted) {
   return ['', 'Accepted exceptions (an owner decision with its reason in the baseline; they stay when FE-16.17 closes):', bulletList(accepted)];
 }
 
-function gateBaselineLines(split, known) {
+function gateBaselineLines(split, known, baselineFile) {
   const { total, accepted, residuals } = countBaseline(known.findings);
   if (!total) return [];
   return [
-    `Baseline: \`tools/parity/baseline.json\` holds the ${total} findings of ${measuredOnText(known.parityMeasuredOn)} (FE-16.17 is open). `
+    `Baseline: \`${baselineFile}\` holds the ${total} findings of ${measuredOnText(known.parityMeasuredOn)} (FE-16.17 is open). `
       + 'They are reported here and do not fail the check; a finding outside it, or one at a higher severity, does.',
     '',
     `**${residuals} ${residuals === 1 ? 'residual' : 'residuals'}, ${accepted.length} accepted**: FE-16.17 can close when the residuals reach 0.`,
     ...acceptedLines(accepted),
     ...(split.gone.length ? ['', `**${split.gone.length} baseline findings were not found in this run**: once they stay fixed, drop them with \`npm run baseline\` (tools/parity/README.md, CI).`] : []),
+    '',
+  ];
+}
+
+// A run that lost part of its coverage reports no finding for what it never compared, so a verdict on findings alone
+// would pass it. Only a job that expects every page (the local stack, with its own demo login) asks for this check.
+const LOST_COVERAGE = /^(stopped:|capture failed|run failed)/;
+const lostCoverage = (skipped) => skipped.filter((s) => s.what === 'demo login' || s.reason === NEEDS_LOGIN || LOST_COVERAGE.test(s.reason || ''));
+
+function lostCoverageLines(lost) {
+  if (!lost.length) return [];
+  return [
+    '### Coverage lost (fails the check)',
+    '',
+    'The run did not compare these, so a clean result would say nothing about them:',
+    '',
+    table(['leg', 'what', 'reason'], lost.slice(0, TABLE_ROWS).map((l) => [l.leg, l.what, l.reason])),
+    lost.length > TABLE_ROWS ? `\n… and ${lost.length - TABLE_ROWS} more in the report.` : '',
     '',
   ];
 }
@@ -170,7 +188,7 @@ function newFindingsLines(fresh) {
  * The parity verdict over every leg. `legs` is [{ id, report }] (report null when the leg wrote none); the gate
  * passes only when every leg wrote a report and no report holds a finding the baseline does not know.
  */
-function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
+function judgeGate(legs, { demoAccount = false, baseline = null, title = 'Web · Parity gate', baselineFile = 'tools/parity/baseline.json', requireCoverage = false } = {}) {
   const known = readBaseline(baseline);
   const rows = legs.map((leg) => legRow(leg, known.findings));
   const reports = legs.map((leg) => leg.report).filter(Boolean);
@@ -179,17 +197,19 @@ function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
   const broken = rows.filter((row) => row.broken).map((row) => row.id);
   const pages = findingsByPage(findings);
   const unconfirmed = reports.flatMap((report) => report.unconfirmed || []);
+  const lost = requireCoverage ? legs.filter((leg) => leg.report).flatMap((leg) => lostCoverage(leg.report.skipped).map((s) => ({ leg: leg.id, ...s }))) : [];
   const markdown = [
-    '## Web · Parity gate',
+    `## ${title}`,
     '',
     `**${findings.length} findings: ${split.fresh.length} new, ${split.known.length} known in the baseline**${broken.length ? ` · **no report from ${broken.join(', ')}** (the run broke)` : ''} · reference https://qbazzar.github.io/Qbazaar-front/`,
     '',
-    ...gateBaselineLines(split, known),
+    ...gateBaselineLines(split, known, baselineFile),
     table(['leg', 'findings', 'new', 'high', 'medium', 'low', 'skipped'], rows.map((r) => (r.broken ? [r.id, 'no report', '', '', '', '', ''] : [r.id, r.findings, r.fresh, r.high, r.medium, r.low, r.skipped]))),
     '',
     signedInLine(rows, demoAccount),
     '',
     ...confirmationLines(reports),
+    ...lostCoverageLines(lost),
     ...newFindingsLines(split.fresh),
     ...unconfirmedLines(unconfirmed),
     pages.length ? '### Findings by page' : '',
@@ -201,7 +221,7 @@ function judgeGate(legs, { demoAccount = false, baseline = null } = {}) {
     '',
     'The full reports (report.json, report.md, diff PNGs) are in the `parity-report` artifact.',
   ].join('\n');
-  return { passed: !split.fresh.length && !broken.length, findings: findings.length, fresh: split.fresh.length, known: split.known.length, gone: split.gone, broken, dropped: unconfirmed.length, markdown };
+  return { passed: !split.fresh.length && !broken.length && !lost.length, lost, findings: findings.length, fresh: split.fresh.length, known: split.known.length, gone: split.gone, broken, dropped: unconfirmed.length, markdown };
 }
 
 // ------------------------------------------------------------------------------------------------- axe
