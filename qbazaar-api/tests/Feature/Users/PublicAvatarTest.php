@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\Concerns\BuildsBusyMarketplace;
 use Tests\Concerns\CreatesAds;
 

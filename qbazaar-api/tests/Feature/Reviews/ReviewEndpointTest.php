@@ -91,8 +91,8 @@ it('lists reviews whose ad and reviewer were soft-deleted, in a fixed number of 
         ->assertJsonFragment(['id' => $deletedAd->id, 'title' => $deletedAd->title])
         ->assertJsonFragment(['id' => $deletedBuyer->id, 'full_name' => $deletedBuyer->full_name]);
 
-    // count + page + reviewers + ads
-    expect(DB::getQueryLog())->toHaveCount(4);
+    // count + page + reviewers + their avatars + ads
+    expect(DB::getQueryLog())->toHaveCount(5);
 });
 
 it('pages reviews written in the same second without overlap', function (): void {
