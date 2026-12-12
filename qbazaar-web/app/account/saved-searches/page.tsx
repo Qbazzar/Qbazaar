@@ -30,7 +30,7 @@ import type { SavedSearch } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
 
 const primaryButtonClass = cn(
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-qb-md bg-qb-brand px-6 py-2.5 text-qb-caption font-semibold whitespace-nowrap text-qb-on-brand hover:bg-qb-brand-hover disabled:cursor-progress disabled:opacity-60',
+  'qb-motion inline-flex cursor-pointer items-center justify-center gap-2 rounded-qb-md bg-qb-brand px-6 py-2.5 text-qb-caption leading-[1.15] font-semibold whitespace-nowrap text-qb-on-brand hover:bg-qb-brand-hover disabled:cursor-progress disabled:opacity-60',
   focusRing,
 );
 
