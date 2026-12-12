@@ -1350,6 +1350,11 @@
       "rejected": "Rejected",
       "blocked": "Blocked"
     },
+    "status_reason": "Reason: {reason}",
+    "availability": {
+      "sold": "Sold",
+      "unavailable": "No longer available"
+    },
     "condition": {
       "new": "Brand new",
       "like_new": "Like new",
@@ -2220,7 +2225,10 @@
       }
     },
     "attach_photo": "Attach photo",
-    "photo_too_large": "The photo is too large (max 5 MB)",
+    "not_sent": "Not sent",
+    "retry_send": "Retry",
+    "discard_unsent": "Delete",
+    "photo_too_large": "The photo is too large (max 12 MB)",
     "photo_alt": "Photo",
     "group_label": "Message",
     "search_placeholder": "Search",

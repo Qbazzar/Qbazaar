@@ -137,6 +137,10 @@ return [
             'title' => 'Your ad has expired',
             'body' => 'Your ad ":title" has expired. Renew it in one tap to bring it back.',
         ],
+        'ad_renewed' => [
+            'title' => 'Your ad was renewed',
+            'body' => 'Your ad ":title" is live until :expires_at.',
+        ],
         'saved_search_match' => [
             'title' => 'New ad matches your search',
             'body' => 'A new ad ":title" matches your saved search ":search".',

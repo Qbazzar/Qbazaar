@@ -9,6 +9,7 @@
 import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
+import { idempotent } from './request';
 import type {
   Conversation,
   ConversationListItem,
@@ -137,11 +138,13 @@ export async function sendMessage(
   conversationId: string,
   body: string,
   type: MessageType = 'text',
+  idempotencyKey?: string,
 ): Promise<Message> {
   try {
     const { data } = await api.post<SuccessEnvelope<Message>>(
       `${CONVERSATIONS_BASE}/${encodeURIComponent(conversationId)}/messages`,
       { body, type },
+      idempotent(idempotencyKey),
     );
     return data.data;
   } catch (err) {

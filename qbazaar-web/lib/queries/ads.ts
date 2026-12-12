@@ -135,11 +135,11 @@ export function useFeaturedAdsQuery(): UseQueryResult<
 export function useCreateAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
-  CreateAdRequest
+  { payload: CreateAdRequest; idempotencyKey?: string }
 > {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: CreateAdRequest) => createAd(payload),
+    mutationFn: ({ payload, idempotencyKey }) => createAd(payload, idempotencyKey),
     onSuccess: (ad) => {
       qc.setQueryData(adKeys.detail(ad.id), ad);
       qc.invalidateQueries({ queryKey: adKeys.myLists() });

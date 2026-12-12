@@ -64,6 +64,25 @@ class CustomFieldsValidator
     }
 
     /**
+     * Drops the values that the category's schema does not define, for an ad
+     * that moved to another category and would otherwise keep the old one's
+     * answers (shown on its card and never reviewed against the new schema).
+     *
+     * @param array<string, mixed>|null $values
+     * @return array<string, mixed>|null
+     */
+    public function onlyDefinedBy(Category $category, ?array $values): ?array
+    {
+        if ($values === null || $values === []) {
+            return $values;
+        }
+
+        $keys = array_column($this->fields->forCategory($category)->definitions(), 'key');
+
+        return array_intersect_key($values, array_flip($keys));
+    }
+
+    /**
      * @param array<string, mixed> $field canonical definition
      * @return array<string, list<mixed>>
      */

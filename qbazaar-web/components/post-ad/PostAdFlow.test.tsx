@@ -200,6 +200,7 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(t('post_ad.toast.draft_saved'), expect.anything()));
     expect(createAd).toHaveBeenCalledWith(
       expect.objectContaining({ category_id: 'cars', location_id: 'west-bay', price: 185000, title: 'Toyota Land Cruiser 2021' }),
+      expect.any(String),
     );
 
     const file = new File([new Uint8Array(2000)], 'car.jpg', { type: 'image/jpeg' });
@@ -233,6 +234,23 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     expect(screen.getByRole('heading', { name: t('post_ad.review.promotions_title') })).toBeInTheDocument();
     expect(screen.getByText(t('post_ad.review.promotions_pending'))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: t('post_ad.review.go_promotions') })).toHaveAttribute('href', '/account/promotions');
+  });
+
+  it('retries a failed first save with the same key, so a lost response cannot make a second draft', async () => {
+    vi.mocked(createAd).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(ad());
+    renderFlow();
+    await screen.findByRole('combobox', { name: t('post_ad.location.area') });
+    await fillRequiredFields();
+    const saveDraft = () => fireEvent.click(screen.getByRole('button', { name: t('post_ad.actions.save_draft') }));
+
+    saveDraft();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    saveDraft();
+    await waitFor(() => expect(createAd).toHaveBeenCalledTimes(2));
+
+    const [firstKey, secondKey] = vi.mocked(createAd).mock.calls.map((call) => call[1]);
+    expect(firstKey).toBeTruthy();
+    expect(secondKey).toBe(firstKey);
   });
 
   it('opens the preview from a saved draft and goes back to editing', async () => {

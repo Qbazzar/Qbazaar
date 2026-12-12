@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Enums\OtpPurpose;
 use App\Models\OtpCode;
 use App\Models\User;
-use App\Notifications\Channels\TwilioSmsChannel;
+use App\Notifications\Channels\SmsChannel;
 use App\Notifications\OtpNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,7 +60,7 @@ it('delivers the OTP by SMS only, never to the account email', function (): void
     Notification::assertSentTo(
         $user,
         OtpNotification::class,
-        fn (OtpNotification $notification, array $channels): bool => $channels === [TwilioSmsChannel::class],
+        fn (OtpNotification $notification, array $channels): bool => $channels === [SmsChannel::class],
     );
 });
 
@@ -75,8 +75,8 @@ it('routes the notification to the phone when no user owns it', function (): voi
     postJson('/api/v1/auth/send-otp', ['phone' => '+97455999000'])->assertStatus(202);
 
     Notification::assertSentOnDemand(OtpNotification::class, function ($notification, array $channels, $notifiable) {
-        return in_array(TwilioSmsChannel::class, $channels, true)
-            && $notifiable->routes[TwilioSmsChannel::class] === '+97455999000';
+        return in_array(SmsChannel::class, $channels, true)
+            && $notifiable->routes[SmsChannel::class] === '+97455999000';
     });
 });
 

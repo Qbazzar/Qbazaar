@@ -126,13 +126,10 @@ class AdController extends Controller
         return back()->with('status', __('admin.actions.ad_approved'));
     }
 
-    public function reject(Request $request, Ad $ad): RedirectResponse
+    public function reject(SanctionRequest $request, Ad $ad): RedirectResponse
     {
-        $data = $request->validate([
-            'admin_notes' => ['required', 'string', 'max:1000'],
-        ]);
-
-        $this->lifecycle->reject($ad, $data['admin_notes']);
+        $input = $request->sanction();
+        $this->lifecycle->reject($ad, $input->summary(), $input->reason);
 
         return back()->with('status', __('admin.actions.ad_rejected'));
     }

@@ -111,8 +111,14 @@ class ConversationController extends Controller
      */
     public function show(Request $request, string $id): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
         $conversation = $this->findOrFail($id);
-        $this->authorize('view', $conversation);
+
+        // Same answer as the message endpoints, so a stranger cannot tell a real id from a made-up one.
+        if (! $conversation->isParticipant($user)) {
+            throw new DomainException(ErrorCode::MSG_CONVERSATION_NOT_FOUND);
+        }
 
         $conversation->load(['ad.user', 'ad.category', 'ad.location', 'ad.primaryImage', 'buyer', 'seller']);
 

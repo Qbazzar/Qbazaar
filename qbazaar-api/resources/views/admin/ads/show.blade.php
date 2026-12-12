@@ -188,11 +188,8 @@
                         @endif
 
                         @if ($moderation['reject'])
-                            <form method="POST" action="{{ route('admin.ads.reject', $ad) }}" class="grid gap-2">
-                                @csrf
-                                <x-admin.textarea name="admin_notes" label="سبب الرفض" label-hidden :value="old('admin_notes')" rows="3" required placeholder="سبب الرفض (يظهر للبائع)…" />
-                                <x-admin.button variant="danger" icon="x-circle" block>رفض الإعلان</x-admin.button>
-                            </form>
+                            <x-admin.sanction-form id="ad-reject" prefix="ad-reject" icon="x-circle" :action="route('admin.ads.reject', $ad)"
+                                                   :label="__('admin.moderation.ad.reject')" :confirm="__('admin.moderation.ad.reject_confirm')" />
                         @endif
 
                         @if ($moderation['suspend'])

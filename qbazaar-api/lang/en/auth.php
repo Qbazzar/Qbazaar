@@ -31,7 +31,7 @@ return [
 
     'otp' => [
         'sms' => [
-            'body' => 'Your QBazaar verification code is :code. It expires in :minutes minutes.',
+            'body' => 'QBazaar code: :code. Valid for :minutes min.',
         ],
     ],
 
