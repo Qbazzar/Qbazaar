@@ -391,7 +391,7 @@ it('reads a changed value after the cache is busted by a save', function (): voi
     Cache::flush();
 });
 
-it('sends the test email only to the signed-in admin and rate limits the action', function (): void {
+it('sends the test email to the typed address (own address by default) and rate limits the action', function (): void {
     Mail::fake();
 
     foreach (range(1, 3) as $_) {
@@ -403,7 +403,7 @@ it('sends the test email only to the signed-in admin and rate limits the action'
     actingAs($this->admin)->post('/admin/settings/test-email')->assertStatus(429);
 
     Mail::assertSentCount(3);
-    Mail::assertSent(IntegrationTestMail::class, fn (IntegrationTestMail $mail): bool => $mail->hasTo($this->admin->email) && ! $mail->hasTo('victim@example.com'));
+    Mail::assertSent(IntegrationTestMail::class, fn (IntegrationTestMail $mail): bool => $mail->hasTo('victim@example.com') && ! $mail->hasTo($this->admin->email));
 });
 
 it('sends the test SMS to the number the admin types and rate limits the action', function (): void {
