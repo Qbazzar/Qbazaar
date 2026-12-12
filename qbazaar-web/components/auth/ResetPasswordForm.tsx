@@ -181,6 +181,7 @@ function handleSubmitError(
         'password_confirmation',
       ];
       let mapped = false;
+      let linkRefused = false;
       for (const [field, messages] of Object.entries(err.details)) {
         if ((known as string[]).includes(field) && messages?.length) {
           form.setError(field as keyof ResetPasswordInput, {
@@ -188,11 +189,12 @@ function handleSubmitError(
             message: messages[0],
           });
           mapped = true;
-          // The link's email and token have no field on screen, so a refused
-          // (expired or already used) link must be said out loud.
-          if (field === 'email' || field === 'token') toast.error(messages[0]);
+          if (field === 'email' || field === 'token') linkRefused = true;
         }
       }
+      // The link's email and token have no field on screen, so a refused
+      // (expired or already used) link is said once, in the user's language.
+      if (linkRefused) toast.error(t('auth.errors.reset_link_invalid'));
       if (mapped) return;
     }
     const fallback =

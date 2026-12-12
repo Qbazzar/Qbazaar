@@ -110,14 +110,15 @@ describe('ResetPasswordForm', () => {
         code: 'VALIDATION_FAILED',
         messageKey: 'errors.validation_failed',
         message: 'refused',
-        details: { token: ['This password reset token is invalid.'] },
+        details: { email: ['The selected email is invalid.'], token: ['This password reset token is invalid.'] },
       }),
     );
     render(<ResetPasswordForm />);
 
     typeNewPassword('Str0ng!Pass');
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This password reset token is invalid.'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('auth.errors.reset_link_invalid')));
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
     expect(mockLogin).not.toHaveBeenCalled();
   });

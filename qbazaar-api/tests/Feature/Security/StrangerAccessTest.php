@@ -141,12 +141,31 @@ it('lets any verified signed-in user ask to buy a live ad, but not the ad\'s own
     expect(PurchaseRequest::query()->count())->toBe(1);
 });
 
-it('stops a stranger from asking to buy an ad they cannot see', function (): void {
-    $draft = $this->makeAd($this->owner, ['status' => AdStatus::DRAFT->value, 'price' => '100.00']);
+it('hides an ad the buyer cannot see, answering as if it did not exist', function (string $case): void {
+    $ad = match ($case) {
+        'draft' => $this->makeAd($this->owner, ['status' => AdStatus::DRAFT->value, 'price' => '100.00']),
+        'expired' => $this->makeAd($this->owner, ['status' => AdStatus::EXPIRED->value, 'price' => '100.00']),
+        'pending review' => $this->makeAd($this->owner, ['status' => AdStatus::PENDING->value, 'price' => '100.00']),
+        'suspended seller' => tap($this->makeAd($this->owner, ['status' => AdStatus::ACTIVE->value, 'price' => '100.00']), function ($ad): void {
+            $ad->forceFill(['seller_active' => false])->save();
+        }),
+    };
 
     $this->actingAs($this->stranger, 'sanctum')
-        ->postJson('/api/v1/ads/' . $draft->id . '/purchase-requests', ['quantity' => 1])
-        ->assertForbidden();
+        ->postJson('/api/v1/ads/' . $ad->id . '/purchase-requests', ['quantity' => 1])
+        ->assertNotFound()
+        ->assertJsonPath('error.code', ErrorCode::AD_NOT_FOUND->value);
+
+    expect(PurchaseRequest::query()->count())->toBe(0);
+})->with(['draft', 'expired', 'pending review', 'suspended seller']);
+
+it('tells the buyer a sold ad can no longer be bought', function (): void {
+    $sold = $this->makeAd($this->owner, ['status' => AdStatus::SOLD->value, 'price' => '100.00']);
+
+    $this->actingAs($this->stranger, 'sanctum')
+        ->postJson('/api/v1/ads/' . $sold->id . '/purchase-requests', ['quantity' => 1])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', ErrorCode::PURCHASE_REQUEST_AD_NOT_AVAILABLE->value);
 
     expect(PurchaseRequest::query()->count())->toBe(0);
 });
@@ -213,7 +232,7 @@ it('keeps each side of an order to its own action', function (): void {
         ->postJson('/api/v1/orders/' . $order->id . '/report-problem', ['reason' => 'Trying to dispute my own sale.'])
         ->assertForbidden();
 
-    expect($order->fresh()->status)->not->toBe(OrderStatus::COMPLETED);
+    expect($order->fresh()->status)->toBe($status);
 });
 
 // --- Support tickets ---------------------------------------------------
