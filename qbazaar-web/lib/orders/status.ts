@@ -50,6 +50,7 @@ export const PROMOTION_TONE: Record<AdPromotion['status'], StatusTone> = {
   active: 'success',
   expired: 'neutral',
   rejected: 'danger',
+  cancelled: 'neutral',
 };
 
 export interface OrderActions {

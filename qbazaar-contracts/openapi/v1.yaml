@@ -8501,7 +8501,7 @@ components:
       properties:
         id: { $ref: '#/components/schemas/ULID' }
         subject: { type: string, enum: [purchase_request, offer, order] }
-        from_status: { type: [string, 'null'], description: NULL for the first row (the request, offer or order was created). }
+        from_status: { type: [string, 'null'], description: 'NULL for the first row (the request, offer or order was created).' }
         to_status: { type: string }
         actor_role: { type: string, enum: [buyer, seller, platform, system] }
         reason: { type: [string, 'null'] }

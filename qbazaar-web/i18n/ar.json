@@ -1715,7 +1715,8 @@
         "pending_payment": "بانتظار الدفع",
         "active": "نشط",
         "expired": "منتهٍ",
-        "rejected": "مرفوض"
+        "rejected": "مرفوض",
+        "cancelled": "ملغى"
       }
     },
     "card": {

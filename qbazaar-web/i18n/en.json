@@ -1615,7 +1615,8 @@
         "pending_payment": "Awaiting payment",
         "active": "Active",
         "expired": "Ended",
-        "rejected": "Rejected"
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
       }
     },
     "card": {
