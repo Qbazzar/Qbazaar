@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\Reference\CategoryResource;
 use App\Http\Resources\Api\V1\Reference\LocationResource;
 use App\Http\Resources\Api\V1\Users\PublicUserResource;
 use App\Models\Ad;
+use App\Services\Ads\AdStatusReasons;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -54,6 +55,8 @@ class AdResource extends JsonResource
             'longitude' => $this->longitude !== null ? (float) $this->longitude : null,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
+            // Owner only: the preset reason of a rejected or suspended ad, never the staff note.
+            'status_reason' => app(AdStatusReasons::class)->for($this->resource, $request->user('sanctum')),
             'is_reserved' => $this->resource->isReserved(),
             // The strongest active paid promotion (highlight, push_up, gallery, premium), or null.
             'promotion' => $this->resource->promotionType()?->value,

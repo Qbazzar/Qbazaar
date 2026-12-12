@@ -18,7 +18,7 @@ return [
 
     'otp' => [
         'sms' => [
-            'body' => 'رمز التحقق الخاص بك في QBazaar هو :code. ينتهي خلال :minutes دقائق.',
+            'body' => 'رمز QBazaar: :code. صالح :minutes د.',
         ],
     ],
 

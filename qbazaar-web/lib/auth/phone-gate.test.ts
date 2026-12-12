@@ -6,6 +6,7 @@ import {
   isPhoneNotVerifiedError,
   isPhoneVerificationPath,
   phoneGateRedirect,
+  registerHref,
   resolvePhoneGateStatus,
   verifyOtpHref,
 } from './phone-gate';
@@ -122,5 +123,21 @@ describe('isPhoneNotVerifiedError', () => {
     expect(isPhoneNotVerifiedError(axiosErrorWithCode('AD_005'))).toBe(false);
     expect(isPhoneNotVerifiedError(new Error('boom'))).toBe(false);
     expect(isPhoneNotVerifiedError(null)).toBe(false);
+  });
+});
+
+describe('registerHref', () => {
+  it('remembers the page the visitor was heading to', () => {
+    expect(registerHref('/ads/7?tab=offers')).toBe('/register?from=%2Fads%2F7%3Ftab%3Doffers');
+  });
+
+  it('stays plain when there is nothing to remember', () => {
+    expect(registerHref(null)).toBe('/register');
+    expect(registerHref('/')).toBe('/register');
+  });
+
+  it('never carries an outside address into the sign-up link', () => {
+    expect(registerHref('https://evil.example')).toBe('/register');
+    expect(registerHref('//evil.example')).toBe('/register');
   });
 });

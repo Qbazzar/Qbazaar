@@ -101,6 +101,7 @@ return [
 
     'waits' => [
         'redis:realtime' => 10,
+        'redis:otp' => 10,
         'redis:notifications' => 120,
         'redis:default' => 60,
         'redis:search' => 300,
@@ -224,6 +225,20 @@ return [
             'timeout' => 30,
             'nice' => 0,
         ],
+        'supervisor-otp' => [
+            'connection' => 'redis',
+            'queue' => ['otp'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'minProcesses' => 1,
+            'maxProcesses' => 2,
+            'maxTime' => 3600,
+            'maxJobs' => 1000,
+            'memory' => 128,
+            'tries' => 3,
+            'timeout' => 20,
+            'nice' => 0,
+        ],
         'supervisor-notifications' => [
             'connection' => 'redis',
             'queue' => ['notifications'],
@@ -299,6 +314,7 @@ return [
     'environments' => [
         'production' => [
             'supervisor-realtime' => ['maxProcesses' => 4, 'balanceMaxShift' => 2, 'balanceCooldown' => 1],
+            'supervisor-otp' => ['maxProcesses' => 3, 'balanceMaxShift' => 1, 'balanceCooldown' => 1],
             'supervisor-notifications' => ['maxProcesses' => 3, 'balanceMaxShift' => 1, 'balanceCooldown' => 3],
             'supervisor-default' => ['maxProcesses' => 2, 'balanceMaxShift' => 1, 'balanceCooldown' => 3],
             'supervisor-search' => ['maxProcesses' => 2, 'balanceMaxShift' => 1, 'balanceCooldown' => 3],
@@ -308,6 +324,7 @@ return [
 
         'local' => [
             'supervisor-realtime' => [],
+            'supervisor-otp' => [],
             'supervisor-notifications' => [],
             'supervisor-default' => [],
             'supervisor-search' => [],

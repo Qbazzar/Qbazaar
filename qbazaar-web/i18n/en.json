@@ -196,6 +196,7 @@
       "terms_required": "You must accept the terms to continue",
       "otp_invalid_format": "Enter the full 6-digit code",
       "reset_token_required": "Reset token is missing",
+      "reset_link_invalid": "This reset link has expired or was already used. Please request a new one.",
       "AUTH_001": "Invalid credentials",
       "AUTH_002": "Your account is suspended — please contact support",
       "AUTH_003": "Please verify your phone number first",
@@ -1349,6 +1350,11 @@
       "rejected": "Rejected",
       "blocked": "Blocked"
     },
+    "status_reason": "Reason: {reason}",
+    "availability": {
+      "sold": "Sold",
+      "unavailable": "No longer available"
+    },
     "condition": {
       "new": "Brand new",
       "like_new": "Like new",
@@ -2181,7 +2187,10 @@
       }
     },
     "attach_photo": "Attach photo",
-    "photo_too_large": "The photo is too large (max 5 MB)",
+    "not_sent": "Not sent",
+    "retry_send": "Retry",
+    "discard_unsent": "Delete",
+    "photo_too_large": "The photo is too large (max 12 MB)",
     "photo_alt": "Photo",
     "group_label": "Message",
     "search_placeholder": "Search",

@@ -17,6 +17,7 @@ import { t, translateMaybeKey } from '@/lib/i18n/messages';
 import { loginSchema, type LoginInput } from '@/lib/validation/auth';
 import { ApiClientError, login } from '@/lib/api/auth';
 import { AuthErrorCode } from '@/lib/api/types';
+import { registerHref } from '@/lib/auth/phone-gate';
 import { AuthFooter, authInputClass, authLinkClass, authSubmitClass } from './AuthFooter';
 import type { PendingDeviceCheck } from './DeviceVerificationStep';
 import { fieldErrorText } from './FieldError';
@@ -148,7 +149,7 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
 
         <AuthFooter>
           {t('auth.login.no_account')}{' '}
-          <Link href="/register" className={authLinkClass}>
+          <Link href={registerHref(search.get('from'))} className={authLinkClass}>
             {t('auth.login.go_to_register')}
           </Link>
         </AuthFooter>

@@ -52,7 +52,9 @@ import type {
   PaginatedResponse,
   UnreadCountResponse,
 } from '@/lib/api/types';
+import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
 import { useAuthStore } from '@/store/auth';
+import { useFailedMessagesStore } from '@/store/failed-messages';
 import { useMessagingStore } from '@/store/messaging';
 
 const SECOND = 1000;
@@ -181,6 +183,8 @@ interface SendVars {
   conversationId: string;
   body: string;
   type?: MessageType;
+  /** One per message, reused when the same message is sent again after a failure. */
+  idempotencyKey: string;
 }
 
 /**
@@ -198,8 +202,8 @@ export function useSendMessageMutation(): UseMutationResult<
   const currentUser = useAuthStore((s) => s.user);
 
   return useMutation<Message, ApiClientError, SendVars, SendContext>({
-    mutationFn: ({ conversationId, body, type }) =>
-      sendMessage(conversationId, body, type),
+    mutationFn: ({ conversationId, body, type, idempotencyKey }) =>
+      sendMessage(conversationId, body, type, idempotencyKey),
     onMutate: async ({ conversationId, body, type = 'text' }) => {
       const queryKey = messagingKeys.messages(conversationId);
       await qc.cancelQueries({ queryKey });
@@ -238,7 +242,16 @@ export function useSendMessageMutation(): UseMutationResult<
 
       return { tempId, conversationId };
     },
-    onError: (_err, _vars, context) => {
+    onError: (err, vars, context) => {
+      // A message the server refused for the phone gate is not lost: the composer keeps the draft.
+      if (!isPhoneNotVerifiedError(err)) {
+        useFailedMessagesStore.getState().add({
+          conversationId: vars.conversationId,
+          body: vars.body,
+          type: vars.type ?? 'text',
+          idempotencyKey: vars.idempotencyKey,
+        });
+      }
       if (!context) return;
       const queryKey = messagingKeys.messages(context.conversationId);
       qc.setQueryData<InfiniteData<GetMessagesResponse>>(queryKey, (prev) => {
@@ -261,7 +274,10 @@ export function useSendMessageMutation(): UseMutationResult<
           ...prev,
           pages: prev.pages.map((p) => ({
             ...p,
-            data: p.data.map((m) => (m.id === context.tempId ? realMessage : m)),
+            // The socket echo may have delivered the real message already (a replayed retry): keep one copy.
+            data: prev.pages.some((page) => page.data.some((m) => m.id === realMessage.id))
+              ? p.data.filter((m) => m.id !== context.tempId)
+              : p.data.map((m) => (m.id === context.tempId ? realMessage : m)),
           })),
         };
       });

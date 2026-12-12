@@ -30,6 +30,7 @@ import type { AdSummary } from '@/lib/api/types';
 
 import { AdPhoto } from './AdPhoto';
 import { AdStatusBadge } from './AdStatusBadge';
+import { AdStatusReason } from './AdStatusReason';
 import { apiErrorMessage } from './api-error-message';
 import { ModalActions } from './ModalActions';
 import { formatLongDate } from './format';
@@ -127,6 +128,7 @@ export function MyAdsRow({ ad, category }: Props) {
           <AdStatusBadge status={ad.status} reserved={reserved} />
         </div>
         <p className="mt-2 mb-3.5 text-qb-body-sm text-qb-ink-subtle">{category}</p>
+        <AdStatusReason reason={ad.status_reason} className="-mt-2 mb-3.5" />
         {isDraft ? null : (
           <ul className="flex flex-col gap-2 text-qb-caption text-qb-acct-meta qb-tablet:flex-row qb-tablet:flex-wrap qb-tablet:gap-x-[22px]">
             <li className="flex items-center gap-1.5">

@@ -260,3 +260,16 @@ describe('POST /auth/email-otp/verify', function (): void {
             ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
     });
 });
+
+it('makes the earlier email code useless once a new one is requested', function (): void {
+    User::factory()->create(['email' => 'owner@example.qa']);
+    $first = issueEmailCode('owner@example.qa');
+    $second = issueEmailCode('owner@example.qa');
+
+    postJson('/api/v1/auth/email-otp/verify', ['email' => 'owner@example.qa', 'code' => $first])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'AUTH_005');
+
+    postJson('/api/v1/auth/email-otp/verify', ['email' => 'owner@example.qa', 'code' => $second])
+        ->assertOk();
+});
