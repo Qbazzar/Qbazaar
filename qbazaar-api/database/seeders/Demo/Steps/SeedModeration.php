@@ -170,7 +170,7 @@ final class SeedModeration
         if ($target === SupportTicketStatus::RESOLVED || $target === SupportTicketStatus::CLOSED) {
             $at = $at->copy()->addHours($context->random->int(1, 12));
             $context->clock->at($at, fn () => ($this->ownerReply)($ticket, $owner, Phrases::OWNER_FOLLOW_UPS[$language]));
-            $context->clock->at($at->copy()->addHour(), fn () => ($this->changeTicketStatus)($ticket, $target));
+            $context->clock->at($at->copy()->addHour(), fn () => ($this->changeTicketStatus)($ticket, $target, $agent, 'Answered and confirmed with the member.'));
             $this->audit->record($agent, 'admin.support.status', $ticket, ['input' => ['status' => $target->value]]);
         }
     }
