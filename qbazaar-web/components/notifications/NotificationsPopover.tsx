@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCheckIcon, LoaderCircleIcon } from '@/components/design-system/icons';
 import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
-import { notificationTarget } from '@/lib/features';
+import { NOTIFICATIONS_PATH, notificationTarget } from '@/lib/features';
 import { DynamicIcon } from '@/components/ui/dynamic-icon';
 import { Button } from '@/components/ui/button';
 import {
@@ -44,7 +44,9 @@ export function NotificationsPopover() {
   const handleRowClick = (n: Notification) => {
     if (!n.read_at) markRead.mutate(n.id);
     const target = notificationTarget(n.cta_url, paymentsEnabled);
+    // A link into a hidden page opens the list instead of doing nothing.
     if (target) router.push(target);
+    else if (n.cta_url) router.push(NOTIFICATIONS_PATH);
   };
 
   return (

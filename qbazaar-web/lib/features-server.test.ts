@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchApiData = vi.hoisted(() => vi.fn());
 const notFound = vi.hoisted(() =>
@@ -11,7 +11,15 @@ vi.mock('next/navigation', () => ({ notFound }));
 
 import { getPaymentsEnabled, notFoundUnlessPayments } from './features-server';
 
-beforeEach(() => vi.clearAllMocks());
+// Each test starts well after the failure memory of the one before.
+let now = Date.parse('2026-12-12T10:00:00Z');
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  now += 60_000;
+  vi.setSystemTime(now);
+});
+afterEach(() => vi.useRealTimers());
 
 describe('getPaymentsEnabled', () => {
   it('reads the public settings of the API', async () => {
@@ -26,6 +34,21 @@ describe('getPaymentsEnabled', () => {
       fetchApiData.mockResolvedValue(answer);
       expect(await getPaymentsEnabled()).toBe(false);
     }
+  });
+});
+
+describe('a failed answer', () => {
+  it('is remembered for a few seconds, so an outage does not slow every page', async () => {
+    fetchApiData.mockResolvedValue(null);
+
+    expect(await getPaymentsEnabled()).toBe(false);
+    expect(await getPaymentsEnabled()).toBe(false);
+    expect(fetchApiData).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(now + 6000);
+    fetchApiData.mockResolvedValue({ features: { payments: true } });
+    expect(await getPaymentsEnabled()).toBe(true);
+    expect(fetchApiData).toHaveBeenCalledTimes(2);
   });
 });
 

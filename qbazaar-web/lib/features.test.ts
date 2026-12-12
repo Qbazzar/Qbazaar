@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPaymentsPath, notificationTarget, parsePaymentsFlag } from './features';
+import { isPaymentsPath, notificationTarget, parsePaymentsFlag, pushTarget, safeLocalPath } from './features';
 
 describe('the payments switch', () => {
   it('is on only when the API says payments is true', () => {
@@ -53,5 +53,31 @@ describe('where a notification opens', () => {
 
   it('has no target when the notification has no link', () => {
     expect(notificationTarget(null, false)).toBeNull();
+  });
+});
+
+describe('where a delivered push opens', () => {
+  it('keeps the link while payments are on', () => {
+    expect(pushTarget('/account/wallet', true)).toBe('/account/wallet');
+  });
+
+  it('turns a promote link into the ad and a wallet or promotions link into the notifications while off', () => {
+    expect(pushTarget('/account/ads/01J9/promote', false)).toBe('/ads/01J9');
+    expect(pushTarget('/account/wallet/settlements', false)).toBe('/account/notifications');
+    expect(pushTarget('/account/promotions', false)).toBe('/account/notifications');
+  });
+
+  it('leaves every other link alone while off', () => {
+    expect(pushTarget('/account/orders/01J9', false)).toBe('/account/orders/01J9');
+  });
+});
+
+describe('safeLocalPath', () => {
+  it.each(['/account/wallet', '/ads/1?x=2'])('keeps %s', (path) => {
+    expect(safeLocalPath(path)).toBe(path);
+  });
+
+  it.each(['//evil.example', 'https://evil.example', '/\\evil.example', '', undefined, 42])('turns %s into the home page', (value) => {
+    expect(safeLocalPath(value)).toBe('/');
   });
 });

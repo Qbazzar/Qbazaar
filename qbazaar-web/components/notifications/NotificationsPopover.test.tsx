@@ -63,9 +63,17 @@ describe('NotificationsPopover', () => {
     expect(push).toHaveBeenCalledWith('/account/wallet/settlements');
   });
 
-  it('opens nothing for a wallet or promotions link while payments are off, so it never ends on a 404', async () => {
+  it('opens the notifications page for a wallet or promotions link while payments are off, so it never ends on a 404', async () => {
     await openFirst(false, '/account/wallet/settlements');
     await openFirst(false, '/account/promotions');
+
+    expect(push).toHaveBeenCalledTimes(2);
+    expect(push).toHaveBeenNthCalledWith(1, '/account/notifications');
+    expect(push).toHaveBeenNthCalledWith(2, '/account/notifications');
+  });
+
+  it('opens nothing for a notification that never had a link', async () => {
+    await openFirst(false, null);
 
     expect(push).not.toHaveBeenCalled();
   });

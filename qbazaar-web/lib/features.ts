@@ -28,3 +28,17 @@ export function notificationTarget(ctaUrl: string | null, paymentsEnabled: boole
   const ad = /^\/account\/ads\/([^/]+)\/promote/.exec(path);
   return ad ? `/ads/${ad[1]}` : null;
 }
+
+/** Where the notifications page sends someone whose link points into a hidden page. */
+export const NOTIFICATIONS_PATH = '/account/notifications';
+
+/** Where a delivered push opens: like a notification, but never nowhere. */
+export function pushTarget(ctaUrl: string | null, paymentsEnabled: boolean): string {
+  return notificationTarget(ctaUrl, paymentsEnabled) ?? NOTIFICATIONS_PATH;
+}
+
+/** A same-origin path only, so the redirect page cannot be used to send anyone elsewhere. */
+export function safeLocalPath(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
+  return value;
+}
