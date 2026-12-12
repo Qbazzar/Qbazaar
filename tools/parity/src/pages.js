@@ -1,7 +1,13 @@
 // Loads pages.json and resolves routes, viewports and login needs for a run.
+const fs = require('fs');
 const pagesFile = require('../pages.json');
 
 const ALL_VIEWPORTS = [1440, 744, 390];
+
+// pages.json names the production sample ad and sellers. A run against a local API seeds its own rows, so the job
+// that boots one writes their ids to a JSON file and points QB_PARITY_IDS at it; those ids win.
+const idsFile = process.env.QB_PARITY_IDS;
+const ids = idsFile ? { ...pagesFile.ids, ...JSON.parse(fs.readFileSync(idsFile, 'utf8')) } : pagesFile.ids;
 
 function resolveRoute(route, ids) {
   return route.replace(/\{(\w+)\}/g, (_, key) => ids[key]);
@@ -12,7 +18,7 @@ function selectPages(config) {
     .filter((p) => !config.pages || config.pages.includes(p.id))
     .map((p) => ({
       ...p,
-      route: resolveRoute(p.route, pagesFile.ids),
+      route: resolveRoute(p.route, ids),
       aliases: p.aliases || [],
       viewports: (p.viewports || ALL_VIEWPORTS).filter((w) => config.viewports.some((v) => v.width === w)),
     }));
@@ -64,4 +70,4 @@ async function liveDataSkipReason(page, pageId, elementId) {
   return rule && (await lacksLiveData(page, rule)) ? liveDataReason(rule) : null;
 }
 
-module.exports = { selectPages, referenceOnly, writeSkipReason, liveDataRule, liveDataSkipReason, liveDataTexts, ids: pagesFile.ids };
+module.exports = { selectPages, referenceOnly, writeSkipReason, liveDataRule, liveDataSkipReason, liveDataTexts, ids };

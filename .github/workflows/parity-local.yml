@@ -1,0 +1,229 @@
+name: Parity (local stack)
+
+# FE-16.17 on a throwaway local stack. web-quality.yml compares the web with the design against the PRODUCTION API,
+# GET only, so it cannot sign in (no demo account secret exists) and never opens a page that writes. This job boots
+# its own stack inside the runner: MariaDB, the API seeded with the design's demo data, and the web built for it.
+# The demo user is created here with a password generated at run time, so no secret is involved; codes and mails go
+# to the API log (no TWILIO_* keys, MAIL_MAILER=log), so nothing is sent and production is never written.
+# tools/parity/baseline-local.json lists the residuals of the pages this job compares; it blocks only what is new or worse.
+on:
+  pull_request:
+    paths:
+      - 'qbazaar-web/**'
+      - 'tools/parity/**'
+      - 'qbazaar-api/database/**'
+      - '.github/workflows/parity-local.yml'
+      - '.github/actions/web-serve/**'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REFERENCE: https://qbazzar.github.io/Qbazaar-front/
+  TARGET: http://localhost:3000
+  API: http://localhost:8000
+  DEMO_EMAIL: buyer@demo.qbazaar.qa
+
+jobs:
+  parity-local:
+    name: Parity · signed-in and write pages (local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: qbazaar_parity
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    # Read by every artisan command and by the server; an environment variable beats .env, so the copy of
+    # .env.example below only supplies what is not listed here.
+    env:
+      APP_ENV: local
+      APP_DEBUG: 'false'
+      APP_URL: http://localhost:8000
+      WEB_URL: http://localhost:3000
+      LOG_CHANNEL: single
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: qbazaar_parity
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      SCOUT_DRIVER: collection
+      BROADCAST_CONNECTION: 'null'
+      MAIL_MAILER: log
+      AD_VIEWS_BUFFER: database
+      PULSE_ENABLED: 'false'
+      TELESCOPE_ENABLED: 'false'
+      TWILIO_SID: ''
+      TWILIO_TOKEN: ''
+      OTP_FIXED_CODE: ''
+      # The gate loads many pages from one address; the limits exist for the public API, not for a throwaway stack.
+      API_REQUESTS_PER_MINUTE: '100000'
+      API_GUEST_REQUESTS_PER_MINUTE: '100000'
+      SEARCH_REQUESTS_PER_MINUTE: '100000'
+      PHP_CLI_SERVER_WORKERS: '4'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_mysql, pcntl, posix, gd, exif, zip, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: qbazaar-api/vendor
+          key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php84-
+
+      - name: Install Composer dependencies
+        working-directory: qbazaar-api
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Prepare the API (.env, key, storage link)
+        working-directory: qbazaar-api
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan storage:link
+          mysql --protocol=tcp -h 127.0.0.1 -u root -e "ALTER DATABASE qbazaar_parity CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+      # The design's members, listings and photos (database/seeders/Demo/design, in the repository), through the
+      # production actions. --sync-media converts the photos inline, so no queue worker runs.
+      - name: Seed the design's demo data
+        working-directory: qbazaar-api
+        run: php artisan qbazaar:demo --fresh --users=20 --ads=80 --sync-media --no-interaction
+
+      # The demo user is the design's signed-in member (Farah). Her password is replaced here by a random one that
+      # lives in a file of the runner's temp dir and in the gate step's environment only.
+      - name: Create the demo login
+        working-directory: qbazaar-api
+        run: |
+          password="$(openssl rand -hex 18)"
+          echo "::add-mask::$password"
+          umask 077
+          printf '%s' "$password" > "$RUNNER_TEMP/demo-password"
+          hash="$(DEMO_PASSWORD="$password" php -r 'echo password_hash(getenv("DEMO_PASSWORD"), PASSWORD_BCRYPT);')"
+          mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -e "UPDATE users SET password = '$hash' WHERE email = '$DEMO_EMAIL'; SELECT ROW_COUNT() AS demo_user_updated;"
+
+      # pages.json names production rows; the job points the gate at the ones it seeded (tools/parity/src/pages.js).
+      - name: Resolve the sample rows
+        run: |
+          q() { mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -N -B -e "$1"; }
+          private="$(q "SELECT id FROM users WHERE email = 'member01@demo.qbazaar.qa'")"
+          business="$(q "SELECT id FROM users WHERE email = 'seller@demo.qbazaar.qa'")"
+          ad="$(q "SELECT id FROM ads WHERE user_id = '$private' AND status = 'active' ORDER BY (title LIKE '%M3%') DESC, published_at DESC LIMIT 1")"
+          demo="$(q "SELECT id FROM users WHERE email = '$DEMO_EMAIL'")"
+          # /checkout/{order} opens only for the order's buyer. The seeded orders go to random members, so when the demo
+          # user has none waiting for checkout, one that waits is handed to her (a fixture of this throwaway database).
+          q "UPDATE orders SET buyer_id = '$demo' WHERE status = 'created' AND seller_id <> '$demo' AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created') AS own) ORDER BY created_at DESC LIMIT 1"
+          order="$(q "SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created' ORDER BY created_at DESC LIMIT 1")"
+          printf '{"ad":"%s","privateSeller":"%s","businessSeller":"%s","order":"%s"}\n' "$ad" "$private" "$business" "$order" > "$RUNNER_TEMP/parity-ids.json"
+          cat "$RUNNER_TEMP/parity-ids.json"
+          for entry in "ad=$ad" "private seller=$private" "business seller=$business" "demo order=$order"; do
+            [ -n "${entry#*=}" ] || { echo "::error::no row for the ${entry%%=*}"; exit 1; }
+          done
+          echo "Demo user data:"
+          q "SELECT 'ads', COUNT(*) FROM ads a JOIN users u ON u.id = a.user_id WHERE u.email = '$DEMO_EMAIL' UNION ALL SELECT 'favourites', COUNT(*) FROM favorites f JOIN users u ON u.id = f.user_id WHERE u.email = '$DEMO_EMAIL' UNION ALL SELECT 'orders as buyer', COUNT(*) FROM orders o JOIN users u ON u.id = o.buyer_id WHERE u.email = '$DEMO_EMAIL'" || true
+
+      - name: Serve the API
+        working-directory: qbazaar-api
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/api-serve.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -sf -o /dev/null "$API/up"; then echo "the API answers after ${attempt} tries"; exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api-serve.log"
+          exit 1
+
+      - name: Build and serve the web for the local API
+        uses: ./.github/actions/web-serve
+        with:
+          api-url: http://localhost:8000
+          app-url: http://localhost:3000
+          cache-scope: local-
+
+      # A code is allowed 3 sends a minute per phone and address; the page audits open the code step more often than
+      # that. The limits live in the file cache of this throwaway stack, which a loop empties every two seconds.
+      - name: Keep the send limits of the stack open
+        working-directory: qbazaar-api
+        run: |
+          nohup sh -c 'while true; do find storage/framework/cache/data -type f -delete 2>/dev/null; sleep 2; done' > /dev/null 2>&1 &
+
+      - name: Run the gate on the local stack
+        working-directory: tools/parity
+        env:
+          QB_PARITY_IDS: ${{ runner.temp }}/parity-ids.json
+          QB_DEMO_EMAIL: buyer@demo.qbazaar.qa
+        run: |
+          export QB_DEMO_PASSWORD="$(cat "$RUNNER_TEMP/demo-password")"
+          legs="$RUNNER_TEMP/legs"
+          mkdir -p "$legs"
+          run_leg() {
+            id="$1"; locale="$2"; viewports="$3"
+            set +e
+            npm run gate -- --target "$TARGET" --api "$API" --reference "$REFERENCE" --locale "$locale" --viewports "$viewports" --out "$legs/parity-$id" --confirm baseline-local.json
+            code=$?
+            set -e
+            echo "### Local gate leg $id: exit $code (0 clean, 1 findings, 2 the run broke)" >> "$GITHUB_STEP_SUMMARY"
+            [ "$code" -le 1 ] || failed=1
+          }
+          failed=0
+          run_leg en-1440 en 1440
+          run_leg en-744 en 744
+          run_leg en-390 en 390
+          run_leg ar ar 1440,744,390
+          mkdir -p "$GITHUB_WORKSPACE/parity-out"
+          cp -r "$legs/." "$GITHUB_WORKSPACE/parity-out/"
+          [ "$failed" -eq 0 ]
+
+      - name: Judge the gate (no finding outside baseline-local.json)
+        env:
+          DEMO_ACCOUNT: 'true'
+        run: node tools/parity/scripts/ci-gate.js parity-out parity-report --legs en-1440,en-744,en-390,ar --baseline tools/parity/baseline-local.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-local
+          path: |
+            parity-out
+            parity-report
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Evidence for a failure: the API's own log (the demo password is never in it) and the last lines of the servers.
+      - name: Show the API log tail
+        if: failure()
+        run: |
+          tail -n 60 qbazaar-api/storage/logs/laravel.log || true
+          tail -n 20 "$RUNNER_TEMP/api-serve.log" || true

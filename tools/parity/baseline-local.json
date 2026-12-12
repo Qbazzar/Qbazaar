@@ -1,0 +1,12 @@
+{
+  "about": [
+    "The residuals of FE-16.17 (design parity) measured by .github/workflows/parity-local.yml: the gate against a throwaway local stack (the API seeded with the design's demo data, signed in as the design's member), which compares the signed-in pages and the pages that write.",
+    "Same rules as baseline.json: a finding listed here (by its stable id) at the same or a lower severity is reported in the summary and does not fail the job; a new finding, or a listed one at a higher severity, fails it. An entry with a why is an accepted exception inherited from baseline.json; the others are open.",
+    "Drop an entry when its task fixes it. Refresh from a run with: npm run baseline -- --file baseline-local.json --inherit baseline.json --run <id> --head <sha> <parity-report dir>."
+  ],
+  "parity": {
+    "task": "FE-16.17",
+    "measuredOn": null,
+    "findings": {}
+  }
+}

@@ -3,6 +3,17 @@ description: >-
   Installs qbazaar-web and tools/parity once (npm cache), builds the web once and serves it with next start on
   http://localhost:3000. The build reads the production API; the gate's CORS harness lets the local build use it.
 
+inputs:
+  api-url:
+    description: The API origin compiled into the build (NEXT_PUBLIC_API_URL). The default is production.
+    default: https://api.qbazaar.qa
+  app-url:
+    description: The public origin of the site compiled into the build (NEXT_PUBLIC_APP_URL).
+    default: https://qbazaar.qa
+  cache-scope:
+    description: Prefix of the Next.js build cache key, so a build for another API origin does not reuse the production one. Empty keeps the key as it was.
+    default: ''
+
 runs:
   using: composite
   steps:
@@ -25,9 +36,9 @@ runs:
       uses: actions/cache@v4
       with:
         path: qbazaar-web/.next/cache
-        key: next-${{ runner.os }}-${{ hashFiles('qbazaar-web/package-lock.json') }}-${{ hashFiles('qbazaar-web/app/**', 'qbazaar-web/components/**', 'qbazaar-web/lib/**', 'qbazaar-web/hooks/**', 'qbazaar-web/store/**', 'qbazaar-web/styles/**', 'qbazaar-web/i18n/**') }}
+        key: next-${{ runner.os }}-${{ inputs.cache-scope }}${{ hashFiles('qbazaar-web/package-lock.json') }}-${{ hashFiles('qbazaar-web/app/**', 'qbazaar-web/components/**', 'qbazaar-web/lib/**', 'qbazaar-web/hooks/**', 'qbazaar-web/store/**', 'qbazaar-web/styles/**', 'qbazaar-web/i18n/**') }}
         restore-keys: |
-          next-${{ runner.os }}-${{ hashFiles('qbazaar-web/package-lock.json') }}-
+          next-${{ runner.os }}-${{ inputs.cache-scope }}${{ hashFiles('qbazaar-web/package-lock.json') }}-
 
     - name: Install the web
       shell: bash
@@ -40,9 +51,9 @@ runs:
       run: npm run build
       env:
         NEXT_TELEMETRY_DISABLED: '1'
-        # Production origins (deploy/web.env.production.template), as in web-ci.yml.
-        NEXT_PUBLIC_API_URL: https://api.qbazaar.qa
-        NEXT_PUBLIC_APP_URL: https://qbazaar.qa
+        # Production origins by default (deploy/web.env.production.template), as in web-ci.yml.
+        NEXT_PUBLIC_API_URL: ${{ inputs.api-url }}
+        NEXT_PUBLIC_APP_URL: ${{ inputs.app-url }}
 
     # The gate drives the runner's Google Chrome (channel 'chrome'), so Playwright downloads no browser.
     - name: Install the gate

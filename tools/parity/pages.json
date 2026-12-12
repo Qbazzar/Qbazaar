@@ -33,6 +33,9 @@
     { "id": "payment-method", "reference": "payment-method.html", "route": "/account/wallet/bank-accounts", "login": true },
     { "id": "buy-now", "reference": "buy-now.html", "route": "/ads/{ad}/buy", "login": true },
     { "id": "offer", "reference": "offer.html", "route": "/ads/{ad}/offer", "login": true },
+    { "id": "users", "reference": "users.html", "route": "/account/followers", "aliases": ["/account/following"], "login": true },
+    { "id": "checkout", "reference": "checkout.html", "route": "/checkout/{order}", "login": true,
+      "writes": "needs an order id, which only the orders a local API seeds provide" },
     { "id": "enter-number", "reference": "enter-number.html", "route": "/verify-otp" },
     { "id": "login", "reference": "login.html", "route": "/login" },
     { "id": "signup", "reference": "signup.html", "route": "/register" },
@@ -43,10 +46,8 @@
     { "id": "new-password", "reference": "new-password.html", "route": "/reset-password?email=reviewer%40example.com&token=preview" }
   ],
   "referenceOnly": [
-    { "reference": "users.html", "note": "Followers / following list: no Next.js route yet (FE-16.6)" },
     { "reference": "premium.html", "note": "Premium subscription: not planned in M3" },
     { "reference": "financing.html", "note": "Flexible financing: not planned in M3, prototype-only page" },
-    { "reference": "checkout.html", "note": "Needs an order id (/checkout/[orderId]); creating an order writes data, so it is checked only against a local target" },
     { "reference": "preview.html", "note": "Step 2 of the /post-ad wizard; covered by the post-ad-wizard scenario" },
     { "reference": "publish.html", "note": "Step 3 of the /post-ad wizard; covered by the post-ad-wizard scenario" },
     { "reference": "auth.html", "note": "Legacy page that redirects to login.html" },
