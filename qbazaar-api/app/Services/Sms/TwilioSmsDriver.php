@@ -23,6 +23,7 @@ class TwilioSmsDriver implements SmsDriver
     public function send(string $to, OutboundSms $sms, string $reference): SmsDriverResult
     {
         try {
+            // @phpstan-ignore method.notFound (the SDK resource is reached through a seam typed as object)
             $message = $this->messages()->create($to, [
                 ...($this->serviceSid() !== '' ? ['messagingServiceSid' => $this->serviceSid()] : ['from' => $this->from()]),
                 'body' => $sms->body,
