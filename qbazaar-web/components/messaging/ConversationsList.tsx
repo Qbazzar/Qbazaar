@@ -111,15 +111,15 @@ export function ConversationsList({ activeConversationId, onSelect }: Props) {
       </div>
 
       <label className="mb-5 flex items-center gap-2.5 rounded-qb-lg border border-qb-line px-3.5 py-3 text-qb-body focus-within:border-qb-brand">
-        <SearchIcon aria-hidden="true" className="size-[18px] shrink-0 text-qb-icon-faint" />
+        <SearchIcon aria-hidden="true" className="size-[18px] text-qb-icon-faint" />
         <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('messaging.search_placeholder')}
           aria-label={t('messaging.search_label')}
-          // A bare field as the design's: the browser's black text, grey placeholder and 1×2 px padding.
-          className="min-w-0 flex-1 bg-transparent px-0.5 py-px font-qb text-qb-body-sm text-qb-black outline-none placeholder:text-qb-ink-muted"
+          // A bare field as the design's (width 100% and a shrinking icon, so the field is as wide as there): the browser's black text, grey placeholder and 1×2 px padding.
+          className="w-full bg-transparent px-0.5 py-px font-qb text-qb-body-sm text-qb-black outline-none placeholder:text-qb-ink-muted"
         />
       </label>
 
