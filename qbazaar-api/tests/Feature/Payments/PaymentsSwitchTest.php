@@ -3,14 +3,18 @@
 declare(strict_types=1);
 
 use App\Data\Ledger\LedgerActor;
+use App\Data\Ledger\LedgerReference;
 use App\Enums\AdStatus;
 use App\Enums\FinanceNotice;
 use App\Enums\IntegrationSetting;
 use App\Enums\LedgerAccountType;
+use App\Enums\LedgerReferenceType;
 use App\Enums\LedgerTransactionType;
 use App\Enums\OrderNotice;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PlatformSetting;
+use App\Enums\WithdrawalStatus;
 use App\Exceptions\ErrorCode;
 use App\Models\AdPromotion;
 use App\Models\LedgerTransaction;
@@ -18,7 +22,9 @@ use App\Models\Order;
 use App\Models\User;
 use App\Notifications\Finance\WalletActivityNotification;
 use App\Notifications\Orders\OrderActivityNotification;
+use App\Services\Account\AccountDeletionGuard;
 use App\Services\Ledger\LedgerAccounts;
+use App\Services\Ledger\LedgerRecipes;
 use App\Services\Orders\OrderTransitionService;
 use App\Services\Payments\PaymentsSwitch;
 use App\Services\Settings\IntegrationSettings;
@@ -27,6 +33,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 use Tests\Concerns\CreatesAds;
@@ -364,5 +371,65 @@ describe('the admin panel', function (): void {
             ->assertRedirect();
 
         expect(app(PaymentsSwitch::class)->enabled())->toBeFalse();
+    });
+});
+
+describe('account deletion with money on the account', function (): void {
+    function walletHolding(User $user): void
+    {
+        app(LedgerRecipes::class)->adjustWallet(
+            $user->id,
+            '15.00',
+            'switch test',
+            new LedgerReference(LedgerReferenceType::ADJUSTMENT, (string) Str::ulid()),
+            LedgerActor::system(),
+        );
+    }
+
+    it('keeps the amount message and details while payments are on', function (): void {
+        paymentsAre(true);
+        walletHolding($this->seller);
+
+        $blocker = app(AccountDeletionGuard::class)->blockerFor($this->seller);
+
+        expect($blocker->errorCode)->toBe(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY)
+            ->and($blocker->getMessage())->toContain('15.00')
+            ->and($blocker->details)->toHaveKey('amount');
+    });
+
+    it('keeps the code but sends the user to support, without amounts or wallet words, while payments are off', function (): void {
+        paymentsAre(false);
+        walletHolding($this->seller);
+
+        $blocker = app(AccountDeletionGuard::class)->blockerFor($this->seller);
+
+        expect($blocker->errorCode)->toBe(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY)
+            ->and($blocker->getMessage())->toBe(__('errors.account.recorded_amount', [], 'en'))
+            ->and($blocker->getMessage())->toContain('Contact support')
+            ->and($blocker->getMessage())->not->toMatch('/wallet|withdraw|settle|commission/i')
+            ->and($blocker->details ?? [])->not->toHaveKey('amount');
+        expect(__('errors.account.recorded_amount', [], 'ar'))->not->toBe('errors.account.recorded_amount');
+    });
+
+    it('does the same for owed commission and a pending payout while payments are off', function (): void {
+        paymentsAre(false);
+        $guard = app(AccountDeletionGuard::class);
+
+        $order = Order::factory()->status(OrderStatus::COMPLETED)->create([
+            'ad_id' => null,
+            'seller_id' => $this->seller->id,
+            'commission_amount' => '7.25',
+        ]);
+        app(LedgerRecipes::class)->chargeCommission($order, LedgerActor::system());
+        $debt = $guard->blockerFor($this->seller);
+        expect($debt->errorCode)->toBe(ErrorCode::ACCOUNT_DEBT_OUTSTANDING)
+            ->and($debt->getMessage())->toBe(__('errors.account.recorded_amount'))
+            ->and($debt->details ?? [])->not->toHaveKey('amount');
+
+        $withdrawal = $this->withdrawalOf($this->buyer, WithdrawalStatus::PENDING);
+        $payout = $guard->blockerFor($this->buyer);
+        expect($payout->errorCode)->toBe(ErrorCode::ACCOUNT_PAYOUT_PENDING)
+            ->and($payout->getMessage())->toBe(__('errors.account.recorded_amount'))
+            ->and($payout->details)->toBe(['withdrawal_id' => $withdrawal->id]);
     });
 });

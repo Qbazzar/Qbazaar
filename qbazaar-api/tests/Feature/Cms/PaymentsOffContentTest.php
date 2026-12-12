@@ -108,3 +108,12 @@ it('runs from the migration and leaves a missing page alone', function (): void 
 
     expect(DB::table('pages')->where('slug', 'privacy')->exists())->toBeFalse();
 });
+
+it('rolls back to the old wording only where the text is still the one it wrote', function (): void {
+    storeHelpCategory(['ar' => 'السلامة', 'en' => 'Trust centre']);
+
+    $migration = require database_path('migrations/2026_12_12_2_000001_rewrite_content_for_payments_off.php');
+    $migration->down();
+
+    expect(storedHelpCategoryName())->toBe(['ar' => 'الدفع والأمان', 'en' => 'Trust centre']);
+});

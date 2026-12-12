@@ -2272,7 +2272,9 @@ paths:
         (`ACCOUNT_004`) or still has money in the wallet (`ACCOUNT_005`, with
         the balance in `details`; withdraw it first) or has a withdrawal or
         settlement waiting for review (`ACCOUNT_006`, with its id in
-        `details`). The job checks all of
+        `details`). While the payments switch is off (`features.payments` is
+        false) the codes and status stay the same but the message tells the
+        user to contact support, and `details` carries no amount. The job checks all of
         them again right before erasing: if one appeared during the grace
         period the account stays pending, the user is notified, and the daily
         sweep retries it.

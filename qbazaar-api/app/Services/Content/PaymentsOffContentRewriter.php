@@ -28,9 +28,28 @@ class PaymentsOffContentRewriter
      */
     public function run(): array
     {
+        return $this->apply(false);
+    }
+
+    /**
+     * Puts the old wording back, again only where the text is still exactly
+     * the one this class wrote.
+     *
+     * @return array{pages: int, help_categories: int}
+     */
+    public function revert(): array
+    {
+        return $this->apply(true);
+    }
+
+    /**
+     * @return array{pages: int, help_categories: int}
+     */
+    private function apply(bool $reverse): array
+    {
         $changed = [
-            'pages' => $this->rewritePrivacyPolicy(),
-            'help_categories' => $this->rewriteHelpCategory(),
+            'pages' => $this->rewritePrivacyPolicy($reverse),
+            'help_categories' => $this->rewriteHelpCategory($reverse),
         ];
 
         $this->forgetCaches();
@@ -38,7 +57,7 @@ class PaymentsOffContentRewriter
         return $changed;
     }
 
-    private function rewritePrivacyPolicy(): int
+    private function rewritePrivacyPolicy(bool $reverse): int
     {
         $page = DB::table('pages')->where('slug', 'privacy')->first(['id', 'body']);
 
@@ -48,8 +67,8 @@ class PaymentsOffContentRewriter
 
         $body = $this->replaceUntouched(
             $this->decode($page->body),
-            PrivacyPolicy::BODY_WITH_PAYMENTS,
-            PrivacyPolicy::BODY,
+            $reverse ? PrivacyPolicy::BODY : PrivacyPolicy::BODY_WITH_PAYMENTS,
+            $reverse ? PrivacyPolicy::BODY_WITH_PAYMENTS : PrivacyPolicy::BODY,
         );
 
         if ($body === null) {
@@ -66,7 +85,7 @@ class PaymentsOffContentRewriter
         return 1;
     }
 
-    private function rewriteHelpCategory(): int
+    private function rewriteHelpCategory(bool $reverse): int
     {
         $category = DB::table('help_categories')->where('slug', 'payments-safety')->first(['id', 'name']);
 
@@ -74,7 +93,11 @@ class PaymentsOffContentRewriter
             return 0;
         }
 
-        $name = $this->replaceUntouched($this->decode($category->name), self::HELP_CATEGORY_BEFORE, self::HELP_CATEGORY_AFTER);
+        $name = $this->replaceUntouched(
+            $this->decode($category->name),
+            $reverse ? self::HELP_CATEGORY_AFTER : self::HELP_CATEGORY_BEFORE,
+            $reverse ? self::HELP_CATEGORY_BEFORE : self::HELP_CATEGORY_AFTER,
+        );
 
         if ($name === null) {
             return 0;

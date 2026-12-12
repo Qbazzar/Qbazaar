@@ -8,6 +8,7 @@ use App\Enums\Language;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
+use App\Services\Payments\PaymentsSwitch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -71,6 +72,10 @@ class AccountDeletionOnHoldNotification extends Notification implements ShouldQu
     private function body(string $locale): string
     {
         $amount = ['amount' => (string) ($this->details['amount'] ?? '')];
+
+        if (! app(PaymentsSwitch::class)->enabled() && $this->reason !== ErrorCode::ACCOUNT_HAS_OPEN_ORDER) {
+            return __('messages.notifications.account_deletion_on_hold.body_recorded_amount', [], $locale);
+        }
 
         return match ($this->reason) {
             ErrorCode::ACCOUNT_DEBT_OUTSTANDING => __('messages.notifications.account_deletion_on_hold.body_debt', $amount, $locale),

@@ -213,10 +213,10 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 |------|---------|------|
 | `ACCOUNT_001` | The step-up code from `POST /account/reauth-code` is wrong, expired or already used (email and phone changes, and `reauth_code` on the password change, the account deletion and adding or removing a payout bank account) | 422 |
 | `ACCOUNT_002` | The email-change link was already used or the account email changed since it was sent | 410 |
-| `ACCOUNT_003` | Account deletion refused: the user still owes commission to the platform. `details.amount` (decimal string) / `details.currency` carry the debt; settle it first | 422 |
+| `ACCOUNT_003` | Account deletion refused: the user still owes commission to the platform. `details.amount` (decimal string) / `details.currency` carry the debt; settle it first. While the payments switch is off the message says to contact support and `details` carries no amount | 422 |
 | `ACCOUNT_004` | Account deletion refused: the user has an order in progress (created, awaiting handover or disputed) as buyer or seller. `details.order_id` names one | 422 |
-| `ACCOUNT_005` | Account deletion refused: the user still has money in their wallet. `details.amount` / `details.currency` carry the balance; withdraw it first | 422 |
-| `ACCOUNT_006` | Account deletion refused: the user has a withdrawal or a commission settlement waiting for review. `details.withdrawal_id` or `details.settlement_id` names it; it clears once finance staff pay, approve or reject it | 422 |
+| `ACCOUNT_005` | Account deletion refused: the user still has money in their wallet. `details.amount` / `details.currency` carry the balance; withdraw it first. While the payments switch is off the message says to contact support and `details` carries no amount | 422 |
+| `ACCOUNT_006` | Account deletion refused: the user has a withdrawal or a commission settlement waiting for review. `details.withdrawal_id` or `details.settlement_id` names it; it clears once finance staff pay, approve or reject it. While the payments switch is off the message says to contact support | 422 |
 
 ## Payments switch
 

@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerAccounts;
+use App\Services\Payments\PaymentsSwitch;
 use App\Support\Money;
 
 /**
@@ -29,6 +30,7 @@ class AccountDeletionGuard
 {
     public function __construct(
         private readonly LedgerAccounts $accounts,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     /**
@@ -62,11 +64,7 @@ class AccountDeletionGuard
             return null;
         }
 
-        return new DomainException(
-            ErrorCode::ACCOUNT_DEBT_OUTSTANDING,
-            __(ErrorCode::ACCOUNT_DEBT_OUTSTANDING->messageKey(), ['amount' => $debt]),
-            ['amount' => $debt, 'currency' => $this->currency()],
-        );
+        return $this->moneyBlocker(ErrorCode::ACCOUNT_DEBT_OUTSTANDING, $debt);
     }
 
     private function openOrderBlocker(User $user): ?DomainException
@@ -90,11 +88,7 @@ class AccountDeletionGuard
             return null;
         }
 
-        return new DomainException(
-            ErrorCode::ACCOUNT_WALLET_NOT_EMPTY,
-            __(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY->messageKey(), ['amount' => $balance]),
-            ['amount' => $balance, 'currency' => $this->currency()],
-        );
+        return $this->moneyBlocker(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY, $balance);
     }
 
     /**
@@ -108,7 +102,7 @@ class AccountDeletionGuard
         $settlementId = CommissionSettlement::query()->where('pending_user_id', $user->id)->value('id');
 
         if ($settlementId !== null) {
-            return new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, details: ['settlement_id' => (string) $settlementId]);
+            return $this->payoutBlocker(['settlement_id' => (string) $settlementId]);
         }
 
         $withdrawalId = Withdrawal::query()
@@ -118,7 +112,35 @@ class AccountDeletionGuard
 
         return $withdrawalId === null
             ? null
-            : new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, details: ['withdrawal_id' => (string) $withdrawalId]);
+            : $this->payoutBlocker(['withdrawal_id' => (string) $withdrawalId]);
+    }
+
+    /**
+     * While payments are off the wallet is hidden, so "settle it" or "withdraw
+     * it" would leave the user stuck: the message sends them to support and
+     * the amount stays out of the details so no client prints it as owed.
+     */
+    private function moneyBlocker(ErrorCode $code, string $amount): DomainException
+    {
+        if (! $this->payments->enabled()) {
+            return new DomainException($code, __('errors.account.recorded_amount'));
+        }
+
+        return new DomainException(
+            $code,
+            __($code->messageKey(), ['amount' => $amount]),
+            ['amount' => $amount, 'currency' => $this->currency()],
+        );
+    }
+
+    /**
+     * @param array<string, string> $details
+     */
+    private function payoutBlocker(array $details): DomainException
+    {
+        $message = $this->payments->enabled() ? null : __('errors.account.recorded_amount');
+
+        return new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, $message, $details);
     }
 
     private function currency(): string
