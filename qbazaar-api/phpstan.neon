@@ -43,6 +43,7 @@ parameters:
     - tests/Feature/Promotions/*
     - tests/Feature/Wallet/*
     - tests/Feature/QueryBudgets/*
+    - tests/Feature/Security/StrangerAccessTest.php
     - tests/Concerns/*
     - bootstrap/cache/*
     - storage/*
