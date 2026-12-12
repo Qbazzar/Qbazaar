@@ -7,6 +7,7 @@ import type {
   Checkout,
   DealOffer,
   Order,
+  PlatformBankAccount,
   PurchaseRequest,
   Wallet,
   WalletEntry,
@@ -115,6 +116,17 @@ export function buildOffer(overrides: Partial<DealOffer> = {}): DealOffer {
   };
 }
 
+export function buildBankAccount(overrides: Partial<PlatformBankAccount> = {}): PlatformBankAccount {
+  return {
+    bank_name: 'Example Bank',
+    beneficiary_name: 'QBazaar W.L.L.',
+    iban: 'QA58DOHB00001234567890ABCDEFG',
+    swift: null,
+    note: { ar: null, en: null },
+    ...overrides,
+  };
+}
+
 export function buildWallet(overrides: Partial<Wallet> = {}): Wallet {
   return {
     currency: 'QAR',
@@ -123,6 +135,7 @@ export function buildWallet(overrides: Partial<Wallet> = {}): Wallet {
     commission_debt: '277.50',
     debt_ceiling: '500.00',
     can_accept_orders: true,
+    platform_bank_account: null,
     ...overrides,
   };
 }

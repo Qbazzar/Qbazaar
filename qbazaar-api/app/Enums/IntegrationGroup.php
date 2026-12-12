@@ -9,7 +9,8 @@ use App\Models\User;
 /**
  * Tabs of the integrations section of /admin/settings. Contact data is public
  * and follows settings.manage; everything else holds credentials and is
- * limited to integrations.manage (super_admin).
+ * limited to integrations.manage (super_admin). That includes the
+ * bank account sellers are told to pay: changing it redirects their money.
  */
 enum IntegrationGroup: string
 {
@@ -21,6 +22,7 @@ enum IntegrationGroup: string
     case PUSH = 'push';
     case ANTIBOT = 'antibot';
     case PAYMENT = 'payment';
+    case BANK = 'bank';
 
     public function permission(): string
     {

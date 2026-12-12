@@ -17,6 +17,7 @@ import { FormError } from '@/components/orders/NoteField';
 import { OptionTile } from '@/components/orders/OptionTile';
 import { PageState } from '@/components/orders/PageState';
 import { promotionRow } from '@/components/post-ad/promotion-row';
+import { BankTransferDetails } from '@/components/wallet/BankTransferDetails';
 import { useAuth } from '@/hooks/useAuth';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { ApiClientError } from '@/lib/api/auth';
@@ -198,6 +199,7 @@ function PromoteForm({ ad, offers, wallet, initialType }: { ad: Ad; offers: Prom
               {t('orders.promotion.cap', { amount: formatMoney(withdrawable, wallet.currency) })}
             </Notice>
           ) : null}
+          {!payByWallet ? <BankTransferDetails account={wallet.platform_bank_account} /> : null}
           {!payByWallet ? (
             <Field label={t('orders.promotion.reference')} error={errors.reference} required className="max-w-md">
               {(control) => (

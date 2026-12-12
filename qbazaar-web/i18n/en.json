@@ -2014,6 +2014,19 @@
       "rejected_reason": "Rejected: {reason}",
       "on_hold": "For your security, withdrawals to a newly added bank account open on {date}."
     },
+    "bank_details": {
+      "title": "Send the transfer to",
+      "bank": "Bank",
+      "beneficiary": "Beneficiary",
+      "iban": "IBAN",
+      "swift": "SWIFT / BIC",
+      "note": "Note",
+      "copy": "Copy",
+      "copy_label": "Copy the IBAN",
+      "copied": "IBAN copied to clipboard",
+      "unavailable": "The bank account details are not available yet.",
+      "contact_support": "Contact support to get them"
+    },
     "bank": {
       "title": "Payment Method",
       "saved_title": "Saved Payment Method",
