@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchApiData = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/seo', () => ({ fetchApiData }));
@@ -31,6 +31,15 @@ const PAGES: Array<[string, () => Promise<unknown>]> = [
   ['/account/promotions', () => PromotionsPage()],
   ['/account/ads/{id}/promote', () => PromotePage(promoteProps)],
 ];
+
+// A failed answer is remembered for a few seconds; every test starts after that.
+let now = Date.parse('2026-12-12T10:00:00Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  now += 60_000;
+  vi.setSystemTime(now);
+});
+afterEach(() => vi.useRealTimers());
 
 describe.each(PAGES)('%s', (_path, render) => {
   it('is the normal 404 page while payments are off', async () => {
