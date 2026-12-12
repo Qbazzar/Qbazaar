@@ -186,7 +186,7 @@ jobs:
               if ($business->loadMissing('media')->getFirstMedia('avatar') === null) { $media->syncAvatar($business, $logos[$position % 2]); }
               $business->forceFill(['avatar_url' => $business->avatarOriginalUrl()])->save();
           }
-PHP
+          PHP
           (cd qbazaar-api && php artisan tinker --execute="$(sed 's/^ *//' "$RUNNER_TEMP/give-logos.php")")
           missing="$(q "SELECT COUNT(*) FROM users WHERE account_type = 'business' AND status = 'active' AND (avatar_url IS NULL OR avatar_url = '')")"
           [ "$missing" = "0" ] || { echo "::error::$missing business accounts still have no logo"; exit 1; }
