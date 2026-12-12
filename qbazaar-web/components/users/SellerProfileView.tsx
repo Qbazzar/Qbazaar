@@ -9,13 +9,11 @@
  * (seller-organization.html), the reviews under them. The sort and the
  * filters live in the URL.
  */
-import { useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import { useState } from 'react';
 
 import { ChatRoundIcon, StarFollowIcon } from '@/components/design-system/icons';
 import { TextBreadcrumb } from '@/components/design-system/TextBreadcrumb';
 import { Badge } from '@/components/design-system/Badge';
-import { buttonVariants } from '@/components/design-system/Button';
 import { ReportButton } from '@/components/reports/ReportButton';
 import { SellerReviews } from '@/components/reviews/SellerReviews';
 import { useAuth } from '@/hooks/useAuth';
@@ -30,6 +28,7 @@ import { CompanyHeader } from './CompanyHeader';
 import { CompanyInfoCard, hasCompanyContacts } from './CompanyInfoCard';
 import { CompanyTabs, type CompanyTab } from './CompanyTabs';
 import { FollowButton } from './FollowButton';
+import { MessageSellerButton } from './MessageSellerButton';
 import { SellerFiltersCard, SellerFiltersSheet } from './SellerAdFilters';
 import { SellerListings } from './SellerListings';
 import { SellerProfileCard } from './SellerProfileCard';
@@ -56,13 +55,6 @@ export function SellerProfileView({ profile, locale, viewerStateKnown, defaultTa
   const name = sellerDisplayName(profile);
   const isSelf = user?.id === profile.id;
   const isBusiness = profile.account_type === 'business';
-  // As the design's goMessages: the button opens the messages page (a seller-level thread isn't in the API yet).
-  const messageLink = (className: string, children: ReactNode) => (
-    <Link href="/account/messages" className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), className)}>
-      {children}
-    </Link>
-  );
-
   const followButton = (className: string, label?: string) => (
     <FollowButton
       userId={profile.id}
@@ -96,12 +88,10 @@ export function SellerProfileView({ profile, locale, viewerStateKnown, defaultTa
     const actions = isSelf ? null : (
       <>
         {followButton(companyButton)}
-        {messageLink(
-          cn(companyButton, messageButton),
-          <>
-            <ChatRoundIcon aria-hidden />
+        {blocked ? null : (
+          <MessageSellerButton sellerId={profile.id} query={adsState.query} icon={ChatRoundIcon} className={cn(companyButton, messageButton)}>
             {t('users.profile.message')}
-          </>,
+          </MessageSellerButton>
         )}
       </>
     );
@@ -135,7 +125,15 @@ export function SellerProfileView({ profile, locale, viewerStateKnown, defaultTa
   const actions = isSelf ? null : (
     <>
       {followButton(cn(sellerButton, 'text-qb-body-sm leading-[1.15] font-semibold'), t('users.follow.follow_seller'))}
-      {messageLink(cn(sellerButton, messageButton, 'text-qb-caption leading-[1.15] font-medium'), t('ads.actions.send_message'))}
+      {blocked ? null : (
+        <MessageSellerButton
+          sellerId={profile.id}
+          query={adsState.sortQuery}
+          className={cn(sellerButton, messageButton, 'text-qb-caption leading-[1.15] font-medium')}
+        >
+          {t('ads.actions.send_message')}
+        </MessageSellerButton>
+      )}
     </>
   );
 
