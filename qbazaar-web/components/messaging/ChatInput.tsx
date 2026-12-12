@@ -24,8 +24,9 @@ import { translateMaybeKey } from '@/lib/i18n/messages';
 import { OfferComposer } from './OfferComposer';
 import { PhoneVerificationNotice } from '@/components/auth/PhoneVerificationNotice';
 import { useAuth } from '@/hooks/useAuth';
+import { newKey } from '@/hooks/useIdempotencyKey';
 import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
-import { preparePhoto } from '@/lib/images/prepare-photo';
+import { PHOTO_MAX_INPUT_BYTES, preparePhoto } from '@/lib/images/prepare-photo';
 
 interface Props {
   conversationId: string;
@@ -37,9 +38,8 @@ interface Props {
 
 const MAX_ROWS = 6;
 const LINE_HEIGHT_PX = 22; // matches the 15 px text's normal leading
-/** Same limits as the API's chat photos: JPEG, PNG or WebP up to 5 MB. */
+/** JPEG, PNG or WebP; the picked file may be up to 12 MB because it is re-encoded to about 1 MB before it is sent. */
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 /** A fresh JPEG drawn from the photo, or null when the browser cannot read it. */
 async function photoForUpload(file: File): Promise<File | null> {
@@ -80,11 +80,13 @@ export function ChatInput({ conversationId, viewerRole, onTyping }: Props) {
     if (!trimmed || mutation.isPending) return;
     setBody('');
     try {
-      await mutation.mutateAsync({ conversationId, body: trimmed });
+      await mutation.mutateAsync({ conversationId, body: trimmed, idempotencyKey: newKey() });
     } catch (err) {
-      // Restore the user's draft so they don't lose what they typed.
-      setBody(trimmed);
-      if (isPhoneNotVerifiedError(err)) return;
+      // A failed send stays in the thread with Retry; only a phone-gate refusal puts the text back.
+      if (isPhoneNotVerifiedError(err)) {
+        setBody(trimmed);
+        return;
+      }
       const fallback = t('messaging.errors.send_failed', 'تعذّر إرسال الرسالة');
       const message =
         err && typeof err === 'object' && 'messageKey' in err
@@ -110,7 +112,7 @@ export function ChatInput({ conversationId, viewerRole, onTyping }: Props) {
     event.target.value = '';
     if (!file) return;
     if (!PHOTO_TYPES.includes(file.type)) return void toast.error(t('account.avatar.errors.type'));
-    if (file.size > MAX_PHOTO_BYTES) return void toast.error(t('messaging.photo_too_large'));
+    if (file.size > PHOTO_MAX_INPUT_BYTES) return void toast.error(t('messaging.photo_too_large'));
     setPreparingPhoto(true);
     const image = await photoForUpload(file);
     setPreparingPhoto(false);

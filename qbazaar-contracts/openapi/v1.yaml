@@ -2658,7 +2658,13 @@ paths:
     post:
       tags: [Ads]
       summary: Create a draft ad
+      description: |
+        Supply an `X-Idempotency-Key` header to retry safely after a lost
+        response: the same key returns the draft created the first time
+        instead of creating a second one.
       operationId: adsStore
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4015,6 +4021,7 @@ paths:
     get:
       tags: [Conversations]
       summary: Full conversation with ad + both participants
+      description: A caller who is not in the conversation gets 404 `MSG_004`, the same as the message endpoints.
       operationId: conversationsShow
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -4026,7 +4033,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConversationEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /api/v1/conversations/{id}/messages:
@@ -7548,6 +7554,28 @@ components:
         order: { type: integer }
         size_bytes: { type: integer }
 
+    AdAvailability:
+      type: string
+      enum: [available, sold, unavailable]
+      description: |
+        What a buyer is told about the ad in a list or a chat header:
+        `available` (can be bought), `sold`, or `unavailable` (expired, hidden,
+        in review, or its seller was suspended). A deleted ad is not returned.
+
+    AdStatusReason:
+      type: [object, 'null']
+      description: |
+        Owner only. The preset reason staff gave when they rejected or
+        suspended the ad, worded in the request language; never the internal
+        staff note. Null for every other viewer, status, or an older ad
+        rejected before reasons were kept.
+      required: [code, label]
+      properties:
+        code:
+          type: string
+          enum: [spam, prohibited_item, fraud, misleading, offensive, harassment, duplicate, wrong_category, other]
+        label: { type: string }
+
     AdSummary:
       type: object
       required: [id, title, summary, status, currency]
@@ -7589,6 +7617,9 @@ components:
         price_type: { $ref: '#/components/schemas/PriceType' }
         currency: { type: string, example: QAR }
         status: { $ref: '#/components/schemas/AdStatus' }
+        availability: { $ref: '#/components/schemas/AdAvailability' }
+        available: { type: boolean, description: 'True only while the ad can still be bought or messaged about.' }
+        status_reason: { $ref: '#/components/schemas/AdStatusReason' }
         is_reserved: { type: boolean, description: 'The seller holds this active ad for a buyer ("Reserved" badge).' }
         promotion:
           oneOf:
@@ -7644,6 +7675,7 @@ components:
           description: The status in both languages, for the owner's badge.
           allOf:
             - $ref: '#/components/schemas/LocalizedString'
+        status_reason: { $ref: '#/components/schemas/AdStatusReason' }
         is_reserved: { type: boolean, description: 'The seller holds this active ad for a buyer ("Reserved" badge).' }
         promotion:
           oneOf:
@@ -8113,6 +8145,9 @@ components:
           properties:
             id: { $ref: '#/components/schemas/ULID' }
             title: { type: string }
+            status: { $ref: '#/components/schemas/AdStatus' }
+            availability: { $ref: '#/components/schemas/AdAvailability' }
+            available: { type: boolean, description: 'True only while the ad can still be bought or messaged about.' }
             thumb_url: { type: [string, 'null'], format: uri }
         other_participant:
           type: [object, 'null']

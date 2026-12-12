@@ -14,6 +14,7 @@ vi.mock('@/components/ads/FavoriteButton', () => ({
 }));
 
 import { setClientLocale } from '@/lib/i18n/locale';
+import { t } from '@/lib/i18n/messages';
 import type { AdSummary } from '@/lib/api/types';
 
 import { ListingCard } from './ListingCard';
@@ -64,5 +65,23 @@ describe('ListingCard', () => {
     render(<ListingCard ad={ad} variant="company" />);
 
     expect(screen.getByText('2022')).toBeInTheDocument();
+  });
+});
+
+describe('ListingCard on the wishlist', () => {
+  it.each([
+    ['sold', 'ads.availability.sold'],
+    ['unavailable', 'ads.availability.unavailable'],
+  ] as const)('says so when a saved ad is %s', (availability, key) => {
+    render(<ListingCard ad={{ ...ad, availability }} variant="saved" favorited />);
+
+    expect(screen.getByText(t(key))).toBeInTheDocument();
+  });
+
+  it('shows no badge on a saved ad that can still be bought', () => {
+    render(<ListingCard ad={{ ...ad, availability: 'available' }} variant="saved" favorited />);
+
+    expect(screen.queryByText(t('ads.availability.sold'))).toBeNull();
+    expect(screen.queryByText(t('ads.availability.unavailable'))).toBeNull();
   });
 });

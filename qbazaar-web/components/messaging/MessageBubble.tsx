@@ -18,6 +18,8 @@ interface Props {
   isMine: boolean;
   showAvatar: boolean;
   isLastInOwnStreak: boolean;
+  /** Set on a message that could not be sent: the bubble then offers Retry and Delete. */
+  failure?: { onRetry: () => void; onDiscard: () => void };
 }
 
 export function MessageBubble({
@@ -25,6 +27,7 @@ export function MessageBubble({
   isMine,
   showAvatar,
   isLastInOwnStreak,
+  failure,
 }: Props) {
   const time = formatClockTime(message.created_at);
   // Temporary client-side ids start with "temp-" — show a subtle muted state
@@ -35,7 +38,7 @@ export function MessageBubble({
     <ChatBubble
       mine={isMine}
       title={time}
-      pending={isPending}
+      pending={isPending || failure !== undefined}
       avatar={
         showAvatar ? (
           <Avatar
@@ -47,6 +50,9 @@ export function MessageBubble({
         ) : null
       }
       meta={
+        failure ? (
+          <FailedSendActions {...failure} />
+        ) : (
         <>
           <span>{time}</span>
           {isMine && isLastInOwnStreak && message.read_at ? (
@@ -55,6 +61,7 @@ export function MessageBubble({
             </span>
           ) : null}
         </>
+        )
       }
     >
       {message.type === 'image' && message.media ? (
@@ -71,5 +78,21 @@ export function MessageBubble({
       ) : null}
       {message.type === 'image' && !message.body ? null : message.body}
     </ChatBubble>
+  );
+}
+
+function FailedSendActions({ onRetry, onDiscard }: { onRetry: () => void; onDiscard: () => void }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span role="alert" className="font-semibold text-qb-danger">
+        {t('messaging.not_sent')}
+      </span>
+      <button type="button" onClick={onRetry} className="font-semibold text-qb-brand underline">
+        {t('messaging.retry_send')}
+      </button>
+      <button type="button" onClick={onDiscard} className="text-qb-ink-subtle underline">
+        {t('messaging.discard_unsent')}
+      </button>
+    </span>
   );
 }

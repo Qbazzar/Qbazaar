@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
-function newKey(): string {
+export function newKey(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;

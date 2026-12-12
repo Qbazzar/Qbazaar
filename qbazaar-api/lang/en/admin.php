@@ -2164,6 +2164,8 @@ return [
         ],
         'ad' => [
             'suspend' => 'Suspend ad',
+            'reject' => 'Reject ad',
+            'reject_confirm' => 'Reject this ad? The seller is told the chosen reason so they can fix it.',
             'suspend_confirm' => 'Suspend this ad? The seller is told the chosen reason.',
             'remove' => 'Remove ad',
             'remove_title' => 'Remove the ad',

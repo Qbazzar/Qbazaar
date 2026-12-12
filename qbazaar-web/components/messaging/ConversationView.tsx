@@ -16,6 +16,7 @@ import { Button } from '@/components/design-system/Button';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { AdPhoto } from '@/components/account/AdPhoto';
+import { AdAvailabilityBadge } from '@/components/ads/AdAvailabilityBadge';
 import { PanelState } from '@/components/account/PanelState';
 import { formatAdPrice } from '@/components/account/format';
 import { ArrowLeftIcon } from '@/components/design-system/icons';
@@ -138,23 +139,32 @@ export function ConversationView({ conversationId, onBack }: Props) {
           <Icon icon={ArrowLeftIcon} size="lg" flipInRtl />
         </Button>
 
-        <Link
-          href={`/ads/${conversation.ad.id}`}
-          className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-qb-md', focusRing)}
-        >
-          <AdPhoto
-            image={conversation.ad.primary_image}
-            sizes="44px"
-            compact
-            className="size-11 rounded-qb-lg qb-desktop:hidden"
-          />
-          <span className="min-w-0">
-            <span className="block truncate text-qb-body-lg font-semibold text-qb-ink qb-desktop:text-qb-h3">
-              <bdi>{conversation.ad.title}</bdi>
+        {conversation.ad ? (
+          <Link
+            href={`/ads/${conversation.ad.id}`}
+            className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-qb-md', focusRing)}
+          >
+            <AdPhoto
+              image={conversation.ad.primary_image}
+              sizes="44px"
+              compact
+              className="size-11 rounded-qb-lg qb-desktop:hidden"
+            />
+            <span className="min-w-0">
+              <span className="block truncate text-qb-body-lg font-semibold text-qb-ink qb-desktop:text-qb-h3">
+                <bdi>{conversation.ad.title}</bdi>
+              </span>
+              <span className="mt-1 flex items-center gap-2 font-semibold text-qb-brand">
+                {formatAdPrice(conversation.ad)}
+                <AdAvailabilityBadge availability={conversation.ad.availability} />
+              </span>
             </span>
-            <span className="mt-1 block font-semibold text-qb-brand">{formatAdPrice(conversation.ad)}</span>
-          </span>
-        </Link>
+          </Link>
+        ) : (
+          <p className="min-w-0 flex-1 truncate text-qb-body-lg font-semibold text-qb-ink-subtle">
+            {t('ads.availability.unavailable')}
+          </p>
+        )}
 
         <ChatSettingsMenu peer={conversation.other_participant} />
       </header>

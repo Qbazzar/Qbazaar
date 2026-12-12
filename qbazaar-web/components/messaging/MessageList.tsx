@@ -17,7 +17,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheckIcon } from '@/components/design-system/icons';
-import { useMessagesQuery } from '@/lib/queries/messaging';
+import { useMessagesQuery, useSendMessageMutation } from '@/lib/queries/messaging';
+import { useFailedMessagesStore, type FailedMessage } from '@/store/failed-messages';
 import { useAuth } from '@/hooks/useAuth';
 import { MessageBubble } from './MessageBubble';
 import { DealCardForMessage, isDealMessage } from '@/components/orders/DealCardForMessage';
@@ -43,6 +44,17 @@ export function MessageList({ conversationId }: Props) {
     isFetchingNextPage,
     fetchNextPage,
   } = useMessagesQuery(conversationId);
+
+  const failedAll = useFailedMessagesStore((s) => s.items);
+  const removeFailed = useFailedMessagesStore((s) => s.remove);
+  const failed = useMemo(() => failedAll.filter((f) => f.conversationId === conversationId), [failedAll, conversationId]);
+  const send = useSendMessageMutation();
+
+  // Same text, same key: if the first try did arrive, the server answers with that message instead of sending it twice.
+  const retry = (item: FailedMessage) => {
+    removeFailed(item.id);
+    send.mutate({ conversationId, body: item.body, type: item.type, idempotencyKey: item.idempotencyKey });
+  };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastSeenCountRef = useRef(0);
@@ -172,6 +184,16 @@ export function MessageList({ conversationId }: Props) {
           </div>
         );
       })}
+      {failed.map((item) => (
+        <MessageBubble
+          key={item.id}
+          message={unsentAsMessage(item, user)}
+          isMine
+          showAvatar={false}
+          isLastInOwnStreak={false}
+          failure={{ onRetry: () => retry(item), onDiscard: () => removeFailed(item.id) }}
+        />
+      ))}
       <p role="status" className="sr-only">
         {incoming}
       </p>
@@ -213,4 +235,18 @@ function SafetyNotice() {
       {t('messaging.safety_notice')}
     </p>
   );
+}
+
+/** The shape the bubble renders for a message that never reached the server. */
+function unsentAsMessage(item: FailedMessage, user: { id: string; full_name: string; avatar_thumb_url?: string | null } | null): Message {
+  return {
+    id: item.id,
+    conversation_id: item.conversationId,
+    sender_id: user?.id ?? '',
+    body: item.body,
+    type: item.type,
+    read_at: null,
+    created_at: item.failedAt,
+    sender: { id: user?.id ?? '', full_name: user?.full_name ?? '', avatar_thumb_url: user?.avatar_thumb_url ?? null },
+  };
 }

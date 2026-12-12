@@ -1446,6 +1446,11 @@
       "rejected": "مرفوض",
       "blocked": "محظور"
     },
+    "status_reason": "السبب: {reason}",
+    "availability": {
+      "sold": "تم البيع",
+      "unavailable": "لم يعد متاحاً"
+    },
     "condition": {
       "new": "جديد",
       "like_new": "كالجديد",
@@ -2290,7 +2295,10 @@
       }
     },
     "attach_photo": "إرفاق صورة",
-    "photo_too_large": "الصورة كبيرة جداً (الحد الأقصى 5 ميغابايت)",
+    "not_sent": "لم تُرسل",
+    "retry_send": "إعادة المحاولة",
+    "discard_unsent": "حذف",
+    "photo_too_large": "الصورة كبيرة جداً (الحد الأقصى 12 ميغابايت)",
     "photo_alt": "صورة",
     "group_label": "الرسائل",
     "search_placeholder": "بحث",
