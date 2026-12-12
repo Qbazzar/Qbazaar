@@ -52,6 +52,12 @@ const optionGrid = '[display:grid] grid-cols-2 gap-3.5';
 /** Plain text link under a notice. */
 const noticeLink = cn('mt-2 inline-block rounded-qb-xs font-semibold text-qb-ink underline underline-offset-2', focusRing);
 
+/** The trail's middle step leads to the ad being bought (the design's "Product"); the orders list only while the ad is unknown. */
+function productCrumb(ad: { id: string | null; title: string } | undefined) {
+  if (ad?.id) return { label: isolate(ad.title), href: `/ads/${encodeURIComponent(ad.id)}` };
+  return { label: t('orders.checkout.orders'), href: '/account/orders' };
+}
+
 /** `/checkout/{orderId}`: the buyer picks pickup or delivery and confirms a cash order (682:32513). */
 export function CheckoutView({ orderId }: { orderId: string }) {
   const router = useRouter();
@@ -67,7 +73,7 @@ export function CheckoutView({ orderId }: { orderId: string }) {
           separator="guillemet"
           items={[
             { label: t('home.breadcrumb'), href: '/' },
-            { label: t('orders.checkout.orders'), href: '/account/orders' },
+            productCrumb(query.data?.order.ad),
             { label: t('orders.checkout.title') },
           ]}
           className="hidden text-qb-caption qb-tablet:block qb-desktop:text-qb-h5"

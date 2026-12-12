@@ -38,6 +38,7 @@
   --color-qb-acct-check-ring: #cbcbcb; /* select boxes, "Without Photo" dashes */
   --color-qb-acct-placeholder: #b3b3b3; /* "Without Photo" */
   --color-qb-acct-toggle-off: #d2d2d2; /* settings switch, off */
+  --color-qb-acct-native-button: #efefef; /* the browser's own button grey, "Reserve" */
   --color-qb-acct-alert-on-soft: #efffed; /* "Notification on" pill */
   --color-qb-acct-active: #fff4ef; /* the open inbox row */
   --color-qb-acct-banner: #fff7f3; /* "Clean up inactive items" */

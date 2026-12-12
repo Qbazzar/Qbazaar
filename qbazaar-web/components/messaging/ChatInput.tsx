@@ -153,7 +153,7 @@ export function ChatInput({ conversationId, viewerRole, onTyping }: Props) {
           <CameraAttachIcon className="size-5" strokeWidth={1.6} aria-hidden="true" />
         )}
       </label>
-      <label className="flex min-w-0 flex-1 cursor-text items-center rounded-[14px] border border-qb-line bg-qb-surface px-[18px] py-3.5 focus-within:border-qb-brand">
+      <label className="flex min-w-0 flex-1 cursor-text items-center gap-3 rounded-[14px] border border-qb-line bg-transparent px-[18px] py-3.5 focus-within:border-qb-brand">
         <textarea
           ref={textareaRef}
           value={body}
