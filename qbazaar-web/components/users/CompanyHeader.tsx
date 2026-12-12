@@ -49,7 +49,7 @@ export function CompanyHeader({ profile, locale, actions, secondaryActions }: Co
             className="-mt-[50px] size-[76px] border-4 border-qb-surface bg-qb-surface text-[26px] text-qb-ink-logo shadow-qb-logo qb-tablet:row-span-2 qb-tablet:-mt-16 qb-tablet:size-24"
           />
           {/* Only the name wraps, never before the inline badge, so a long name keeps it after its last word. */}
-          <h1 className="min-w-0 text-[clamp(24px,3vw,30px)] font-semibold tracking-normal break-words whitespace-nowrap text-qb-ink qb-tablet:col-start-2 qb-tablet:self-end">
+          <h1 className="min-w-0 text-[clamp(24px,3vw,30px)] leading-[normal] font-semibold tracking-normal break-words whitespace-nowrap text-qb-ink qb-tablet:col-start-2 qb-tablet:self-end">
             <bdi className="whitespace-normal">{name}</bdi>
             {isVerifiedSeller(profile) ? <VerifiedMark large className="ms-2.5 inline-block size-[22px] align-[-2px]" /> : null}
           </h1>

@@ -23,13 +23,17 @@ import type { Ad } from '@/lib/api/types';
 
 interface StartConversationButtonProps extends Omit<ButtonProps, 'onClick' | 'children'> {
   ad: Pick<Ad, 'id'>;
-  icon?: IconGlyph;
+  /** `null` for a button that carries no icon of its own (the spinner still shows while it works). */
+  icon?: IconGlyph | null;
+  /** Where login or phone verification sends the user back to; the ad's own page by default. */
+  returnTo?: string;
   children: ReactNode;
 }
 
 export function StartConversationButton({
   ad,
   icon: Glyph = ChatSquareIcon,
+  returnTo,
   children,
   disabled,
   ...buttonProps
@@ -40,7 +44,7 @@ export function StartConversationButton({
   const [redirecting, setRedirecting] = useState(false);
 
   const handleClick = async () => {
-    if (!ensureVerifiedPhone(`/ads/${ad.id}`)) {
+    if (!ensureVerifiedPhone(returnTo ?? `/ads/${ad.id}`)) {
       setRedirecting(true);
       return;
     }
@@ -64,7 +68,7 @@ export function StartConversationButton({
 
   return (
     <Button {...buttonProps} onClick={handleClick} disabled={disabled || pending} aria-busy={pending || undefined}>
-      {pending ? <LoaderCircleIcon className="animate-spin" aria-hidden /> : <Glyph aria-hidden />}
+      {pending ? <LoaderCircleIcon className="animate-spin" aria-hidden /> : Glyph ? <Glyph aria-hidden /> : null}
       {children}
     </Button>
   );
