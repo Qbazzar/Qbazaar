@@ -413,7 +413,7 @@ Off-site copies go through rclone to a **`crypt`** remote (the script refuses an
 
 `ssh/01-qbazaar-keys-only.conf` is an sshd drop-in that turns off password and keyboard-interactive logins, so only keys work. It is installed on the server as `/etc/ssh/sshd_config.d/01-qbazaar-keys-only.conf` (since 2026-12-04). The `01-` prefix sorts it before `50-cloud-init.conf`, and sshd keeps the first value it reads for a keyword.
 
-**Install:** keep one root session open for the whole procedure. Copy the file to `/etc/ssh/sshd_config.d/`, run `sshd -t` (it must print nothing), then `systemctl reload sshd`. Open a second terminal and log in with your key. Only close the first session once that new key login works.
+**Install:** keep one root session open for the whole procedure. Copy the file to `/etc/ssh/sshd_config.d/`, then `chown root:root` and `chmod 0644` the copied file, run `sshd -t` (it must print nothing), then `systemctl reload sshd`. Open a second terminal and log in with your key. Only close the first session once that new key login works.
 **Check:** `sshd -T | grep -E 'passwordauthentication|kbdinteractiveauthentication'` shows `no` for both.
 **Rollback:** `rm /etc/ssh/sshd_config.d/01-qbazaar-keys-only.conf && systemctl reload sshd`.
 
