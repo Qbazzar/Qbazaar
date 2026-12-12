@@ -37,6 +37,7 @@ class IntegrationTestController extends Controller
     public function sms(SendTestSmsRequest $request, IntegrationTester $tester): RedirectResponse
     {
         $to = $request->testPhone();
+        /** @var SmsMessage|null $sent */
         $sent = null;
 
         return $this->attempt(
