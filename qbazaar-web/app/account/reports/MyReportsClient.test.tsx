@@ -54,12 +54,43 @@ describe('My reports page', () => {
     );
     renderWithClient(<MyReportsClient />);
 
-    expect(await screen.findByText('Reference R-7K2M9Q4X')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reference R-7K2M9Q4X' })).toBeInTheDocument();
     expect(screen.getByText('Pending review')).toBeInTheDocument();
     expect(screen.getByText(/Fraud/)).toBeInTheDocument();
-    expect(screen.getByText('Reference R-AB12CD34')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Reference R-AB12CD34' })).toBeInTheDocument();
+    expect(screen.getByText('R-AB12CD34').tagName).toBe('BDI');
     expect(screen.getByText('Action taken')).toBeInTheDocument();
     expect(screen.getByText(/Spam/)).toBeInTheDocument();
+  });
+
+  it('tolerates an unknown status, an unknown target and a missing category label', async () => {
+    vi.mocked(listMyReports).mockResolvedValue(
+      page([
+        report({
+          id: 'r3',
+          status: 'escalated' as never,
+          status_label: 'Escalated',
+          target_type: 'review' as never,
+          category_label: undefined as never,
+        }),
+        report({ id: 'r4', reference: 'R-NOLABEL1', status: 'escalated' as never, status_label: '' }),
+      ]),
+    );
+    renderWithClient(<MyReportsClient />);
+
+    expect(await screen.findByText('Escalated')).toBeInTheDocument();
+    expect(screen.getByText('escalated')).toBeInTheDocument();
+    expect(screen.queryByText(/reports\.mine\.target/)).not.toBeInTheDocument();
+    // The category falls back to its own translation, and the unknown target adds nothing before it.
+    expect(screen.getByText('Fraud')).toBeInTheDocument();
+  });
+
+  it('asks the API for the page number only', async () => {
+    vi.mocked(listMyReports).mockResolvedValue(page([]));
+    renderWithClient(<MyReportsClient />);
+
+    await screen.findByText('You have not sent any reports');
+    expect(listMyReports).toHaveBeenCalledWith({ page: 1 });
   });
 
   it('tells the user when they have not sent any reports', async () => {

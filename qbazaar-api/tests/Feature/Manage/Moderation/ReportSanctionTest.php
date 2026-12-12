@@ -13,6 +13,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\ModerationSanction;
 use App\Models\Report;
+use App\Models\ReportEvent;
 use App\Models\User;
 use App\Notifications\Account\UserSuspendedNotification;
 use App\Notifications\Ads\AdSuspendedNotification;
@@ -75,7 +76,7 @@ it('suspends the reported ad and closes the report in one step', function (strin
     expect($this->ad->fresh()->status)->toBe(AdStatus::BLOCKED)
         ->and($report->status)->toBe(ReportStatus::ACTIONED)
         ->and($report->reviewed_by)->toBe($staff->id)
-        ->and($report->admin_notes)->toContain(SanctionReason::FRAUD->adminLabel())
+        ->and(ReportEvent::query()->where('report_id', $report->id)->value('reason'))->toContain(SanctionReason::FRAUD->adminLabel())
         ->and($sanction->action)->toBe(SanctionAction::AD_SUSPENDED)
         ->and($sanction->reason)->toBe(SanctionReason::FRAUD)
         ->and($sanction->note)->toBe('Asked for a deposit first.')

@@ -9,6 +9,7 @@ use App\Models\SavedSearch;
 use App\Services\Catalog\CategoryHierarchy;
 use App\Services\Catalog\LocationHierarchy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Decides which saved searches a newly live ad satisfies, with the same
@@ -35,6 +36,9 @@ class SavedSearchMatcher
         return SavedSearch::query()
             ->where('alerts_enabled', true)
             ->where('user_id', '!=', $ad->user_id)
+            // A block pair never gets alerts about each other's ads; AdAudienceNotifier checks again at send time.
+            ->whereNotIn('user_id', DB::table('user_blocks')->where('blocker_id', $ad->user_id)->select('blocked_id'))
+            ->whereNotIn('user_id', DB::table('user_blocks')->where('blocked_id', $ad->user_id)->select('blocker_id'))
             ->where(fn (Builder $q) => $q->whereNull('category_id')->orWhereIn('category_id', $this->categories->pathTo($ad->category_id)))
             ->where(fn (Builder $q) => $q->whereNull('location_id')->orWhereIn('location_id', $this->locations->pathTo($ad->location_id)))
             ->where(fn (Builder $q) => $q->whereNull('price_type')->orWhere('price_type', $ad->price_type->value))

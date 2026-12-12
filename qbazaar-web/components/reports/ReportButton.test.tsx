@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,13 +95,30 @@ describe('ReportButton', () => {
 
     await reportAsFraud();
 
-    expect(await screen.findByText('Your reference: R-7K2M9Q4X')).toBeInTheDocument();
+    expect(await screen.findByText('R-7K2M9Q4X')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View my reports' })).toHaveAttribute('href', '/account/reports');
     // The dialog's corner X shares the name; the footer button comes last.
     await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
     expect(submitReport).toHaveBeenCalledWith({ target_type: 'ad', target_id: 'ad-1', category: 'fraud', description: undefined });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Reported!' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('announces the reference in a live region that was already there, and moves focus to Close', async () => {
+    vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as Report);
+    renderButton();
+    await userEvent.click(screen.getByRole('button', { name: 'Report Ad' }));
+    const region = within(await screen.findByRole('dialog')).getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Fraud or scam' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit Report' }));
+
+    await waitFor(() => expect(region).toHaveTextContent('Your reference: R-7K2M9Q4X'));
+    const reference = within(region).getByText('R-7K2M9Q4X');
+    expect(reference.tagName).toBe('BDI');
+    expect(reference).toHaveAttribute('dir', 'ltr');
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Close' }).at(-1)).toHaveFocus());
   });
 
   it('treats a repeat report (REPORT_002) as already reported', async () => {

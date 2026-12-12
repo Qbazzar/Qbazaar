@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import Link from 'next/link';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
+import { ReferenceText } from '@/components/reports/ReferenceText';
 import type { ReportCategory } from '@/lib/api/types';
 import { t } from '@/lib/i18n/messages';
 import { useSubmitReportMutation } from '@/lib/queries/reports';
@@ -45,6 +46,12 @@ export function ChatReportSheet({ open, onOpenChange, peerId, finalFocus }: Chat
   const mutation = useSubmitReportMutation();
   const [reasonKey, setReasonKey] = useState(REASONS[0].key);
   const [reference, setReference] = useState<string | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // The form (and the button that was focused) is gone after a send: land on the new heading.
+  useEffect(() => {
+    if (reference) titleRef.current?.focus();
+  }, [reference]);
 
   const close = (next: boolean) => {
     if (mutation.isPending) return;
@@ -87,12 +94,18 @@ export function ChatReportSheet({ open, onOpenChange, peerId, finalFocus }: Chat
             focusRing,
           )}
         >
-          <Dialog.Title className="mb-1 text-qb-h5 font-bold tracking-normal text-qb-ink">
+          <Dialog.Title ref={titleRef} tabIndex={-1} className="mb-1 text-qb-h5 font-bold tracking-normal text-qb-ink">
             {reference ? t('reports.success.title') : t('messaging.report.title')}
           </Dialog.Title>
-          <Dialog.Description className="mb-3.5 text-qb-caption text-qb-ink-subtle">
-            {reference ? t('reports.success.reference', { reference }) : t('messaging.report.subtitle')}
-          </Dialog.Description>
+          {reference ? null : (
+            <Dialog.Description className="mb-3.5 text-qb-caption text-qb-ink-subtle">
+              {t('messaging.report.subtitle')}
+            </Dialog.Description>
+          )}
+          {/* Rendered empty from the start: a live region announces text added later, not one that appears with its text. */}
+          <p role="status" className={cn('text-qb-caption text-qb-ink-subtle', reference && 'mb-3.5')}>
+            {reference ? <ReferenceText messageKey="reports.success.reference" reference={reference} /> : null}
+          </p>
           {reference ? (
             <div className="flex flex-col gap-4">
               <Link href="/account/reports" className="text-qb-body-sm font-semibold text-qb-brand hover:underline">

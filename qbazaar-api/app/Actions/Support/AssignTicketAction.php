@@ -28,15 +28,20 @@ class AssignTicketAction
         }
 
         DB::transaction(function () use ($ticket, $actor, $assignee): void {
-            $previous = $ticket->assigned_to;
+            // Two staff acting at once must not both record the same "previous" assignee.
+            $locked = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            $previous = $locked->assigned_to;
 
             if ($previous === $assignee?->id) {
+                $ticket->setRawAttributes($locked->getAttributes(), true);
+
                 return;
             }
 
-            $ticket->forceFill(['assigned_to' => $assignee?->id])->save();
+            $locked->forceFill(['assigned_to' => $assignee?->id])->save();
+            $ticket->setRawAttributes($locked->getAttributes(), true);
             $this->history->record(
-                $ticket,
+                $locked,
                 $assignee === null ? CaseEventKind::UNASSIGNED : CaseEventKind::ASSIGNED,
                 $actor,
                 $previous,

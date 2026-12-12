@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
 use App\Services\Users\FollowGraph;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -62,6 +64,21 @@ it('builds the home feed within budget and serves it warm from the cache', funct
 
 it('lists the public feed within budget', function (): void {
     $this->assertQueryBudget(10, fn () => getJson('/api/v1/ads')->assertOk()->assertJsonCount(20, 'data'));
+});
+
+it('lists the feed for a viewer with a block within budget, with the total corrected by one count', function (): void {
+    $everything = getJson('/api/v1/ads')->assertOk()->json('meta.total');
+    $hidden = $this->ads->first()->user_id;
+    $hiddenListed = $this->ads->where('user_id', $hidden)->count();
+    DB::table('user_blocks')->insert(['blocker_id' => $this->viewer->id, 'blocked_id' => $hidden, 'created_at' => now()]);
+    app(BlockedPairs::class)->forget($this->viewer->id, $hidden);
+
+    $response = $this->assertQueryBudget(12, fn () => getJson('/api/v1/ads')->assertOk());
+
+    $hiddenAdIds = $this->ads->where('user_id', $hidden)->pluck('id')->all();
+
+    expect(array_intersect($hiddenAdIds, collect($response->json('data'))->pluck('id')->all()))->toBe([])
+        ->and($response->json('meta.total'))->toBe(max(0, $everything - $hiddenListed));
 });
 
 it('lists the feed with the common filters within budget', function (): void {

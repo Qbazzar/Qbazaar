@@ -12,6 +12,7 @@ use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -98,6 +99,19 @@ class Report extends Model
             $report->id ??= $report->newUniqueId();
             $report->reference ??= self::referenceFor($report->id);
         });
+
+        // Reports written by the previous release during the deploy have no reference yet.
+        static::saving(function (Report $report): void {
+            if ($report->exists && ($report->getAttributes()['reference'] ?? null) === null) {
+                $report->reference = self::referenceFor($report->id);
+            }
+        });
+    }
+
+    /** @return Attribute<string, never> */
+    protected function reference(): Attribute
+    {
+        return Attribute::get(fn (?string $value): string => $value ?? self::referenceFor((string) $this->id));
     }
 
     /** Whether the staff member's rank reaches the queue the report was escalated to. */

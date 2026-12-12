@@ -63,8 +63,8 @@ export async function submitReport(
 }
 
 export interface ListMyReportsParams {
+  /** The API pages at a fixed 20 and ignores any page size. */
   page?: number;
-  per_page?: number;
 }
 
 export async function listMyReports(

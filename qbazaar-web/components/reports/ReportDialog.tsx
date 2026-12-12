@@ -8,7 +8,7 @@
  * by the mutation hook and close the form. A sent report swaps the form for
  * its reference and a link to My reports.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 
@@ -20,6 +20,7 @@ import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { useSubmitReportMutation } from '@/lib/queries/reports';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
+import { ReferenceText } from './ReferenceText';
 import type { ReportCategory, ReportTarget } from '@/lib/api/types';
 
 /**
@@ -107,8 +108,12 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
       description={reference ? undefined : t(`reports.dialog.subtitle_${audience}`)}
       widthClassName="max-w-[480px]"
     >
+      {/* Rendered empty from the start: a live region announces text added later, not one that appears with its text. */}
+      <p role="status" className={cn('text-qb-caption text-qb-ink-feature', reference && 'mt-4 mb-5')}>
+        {reference ? <ReferenceText messageKey="reports.success.reference" reference={reference} /> : null}
+      </p>
       {reference ? (
-        <ReportReceived reference={reference} onClose={() => onOpenChange(false)} />
+        <ReportReceived onClose={() => onOpenChange(false)} />
       ) : (
       <form onSubmit={onSubmit} noValidate>
         <fieldset aria-describedby={categoryError ? errorId : undefined}>
@@ -150,16 +155,21 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
   );
 }
 
-function ReportReceived({ reference, onClose }: { reference: string; onClose: () => void }) {
+function ReportReceived({ onClose }: { onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  // The submit button that had focus is gone with the form: land on the way out.
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
   return (
-    <div className="mt-4 flex flex-col gap-5">
-      <p role="status" className="text-qb-caption text-qb-ink-feature">
-        {t('reports.success.reference', { reference })}
-      </p>
+    <div className="flex flex-col gap-5">
       <Link href="/account/reports" className="text-qb-caption font-semibold text-qb-brand hover:underline">
         {t('reports.success.view')}
       </Link>
       <button
+        ref={closeRef}
         type="button"
         onClick={onClose}
         className={cn(footerButton, 'flex-none bg-qb-brand text-qb-on-brand hover:bg-qb-brand-hover')}

@@ -507,6 +507,8 @@
       "ACCOUNT_001": "The security code is wrong or has expired. Check it, or ask for a new one.",
       "ACCOUNT_002": "This link was already used or has expired",
       "ACCOUNT_003": "You still owe {amount} {currency} in commission. Settle it before deleting your account.",
+      "MSG_001": "You can't do this because one of you has blocked the other.",
+      "USER_006": "You can't do this because one of you has blocked the other.",
       "ACCOUNT_004": "You have an order in progress. Finish or cancel it before deleting your account.",
       "ACCOUNT_005": "Your wallet still holds {amount} {currency}. Withdraw it before deleting your account.",
       "ACCOUNT_006": "You have a withdrawal or settlement waiting for review. Try again once it is processed.",
@@ -2159,6 +2161,8 @@
     },
     "errors": {
       "conversation_not_found": "We couldn't find that conversation",
+      "MSG_001": "You can't message this person because one of you has blocked the other.",
+      "USER_006": "You can't message this person because one of you has blocked the other.",
       "conversation_blocked": "Messaging is blocked between you two",
       "conversation_own_ad": "You can't message yourself about your own ad",
       "message_not_found": "Message not found",
@@ -2209,6 +2213,7 @@
       "MSG_001": "This message can't be sent. One of you has blocked the other.",
       "USER_006": "This message can't be sent. One of you has blocked the other.",
       "MSG_008": "You can't message this person.",
+      "invalid": "This message can't be sent. Check its text and try again.",
       "default": "This message can't be sent."
     },
     "discard_unsent": "Delete",

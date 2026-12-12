@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +30,21 @@ describe('ChatReportSheet', () => {
     expect(screen.queryByRole('button', { name: /close/i })).not.toBeInTheDocument();
   });
 
+  it('announces the reference in a live region that was already there, and focuses the heading', async () => {
+    vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as never);
+    renderWithClient(<ChatReportSheet open onOpenChange={vi.fn()} peerId="user-2" />);
+    const region = within(screen.getByRole('dialog')).getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit Report' }));
+
+    await waitFor(() => expect(region).toHaveTextContent('Your reference: R-7K2M9Q4X'));
+    const reference = within(region).getByText('R-7K2M9Q4X');
+    expect(reference.tagName).toBe('BDI');
+    expect(reference).toHaveAttribute('dir', 'ltr');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Report received' })).toHaveFocus());
+  });
+
   it('files the picked problem under the closest API category and shows the reference of the report', async () => {
     vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as never);
     const onOpenChange = vi.fn();
@@ -46,7 +61,7 @@ describe('ChatReportSheet', () => {
         description: 'Harassment or Bullying',
       }),
     );
-    expect(await screen.findByText('Your reference: R-7K2M9Q4X')).toBeInTheDocument();
+    expect(await screen.findByText('R-7K2M9Q4X')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View my reports' })).toHaveAttribute('href', '/account/reports');
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);

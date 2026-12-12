@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\Report;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -70,6 +71,33 @@ it('shows a reporter the status and outcome of their report without staff notes'
         ->assertJsonPath('data.outcome', 'actioned')
         ->assertJsonMissingPath('data.admin_notes')
         ->assertJsonMissingPath('data.reviewed_by');
+});
+
+it('shows no closing time until the report has a final outcome', function (ReportStatus $status, bool $closed): void {
+    $report = Report::factory()->create(['reporter_id' => $this->reporter->id, 'status' => $status->value, 'reviewed_at' => now()]);
+
+    Sanctum::actingAs($this->reporter, ['*']);
+
+    $closedAt = getJson("/api/v1/account/reports/{$report->id}")->assertOk()->json('data.closed_at');
+
+    expect($closedAt !== null)->toBe($closed);
+})->with([
+    'still pending' => [ReportStatus::PENDING, false],
+    'only marked reviewed by staff' => [ReportStatus::REVIEWED, false],
+    'actioned' => [ReportStatus::ACTIONED, true],
+    'dismissed' => [ReportStatus::DISMISSED, true],
+]);
+
+it('gives a reference to a report the previous release saved without one, on first read and on save', function (): void {
+    $report = Report::factory()->create(['reporter_id' => $this->reporter->id]);
+    DB::table('reports')->where('id', $report->id)->update(['reference' => null]);
+
+    Sanctum::actingAs($this->reporter, ['*']);
+    getJson("/api/v1/account/reports/{$report->id}")->assertOk()->assertJsonPath('data.reference', Report::referenceFor($report->id));
+
+    $report->fresh()->forceFill(['description' => 'More detail'])->save();
+
+    expect(DB::table('reports')->where('id', $report->id)->value('reference'))->toBe(Report::referenceFor($report->id));
 });
 
 it('does not let one user open another user\'s report', function (): void {

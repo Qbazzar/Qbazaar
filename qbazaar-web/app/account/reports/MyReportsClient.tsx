@@ -17,11 +17,9 @@ import { ReportRow } from '@/components/reports/ReportRow';
 import { useMyReportsQuery } from '@/lib/queries/reports';
 import { t } from '@/lib/i18n/messages';
 
-const PER_PAGE = 20;
-
 export function MyReportsClient() {
   const [page, setPage] = useState(1);
-  const { data, isLoading, isError } = useMyReportsQuery({ page, per_page: PER_PAGE });
+  const { data, isLoading, isError } = useMyReportsQuery({ page });
 
   return (
     <AccountPage title={t('reports.mine.title')}>

@@ -15,8 +15,10 @@ export interface FailedMessage {
   type: MessageType;
   idempotencyKey: string;
   failedAt: string;
-  /** Set when the server refused the message for good: why, in words, and no Retry. */
-  refusedReason?: string;
+  /** Set when the server refused the message for good: the error code (translated when shown) and no Retry. */
+  refusedCode?: string;
+  /** The server's own validation message for a 422, shown instead of a generic text. */
+  refusedDetail?: string;
 }
 
 interface FailedMessagesState {

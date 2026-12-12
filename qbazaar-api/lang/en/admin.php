@@ -1117,7 +1117,7 @@ return [
         'report_assigned' => 'The report was assigned.',
         'report_unassigned' => 'The report was released.',
         'report_escalated' => 'The report was escalated.',
-        'reports_dismissed' => ':count reports were dismissed.',
+        'reports_dismissed' => ':count reports were dismissed, :skipped skipped (already decided, or escalated above your role).',
         'support_replied' => 'The reply was sent.',
         'support_status_updated' => 'The ticket status was updated.',
         'support_assigned' => 'The ticket was assigned to you.',

@@ -10,6 +10,7 @@ use App\Models\Ad;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Blocks are mutual and total: when A blocks B, neither sees the other's
@@ -94,8 +95,10 @@ class BlockedPairs
      */
     public function forget(string $userId, string $otherId): void
     {
-        Cache::forget(self::key($userId));
-        Cache::forget(self::key($otherId));
+        // A new version moves readers to a new key. A reader that loaded the old rows just before the
+        // commit can only write them under the old key, which nobody reads again.
+        Cache::forever(self::versionKey($userId), (string) Str::ulid());
+        Cache::forever(self::versionKey($otherId), (string) Str::ulid());
     }
 
     /**
@@ -130,12 +133,19 @@ class BlockedPairs
 
         /** @var list<string> $ids */
         $ids = $blockedByMe->union($blockingMe)->pluck('other')->map(static fn (mixed $id): string => (string) $id)->all();
+        // Sorted, so the same pair always builds the same cache keys downstream.
+        sort($ids);
 
         return $ids;
     }
 
     private static function key(string $userId): string
     {
-        return 'blocks.pair.v1.' . $userId;
+        return 'blocks.pair.v2.' . $userId . '.' . Cache::get(self::versionKey($userId), '0');
+    }
+
+    private static function versionKey(string $userId): string
+    {
+        return 'blocks.pair.version.' . $userId;
     }
 }

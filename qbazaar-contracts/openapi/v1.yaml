@@ -3529,6 +3529,10 @@ paths:
         `ads.favorites_count`; second call by the same user removes it and
         decrements the count. Returns the post-toggle state so the client
         can render the heart icon + count immediately.
+
+        An ad of a seller the caller has blocked, or who blocked the caller,
+        answers `AD_NOT_FOUND` when the toggle would add it; removing an
+        existing favourite always works.
       operationId: favoritesToggle
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -3541,7 +3545,7 @@ paths:
                 $ref: '#/components/schemas/FavoriteToggleEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: AD_NOT_FOUND
+          description: AD_NOT_FOUND (unknown ad, or an ad hidden by a block between the caller and its seller, when adding)
           content:
             application/json:
               schema:
@@ -3557,7 +3561,8 @@ paths:
       summary: Add the ad to the caller's favourites (idempotent)
       description: |
         Repeating the call is a no-op and returns the same state; the count only moves once.
-        Only publicly listed ads can be added; drafts, pending, sold, expired and blocked ads answer AD_NOT_FOUND.
+        Only publicly listed ads can be added; drafts, pending, sold, expired and blocked ads answer AD_NOT_FOUND,
+        and so does an ad whose seller is blocked by the caller or has blocked the caller.
       operationId: favoritesAdd
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/ULID' } }
@@ -3570,7 +3575,7 @@ paths:
                 $ref: '#/components/schemas/FavoriteToggleEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: AD_NOT_FOUND
+          description: AD_NOT_FOUND (unknown ad, or an ad hidden by a block between the caller and its seller)
           content:
             application/json:
               schema:
@@ -3712,7 +3717,8 @@ paths:
         most once per (IP, ad) per hour. Authenticated users are
         identified via their bearer token; anonymous clients pass a
         stable identifier in the `X-Session-Id` header. Calls without
-        either identity are accepted and silently no-op.
+        either identity are accepted and silently no-op. An ad whose seller
+        is blocked by the viewer (or has blocked them) answers `AD_NOT_FOUND`.
 
         `views_count` is buffered and written within about a minute. Only
         signed-in viewers get a stored history (`GET /account/recently-viewed`);
@@ -4903,11 +4909,15 @@ paths:
               schema: { $ref: '#/components/schemas/PurchaseRequestEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: MSG_BLOCKED, MSG_CHAT_DISABLED or the phone is not verified
+          description: MSG_CHAT_DISABLED or the phone is not verified
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: AD_NOT_FOUND — the ad does not exist, or is hidden because the buyer and its seller have blocked each other (either way)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422':
           description: |
             PURCHASE_002 — a pending request already exists; PURCHASE_005 — own ad;
@@ -9264,7 +9274,7 @@ components:
         closed_at:
           type: [string, 'null']
           format: date-time
-          description: When staff decided the report; null while pending.
+          description: When staff reached a final outcome (actioned or dismissed); null while pending or merely reviewed, so internal triage timing is not shown.
         created_at:
           type: string
           format: date-time

@@ -74,6 +74,15 @@ final readonly class AdFeedFilters
      */
     public function hasDetailFilters(): bool
     {
+        return $this->hasDetailFiltersBesidesBlocks() || $this->excludeSellerIds !== [];
+    }
+
+    /**
+     * Same as {@see hasDetailFilters()} but ignoring the block exclusion, which the warmed counters
+     * answer for with one correction instead of a fresh count.
+     */
+    public function hasDetailFiltersBesidesBlocks(): bool
+    {
         return $this->keyword !== null && $this->keyword !== ''
             || $this->condition !== null
             || $this->priceType !== null
@@ -81,7 +90,6 @@ final readonly class AdFeedFilters
             || $this->shipping !== null
             || $this->sellerType !== null
             || $this->buyNow
-            || $this->excludeSellerIds !== []
             || $this->customFields !== [];
     }
 
@@ -116,7 +124,16 @@ final readonly class AdFeedFilters
         return sha1((string) json_encode([
             $this->categoryId, $this->locationId, $this->priceMin, $this->priceMax, $this->keyword,
             $this->condition, $this->priceType, $this->adType, $this->shipping, $this->sellerType,
-            $this->buyNow, $fields, $this->excludeSellerIds,
+            $this->buyNow, $fields, $this->sortedExcludedIds(),
         ]));
+    }
+
+    /** @return list<string> */
+    private function sortedExcludedIds(): array
+    {
+        $ids = $this->excludeSellerIds;
+        sort($ids);
+
+        return $ids;
     }
 }

@@ -15,11 +15,15 @@ const STATUS_TONES: Record<ReportStatus, Tone> = {
   dismissed: 'neutral',
 };
 
-/** The label comes from the API, already in the caller's language. */
-export function ReportStatusPill({ status, label, className }: { status: ReportStatus; label: string; className?: string }) {
+/**
+ * The label comes from the API, already in the caller's language. A status this build does not know
+ * (the API may add one) reads neutral, with the label or else the raw status.
+ */
+export function ReportStatusPill({ status, label, className }: { status: ReportStatus; label?: string | null; className?: string }) {
+  const tone: Tone = STATUS_TONES[status] ?? 'neutral';
   return (
-    <Badge tone={STATUS_TONES[status]} font="label" className={cn(statusChipClass, className)}>
-      {label}
+    <Badge tone={tone} font="label" className={cn(statusChipClass, className)}>
+      {label || status}
     </Badge>
   );
 }

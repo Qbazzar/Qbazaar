@@ -120,16 +120,17 @@ class ReportController extends Controller
             'reason' => self::REASON_RULES,
         ]);
 
-        $count = 0;
-        Report::whereIn('id', $data['ids'])
-            ->where('status', ReportStatus::PENDING->value)
-            ->get()
-            ->each(function (Report $report) use (&$count, $data): void {
-                $this->transition($report, ReportStatus::DISMISSED, $data['reason']);
-                $count++;
-            });
+        /** @var User $staff */
+        $staff = auth()->user();
+        $pending = Report::whereIn('id', $data['ids'])->where('status', ReportStatus::PENDING->value)->get();
+        $decidable = $pending->filter(fn (Report $report): bool => $report->isDecidableBy($staff));
 
-        return back()->with('status', __('admin.flash.reports_dismissed', ['count' => $count]));
+        // Reports escalated above the caller are left alone; the rest are still dismissed.
+        $decidable->each(fn (Report $report) => $this->transition($report, ReportStatus::DISMISSED, $data['reason']));
+
+        $skipped = count($data['ids']) - $decidable->count();
+
+        return back()->with('status', __('admin.flash.reports_dismissed', ['count' => $decidable->count(), 'skipped' => $skipped]));
     }
 
     /**

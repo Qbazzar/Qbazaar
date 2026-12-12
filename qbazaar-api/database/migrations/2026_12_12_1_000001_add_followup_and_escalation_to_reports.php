@@ -17,18 +17,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('reports', function (Blueprint $table): void {
-            $table->string('reference', 16)->nullable()->after('id');
-            $table->foreignUlid('assigned_to')->nullable()->after('reviewed_at')->constrained('users')->nullOnDelete();
-            $table->string('escalated_to_role', 32)->nullable()->after('assigned_to');
-            $table->timestamp('escalated_at')->nullable()->after('escalated_to_role');
-
-            $table->unique('reference', 'reports_reference_unique');
-            $table->index(['assigned_to', 'status'], 'reports_assigned_status_idx');
-            $table->index(['escalated_to_role', 'status'], 'reports_escalated_status_idx');
-        });
-
+        // MariaDB DDL is not transactional: a half-run migration must be safe to run again.
+        $this->addColumns();
         $this->backfillReferences();
+        $this->addIndexes();
+
+        if (Schema::hasTable('report_events')) {
+            return;
+        }
 
         Schema::create('report_events', function (Blueprint $table): void {
             $table->id();
@@ -58,11 +54,50 @@ return new class extends Migration
         });
     }
 
+    private function addColumns(): void
+    {
+        Schema::table('reports', function (Blueprint $table): void {
+            if (! Schema::hasColumn('reports', 'reference')) {
+                $table->string('reference', 16)->nullable()->after('id');
+            }
+
+            if (! Schema::hasColumn('reports', 'assigned_to')) {
+                $table->foreignUlid('assigned_to')->nullable()->after('reviewed_at')->constrained('users')->nullOnDelete();
+            }
+
+            if (! Schema::hasColumn('reports', 'escalated_to_role')) {
+                $table->string('escalated_to_role', 32)->nullable()->after('assigned_to');
+            }
+
+            if (! Schema::hasColumn('reports', 'escalated_at')) {
+                $table->timestamp('escalated_at')->nullable()->after('escalated_to_role');
+            }
+        });
+    }
+
+    private function addIndexes(): void
+    {
+        Schema::table('reports', function (Blueprint $table): void {
+            if (! Schema::hasIndex('reports', 'reports_reference_unique')) {
+                $table->unique('reference', 'reports_reference_unique');
+            }
+
+            if (! Schema::hasIndex('reports', 'reports_assigned_status_idx')) {
+                $table->index(['assigned_to', 'status'], 'reports_assigned_status_idx');
+            }
+
+            if (! Schema::hasIndex('reports', 'reports_escalated_status_idx')) {
+                $table->index(['escalated_to_role', 'status'], 'reports_escalated_status_idx');
+            }
+        });
+    }
+
+    /** Only fills the gaps, so running it again (or after the deploy window) changes nothing else. */
     private function backfillReferences(): void
     {
         DB::table('reports')->whereNull('reference')->orderBy('id')->chunkById(500, function ($rows): void {
             foreach ($rows as $row) {
-                DB::table('reports')->where('id', $row->id)->update(['reference' => 'R-' . strtoupper(substr((string) $row->id, -8))]);
+                DB::table('reports')->where('id', $row->id)->whereNull('reference')->update(['reference' => 'R-' . strtoupper(substr((string) $row->id, -8))]);
             }
         });
     }

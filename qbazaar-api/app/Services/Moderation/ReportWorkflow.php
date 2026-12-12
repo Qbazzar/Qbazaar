@@ -31,6 +31,8 @@ class ReportWorkflow
         $this->ensureCanAct($actor);
 
         return $this->openReport($report, function (Report $locked) use ($actor, $assignee, $reason): Report {
+            $this->ensureWithinReach($locked, $actor);
+
             if (! $assignee->can('reports.action') || ! $locked->isDecidableBy($assignee)) {
                 throw new DomainException(ErrorCode::VALIDATION_FAILED, (string) __('admin.report.errors.assignee_cannot_act'));
             }
@@ -48,6 +50,8 @@ class ReportWorkflow
         $this->ensureCanAct($actor);
 
         return $this->openReport($report, function (Report $locked) use ($actor, $reason): Report {
+            $this->ensureWithinReach($locked, $actor);
+
             if ($locked->assigned_to === null) {
                 return $locked;
             }
@@ -70,6 +74,8 @@ class ReportWorkflow
         }
 
         return $this->openReport($report, function (Report $locked) use ($actor, $to, $reason): Report {
+            $this->ensureWithinReach($locked, $actor);
+
             $from = $locked->escalated_to_role;
 
             if ($from !== null && (StaffRole::tryFrom($from)?->rank() ?? 0) >= $to->rank()) {
@@ -97,6 +103,14 @@ class ReportWorkflow
         $rank = StaffRole::rankOf($staff);
 
         return array_values(array_filter(StaffRole::cases(), fn (StaffRole $role): bool => $role->rank() > $rank));
+    }
+
+    /** A report escalated above the actor's rank is out of their hands: they cannot release, reassign or re-escalate it. */
+    private function ensureWithinReach(Report $report, User $actor): void
+    {
+        if (! $report->isDecidableBy($actor)) {
+            throw new AccessDeniedHttpException;
+        }
     }
 
     private function ensureCanAct(User $actor): void

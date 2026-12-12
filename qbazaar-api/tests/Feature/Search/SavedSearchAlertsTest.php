@@ -11,6 +11,8 @@ use App\Models\Location;
 use App\Models\SavedSearch;
 use App\Models\User;
 use App\Notifications\Search\SavedSearchMatchNotification;
+use App\Services\Notifications\AdAudienceNotifier;
+use App\Services\Search\SavedSearchMatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -227,4 +229,31 @@ it('backfills criteria and alert switches for existing saved searches', function
         ->and($row->category_id)->toBe($this->child->id)
         ->and($row->price_min)->toBe('10.00')
         ->and($row->condition)->toBe('used');
+});
+
+it('sends no alert about an ad to a user paired with its seller by a block, in either direction', function (bool $sellerBlocked): void {
+    $owner = User::factory()->create();
+    saveSearchFor($owner, ['category_id' => $this->child->id]);
+    [$blocker, $blocked] = $sellerBlocked ? [$this->seller, $owner] : [$owner, $this->seller];
+    DB::table('user_blocks')->insert(['blocker_id' => $blocker->id, 'blocked_id' => $blocked->id, 'created_at' => now()]);
+
+    publish($this->ad);
+
+    Notification::assertNotSentTo($owner, SavedSearchMatchNotification::class);
+})->with(['the seller blocked them' => true, 'they blocked the seller' => false]);
+
+it('sends no alert when the block is made after the search matched, right before sending', function (): void {
+    $owner = User::factory()->create();
+    $search = saveSearchFor($owner, ['category_id' => $this->child->id]);
+    expect(app(SavedSearchMatcher::class)->candidates($this->ad)->pluck('id')->all())->toBe([$search->id]);
+
+    DB::table('user_blocks')->insert(['blocker_id' => $owner->id, 'blocked_id' => $this->seller->id, 'created_at' => now()]);
+    $sent = app(AdAudienceNotifier::class)->notifyEach(
+        $this->ad,
+        [$owner->id => new SavedSearchMatchNotification($this->ad, 'My search')],
+        'saved-search-late-block',
+    );
+
+    expect($sent)->toBe(0);
+    Notification::assertNotSentTo($owner, SavedSearchMatchNotification::class);
 });

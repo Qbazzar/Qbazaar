@@ -31,11 +31,13 @@ class ChangeTicketStatusAction
         }
 
         DB::transaction(function () use ($ticket, $status, $actor, $reason): void {
-            $previous = $ticket->status;
-            $ticket->forceFill(['status' => $status])->save();
+            $locked = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            $previous = $locked->status;
+            $locked->forceFill(['status' => $status])->save();
+            $ticket->setRawAttributes($locked->getAttributes(), true);
 
             if ($previous !== $status) {
-                $this->history->record($ticket, CaseEventKind::STATUS_CHANGED, $actor, $previous->value, $status->value, $reason);
+                $this->history->record($locked, CaseEventKind::STATUS_CHANGED, $actor, $previous->value, $status->value, $reason);
             }
         });
 

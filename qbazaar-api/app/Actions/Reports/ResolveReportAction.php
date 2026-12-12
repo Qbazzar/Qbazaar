@@ -40,7 +40,6 @@ class ResolveReportAction
                 'status' => $status,
                 'reviewed_at' => now(),
                 'reviewed_by' => $staff->id,
-                'admin_notes' => $reason,
             ])->save();
 
             $this->history->record($locked, CaseEventKind::STATUS_CHANGED, $staff, $previous->value, $status->value, $reason);

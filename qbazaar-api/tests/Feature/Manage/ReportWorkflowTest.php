@@ -169,3 +169,49 @@ it('finds a report by the reference the reporter quotes', function (): void {
 
     expect($html)->toContain($this->report->id)->not->toContain($other->id);
 });
+
+it('dismisses the reports a moderator may decide in a bulk dismiss and skips one escalated above them, saying how many', function (): void {
+    $open = Report::factory()->count(2)->create();
+    $escalated = Report::factory()->create(['escalated_to_role' => 'super_admin', 'escalated_at' => now()]);
+    $ids = $open->pluck('id')->push($escalated->id)->all();
+
+    actingAs($this->moderator)->post(route('admin.reports.bulk-dismiss'), ['ids' => $ids, 'reason' => 'Duplicate noise'])
+        ->assertRedirect()
+        ->assertSessionHas('status', __('admin.flash.reports_dismissed', ['count' => 2, 'skipped' => 1]));
+
+    expect(Report::query()->whereIn('id', $open->pluck('id'))->where('status', ReportStatus::DISMISSED->value)->count())->toBe(2)
+        ->and($escalated->fresh()->status)->toBe(ReportStatus::PENDING);
+});
+
+it('does not let a moderator release or reassign a report escalated to the super admin queue', function (): void {
+    $escalated = Report::factory()->create([
+        'escalated_to_role' => 'super_admin',
+        'escalated_at' => now(),
+        'assigned_to' => $this->admin->id,
+    ]);
+
+    actingAs($this->moderator)->post(route('admin.reports.unassign', $escalated))->assertForbidden();
+    actingAs($this->moderator)->post(route('admin.reports.assign', $escalated), ['assignee_id' => $this->moderator->id])->assertForbidden();
+
+    expect($escalated->fresh()->assigned_to)->toBe($this->admin->id);
+});
+
+it('writes assigning, releasing and escalating a report to the admin audit log, with the reason', function (): void {
+    actingAs($this->moderator)->post(route('admin.reports.assign', $this->report))->assertRedirect();
+    actingAs($this->moderator)->post(route('admin.reports.unassign', $this->report))->assertRedirect();
+    actingAs($this->moderator)->post(route('admin.reports.escalate', $this->report), ['role' => 'super_admin', 'reason' => 'Needs the owner'])->assertRedirect();
+
+    $events = Activity::query()->where('causer_id', $this->moderator->id)->pluck('event')->all();
+
+    expect($events)->toContain('admin.reports.assign', 'admin.reports.unassign', 'admin.reports.escalate')
+        ->and(json_encode(Activity::query()->where('event', 'admin.reports.escalate')->firstOrFail()->properties))->toContain('Needs the owner');
+});
+
+it('keeps the earlier admin notes when a decision is made, the reason living in the history', function (): void {
+    $this->report->forceFill(['admin_notes' => 'Seen twice before'])->save();
+
+    actingAs($this->moderator)->post(route('admin.reports.dismiss', $this->report), ['reason' => 'No violation here'])->assertRedirect();
+
+    expect($this->report->fresh()->admin_notes)->toBe('Seen twice before')
+        ->and(ReportEvent::query()->where('report_id', $this->report->id)->where('reason', 'No violation here')->exists())->toBeTrue();
+});

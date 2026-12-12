@@ -16,6 +16,7 @@ import { Modal } from '@/components/design-system/Modal';
 import { useAuth } from '@/hooks/useAuth';
 import { t } from '@/lib/i18n/messages';
 import { blockUser } from '@/lib/api/users';
+import { refreshAfterBlockChange } from '@/lib/queries/block-refresh';
 import { ApiClientError } from '@/lib/api/auth';
 import { currentLocationPath } from '@/lib/navigation/safe-return-to';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,7 @@ export function BlockUserButton({ userId, userName, onBlocked, className }: Bloc
     mutationFn: () => blockUser(userId),
     onSuccess: () => {
       toast.success(t('users.block.success'));
-      queryClient.invalidateQueries({ queryKey: ['account', 'blocked-users'] });
+      refreshAfterBlockChange(queryClient, router);
       setOpen(false);
       onBlocked?.();
     },

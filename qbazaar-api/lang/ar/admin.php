@@ -1058,7 +1058,7 @@ return [
         'report_assigned' => 'تم تعيين البلاغ.',
         'report_unassigned' => 'تم إلغاء تعيين البلاغ.',
         'report_escalated' => 'تم تصعيد البلاغ.',
-        'reports_dismissed' => 'تم رفض :count بلاغاً.',
+        'reports_dismissed' => 'تم رفض :count بلاغاً وتخطّي :skipped (بلاغات سبق البتّ فيها أو محوّلة إلى دور أعلى من دورك).',
         'support_replied' => 'تم إرسال الرد',
         'support_status_updated' => 'تم تحديث حالة التذكرة',
         'support_assigned' => 'تم إسناد التذكرة إليك',

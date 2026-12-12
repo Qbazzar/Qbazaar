@@ -12,6 +12,7 @@ use Laravel\Sanctum\Sanctum;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 use Tests\Concerns\CreatesAds;
 
@@ -171,4 +172,56 @@ it('applies the block to the search filter sent to the engine', function (): voi
     $filter = app(AdSearchCriteria::class)->filter(['exclude_seller_ids' => ['seller-a', 'seller-b']]);
 
     expect($filter)->toContain('user_id != "seller-a"')->toContain('user_id != "seller-b"');
+});
+
+it('shows both users the change at once after a block and after an unblock, even when their lists were already cached', function (): void {
+    foreach ([$this->alice, $this->bob] as $viewer) {
+        viewingAs($viewer);
+        $other = $viewer->is($this->alice) ? $this->bob : $this->alice;
+        getJson("/api/v1/users/{$other->id}/public-profile")->assertOk();
+    }
+
+    blocks($this->alice, $this->bob);
+
+    foreach ([[$this->alice, $this->bob], [$this->bob, $this->alice]] as [$viewer, $other]) {
+        viewingAs($viewer);
+        getJson("/api/v1/users/{$other->id}/public-profile")->assertNotFound();
+    }
+
+    viewingAs($this->alice);
+    deleteJson("/api/v1/users/{$this->bob->id}/block")->assertNoContent();
+
+    foreach ([[$this->alice, $this->bob], [$this->bob, $this->alice]] as [$viewer, $other]) {
+        viewingAs($viewer);
+        getJson("/api/v1/users/{$other->id}/public-profile")->assertOk();
+    }
+});
+
+it('keeps favourites of a blocked seller out of the list without deleting them, and still lets the user remove one', function (): void {
+    viewingAs($this->alice);
+    putJson("/api/v1/ads/{$this->bobAd->id}/favorite")->assertOk();
+    putJson("/api/v1/ads/{$this->carolAd->id}/favorite")->assertOk();
+
+    blocks($this->bob, $this->alice);
+
+    viewingAs($this->alice);
+    expect(listedIds('/api/v1/account/favorites'))->toBe([$this->carolAd->id])
+        ->and(getJson('/api/v1/account/favorites')->json('meta.total'))->toBe(1);
+    postJson("/api/v1/ads/{$this->bobAd->id}/view")->assertNotFound()->assertJsonPath('error.code', 'AD_001');
+    deleteJson("/api/v1/ads/{$this->bobAd->id}/favorite")->assertOk();
+
+    viewingAs($this->bob);
+    putJson("/api/v1/ads/{$this->aliceAd->id}/favorite")->assertNotFound()->assertJsonPath('error.code', 'AD_001');
+    postJson("/api/v1/ads/{$this->aliceAd->id}/favorite")->assertNotFound();
+});
+
+it('brings a hidden favourite back after the unblock', function (): void {
+    viewingAs($this->alice);
+    putJson("/api/v1/ads/{$this->bobAd->id}/favorite")->assertOk();
+    blocks($this->alice, $this->bob);
+    expect(listedIds('/api/v1/account/favorites'))->toBe([]);
+
+    deleteJson("/api/v1/users/{$this->bob->id}/block")->assertNoContent();
+
+    expect(listedIds('/api/v1/account/favorites'))->toBe([$this->bobAd->id]);
 });
