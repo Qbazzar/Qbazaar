@@ -139,6 +139,16 @@ class AccountDeletionGuard
         return new DomainException($code, (string) __('errors.account.recorded_amount'), $details);
     }
 
+    /**
+     * @param array<string, string> $details
+     */
+    private function payoutBlocker(array $details): DomainException
+    {
+        return $this->payments->enabled()
+            ? new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, null, $details)
+            : $this->neutralBlocker(ErrorCode::ACCOUNT_PAYOUT_PENDING, $details);
+    }
+
     private function currency(): string
     {
         return (string) config('qbazaar.default_currency', 'QAR');
