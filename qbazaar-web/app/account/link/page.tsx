@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 
-import { pushTarget, safeLocalPath } from '@/lib/features';
+import { pushTarget } from '@/lib/features';
 import { getPaymentsEnabled } from '@/lib/features-server';
+import { safeReturnTo } from '@/lib/navigation/safe-return-to';
 
 /**
  * Where a delivered push notification lands. The service worker cannot know
@@ -9,6 +10,6 @@ import { getPaymentsEnabled } from '@/lib/features-server';
  */
 export default async function PushLinkPage({ searchParams }: { searchParams: Promise<{ to?: string | string[] }> }) {
   const { to } = await searchParams;
-  const target = safeLocalPath(Array.isArray(to) ? to[0] : to);
+  const target = safeReturnTo(Array.isArray(to) ? to[0] : to);
   redirect(pushTarget(target, await getPaymentsEnabled()));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPaymentsPath, notificationTarget, parsePaymentsFlag, pushTarget, safeLocalPath } from './features';
+import { isPaymentsPath, notificationTarget, parsePaymentsFlag, pushTarget } from './features';
 
 describe('the payments switch', () => {
   it('is on only when the API says payments is true', () => {
@@ -69,15 +69,5 @@ describe('where a delivered push opens', () => {
 
   it('leaves every other link alone while off', () => {
     expect(pushTarget('/account/orders/01J9', false)).toBe('/account/orders/01J9');
-  });
-});
-
-describe('safeLocalPath', () => {
-  it.each(['/account/wallet', '/ads/1?x=2'])('keeps %s', (path) => {
-    expect(safeLocalPath(path)).toBe(path);
-  });
-
-  it.each(['//evil.example', 'https://evil.example', '/\\evil.example', '', undefined, 42])('turns %s into the home page', (value) => {
-    expect(safeLocalPath(value)).toBe('/');
   });
 });

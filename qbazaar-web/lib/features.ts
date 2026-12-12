@@ -36,9 +36,3 @@ export const NOTIFICATIONS_PATH = '/account/notifications';
 export function pushTarget(ctaUrl: string | null, paymentsEnabled: boolean): string {
   return notificationTarget(ctaUrl, paymentsEnabled) ?? NOTIFICATIONS_PATH;
 }
-
-/** A same-origin path only, so the redirect page cannot be used to send anyone elsewhere. */
-export function safeLocalPath(value: unknown): string {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
-  return value;
-}

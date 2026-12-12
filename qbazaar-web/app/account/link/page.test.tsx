@@ -29,11 +29,12 @@ describe('the push link page', () => {
     expect(redirect).toHaveBeenNthCalledWith(2, '/account/notifications');
   });
 
-  it('never sends anyone to another site', async () => {
-    await open('//evil.example', true);
-    await open(undefined, true);
+  it.each(['//evil.example', 'https://evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', undefined])(
+    'never sends anyone to another site (%j)',
+    async (to) => {
+      await open(to, true);
 
-    expect(redirect).toHaveBeenNthCalledWith(1, '/');
-    expect(redirect).toHaveBeenNthCalledWith(2, '/');
-  });
+      expect(redirect).toHaveBeenCalledWith('/');
+    },
+  );
 });
