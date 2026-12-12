@@ -33,7 +33,7 @@
     { "id": "payment-method", "reference": "payment-method.html", "route": "/account/wallet/bank-accounts", "login": true },
     { "id": "buy-now", "reference": "buy-now.html", "route": "/ads/{ad}/buy", "login": true },
     { "id": "offer", "reference": "offer.html", "route": "/ads/{ad}/offer", "login": true },
-    { "id": "users", "reference": "users.html", "route": "/account/followers", "aliases": ["/account/following"], "login": true },
+    { "id": "users", "reference": "users.html", "route": "/account/following", "aliases": ["/account/followers"], "login": true },
     { "id": "checkout", "reference": "checkout.html", "route": "/checkout/{order}", "login": true,
       "writes": "needs an order id, which only the orders a local API seeds provide" },
     { "id": "enter-number", "reference": "enter-number.html", "route": "/verify-otp" },

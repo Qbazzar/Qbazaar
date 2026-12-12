@@ -6,6 +6,9 @@ name: Parity (local stack)
 # The demo user is created here with a password generated at run time, so no secret is involved; codes and mails go
 # to the API log (no TWILIO_* keys, MAIL_MAILER=log), so nothing is sent and production is never written.
 # tools/parity/baseline-local.json lists the residuals of the pages this job compares; it blocks only what is new or worse.
+# One leg per English width plus the Arabic RTL check, as in web-quality.yml: each leg boots its own stack, so the
+# scenarios that write (a saved search, a favourite, a message) cannot disturb another leg, and the legs run side by
+# side. The last job judges the legs against the baseline.
 on:
   pull_request:
     paths:
@@ -178,52 +181,76 @@ jobs:
         run: |
           nohup sh -c 'while true; do find storage/framework/cache/data -type f -delete 2>/dev/null; sleep 2; done' > /dev/null 2>&1 &
 
+      # --confirm: a finding outside the baseline is captured once more and reported only when the second capture
+      # finds it too (tools/parity/src/confirm.js), as in web-quality.yml.
       - name: Run the gate on the local stack
         working-directory: tools/parity
         env:
           QB_PARITY_IDS: ${{ runner.temp }}/parity-ids.json
           QB_DEMO_EMAIL: buyer@demo.qbazaar.qa
+          LEG_LOCALE: ${{ matrix.leg.locale }}
+          LEG_VIEWPORTS: ${{ matrix.leg.viewports }}
+          LEG_OUT: ${{ github.workspace }}/parity-out/parity-${{ matrix.leg.id }}
         run: |
           export QB_DEMO_PASSWORD="$(cat "$RUNNER_TEMP/demo-password")"
-          legs="$RUNNER_TEMP/legs"
-          mkdir -p "$legs"
-          run_leg() {
-            id="$1"; locale="$2"; viewports="$3"
-            set +e
-            npm run gate -- --target "$TARGET" --api "$API" --reference "$REFERENCE" --locale "$locale" --viewports "$viewports" --out "$legs/parity-$id" --confirm baseline-local.json
-            code=$?
-            set -e
-            echo "### Local gate leg $id: exit $code (0 clean, 1 findings, 2 the run broke)" >> "$GITHUB_STEP_SUMMARY"
-            [ "$code" -le 1 ] || failed=1
-          }
-          failed=0
-          run_leg en-1440 en 1440
-          run_leg en-744 en 744
-          run_leg en-390 en 390
-          run_leg ar ar 1440,744,390
-          mkdir -p "$GITHUB_WORKSPACE/parity-out"
-          cp -r "$legs/." "$GITHUB_WORKSPACE/parity-out/"
-          [ "$failed" -eq 0 ]
+          set +e
+          npm run gate -- --target "$TARGET" --api "$API" --reference "$REFERENCE" --locale "$LEG_LOCALE" --viewports "$LEG_VIEWPORTS" --out "$LEG_OUT" --confirm baseline-local.json
+          code=$?
+          set -e
+          echo "### Local gate leg ${{ matrix.leg.name }}: exit $code (0 clean, 1 findings, 2 the run broke), signed in as the design's member" >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -le 1 ]
 
-      - name: Judge the gate (no finding outside baseline-local.json)
-        env:
-          DEMO_ACCOUNT: 'true'
-        run: node tools/parity/scripts/ci-gate.js parity-out parity-report --legs en-1440,en-744,en-390,ar --baseline tools/parity/baseline-local.json >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload the reports
+      - name: Upload the leg report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: parity-local
-          path: |
-            parity-out
-            parity-report
+          name: parity-${{ matrix.leg.id }}
+          path: parity-out/parity-${{ matrix.leg.id }}
           if-no-files-found: warn
           retention-days: 14
 
-      # Evidence for a failure: the API's own log (the demo password is never in it) and the last lines of the servers.
+      # Evidence for a failure: the API's own log (the demo password is never in it).
       - name: Show the API log tail
         if: failure()
         run: |
           tail -n 60 qbazaar-api/storage/logs/laravel.log || true
           tail -n 20 "$RUNNER_TEMP/api-serve.log" || true
+
+  parity-local:
+    name: Parity · local stack
+    needs: parity-local-leg
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/parity
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Each artifact lands in parity-legs/<artifact name>; a leg that uploaded nothing is reported as broken.
+      - name: Download the leg reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: parity-*
+          path: parity-legs
+
+      - name: Judge the gate (no finding outside baseline-local.json)
+        env:
+          DEMO_ACCOUNT: 'true'
+        run: node tools/parity/scripts/ci-gate.js parity-legs parity-report --legs en-1440,en-744,en-390,ar --baseline tools/parity/baseline-local.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the merged report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-local-report
+          path: parity-report
+          if-no-files-found: warn
+          overwrite: true
