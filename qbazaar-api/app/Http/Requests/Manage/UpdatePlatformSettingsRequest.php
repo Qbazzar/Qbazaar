@@ -7,6 +7,7 @@ namespace App\Http\Requests\Manage;
 use App\Enums\IntegrationGroup;
 use App\Enums\IntegrationSetting;
 use App\Enums\PlatformSetting;
+use App\Support\Iban;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePlatformSettingsRequest extends FormRequest
@@ -38,6 +39,26 @@ class UpdatePlatformSettingsRequest extends FormRequest
         }
 
         return [...$rules, ...$this->integrationRules()];
+    }
+
+    /**
+     * Spaces in a pasted IBAN or SWIFT are not mistakes; store them in one form.
+     */
+    protected function prepareForValidation(): void
+    {
+        $integrations = $this->input('integrations');
+
+        if (! is_array($integrations)) {
+            return;
+        }
+
+        foreach (['bank_iban', 'bank_swift'] as $key) {
+            if (isset($integrations[$key]) && is_string($integrations[$key])) {
+                $integrations[$key] = Iban::normalize($integrations[$key]);
+            }
+        }
+
+        $this->merge(['integrations' => $integrations]);
     }
 
     /**

@@ -7,9 +7,12 @@ namespace App\Actions\Admin;
 use App\Enums\IntegrationGroup;
 use App\Enums\IntegrationSetting;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\WorkerRestarter;
+use App\Support\Iban;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class UpdateIntegrationSettingsAction
 {
@@ -33,17 +36,18 @@ class UpdateIntegrationSettingsAction
         DB::transaction(function () use ($values, $clear, $groups, $actor, &$changed): void {
             foreach ($groups as $group) {
                 foreach (IntegrationSetting::forGroup($group) as $setting) {
+                    $old = $this->settings->get($setting);
                     $outcome = $this->apply($setting, $values, $clear, $actor);
 
                     if ($outcome !== null) {
                         $changed[] = $setting;
-                        $this->audit($setting, $outcome, $actor);
+                        $this->audit($setting, $outcome, $old, $values, $actor);
                     }
                 }
             }
         });
 
-        if (array_filter($changed, fn (IntegrationSetting $s): bool => $s->definition()->group !== IntegrationGroup::CONTACT) !== []) {
+        if (array_filter($changed, fn (IntegrationSetting $s): bool => ! in_array($s->definition()->group, [IntegrationGroup::CONTACT, IntegrationGroup::BANK], true)) !== []) {
             $this->workers->restart();
         }
     }
@@ -87,12 +91,50 @@ class UpdateIntegrationSettingsAction
         return 'cleared';
     }
 
-    private function audit(IntegrationSetting $setting, string $action, User $actor): void
+    /**
+     * Credential audits carry the key only. The bank account sellers pay into
+     * also records old and new values (masked), since a swap reroutes money.
+     */
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function audit(IntegrationSetting $setting, string $action, ?string $old, array $values, User $actor): void
     {
+        if ($setting->definition()->group === IntegrationGroup::BANK) {
+            // The cached rows are not refreshed until commit, so the new value comes from the input.
+            $new = $action === 'set' ? trim((string) $values[$setting->value]) : null;
+            $this->auditBankChange($setting, $old, $new, $actor);
+
+            return;
+        }
+
         activity('settings')
             ->causedBy($actor)
             ->event('updated')
             ->withProperties(['key' => $setting->value, 'action' => $action])
             ->log('Integration setting updated');
+    }
+
+    private function auditBankChange(IntegrationSetting $setting, ?string $old, ?string $new, User $actor): void
+    {
+        activity(AdminAuditLogger::LOG_NAME)
+            ->causedBy($actor)
+            ->event('admin.settings.bank_account')
+            ->withProperties([
+                'key' => $setting->value,
+                'old' => $this->maskBankValue($setting, $old),
+                'new' => $this->maskBankValue($setting, $new),
+            ])
+            ->log('admin.settings.bank_account');
+    }
+
+    private function maskBankValue(IntegrationSetting $setting, ?string $value): ?string
+    {
+        return match (true) {
+            $value === null => null,
+            $setting === IntegrationSetting::BANK_IBAN => Iban::mask(substr($value, 0, 2), Iban::lastFour($value)),
+            $setting === IntegrationSetting::BANK_SWIFT => substr($value, 0, 4) . '••••',
+            default => Str::limit($value, 60),
+        };
     }
 }

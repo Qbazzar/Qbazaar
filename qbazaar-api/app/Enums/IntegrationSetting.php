@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Rules\ValidQatarIban;
 use App\Services\Settings\IntegrationField;
 use App\Services\Settings\ServiceAccountJsonRule;
 
@@ -68,6 +69,13 @@ enum IntegrationSetting: string
     case PAYMENT_SECRET_KEY = 'payment_secret_key';
     case PAYMENT_WEBHOOK_SECRET = 'payment_webhook_secret';
 
+    case BANK_NAME = 'bank_name';
+    case BANK_BENEFICIARY = 'bank_beneficiary';
+    case BANK_IBAN = 'bank_iban';
+    case BANK_SWIFT = 'bank_swift';
+    case BANK_NOTE_AR = 'bank_note_ar';
+    case BANK_NOTE_EN = 'bank_note_en';
+
     /** Production for App Store and TestFlight builds, sandbox for development builds. */
     public const array APNS_ENVIRONMENTS = ['production', 'sandbox'];
 
@@ -116,6 +124,11 @@ enum IntegrationSetting: string
             self::PAYMENT_MODE => IntegrationField::select(IntegrationGroup::PAYMENT, ['test', 'live']),
             self::PAYMENT_MERCHANT_ID, self::PAYMENT_PUBLIC_KEY => IntegrationField::plain(IntegrationGroup::PAYMENT, $text),
             self::PAYMENT_SECRET_KEY, self::PAYMENT_WEBHOOK_SECRET => IntegrationField::secret(IntegrationGroup::PAYMENT),
+
+            // Plain on purpose: sellers see these. The group is restricted and every change is audited instead.
+            self::BANK_NAME, self::BANK_BENEFICIARY, self::BANK_NOTE_AR, self::BANK_NOTE_EN => IntegrationField::plain(IntegrationGroup::BANK, $text),
+            self::BANK_IBAN => IntegrationField::plain(IntegrationGroup::BANK, $text, rules: [new ValidQatarIban]),
+            self::BANK_SWIFT => IntegrationField::plain(IntegrationGroup::BANK, $text, rules: ['regex:/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/']),
         };
     }
 

@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\IntegrationSetting;
+use App\Enums\PlatformSetting;
+use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
+use App\Services\Settings\IntegrationSettings;
+use App\Services\Settings\WorkerRestarter;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+use function Pest\Laravel\actingAs;
+
+use Spatie\Activitylog\Models\Activity;
+
+uses(RefreshDatabase::class);
+
+// A documented sample Qatari IBAN; it passes mod-97 and belongs to nobody.
+const SAMPLE_QA_IBAN = 'QA58DOHB00001234567890ABCDEFG';
+const BAD_CHECK_DIGITS_IBAN = 'QA59DOHB00001234567890ABCDEFG';
+
+beforeEach(function (): void {
+    $this->withoutVite();
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $this->admin = User::factory()->create();
+    $this->admin->assignRole('super_admin');
+    $this->mock(WorkerRestarter::class)->shouldIgnoreMissing();
+});
+
+/**
+ * @param array<string, string> $bank
+ * @return array<string, mixed>
+ */
+function bankSettingsPayload(array $bank): array
+{
+    $platform = [];
+
+    foreach (PlatformSetting::cases() as $setting) {
+        $platform[$setting->value] = $setting->definition()->defaultValue();
+    }
+
+    return [...$platform, 'integrations' => $bank];
+}
+
+/**
+ * @return array<string, string>
+ */
+function fullBankAccount(): array
+{
+    return [
+        'bank_name' => 'Example Bank',
+        'bank_beneficiary' => 'QBazaar W.L.L.',
+        'bank_iban' => 'QA58 DOHB 0000 1234 5678 90AB CDEF G',
+        'bank_swift' => 'dohbqaqa',
+        'bank_note_ar' => 'اكتب رقم المرجع',
+        'bank_note_en' => 'Write the reference',
+    ];
+}
+
+function configureBankAccount(User $admin): void
+{
+    actingAs($admin)->put('/admin/settings', bankSettingsPayload(fullBankAccount()))->assertRedirect('/admin/settings');
+}
+
+it('stores the account normalised and shows it to a signed-in seller in the wallet payload', function (): void {
+    configureBankAccount($this->admin);
+
+    $seller = User::factory()->create();
+
+    actingAs($seller, 'sanctum')->getJson('/api/v1/account/wallet')
+        ->assertOk()
+        ->assertJsonPath('data.platform_bank_account', [
+            'bank_name' => 'Example Bank',
+            'beneficiary_name' => 'QBazaar W.L.L.',
+            'iban' => SAMPLE_QA_IBAN,
+            'swift' => 'DOHBQAQA',
+            'note' => ['ar' => 'اكتب رقم المرجع', 'en' => 'Write the reference'],
+        ]);
+});
+
+it('returns null until the bank, beneficiary and IBAN are all set', function (): void {
+    $seller = User::factory()->create();
+
+    actingAs($seller, 'sanctum')->getJson('/api/v1/account/wallet')->assertJsonPath('data.platform_bank_account', null);
+
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_name' => 'Example Bank', 'bank_iban' => SAMPLE_QA_IBAN]));
+
+    actingAs($seller, 'sanctum')->getJson('/api/v1/account/wallet')->assertJsonPath('data.platform_bank_account', null);
+});
+
+it('keeps the account away from guests', function (): void {
+    configureBankAccount($this->admin);
+
+    $this->getJson('/api/v1/account/wallet')->assertUnauthorized();
+    $this->getJson('/api/v1/promotions')->assertOk()->assertDontSee('QA58');
+    $this->getJson('/api/v1/settings/public')->assertDontSee('QA58');
+});
+
+it('rejects an IBAN with wrong check digits, the wrong country or the wrong length', function (string $iban): void {
+    actingAs($this->admin)->from('/admin/settings')
+        ->put('/admin/settings', bankSettingsPayload(['bank_iban' => $iban]))
+        ->assertSessionHasErrors('integrations.bank_iban');
+
+    expect(app(IntegrationSettings::class)->get(IntegrationSetting::BANK_IBAN))->toBeNull();
+})->with([
+    'check digits' => BAD_CHECK_DIGITS_IBAN,
+    'not Qatar' => 'SA0380000000608010167519',
+    'too short' => 'QA58DOHB00001234567890ABCDEF',
+]);
+
+it('rejects a malformed SWIFT code', function (): void {
+    actingAs($this->admin)->from('/admin/settings')
+        ->put('/admin/settings', bankSettingsPayload(['bank_swift' => 'NOPE']))
+        ->assertSessionHasErrors('integrations.bank_swift');
+});
+
+it('lets only the highest admin role change the account', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $moderator->givePermissionTo('settings.manage');
+
+    actingAs($moderator)->put('/admin/settings', bankSettingsPayload(fullBankAccount()))->assertRedirect();
+
+    expect(app(IntegrationSettings::class)->get(IntegrationSetting::BANK_IBAN))->toBeNull();
+
+    actingAs($moderator)->get('/admin/settings')->assertOk()->assertDontSee('name="integrations[bank_iban]"', false);
+    actingAs($this->admin)->get('/admin/settings')->assertOk()->assertSee('name="integrations[bank_iban]"', false);
+});
+
+it('forbids staff without settings.manage from the settings form', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    actingAs($moderator)->put('/admin/settings', bankSettingsPayload(fullBankAccount()))->assertForbidden();
+});
+
+it('audits a change with masked old and new values', function (): void {
+    configureBankAccount($this->admin);
+
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA94QNBA000000000012345678901']));
+
+    $entry = Activity::query()
+        ->where('log_name', AdminAuditLogger::LOG_NAME)
+        ->where('event', 'admin.settings.bank_account')
+        ->where('properties->key', 'bank_iban')
+        ->latest('id')->firstOrFail();
+
+    expect($entry->causer_id)->toBe($this->admin->id)
+        ->and($entry->properties['old'])->toBe('QA** **** DEFG')
+        ->and($entry->properties['new'])->toBe('QA** **** 8901');
+
+    expect(json_encode(Activity::query()->get()->toArray()))
+        ->not->toContain(SAMPLE_QA_IBAN)
+        ->not->toContain('QA94QNBA000000000012345678901');
+});
+
+it('does not audit a save that changes nothing', function (): void {
+    configureBankAccount($this->admin);
+    $before = Activity::query()->where('event', 'admin.settings.bank_account')->count();
+
+    configureBankAccount($this->admin);
+
+    expect(Activity::query()->where('event', 'admin.settings.bank_account')->count())->toBe($before);
+});
+
+it('reads the account from the cached settings without a query and serves the new value after a save', function (): void {
+    configureBankAccount($this->admin);
+    $seller = User::factory()->create();
+    actingAs($seller, 'sanctum')->getJson('/api/v1/account/wallet')->assertOk();
+    expect(Cache::has('integration_settings_rows'))->toBeTrue();
+
+    DB::enableQueryLog();
+    actingAs($seller, 'sanctum')->getJson('/api/v1/account/wallet')->assertOk();
+    $settingsQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'integration_settings'));
+    expect($settingsQueries)->toHaveCount(0);
+
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_name' => 'Other Bank']));
+
+    actingAs($seller, 'sanctum')->getJson('/api/v1/account/wallet')->assertJsonPath('data.platform_bank_account.bank_name', 'Other Bank');
+});
