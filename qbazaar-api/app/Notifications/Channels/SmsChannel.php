@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Notifications\Channels;
 
 use App\Services\Sms\OutboundSms;
-use App\Services\Sms\SmsSendException;
 use App\Services\Sms\SmsSender;
+use App\Services\Sms\SmsSendException;
 use Illuminate\Notifications\Notification;
 
 /**
