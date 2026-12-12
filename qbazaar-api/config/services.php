@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Services\Sms\DemoRecipientGuard;
+
 return [
 
     /*
@@ -149,7 +151,7 @@ return [
     // Demo accounts carry made-up addresses and numbers: nothing real is ever
     // delivered to them. Keep this on in production.
     'demo_guard' => [
-        'enabled' => \App\Services\Sms\DemoRecipientGuard::switchedOn(env('DEMO_DELIVERY_GUARD')),
+        'enabled' => DemoRecipientGuard::switchedOn(env('DEMO_DELIVERY_GUARD')),
         'email_domains' => ['demo.qbazaar.qa'],
     ],
 
