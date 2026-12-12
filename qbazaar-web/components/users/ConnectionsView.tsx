@@ -57,13 +57,20 @@ export function ConnectionsView({ kind }: { kind: FollowListKind }) {
               href={tab.href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                '-mb-px flex-1 border-b-[3px] p-[15px] text-center text-qb-body leading-[1.15] transition-colors',
-                active ? 'border-qb-brand font-semibold text-qb-brand' : 'border-transparent font-medium text-qb-ink-secondary hover:text-qb-brand',
+                // The reference's .qb-btn: the whole tab dims by 4 % under the pointer and while pressed, its colours stay.
+                'qb-motion -mb-px flex-1 border-b-[3px] p-[15px] text-center text-qb-body leading-[1.15] hover:brightness-[.96] active:brightness-[.96]',
+                active ? 'border-qb-brand font-semibold text-qb-brand' : 'border-transparent font-medium text-qb-ink-secondary',
                 focusRing,
               )}
             >
+              {/* The space belongs to the tab's own weight; only the number is regular. */}
               {t(`users.connections.tabs.${tab.kind}`)}
-              {count !== undefined ? <span className="font-normal text-qb-ink-subtle"> {formatNumber(count, getLocale())}</span> : null}
+              {count !== undefined ? (
+                <>
+                  {' '}
+                  <span className="font-normal text-qb-ink-subtle">{formatNumber(count, getLocale())}</span>
+                </>
+              ) : null}
             </Link>
           );
         })}
@@ -174,15 +181,18 @@ function ConnectionCard({ row, kind }: { row: FollowListUser; kind: FollowListKi
         type="button"
         onClick={toggle}
         aria-busy={mutation.isPending || undefined}
+        aria-label={`${following ? t('users.follow.following') : t('users.connections.follow_back')} ${row.full_name}`}
         className={cn(
-          'mt-auto flex h-10 w-full cursor-pointer items-center justify-center gap-[7px] rounded-qb-md border text-qb-caption font-medium transition-colors',
-          following ? 'border-qb-line bg-qb-surface text-qb-ink-title' : 'border-qb-brand bg-qb-brand text-qb-on-brand hover:bg-qb-brand-hover',
+          // 11 px padding on the .qb-btn line height (1.15) and a 1.5 px border, as users.html.
+          'qb-motion mt-auto flex w-full cursor-pointer items-center justify-center gap-[7px] rounded-qb-md border-[1.5px] p-[11px] text-qb-caption leading-[1.15] font-medium',
+          following
+            ? 'border-qb-line bg-qb-surface text-qb-ink-title hover:brightness-[.96] active:brightness-[.96]'
+            : 'border-qb-brand bg-qb-brand text-qb-on-brand hover:bg-qb-brand-hover',
           focusRing,
         )}
       >
         {mutation.isPending ? <LoaderCircleIcon className="size-4 animate-spin" aria-hidden /> : following ? <CheckIcon className="size-[13px]" strokeWidth={2.2} aria-hidden /> : null}
         {following ? t('users.follow.following') : t('users.connections.follow_back')}
-        <span className="sr-only"> {row.full_name}</span>
       </button>
     </article>
   );

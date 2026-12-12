@@ -58,6 +58,16 @@ describe('ConnectionsView', () => {
     expect(listFollows).toHaveBeenCalledWith('following', null);
   });
 
+  it('dims a tab under the pointer like the design instead of recolouring it', async () => {
+    vi.mocked(listFollows).mockResolvedValue(page([mariah]));
+    renderView('following');
+
+    const followers = await screen.findByRole('link', { name: /Followers\s*4/ });
+    expect(followers.className).toContain('hover:brightness-[.96]');
+    expect(followers.className).not.toContain('hover:text-qb-brand');
+    expect(followers.className).toContain('font-medium');
+  });
+
   it('unfollows from "Following" and drops the card', async () => {
     vi.mocked(listFollows).mockResolvedValue(page([mariah]));
     vi.mocked(unfollowUser).mockResolvedValue({ following: false, user_id: 'u1', followers_count: 11 });
