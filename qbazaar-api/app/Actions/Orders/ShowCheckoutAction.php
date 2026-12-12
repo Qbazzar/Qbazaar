@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\UserAddress;
 use App\Services\Orders\CheckoutCalculator;
 use App\Services\Payments\PaymentGateways;
+use App\Services\Payments\PaymentsSwitch;
 
 /**
  * The checkout screen for the buyer: the ways the item can reach them, the
@@ -25,6 +26,7 @@ class ShowCheckoutAction
     public function __construct(
         private readonly CheckoutCalculator $calculator,
         private readonly PaymentGateways $gateways,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     public function __invoke(User $buyer, Order $order): CheckoutSummary
@@ -49,7 +51,7 @@ class ShowCheckoutAction
             fulfillmentOptions: $options,
             deliveryFee: $deliveryQuote?->shippingFee,
             maxQuantity: $this->calculator->maxQuantity($order, $ad),
-            paymentMethods: $this->gateways->methods(),
+            paymentMethods: $this->gateways->offered($this->payments->enabled()),
             savedAddresses: UserAddress::query()->ownedBy($buyer)->orderByDesc('is_default')->latest()->get(),
             quotes: $quotes,
         );

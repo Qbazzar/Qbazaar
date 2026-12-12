@@ -524,6 +524,10 @@ return [
         ],
     ],
 
+    'payments' => [
+        'disabled' => 'Online payments, the wallet and paid promotion are not available yet.',
+    ],
+
     'promotion' => [
         'already' => [
             'open' => 'This ad already has this promotion running or waiting for payment.',

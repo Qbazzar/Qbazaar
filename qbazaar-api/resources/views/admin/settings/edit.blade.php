@@ -43,18 +43,30 @@
                             @foreach ($settings as $setting)
                                 @php($key = $setting->value)
                                 @php($definition = $setting->definition())
-                                <x-admin.input
-                                    :name="$key"
-                                    type="number"
-                                    :label="__('admin.settings.fields.' . $key . '.label')"
-                                    :value="old($key, $values[$key])"
-                                    :hint="__('admin.settings.fields.' . $key . '.help')"
-                                    :suffix="__('admin.settings.fields.' . $key . '.unit')"
-                                    required
-                                    step="{{ $definition->step() }}"
-                                    min="{{ $definition->min }}"
-                                    max="{{ $definition->max }}"
-                                />
+                                @if ($definition->type === \App\Enums\SettingType::BOOLEAN)
+                                    <div class="lg:col-span-2 2xl:col-span-3">
+                                        <x-admin.checkbox
+                                            :name="$key"
+                                            :label="__('admin.settings.fields.' . $key . '.label')"
+                                            uncheckedValue="0"
+                                            :checked="(string) old($key, $values[$key]) === '1'"
+                                        />
+                                        <p class="mt-1 text-xs text-ink-500">{{ __('admin.settings.fields.' . $key . '.help') }}</p>
+                                    </div>
+                                @else
+                                    <x-admin.input
+                                        :name="$key"
+                                        type="number"
+                                        :label="__('admin.settings.fields.' . $key . '.label')"
+                                        :value="old($key, $values[$key])"
+                                        :hint="__('admin.settings.fields.' . $key . '.help')"
+                                        :suffix="__('admin.settings.fields.' . $key . '.unit')"
+                                        required
+                                        step="{{ $definition->step() }}"
+                                        min="{{ $definition->min }}"
+                                        max="{{ $definition->max }}"
+                                    />
+                                @endif
                             @endforeach
                         </div>
                     </x-admin.card>

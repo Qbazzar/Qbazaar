@@ -1228,8 +1228,14 @@ return [
             'offers' => 'Offers',
             'orders' => 'Orders and disputes',
             'promotions' => 'Paid promotion',
+            'payments' => 'Payments',
         ],
         'fields' => [
+            'payments_enabled' => [
+                'label' => 'Payments on',
+                'help' => 'Master switch for online payment, the wallet, commission and paid promotion. Off: buyers pay cash at the handover, no commission is charged on new orders, paid promotion, settlements, withdrawals and payout accounts are refused, and the bank transfer and payment gateway tabs are hidden. Old balances and history stay readable. An order keeps the commission it was placed with, whatever the switch says later. Only a super admin can change this.',
+                'unit' => '',
+            ],
             'commission_rate' => [
                 'label' => 'Commission rate',
                 'help' => 'Percent of the item price QBazaar keeps on every sale, rounded half-up to 0.01 QAR. A category rate below overrides it. Only new orders use a changed rate.',

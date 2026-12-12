@@ -216,6 +216,12 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 | `ACCOUNT_005` | Account deletion refused: the user still has money in their wallet. `details.amount` / `details.currency` carry the balance; withdraw it first | 422 |
 | `ACCOUNT_006` | Account deletion refused: the user has a withdrawal or a commission settlement waiting for review. `details.withdrawal_id` or `details.settlement_id` names it; it clears once finance staff pay, approve or reject it | 422 |
 
+## Payments switch
+
+| Code | Meaning | HTTP |
+|------|---------|------|
+| `PAYMENTS_001` | The platform's payments switch is off, so buying a promotion, paying a commission settlement, requesting a withdrawal and adding a payout bank account are refused. Reading wallet, settlement, withdrawal and bank-account history keeps working. `GET /settings/public` tells clients (`data.features.payments`). | 403 |
+
 ## Orders (M1b)
 
 | Code | Meaning | HTTP |

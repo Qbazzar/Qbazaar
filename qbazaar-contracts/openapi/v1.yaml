@@ -5003,7 +5003,10 @@ paths:
         `can_accept_orders` is false and accepting an offer answers
         `ORDER_004` until the debt is settled. `platform_bank_account` is the
         platform's receiving account for bank-transfer payments (null when not
-        configured); it is only ever sent to signed-in users.
+        configured); it is only ever sent to signed-in users, and is null
+        while the payments switch is off. The wallet, settlement, withdrawal
+        and bank-account lists stay readable with the switch off; the
+        writes answer `PAYMENTS_001` (403).
       operationId: accountWallet
       responses:
         '200':
@@ -5091,6 +5094,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SettlementEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: PAYMENTS_001 — the payments switch is off (`data.features.payments` of `GET /settings/public` is false), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '422':
           description: |
             VALIDATION_FAILED; WALLET_001 — netting more than the wallet holds;
@@ -5156,6 +5160,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WithdrawalEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: PAYMENTS_001 — the payments switch is off (`data.features.payments` of `GET /settings/public` is false), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '404':
           description: The named bank account is not the caller's (`BANK_001`)
           content:
@@ -5225,6 +5230,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/BankAccountEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: PAYMENTS_001 — the payments switch is off (`data.features.payments` of `GET /settings/public` is false), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '422':
           description: |
             VALIDATION_FAILED (e.g. an invalid IBAN, both or neither of
@@ -5293,6 +5299,8 @@ paths:
         ad in search (newest and most-viewed orders) and at the head of the
         home feed's recommended section; when an ad holds several, the
         strongest decides its place (premium > gallery > push_up > highlight).
+        While the payments switch is off (`data.features.payments` of
+        `GET /settings/public`) nothing is on sale and the list is empty.
       operationId: promotionsIndex
       security: []
       responses:
@@ -5342,6 +5350,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdPromotionEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: PAYMENTS_001 — the payments switch is off (`data.features.payments` of `GET /settings/public` is false), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: The same idempotency key is still being processed (`REQUEST_IN_PROGRESS`)
@@ -5578,6 +5587,12 @@ paths:
         payload. Cached server-side until an admin saves; clients may cache
         for 5 minutes (`Cache-Control: public, max-age=300`). Any field the
         admin has not filled is `null`. No auth required.
+
+        `features.payments` is the payments master switch (config
+        `PAYMENTS_ENABLED`, overridden by the super-admin setting). Off: no
+        online payment, wallet, commission or paid promotion. Clients treat a
+        missing field as false. Unlike the rest of the payload it is read live,
+        not from the server-side cache.
       operationId: publicSettings
       security: []
       responses:
@@ -6051,7 +6066,7 @@ components:
           properties:
             data:
               type: object
-              required: [contact, social, analytics, antibot]
+              required: [contact, social, analytics, antibot, features]
               properties:
                 contact:
                   type: object
@@ -6089,6 +6104,11 @@ components:
                   properties:
                     turnstile_enabled: { type: boolean }
                     turnstile_site_key: { type: [string, 'null'] }
+                features:
+                  type: object
+                  required: [payments]
+                  properties:
+                    payments: { type: boolean, description: 'Payments master switch; false hides online payment, wallet, commission and paid promotion' }
 
     HealthResponse:
       allOf:
