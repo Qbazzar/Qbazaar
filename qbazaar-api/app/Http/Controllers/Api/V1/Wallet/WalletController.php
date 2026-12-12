@@ -10,6 +10,7 @@ use App\Http\Resources\Api\V1\Wallet\WalletEntryResource;
 use App\Http\Resources\Api\V1\Wallet\WalletResource;
 use App\Models\User;
 use App\Services\Ledger\WalletService;
+use App\Services\Settings\PlatformBankAccountReader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -25,6 +26,7 @@ class WalletController extends Controller
 {
     public function __construct(
         private readonly WalletService $wallets,
+        private readonly PlatformBankAccountReader $platformBank,
     ) {}
 
     /**
@@ -37,7 +39,11 @@ class WalletController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return response()->json((new WalletResource($this->wallets->summary($user->id)))->resolve($request));
+        return response()->json([
+            ...(new WalletResource($this->wallets->summary($user->id)))->resolve($request),
+            // Where a seller sends a bank transfer; null until an admin configures it.
+            'platform_bank_account' => $this->platformBank->get()?->toArray(),
+        ]);
     }
 
     /**

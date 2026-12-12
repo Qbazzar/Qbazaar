@@ -4950,7 +4950,9 @@ paths:
         cash sales. `withdrawable_balance` is `available_balance` minus
         `commission_debt`, never below zero: what can be withdrawn. Once the debt reaches `debt_ceiling` (an admin setting)
         `can_accept_orders` is false and accepting an offer answers
-        `ORDER_004` until the debt is settled.
+        `ORDER_004` until the debt is settled. `platform_bank_account` is the
+        platform's receiving account for bank-transfer payments (null when not
+        configured); it is only ever sent to signed-in users.
       operationId: accountWallet
       responses:
         '200':
@@ -8815,7 +8817,7 @@ components:
 
     Wallet:
       type: object
-      required: [currency, available_balance, withdrawable_balance, commission_debt, debt_ceiling, can_accept_orders]
+      required: [currency, available_balance, withdrawable_balance, commission_debt, debt_ceiling, can_accept_orders, platform_bank_account]
       properties:
         currency: { type: string, example: QAR }
         available_balance: { $ref: '#/components/schemas/DecimalAmount' }
@@ -8823,6 +8825,24 @@ components:
         commission_debt: { $ref: '#/components/schemas/DecimalAmount' }
         debt_ceiling: { $ref: '#/components/schemas/DecimalAmount' }
         can_accept_orders: { type: boolean }
+        platform_bank_account:
+          oneOf: [{ $ref: '#/components/schemas/PlatformBankAccount' }, { type: 'null' }]
+          description: Where to send a bank transfer for a settlement or a promotion. Null until an admin configures it.
+
+    PlatformBankAccount:
+      type: object
+      required: [bank_name, beneficiary_name, iban, swift, note]
+      properties:
+        bank_name: { type: string }
+        beneficiary_name: { type: string }
+        iban: { type: string, minLength: 29, maxLength: 29, description: 'Qatari IBAN, normalised (no spaces). Group in fours to display.' }
+        swift: { type: [string, 'null'], description: 8 or 11 characters. }
+        note:
+          type: object
+          required: [ar, en]
+          properties:
+            ar: { type: [string, 'null'] }
+            en: { type: [string, 'null'] }
 
     WalletEnvelope:
       allOf:

@@ -28,6 +28,7 @@ import { LIMITS, validateAmount, validateText } from '@/lib/orders/validation';
 import { useCreateSettlementMutation, useSettlementsQuery, useWalletQuery } from '@/lib/queries/wallet';
 import { cn } from '@/lib/utils';
 
+import { BankTransferDetails } from './BankTransferDetails';
 import { walletTrail } from './wallet-trail';
 
 const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -201,6 +202,7 @@ function SettlementForm({ wallet, pendingTransfer }: { wallet: Wallet; pendingTr
 
         {method === 'bank_transfer' && !canTransfer ? null : (
           <>
+            {method === 'bank_transfer' ? <BankTransferDetails account={wallet.platform_bank_account} /> : null}
             <AmountField
               label={t('orders.settlement.amount')}
               value={amount}

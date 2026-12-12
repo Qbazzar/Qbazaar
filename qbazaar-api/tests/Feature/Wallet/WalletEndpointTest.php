@@ -40,6 +40,7 @@ it('shows an empty wallet for a new user', function (): void {
             'commission_debt' => '0.00',
             'debt_ceiling' => '50.00',
             'can_accept_orders' => true,
+            'platform_bank_account' => null,
         ]]);
 });
 
