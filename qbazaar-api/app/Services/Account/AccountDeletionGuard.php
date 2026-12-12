@@ -123,7 +123,7 @@ class AccountDeletionGuard
     private function moneyBlocker(ErrorCode $code, string $amount): DomainException
     {
         if (! $this->payments->enabled()) {
-            return new DomainException($code, __('errors.account.recorded_amount'));
+            return new DomainException($code, (string) __('errors.account.recorded_amount'));
         }
 
         return new DomainException(
@@ -138,7 +138,7 @@ class AccountDeletionGuard
      */
     private function payoutBlocker(array $details): DomainException
     {
-        $message = $this->payments->enabled() ? null : __('errors.account.recorded_amount');
+        $message = $this->payments->enabled() ? null : (string) __('errors.account.recorded_amount');
 
         return new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, $message, $details);
     }
