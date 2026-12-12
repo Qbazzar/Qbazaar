@@ -133,7 +133,7 @@ class UpdateIntegrationSettingsAction
         return match (true) {
             $value === null => null,
             $setting === IntegrationSetting::BANK_IBAN => Iban::mask(substr($value, 0, 2), Iban::lastFour($value)),
-            $setting === IntegrationSetting::BANK_SWIFT => substr($value, 0, 4) . '••••',
+            $setting === IntegrationSetting::BANK_SWIFT => substr($value, 0, 4) . 'â€¢â€¢â€¢â€¢',
             default => Str::limit($value, 60),
         };
     }
