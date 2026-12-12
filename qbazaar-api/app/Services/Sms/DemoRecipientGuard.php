@@ -13,6 +13,12 @@ use App\Models\User;
  */
 class DemoRecipientGuard
 {
+    /** Only an explicit false, 0, off or no turns it off; empty or missing keeps it on. */
+    public static function switchedOn(mixed $raw): bool
+    {
+        return ! in_array(strtolower(trim((string) $raw)), ['false', '0', 'off', 'no'], true);
+    }
+
     public function enabled(): bool
     {
         return config('services.demo_guard.enabled', true) !== false && $this->domains() !== [];

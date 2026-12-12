@@ -12,6 +12,7 @@ use App\Notifications\Channels\SmsChannel;
 use App\Notifications\OtpNotification;
 use App\Services\Settings\IntegrationTester;
 use App\Services\Sms\DeliveryReportApplier;
+use App\Services\Sms\DemoRecipientGuard;
 use App\Services\Sms\InfobipSmsDriver;
 use App\Services\Sms\OutboundSms;
 use App\Services\Sms\SmsSender;
@@ -264,13 +265,10 @@ it('does not poll Infobip because of a skipped demo row', function (): void {
     Http::assertNothingSent();
 });
 
-it('keeps the guard on when the env value is empty or missing', function (string $raw, bool $expected): void {
-    $_ENV['DEMO_DELIVERY_GUARD'] = $raw;
-    putenv('DEMO_DELIVERY_GUARD=' . $raw);
-    $config = require base_path('config/services.php');
+it('keeps the guard on unless the setting is explicitly false, 0, off or no', function (mixed $raw, bool $expected): void {
+    expect(DemoRecipientGuard::switchedOn($raw))->toBe($expected);
+})->with([[null, true], ['', true], ['  ', true], ['true', true], ['1', true], ['false', false], ['FALSE', false], ['0', false], ['off', false], ['no', false]]);
 
-    expect($config['demo_guard']['enabled'])->toBe($expected);
-
-    unset($_ENV['DEMO_DELIVERY_GUARD']);
-    putenv('DEMO_DELIVERY_GUARD');
-})->with([['', true], ['true', true], ['1', true], ['false', false], ['0', false], ['off', false]]);
+it('ships the guard switched on by default', function (): void {
+    expect(config('services.demo_guard.enabled'))->toBeTrue();
+});
