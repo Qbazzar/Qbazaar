@@ -1,0 +1,232 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+
+import { account, apiAs, type Account, type ApiClient } from './accounts';
+import { EVIDENCE_DIR, isLocalUrl, isProductionUrl, WEB_URL } from './env';
+import { tr, trPattern, type Locale } from './i18n';
+
+export type Device = 'desktop' | 'phone';
+export type Axis = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
+export interface Variant {
+  locale: Locale;
+  device: Device;
+  /** Phone width for the layout checks; 390 when left out. */
+  width?: number;
+}
+
+export interface KnownBug {
+  /** Short, plain sentence of what is wrong in the product. */
+  summary: string;
+  /** Where the bug is written down (a heading of PRODUCT-BUGS.md). */
+  note: string;
+}
+
+export interface ScenarioMeta {
+  /** Stable id such as "A1"; also the prefix of the video file name. */
+  id: string;
+  axis: Axis;
+  /** What a client would call this check, in plain words. */
+  titleEn: string;
+  titleAr: string;
+  /** Defaults to English on desktop and Arabic on a phone. List all four where both widths and languages matter. */
+  variants?: Variant[];
+  knownBug?: KnownBug;
+}
+
+export const DEFAULT_VARIANTS: Variant[] = [
+  { locale: 'en', device: 'desktop' },
+  { locale: 'ar', device: 'phone' },
+];
+
+export const ALL_VARIANTS: Variant[] = [
+  { locale: 'en', device: 'desktop' },
+  { locale: 'en', device: 'phone' },
+  { locale: 'ar', device: 'desktop' },
+  { locale: 'ar', device: 'phone' },
+];
+
+const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  phone: { width: 390, height: 844 },
+} as const;
+
+/** Small files: the video is scaled down, the screenshots keep the full size. */
+const VIDEO_SIZE = {
+  desktop: { width: 960, height: 600 },
+  phone: { width: 360, height: 780 },
+} as const;
+
+/** One person on one screen: a browser context with a video, plus an API client for setting data up. */
+export class Actor {
+  constructor(
+    readonly name: string,
+    readonly page: Page,
+    readonly context: BrowserContext,
+    readonly who: Account | null,
+    readonly locale: Locale,
+    private readonly scenarioCtx: ScenarioContext,
+  ) {}
+
+  get api(): ApiClient {
+    if (!this.who) throw new Error(`${this.name} is a guest and has no API client`);
+    return apiAs(this.who.key);
+  }
+
+  tr(key: string, vars?: Record<string, string | number>): string {
+    return tr(this.locale, key, vars);
+  }
+
+  async goto(pathName: string): Promise<void> {
+    await this.page.goto(`${WEB_URL}${pathName}`);
+  }
+
+  /** Signs in through the real sign-in screen (the way a person does). */
+  async signIn(options: { from?: string } = {}): Promise<void> {
+    if (!this.who) throw new Error('A guest cannot sign in');
+    await this.goto(options.from ? `/login?from=${encodeURIComponent(options.from)}` : '/login');
+    await this.page.locator('input[autocomplete="username"]').fill(this.who.email);
+    await this.page.locator('input[type="password"]').fill(this.who.password);
+    await this.page.getByRole('button', { name: tr(this.locale, 'auth.login.submit') }).click();
+    await expect(this.page).not.toHaveURL(/\/login(\?|$)/);
+  }
+
+  async shot(name: string): Promise<void> {
+    await this.scenarioCtx.shot(this, name);
+  }
+
+  /** The page must never scroll sideways. */
+  async expectNoHorizontalScroll(): Promise<void> {
+    await expect
+      .poll(() => this.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), {
+        message: 'the page scrolls sideways',
+      })
+      .toBeLessThanOrEqual(0);
+  }
+}
+
+export class ScenarioContext {
+  readonly actors: Actor[] = [];
+  readonly violations: string[] = [];
+  private shots = 0;
+
+  constructor(
+    readonly meta: ScenarioMeta,
+    readonly variant: Variant,
+    private readonly info: TestInfo,
+    private readonly browser: import('@playwright/test').Browser,
+  ) {}
+
+  get locale(): Locale {
+    return this.variant.locale;
+  }
+
+  get isPhone(): boolean {
+    return this.variant.device === 'phone';
+  }
+
+  tr(key: string, vars?: Record<string, string | number>): string {
+    return tr(this.locale, key, vars);
+  }
+
+  trPattern(key: string): RegExp {
+    return trPattern(this.locale, key);
+  }
+
+  /** A person with their own browser and video. `accountKey` null is a guest. */
+  async actor(name: string, accountKey: string | null, options: { locale?: Locale } = {}): Promise<Actor> {
+    const locale = options.locale ?? this.locale;
+    const device = this.variant.device;
+    const width = this.variant.width;
+    const viewport = width ? { width, height: 844 } : VIEWPORTS[device];
+    const context = await this.browser.newContext({
+      viewport,
+      locale: locale === 'ar' ? 'ar-QA' : 'en-US',
+      isMobile: device === 'phone',
+      hasTouch: device === 'phone',
+      recordVideo: { dir: this.info.outputPath(`video-${name}`), size: VIDEO_SIZE[device] },
+    });
+    await context.addCookies([{ name: 'NEXT_LOCALE', value: locale, url: WEB_URL }]);
+    await this.guardOrigins(context);
+    const page = await context.newPage();
+    const actor = new Actor(name, page, context, accountKey ? account(accountKey) : null, locale, this);
+    this.actors.push(actor);
+    return actor;
+  }
+
+  /** Only the local stack is reachable; a call to production is aborted and fails the scenario. */
+  private async guardOrigins(context: BrowserContext): Promise<void> {
+    await context.route('**/*', async (route) => {
+      const url = route.request().url();
+      if (url.startsWith('data:') || url.startsWith('blob:') || isLocalUrl(url)) return route.continue();
+      if (isProductionUrl(url)) this.violations.push(`blocked a request to production: ${new URL(url).hostname}`);
+      return route.abort('blockedbyclient');
+    });
+  }
+
+  async shot(actor: Actor, name: string): Promise<void> {
+    const dir = path.join(EVIDENCE_DIR, 'screenshots');
+    fs.mkdirSync(dir, { recursive: true });
+    this.shots += 1;
+    const file = path.join(dir, `${this.baseName()}__${String(this.shots).padStart(2, '0')}-${slug(name)}.png`);
+    await actor.page.screenshot({ path: file });
+    await this.info.attach(`screenshot:${name}`, { path: file, contentType: 'image/png' });
+  }
+
+  step<T>(title: string, body: () => Promise<T>): Promise<T> {
+    return test.step(title, body);
+  }
+
+  baseName(): string {
+    return `${this.meta.id}__${this.variant.locale}-${this.variant.device}${this.variant.width ? this.variant.width : ''}`;
+  }
+
+  /** Closes every browser (which finishes the videos) and copies them next to the report. */
+  async finish(): Promise<void> {
+    const dir = path.join(EVIDENCE_DIR, 'videos');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const actor of this.actors) {
+      const video = actor.page.video();
+      await actor.context.close();
+      if (!video) continue;
+      const target = path.join(dir, `${this.baseName()}__${slug(actor.name)}.webm`);
+      await video.saveAs(target);
+      await this.info.attach(`video:${actor.name}`, { path: target, contentType: 'video/webm' });
+    }
+  }
+}
+
+function slug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+/** Declares one acceptance scenario; it runs once per variant, each with its own videos. */
+export function scenario(meta: ScenarioMeta, body: (ctx: ScenarioContext) => Promise<void>): void {
+  for (const variant of meta.variants ?? DEFAULT_VARIANTS) {
+    const label = `${variant.locale.toUpperCase()} ${variant.device === 'phone' ? `phone ${variant.width ?? 390}` : 'desktop 1440'}`;
+    const annotation = [
+      { type: 'axis', description: meta.axis },
+      { type: 'scenario', description: meta.id },
+      { type: 'title-en', description: meta.titleEn },
+      { type: 'title-ar', description: meta.titleAr },
+      { type: 'locale', description: variant.locale },
+      { type: 'device', description: variant.device === 'phone' ? String(variant.width ?? 390) : '1440' },
+      ...(meta.knownBug ? [{ type: 'known-bug', description: `${meta.knownBug.summary} | ${meta.knownBug.note}` }] : []),
+    ];
+
+    test(`${meta.id} · ${meta.titleEn} [${label}]`, { annotation }, async ({ browser }, info) => {
+      if (meta.knownBug) test.fail(true, meta.knownBug.summary);
+      const ctx = new ScenarioContext(meta, variant, info, browser);
+      try {
+        await body(ctx);
+        expect(ctx.violations, 'the scenario must never reach production').toEqual([]);
+      } finally {
+        await ctx.finish();
+      }
+    });
+  }
+}
+
+export { expect };

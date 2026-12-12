@@ -1,0 +1,15 @@
+{
+  "name": "qbazaar-acceptance-run",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Recorded acceptance run of the QBazaar web on a throwaway local stack (video evidence per scenario)",
+  "scripts": {
+    "test": "playwright test",
+    "summary": "node scripts/summary.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "@playwright/test": "1.64.0",
+    "@types/node": "^20.19.0"
+  }
+}

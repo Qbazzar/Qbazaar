@@ -1,0 +1,35 @@
+{
+  "_comment": "Accounts created in the throwaway database before the run. Passwords are generated per run and masked; this file holds no secret.",
+  "accounts": [
+    { "key": "buyer1", "kind": "buyer", "name": "Acceptance Buyer One", "language": "en" },
+    { "key": "buyer2", "kind": "buyer", "name": "Acceptance Buyer Two", "language": "ar" },
+    { "key": "seller_individual", "kind": "individual_seller", "name": "Acceptance Individual Seller", "language": "en" },
+    { "key": "seller_business", "kind": "business_seller", "name": "Acceptance Business Seller", "language": "en", "business_name": "Acceptance Motors" },
+    { "key": "moderator", "kind": "staff", "role": "moderator", "name": "Acceptance Moderator", "language": "en" },
+    { "key": "support", "kind": "staff", "role": "support", "name": "Acceptance Support Agent", "language": "en" },
+    { "key": "admin", "kind": "staff", "role": "super_admin", "name": "Acceptance Administrator", "language": "en" },
+
+    { "key": "a_user", "kind": "buyer", "name": "Acceptance Account User", "language": "en" },
+    { "key": "a_reset", "kind": "buyer", "name": "Acceptance Reset User", "language": "en" },
+    { "key": "a_other", "kind": "buyer", "name": "Acceptance Other User", "language": "en" },
+
+    { "key": "b_seller", "kind": "individual_seller", "name": "Acceptance Ads Seller", "language": "en" },
+    { "key": "b_buyer", "kind": "buyer", "name": "Acceptance Ads Buyer", "language": "en" },
+
+    { "key": "c_buyer", "kind": "buyer", "name": "Acceptance Deal Buyer", "language": "en" },
+    { "key": "c_buyer2", "kind": "buyer", "name": "Acceptance Deal Buyer Two", "language": "en" },
+    { "key": "c_seller", "kind": "individual_seller", "name": "Acceptance Deal Seller", "language": "en" },
+    { "key": "c_seller_biz", "kind": "business_seller", "name": "Acceptance Deal Business", "language": "en", "business_name": "Acceptance Deals Co" },
+
+    { "key": "d_buyer", "kind": "buyer", "name": "Acceptance Chat Buyer", "language": "en" },
+    { "key": "d_seller", "kind": "individual_seller", "name": "Acceptance Chat Seller", "language": "en" },
+
+    { "key": "e_reporter", "kind": "buyer", "name": "Acceptance Reporter", "language": "en" },
+    { "key": "e_seller", "kind": "individual_seller", "name": "Acceptance Reported Seller", "language": "en" },
+    { "key": "e_blocker", "kind": "buyer", "name": "Acceptance Blocker", "language": "en" },
+    { "key": "e_blocked", "kind": "individual_seller", "name": "Acceptance Blocked Seller", "language": "en" },
+    { "key": "e_ticket", "kind": "buyer", "name": "Acceptance Ticket Owner", "language": "en" },
+
+    { "key": "f_user", "kind": "buyer", "name": "Acceptance Layout User", "language": "en" }
+  ]
+}

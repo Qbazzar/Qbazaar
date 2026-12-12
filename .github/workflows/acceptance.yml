@@ -1,0 +1,280 @@
+name: Acceptance · recorded run
+
+# The client's acceptance run on a throwaway stack that lives inside the runner: MariaDB, the Laravel API seeded with
+# the demo data, a queue worker and the built web. Playwright drives it like a person (English and Arabic, phone and
+# desktop widths) and records one video per scenario, with a results.json that names the axis, the Arabic and English
+# title, the result and the video of every scenario.
+#
+# Nothing here can reach production: the web is built for http://localhost:8000, the stack answers only on the
+# runner, mail and SMS use the log drivers (no provider key exists), one-time codes are read from the stack's own log
+# and database, and the tests refuse to start unless every origin is local (tools/acceptance/lib/env.ts). The
+# accounts are created in the throwaway database with passwords generated at run time and masked in the log.
+#
+# Same approach as parity-local.yml (branch ci/parity-local-signed-in): once its .github/actions/web-serve is in
+# main this job can use that action instead of the inline web steps below.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/acceptance/**'
+      - '.github/workflows/acceptance.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  WEB: http://localhost:3000
+  API: http://localhost:8000
+
+jobs:
+  acceptance:
+    name: Acceptance · recorded run
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: qbazaar_acceptance
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    # Read by every artisan command and by the server; an environment variable beats .env.
+    env:
+      APP_ENV: local
+      APP_DEBUG: 'false'
+      APP_URL: http://localhost:8000
+      WEB_URL: http://localhost:3000
+      LOG_CHANNEL: single
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: qbazaar_acceptance
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+      BCRYPT_ROUNDS: '8'
+      # Files, not `array`: a sign-in challenge, a send cooldown and a login throttle must live across requests.
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: database
+      SCOUT_DRIVER: collection
+      BROADCAST_CONNECTION: 'null'
+      MAIL_MAILER: log
+      AD_VIEWS_BUFFER: database
+      PULSE_ENABLED: 'false'
+      TELESCOPE_ENABLED: 'false'
+      # No provider exists here: SMS goes to the log driver, so codes are read from the stack's own log.
+      SMS_DRIVER: log
+      TWILIO_SID: ''
+      TWILIO_TOKEN: ''
+      OTP_FIXED_CODE: ''
+      TURNSTILE_ENABLED: 'false'
+      # The delivery guard hides codes sent to demo addresses; the accounts of this run use acceptance.invalid and
+      # the only mail and SMS drivers are the log ones, so nothing can leave the runner.
+      DEMO_DELIVERY_GUARD: 'false'
+      # Staff sign in with a password only (no authenticator app exists in a throwaway database).
+      ADMIN_TWO_FACTOR_ENFORCED: 'false'
+      API_REQUESTS_PER_MINUTE: '100000'
+      API_GUEST_REQUESTS_PER_MINUTE: '100000'
+      SEARCH_REQUESTS_PER_MINUTE: '100000'
+      PHP_CLI_SERVER_WORKERS: '4'
+      PAYMENTS_ENABLED: 'false'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Fail closed before anything is built: every address this job uses must be the runner itself.
+      - name: Check that every origin is the local stack
+        run: |
+          for value in "$WEB" "$API" "$APP_URL" "$WEB_URL" "$DB_HOST"; do
+            case "$value" in
+              http://localhost:*|http://127.0.0.1:*|127.0.0.1) ;;
+              *) echo "::error::$value is not the local stack"; exit 1 ;;
+            esac
+          done
+          if env | grep -i 'qbazaar\.qa'; then echo "::error::a production name is in the environment"; exit 1; fi
+          [ "$MAIL_MAILER" = "log" ] && [ "$SMS_DRIVER" = "log" ] || { echo "::error::mail and SMS must use the log drivers"; exit 1; }
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_mysql, pcntl, posix, gd, exif, zip, bcmath
+          ini-values: zend.exception_ignore_args=On
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: qbazaar-api/vendor
+          key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php84-
+
+      - name: Install Composer dependencies
+        working-directory: qbazaar-api
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Prepare the API (.env, key, storage link)
+        working-directory: qbazaar-api
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan storage:link
+          mysql --protocol=tcp -h 127.0.0.1 -u root -e "ALTER DATABASE qbazaar_acceptance CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+      # The design's members, listings and photos through the production actions. Sync queue and inline image
+      # conversion here, so no job waits in the table when the worker starts.
+      - name: Seed the demo data
+        working-directory: qbazaar-api
+        env:
+          QUEUE_CONNECTION: sync
+        run: php artisan qbazaar:demo --fresh --users=20 --ads=80 --sync-media --no-interaction
+
+      # Buyers, sellers and staff of the run. Passwords are random; the file lives in the runner's temp dir only.
+      - name: Create the acceptance accounts
+        working-directory: qbazaar-api
+        env:
+          ACCEPTANCE_ACCOUNTS_SPEC: ${{ github.workspace }}/tools/acceptance/accounts.spec.json
+          ACCEPTANCE_ACCOUNTS_PHP: ${{ github.workspace }}/tools/acceptance/stack/accounts.php
+          ACCEPTANCE_CREDENTIALS_OUT: ${{ runner.temp }}/acceptance-credentials.json
+        run: |
+          php artisan tinker --execute="require getenv('ACCEPTANCE_ACCOUNTS_PHP');"
+          node -e "for (const v of Object.values(require(process.env.ACCEPTANCE_CREDENTIALS_OUT))) console.log('::add-mask::' + v.password)"
+          echo "accounts: $(node -e "console.log(Object.keys(require(process.env.ACCEPTANCE_CREDENTIALS_OUT)).join(', '))")"
+
+      - name: Serve the API
+        working-directory: qbazaar-api
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/api-serve.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -sf -o /dev/null "$API/up"; then echo "the API answers after ${attempt} tries"; exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api-serve.log"
+          exit 1
+
+      - name: Start the queue worker
+        working-directory: qbazaar-api
+        run: |
+          nohup php artisan queue:work database --queue=realtime,otp,notifications,default,search,media,low --sleep=1 --tries=1 --timeout=120 > "$RUNNER_TEMP/queue-work.log" 2>&1 &
+          sleep 3
+          pgrep -f "queue:work" > /dev/null || { cat "$RUNNER_TEMP/queue-work.log"; exit 1; }
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: qbazaar-web/package-lock.json
+
+      - name: Use npm 11
+        run: npm install -g npm@11 --no-audit --no-fund && npm --version
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: qbazaar-web/.next/cache
+          key: next-${{ runner.os }}-acceptance-${{ hashFiles('qbazaar-web/package-lock.json') }}-${{ hashFiles('qbazaar-web/app/**', 'qbazaar-web/components/**', 'qbazaar-web/lib/**', 'qbazaar-web/hooks/**', 'qbazaar-web/store/**', 'qbazaar-web/styles/**', 'qbazaar-web/i18n/**') }}
+          restore-keys: |
+            next-${{ runner.os }}-acceptance-${{ hashFiles('qbazaar-web/package-lock.json') }}-
+
+      - name: Install the web
+        working-directory: qbazaar-web
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the web for the local API
+        working-directory: qbazaar-web
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          NEXT_PUBLIC_API_URL: ${{ env.API }}
+          NEXT_PUBLIC_APP_URL: ${{ env.WEB }}
+
+      # The build must read the stack, never production: its client bundle and its server output are searched for
+      # the API host only (a canonical link or legal text may name qbazaar.qa, which is not the API).
+      - name: Check the web build does not call the production API
+        run: |
+          if grep -rIl --exclude-dir=cache 'api\.qbazaar\.qa' qbazaar-web/.next; then
+            echo "::error::the web build still holds the production API origin (files above)"; exit 1
+          fi
+          grep -rIl --exclude-dir=cache "localhost:8000" qbazaar-web/.next/static > /dev/null || { echo "::error::the web build does not name the local API"; exit 1; }
+
+      - name: Serve the web on localhost:3000
+        working-directory: qbazaar-web
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          nohup npm run start -- --port 3000 > "$RUNNER_TEMP/next-start.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -sf -o /dev/null http://localhost:3000/login; then echo "next start answers after ${attempt} tries"; exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/next-start.log"
+          exit 1
+
+      # The lock file is committed once it exists. Until then the install writes one, which is uploaded below.
+      - name: Install the acceptance run
+        working-directory: tools/acceptance
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+
+      - name: Run the acceptance scenarios
+        id: scenarios
+        working-directory: tools/acceptance
+        env:
+          ACCEPTANCE_THROWAWAY_STACK: 'yes'
+          ACCEPTANCE_WEB_URL: ${{ env.WEB }}
+          ACCEPTANCE_API_URL: ${{ env.API }}
+          ACCEPTANCE_API_LOG: ${{ github.workspace }}/qbazaar-api/storage/logs/laravel.log
+          ACCEPTANCE_CREDENTIALS_FILE: ${{ runner.temp }}/acceptance-credentials.json
+          ACCEPTANCE_EVIDENCE_DIR: ${{ github.workspace }}/acceptance-evidence
+          ACCEPTANCE_DB_NAME: qbazaar_acceptance
+        run: npx playwright test
+
+      - name: Write the job summary
+        if: always()
+        working-directory: tools/acceptance
+        env:
+          ACCEPTANCE_EVIDENCE_DIR: ${{ github.workspace }}/acceptance-evidence
+        run: node scripts/summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evidence (videos, screenshots, results.json)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-recorded-run-${{ github.run_id }}
+          path: acceptance-evidence
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the generated lock file
+        if: always() && hashFiles('tools/acceptance/package-lock.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-lockfile-${{ github.run_id }}
+          path: tools/acceptance/package-lock.json
+          retention-days: 7
+
+      # Evidence for a failure: the stack's own logs (no password is ever written to them).
+      - name: Show the stack logs
+        if: failure()
+        run: |
+          echo "--- API log tail"; tail -n 80 qbazaar-api/storage/logs/laravel.log || true
+          echo "--- queue worker"; tail -n 30 "$RUNNER_TEMP/queue-work.log" || true
+          echo "--- API server"; tail -n 20 "$RUNNER_TEMP/api-serve.log" || true
