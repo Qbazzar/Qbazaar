@@ -15,6 +15,7 @@ use App\Models\Ad;
 use App\Models\Order;
 use App\Models\PurchaseRequest;
 use App\Models\User;
+use App\Services\PurchaseRequests\PurchaseRequestTransitionService;
 use Database\Seeders\Demo\Catalog\Phrases;
 use Database\Seeders\Demo\DemoContext;
 use Database\Seeders\Demo\DemoFinance;
@@ -33,7 +34,7 @@ final class SeedPurchaseRequests
     private const array PLAN = [
         PurchaseRequestStatus::PAID, PurchaseRequestStatus::PENDING, PurchaseRequestStatus::ACCEPTED,
         PurchaseRequestStatus::REJECTED, PurchaseRequestStatus::CANCELLED, PurchaseRequestStatus::PAID,
-        PurchaseRequestStatus::PENDING, PurchaseRequestStatus::ACCEPTED,
+        PurchaseRequestStatus::PENDING, PurchaseRequestStatus::ACCEPTED, PurchaseRequestStatus::EXPIRED,
     ];
 
     private const float REQUESTS_PER_AD = 0.06;
@@ -43,6 +44,7 @@ final class SeedPurchaseRequests
         private readonly AcceptPurchaseRequestAction $accept,
         private readonly RejectPurchaseRequestAction $reject,
         private readonly CancelPurchaseRequestAction $cancel,
+        private readonly PurchaseRequestTransitionService $transitions,
         private readonly DemoFinance $finance,
         private readonly OrderJourney $journey,
     ) {}
@@ -74,6 +76,7 @@ final class SeedPurchaseRequests
 
         match ($target) {
             PurchaseRequestStatus::PENDING => null,
+            PurchaseRequestStatus::EXPIRED => $context->clock->at($answeredAt, fn () => $this->transitions->expireIfDue($request, $answeredAt)),
             PurchaseRequestStatus::REJECTED => $context->clock->at($answeredAt, fn () => ($this->reject)($seller, $request)),
             PurchaseRequestStatus::CANCELLED => $context->clock->at($answeredAt, fn () => ($this->cancel)($buyer, $request)),
             PurchaseRequestStatus::ACCEPTED => $this->acceptAndPlace($context, $request, $ad, $buyer, $index % 2 === 0 ? OrderOutcome::AWAITING_HANDOVER : OrderOutcome::CREATED, $answeredAt),

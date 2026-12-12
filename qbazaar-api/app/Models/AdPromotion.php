@@ -36,6 +36,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $activated_at
  * @property Carbon|null $expired_at
  * @property Carbon|null $rejected_at
+ * @property string|null $cancelled_by
+ * @property string|null $cancellation_reason
+ * @property Carbon|null $cancelled_at
+ * @property Carbon|null $refunded_at
+ * @property string|null $refunded_amount
+ * @property string|null $refund_mode
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Ad|null $ad
@@ -67,6 +73,9 @@ class AdPromotion extends Model
             'activated_at' => 'datetime',
             'expired_at' => 'datetime',
             'rejected_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+            'refunded_at' => 'datetime',
+            'refunded_amount' => 'decimal:2',
         ];
     }
 

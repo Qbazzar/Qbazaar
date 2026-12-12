@@ -9,9 +9,11 @@ use App\Data\Ledger\LedgerReference;
 use App\Enums\LedgerAccountType;
 use App\Enums\LedgerReferenceType;
 use App\Enums\PromotionPaymentMethod;
+use App\Enums\PromotionRefundMode;
 use App\Enums\PromotionStatus;
 use App\Enums\PromotionType;
 use App\Events\Promotions\PromotionActivated;
+use App\Events\Promotions\PromotionCancelled;
 use App\Events\Promotions\PromotionExpired;
 use App\Events\Promotions\PromotionRejected;
 use App\Exceptions\DomainException;
@@ -22,6 +24,7 @@ use App\Models\AdPromotion;
 use App\Models\User;
 use App\Services\Ledger\LedgerRecipes;
 use App\Services\Ledger\WalletService;
+use App\Support\Money;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +43,7 @@ class PromotionLifecycleService
         private readonly PromotionCatalog $catalog,
         private readonly LedgerRecipes $recipes,
         private readonly WalletService $wallets,
+        private readonly PromotionRefundCalculator $refunds,
     ) {}
 
     /**
@@ -96,6 +100,13 @@ class PromotionLifecycleService
     {
         return $this->withLockedPromotion($promotion, function (?Ad $lockedAd, AdPromotion $locked) use ($admin): Closure {
             $this->assertCanMove($locked, PromotionStatus::ACTIVE);
+
+            // Revenue booked for an ad nobody can see would buy nothing and
+            // could not be undone quietly; finance rejects the transfer instead.
+            if ($lockedAd === null || ! $lockedAd->isPubliclyListed()) {
+                throw new DomainException(ErrorCode::PROMOTION_AD_NOT_LISTED);
+            }
+
             $locked->forceFill(['reviewed_by' => $admin->id]);
 
             $this->recipes->purchasePromotionByBankTransfer($locked->price, $this->referenceOf($locked), LedgerActor::admin($admin));
@@ -117,6 +128,75 @@ class PromotionLifecycleService
 
             return fn () => PromotionRejected::dispatch($locked);
         });
+    }
+
+    /**
+     * An admin cancels a pending or active promotion with a written reason.
+     * An active one was paid (wallet, or a bank transfer already booked), so
+     * its price goes back to the seller's wallet through the ledger in the
+     * same transaction; a pending one has nothing booked. Cancelling twice is
+     * refused, so the seller is never refunded twice.
+     */
+    public function cancel(AdPromotion $promotion, User $admin, string $reason, PromotionRefundMode $mode = PromotionRefundMode::PRO_RATA, ?string $quotedAmount = null): AdPromotion
+    {
+        return $this->withLockedPromotion($promotion, function (?Ad $lockedAd, AdPromotion $locked) use ($admin, $reason, $mode, $quotedAmount): Closure {
+            $this->assertCanMove($locked, PromotionStatus::CANCELLED);
+
+            $attributes = ['cancelled_by' => $admin->id, 'cancellation_reason' => $reason];
+
+            if ($locked->status === PromotionStatus::ACTIVE) {
+                $attributes += $this->refund($locked, $admin, $reason, $mode, $quotedAmount);
+            }
+
+            $this->moveTo($locked, PromotionStatus::CANCELLED, $attributes);
+            $this->refreshRank($lockedAd);
+
+            return function () use ($locked): void {
+                PromotionCancelled::dispatch($locked);
+                WarmCatalogCacheJob::dispatch();
+            };
+        });
+    }
+
+    /**
+     * Books the refund and returns the columns that record it. The amount the
+     * admin confirmed is paid as long as the clock has not moved it by more
+     * than 1% of the price since; a bigger gap asks them to look again.
+     *
+     * @return array<string, mixed>
+     */
+    private function refund(AdPromotion $promotion, User $admin, string $reason, PromotionRefundMode $mode, ?string $quotedAmount): array
+    {
+        if ($promotion->user_id === null) {
+            throw new DomainException(ErrorCode::PROMOTION_INVALID_TRANSITION, details: ['from' => $promotion->status->value, 'to' => PromotionStatus::CANCELLED->value]);
+        }
+
+        $amount = $this->confirmedAmount($this->refunds->amount($promotion, $mode), $quotedAmount, $promotion->price);
+        $columns = ['refund_mode' => $mode->value, 'refunded_amount' => $amount];
+
+        if (! Money::isPositive($amount)) {
+            return $columns;
+        }
+
+        $this->recipes->refundPromotionToWallet($promotion->user_id, $amount, $this->referenceOf($promotion), LedgerActor::admin($admin), $reason);
+
+        return $columns + ['refunded_at' => now()];
+    }
+
+    private function confirmedAmount(string $computed, ?string $quoted, string $price): string
+    {
+        if ($quoted === null) {
+            return $computed;
+        }
+
+        $quoted = Money::of($quoted);
+        $gap = ltrim(Money::subtract($quoted, $computed), '-');
+
+        if (Money::compare($gap, Money::percentOf($price, '1.00')) > 0 || Money::compare($quoted, $price) > 0) {
+            throw new DomainException(ErrorCode::PROMOTION_REFUND_CHANGED);
+        }
+
+        return $quoted;
     }
 
     /**

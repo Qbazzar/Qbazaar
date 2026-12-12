@@ -24,6 +24,7 @@ use App\Services\Ads\Views\AdViewCountWriter;
 use App\Services\Ads\Views\DatabaseAdViewCounter;
 use App\Services\Ads\Views\RedisAdViewCounter;
 use App\Services\Auth\AuthRateLimiters;
+use App\Services\Deals\DealStageRecorder;
 use App\Services\Moderation\ModerationRulesService;
 use App\Services\Payments\CashGateway;
 use App\Services\Payments\PaymentGateways;
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // One cache read per request/job, however many times the overlay and views ask.
         $this->app->scoped(IntegrationSettings::class);
+        $this->app->scoped(DealStageRecorder::class);
 
         // Scoped, not a singleton: a long-lived Horizon worker must pick up
         // rules the admin edits, so the parsed lists live for one request or

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DealSubject;
 use App\Enums\OfferParty;
 use App\Enums\OfferStatus;
+use App\Models\Concerns\RecordsStatusHistory;
+use App\Models\Contracts\TracksDealStatus;
 use Database\Factories\OfferFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,10 +65,10 @@ use Illuminate\Support\Carbon;
  * @property Message|null $message
  * @property Offer|null $parentOffer
  */
-class Offer extends Model
+class Offer extends Model implements TracksDealStatus
 {
     /** @use HasFactory<OfferFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, RecordsStatusHistory;
 
     protected $table = 'offers';
 
@@ -118,6 +121,11 @@ class Offer extends Model
             'withdrawn_at' => 'datetime',
             'countered_at' => 'datetime',
         ];
+    }
+
+    public function dealSubject(): DealSubject
+    {
+        return DealSubject::OFFER;
     }
 
     protected static function booted(): void

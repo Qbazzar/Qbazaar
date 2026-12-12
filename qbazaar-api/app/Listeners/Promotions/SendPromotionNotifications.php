@@ -7,6 +7,7 @@ namespace App\Listeners\Promotions;
 use App\Enums\PromotionNotice;
 use App\Enums\PromotionPaymentMethod;
 use App\Events\Promotions\PromotionActivated;
+use App\Events\Promotions\PromotionCancelled;
 use App\Events\Promotions\PromotionExpired;
 use App\Events\Promotions\PromotionRejected;
 use App\Models\Ad;
@@ -20,7 +21,7 @@ use App\Notifications\Promotions\PromotionActivityNotification;
  */
 class SendPromotionNotifications
 {
-    public function handle(PromotionActivated|PromotionExpired|PromotionRejected $event): void
+    public function handle(PromotionActivated|PromotionExpired|PromotionRejected|PromotionCancelled $event): void
     {
         $promotion = $event->promotion;
 
@@ -38,6 +39,8 @@ class SendPromotionNotifications
             $event instanceof PromotionActivated => PromotionNotice::ACTIVATED,
             $event instanceof PromotionExpired => PromotionNotice::EXPIRED,
             $event instanceof PromotionRejected => PromotionNotice::REJECTED,
+            $promotion->refunded_at !== null => PromotionNotice::CANCELLED_REFUNDED,
+            default => PromotionNotice::CANCELLED,
         };
         $adTitle = (string) Ad::withTrashed()->whereKey($promotion->ad_id)->value('title');
 

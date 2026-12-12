@@ -69,7 +69,7 @@ export interface DealOffer {
 
 // ── Purchase requests ("Buy Now") ────────────────────────────────────────
 
-export type PurchaseRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'paid';
+export type PurchaseRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'paid' | 'expired';
 
 export interface PurchaseRequest {
   id: string;
@@ -179,6 +179,25 @@ export interface Order {
   review: OrderReview | null;
   /** True only for the buyer of a completed order that has no review yet. */
   can_review: boolean;
+  /** Who completed the order; null while it is open or when it was not completed. */
+  completed_by: 'buyer' | 'seller' | 'platform' | null;
+  /** When the buyer confirmed receipt (optional step after the handover). */
+  buyer_received_at: string | null;
+}
+
+export type OrderHistorySubject = 'purchase_request' | 'offer' | 'order';
+export type OrderHistoryActor = 'buyer' | 'seller' | 'platform' | 'system';
+
+/** One recorded stage change of the deal behind an order. `to_status` `buyer_received` is the buyer's receipt confirmation. */
+export interface OrderHistoryEntry {
+  id: string;
+  subject: OrderHistorySubject;
+  from_status: string | null;
+  to_status: string;
+  actor_role: OrderHistoryActor;
+  /** A reason key (`expired`, `ad_sold`, `ad_unavailable`, `another_deal_accepted`) or the user's own text. */
+  reason: string | null;
+  created_at: string;
 }
 
 export interface CheckoutQuote {
@@ -334,7 +353,7 @@ export interface AdPromotion {
   ad_id: string | null;
   ad_title?: string | null;
   type: PromotionType;
-  status: 'pending_payment' | 'active' | 'expired' | 'rejected';
+  status: 'pending_payment' | 'active' | 'expired' | 'rejected' | 'cancelled';
   payment_method: PromotionPaymentMethod;
   price: DecimalAmount;
   currency: string;

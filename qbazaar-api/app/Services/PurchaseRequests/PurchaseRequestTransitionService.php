@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Services\PurchaseRequests;
 
+use App\Enums\DealReason;
 use App\Enums\PurchaseRequestStatus;
 use App\Events\PurchaseRequests\PurchaseRequestCancelled;
+use App\Events\PurchaseRequests\PurchaseRequestExpired;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\Ad;
 use App\Models\Order;
 use App\Models\PurchaseRequest;
+use App\Services\Deals\DealStageRecorder;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -105,20 +109,45 @@ class PurchaseRequestTransitionService
      * accepted. Callers must hold the ad lock or be changing the ad itself.
      * A NULL `cancelled_by` marks the platform as the closer.
      */
-    public function cancelOpenRequestsOnAd(string $adId, ?string $exceptRequestId = null): void
+    public function cancelOpenRequestsOnAd(string $adId, ?string $exceptRequestId = null, DealReason $reason = DealReason::AD_UNAVAILABLE): void
     {
-        DB::transaction(function () use ($adId, $exceptRequestId): void {
+        DB::transaction(function () use ($adId, $exceptRequestId, $reason): void {
             PurchaseRequest::query()
                 ->where('ad_id', $adId)
                 ->where('is_open', true)
                 ->when($exceptRequestId !== null, fn ($query) => $query->whereKeyNot($exceptRequestId))
                 ->lockForUpdate()
                 ->get()
-                ->each(function (PurchaseRequest $request): void {
-                    $this->moveTo($request, PurchaseRequestStatus::CANCELLED);
+                ->each(function (PurchaseRequest $request) use ($reason): void {
+                    app(DealStageRecorder::class)->asPlatform(
+                        $reason->value,
+                        fn () => $this->moveTo($request, PurchaseRequestStatus::CANCELLED),
+                    );
 
                     DB::afterCommit(fn () => PurchaseRequestCancelled::dispatch($request, $request->buyer_id));
                 });
+        });
+    }
+
+    /**
+     * Closes a pending request the seller never answered. Returns false when
+     * a concurrent answer already moved it on.
+     */
+    public function expireIfDue(PurchaseRequest $request, CarbonInterface $cutoff): bool
+    {
+        return DB::transaction(function () use ($request, $cutoff): bool {
+            /** @var PurchaseRequest|null $locked */
+            $locked = PurchaseRequest::query()->whereKey($request->getKey())->lockForUpdate()->first();
+
+            if ($locked === null || $locked->status !== PurchaseRequestStatus::PENDING || $locked->created_at->greaterThan($cutoff)) {
+                return false;
+            }
+
+            app(DealStageRecorder::class)->asPlatform(DealReason::EXPIRED->value, fn () => $this->moveTo($locked, PurchaseRequestStatus::EXPIRED));
+
+            DB::afterCommit(fn () => PurchaseRequestExpired::dispatch($locked, $locked->buyer_id));
+
+            return true;
         });
     }
 

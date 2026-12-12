@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Ads;
 
+use App\Actions\Ads\MarkAdSoldAction;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\Ads\AdResource;
 use App\Models\Ad;
-use App\Services\Ads\AdLifecycleService;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,7 +26,7 @@ class MarkSoldController extends Controller
      *
      * @throws DomainException
      */
-    public function __invoke(Request $request, AdLifecycleService $lifecycle, string $id): JsonResponse
+    public function __invoke(Request $request, MarkAdSoldAction $markSold, string $id): JsonResponse
     {
         $ad = Ad::query()->find($id);
 
@@ -35,7 +36,9 @@ class MarkSoldController extends Controller
 
         $this->authorize('mark-sold', $ad);
 
-        $ad = $lifecycle->markSold($ad);
+        /** @var User $seller */
+        $seller = $request->user();
+        $ad = $markSold($seller, $ad);
         $ad->load(['user', 'category', 'location', 'media']);
 
         return response()->json((new AdResource($ad))->toArray($request));

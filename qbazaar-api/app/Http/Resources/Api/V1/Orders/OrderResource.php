@@ -65,6 +65,8 @@ class OrderResource extends JsonResource
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
             'disputed_at' => $this->disputed_at?->toIso8601String(),
             'handed_over_at' => $this->handed_over_at?->toIso8601String(),
+            'completed_by' => $this->completed_by === null ? null : $this->actorRole($this->completed_by),
+            'buyer_received_at' => $this->buyer_received_at?->toIso8601String(),
             'report_problem_until' => $viewerRole === 'buyer'
                 ? app(OrderDisputeWindow::class)->closesAt($this->resource)?->toIso8601String()
                 : null,
@@ -91,6 +93,15 @@ class OrderResource extends JsonResource
             'comment' => $review->comment,
             'created_at' => $review->created_at->toIso8601String(),
         ];
+    }
+
+    private function actorRole(string $userId): string
+    {
+        return match ($userId) {
+            $this->buyer_id => 'buyer',
+            $this->seller_id => 'seller',
+            default => 'platform',
+        };
     }
 
     private function viewerRole(?User $user): ?string

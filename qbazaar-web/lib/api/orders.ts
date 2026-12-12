@@ -6,7 +6,17 @@
  * key so a retried click never runs twice.
  */
 import { api } from './client';
-import type { Checkout, CheckoutAddressInput, CheckoutPayload, CursorPage, DealRole, Order, OrderStatus, SavedAddress } from './commerce-types';
+import type {
+  Checkout,
+  CheckoutAddressInput,
+  CheckoutPayload,
+  CursorPage,
+  DealRole,
+  Order,
+  OrderHistoryEntry,
+  OrderStatus,
+  SavedAddress,
+} from './commerce-types';
 import { idempotent, query, unwrap, unwrapBody } from './request';
 import type { CreateReviewRequest, SuccessEnvelope } from './types';
 
@@ -26,6 +36,11 @@ export function listOrders({ role, status, cursor }: ListOrdersParams): Promise<
 
 export function getOrder(id: string): Promise<Order> {
   return unwrap(api.get<SuccessEnvelope<Order>>(`${ORDERS}/${encodeURIComponent(id)}`));
+}
+
+/** `GET /orders/{id}/history`: the stage changes of the request or offer and the order, oldest first; empty for old orders. */
+export function getOrderHistory(id: string): Promise<OrderHistoryEntry[]> {
+  return unwrap(api.get<SuccessEnvelope<OrderHistoryEntry[]>>(`${ORDERS}/${encodeURIComponent(id)}/history`));
 }
 
 export function getCheckout(orderId: string): Promise<Checkout> {
@@ -51,6 +66,17 @@ export function confirmHandover(orderId: string, idempotencyKey: string): Promis
   return unwrap(
     api.post<SuccessEnvelope<Order>>(
       `${ORDERS}/${encodeURIComponent(orderId)}/confirm-handover`,
+      undefined,
+      idempotent(idempotencyKey),
+    ),
+  );
+}
+
+/** The buyer of a completed order confirms they received the item (optional; the order is already completed). */
+export function confirmReceipt(orderId: string, idempotencyKey: string): Promise<Order> {
+  return unwrap(
+    api.post<SuccessEnvelope<Order>>(
+      `${ORDERS}/${encodeURIComponent(orderId)}/confirm-receipt`,
       undefined,
       idempotent(idempotencyKey),
     ),
