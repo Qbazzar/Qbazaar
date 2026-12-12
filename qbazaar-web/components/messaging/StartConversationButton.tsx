@@ -16,6 +16,7 @@ import { Button, type ButtonProps } from '@/components/design-system/Button';
 import { ChatSquareIcon, LoaderCircleIcon, type IconGlyph } from '@/components/design-system/icons';
 import { useStartConversationMutation } from '@/lib/queries/messaging';
 import { usePhoneVerificationGate } from '@/hooks/usePhoneVerificationGate';
+import { ApiClientError } from '@/lib/api/auth';
 import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
 import type { Ad } from '@/lib/api/types';
@@ -49,10 +50,12 @@ export function StartConversationButton({
     } catch (err) {
       if (isPhoneNotVerifiedError(err)) return;
       const fallback = t('messaging.errors.send_failed', 'تعذّر بدء المحادثة');
+      const code = err instanceof ApiClientError ? err.code : '';
       const message =
-        err && typeof err === 'object' && 'messageKey' in err
+        t(`messaging.errors.${code}`, '') ||
+        (err && typeof err === 'object' && 'messageKey' in err
           ? translateMaybeKey((err as { messageKey?: string }).messageKey) || fallback
-          : fallback;
+          : fallback);
       toast.error(message);
     }
   };

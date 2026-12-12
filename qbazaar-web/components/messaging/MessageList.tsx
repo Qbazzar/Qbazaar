@@ -191,7 +191,7 @@ export function MessageList({ conversationId }: Props) {
           isMine
           showAvatar={false}
           isLastInOwnStreak={false}
-          failure={{ onRetry: () => retry(item), onDiscard: () => removeFailed(item.id) }}
+          failure={{ onRetry: () => retry(item), onDiscard: () => removeFailed(item.id), refusedReason: refusalText(item) }}
         />
       ))}
       <p role="status" className="sr-only">
@@ -249,4 +249,11 @@ function unsentAsMessage(item: FailedMessage, user: { id: string; full_name: str
     created_at: item.failedAt,
     sender: { id: user?.id ?? '', full_name: user?.full_name ?? '', avatar_thumb_url: user?.avatar_thumb_url ?? null },
   };
+}
+
+/** Translated now, not when it failed, so a language switch changes the words too. */
+function refusalText(item: FailedMessage): string | undefined {
+  if (item.refusedCode === undefined) return undefined;
+  if (item.refusedDetail) return item.refusedDetail;
+  return t(`messaging.refused.${item.refusedCode}`, t('messaging.refused.default'));
 }

@@ -25,6 +25,12 @@ enum ReportStatus: string implements Badgeable
     case DISMISSED = 'dismissed';
     case ACTIONED = 'actioned';
 
+    /** An outcome the reporter is told about: the staff decided to act or not to act. */
+    public function isOutcome(): bool
+    {
+        return $this === self::ACTIONED || $this === self::DISMISSED;
+    }
+
     /**
      * @return array{ar: string, en: string}
      */

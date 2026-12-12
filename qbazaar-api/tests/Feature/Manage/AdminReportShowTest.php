@@ -127,7 +127,7 @@ it('says so when the reported record is gone', function (): void {
 it('hides the moderation actions once the report is closed and shows who closed it', function (): void {
     actingAs($this->admin);
 
-    $this->post(route('admin.reports.dismiss', $this->report))->assertRedirect();
+    $this->post(route('admin.reports.dismiss', $this->report), ['reason' => 'No violation found'])->assertRedirect();
 
     $html = $this->get(route('admin.reports.show', $this->report))
         ->assertOk()
@@ -181,7 +181,7 @@ it('stays within a fixed query budget whatever the number of other reports and l
     $withTwentyFive = reportPageQueryCount($uri);
 
     expect($withTwentyFive)->toBe($withOne)
-        ->and($withOne)->toBeLessThanOrEqual(15);
+        ->and($withOne)->toBeLessThanOrEqual(16);
 });
 
 it('shows a reported private message only to staff who can act on the report, cut to a preview', function (): void {

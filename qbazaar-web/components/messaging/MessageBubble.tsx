@@ -19,7 +19,7 @@ interface Props {
   showAvatar: boolean;
   isLastInOwnStreak: boolean;
   /** Set on a message that could not be sent: the bubble then offers Retry and Delete. */
-  failure?: { onRetry: () => void; onDiscard: () => void };
+  failure?: { onRetry: () => void; onDiscard: () => void; refusedReason?: string };
 }
 
 export function MessageBubble({
@@ -81,15 +81,17 @@ export function MessageBubble({
   );
 }
 
-function FailedSendActions({ onRetry, onDiscard }: { onRetry: () => void; onDiscard: () => void }) {
+function FailedSendActions({ onRetry, onDiscard, refusedReason }: { onRetry: () => void; onDiscard: () => void; refusedReason?: string }) {
   return (
     <span className="flex items-center gap-3">
       <span role="alert" className="font-semibold text-qb-danger">
-        {t('messaging.not_sent')}
+        {refusedReason ?? t('messaging.not_sent')}
       </span>
-      <button type="button" onClick={onRetry} className="font-semibold text-qb-brand underline">
-        {t('messaging.retry_send')}
-      </button>
+      {refusedReason === undefined ? (
+        <button type="button" onClick={onRetry} className="font-semibold text-qb-brand underline">
+          {t('messaging.retry_send')}
+        </button>
+      ) : null}
       <button type="button" onClick={onDiscard} className="text-qb-ink-subtle underline">
         {t('messaging.discard_unsent')}
       </button>

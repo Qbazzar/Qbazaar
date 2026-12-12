@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\User;
+use App\Services\Users\BlockedPairs;
 use App\Services\Users\FollowGraph;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -25,6 +27,10 @@ uses(RefreshDatabase::class, AssertsQueryBudgets::class, BuildsBusyMarketplace::
  * A budget that fails means a query was added to the endpoint. Fix the query
  * (eager load, withCount, a batched lookup); raise the budget only when the
  * new query is constant and wanted, and say why in the pull request.
+ *
+ * The signed-in viewer costs one more query on every page: the ids of the people
+ * who blocked them or whom they blocked, one union query that is cached after the
+ * first request (the test cache starts empty on each test).
  */
 
 beforeEach(function (): void {
@@ -39,7 +45,7 @@ beforeEach(function (): void {
 });
 
 it('builds the home feed within budget and serves it warm from the cache', function (): void {
-    $home = $this->assertQueryBudget(22, fn () => getJson('/api/v1/home')->assertOk());
+    $home = $this->assertQueryBudget(23, fn () => getJson('/api/v1/home')->assertOk());
 
     expect($home->json('data.recommended'))->not->toBeEmpty()
         ->and($home->json('data.best_selling'))->not->toBeEmpty()
@@ -57,7 +63,22 @@ it('builds the home feed within budget and serves it warm from the cache', funct
 });
 
 it('lists the public feed within budget', function (): void {
-    $this->assertQueryBudget(9, fn () => getJson('/api/v1/ads')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(10, fn () => getJson('/api/v1/ads')->assertOk()->assertJsonCount(20, 'data'));
+});
+
+it('lists the feed for a viewer with a block within budget, with the total corrected by one count', function (): void {
+    $everything = getJson('/api/v1/ads')->assertOk()->json('meta.total');
+    $hidden = $this->ads->first()->user_id;
+    $hiddenListed = $this->ads->where('user_id', $hidden)->count();
+    DB::table('user_blocks')->insert(['blocker_id' => $this->viewer->id, 'blocked_id' => $hidden, 'created_at' => now()]);
+    app(BlockedPairs::class)->forget($this->viewer->id, $hidden);
+
+    $response = $this->assertQueryBudget(12, fn () => getJson('/api/v1/ads')->assertOk());
+
+    $hiddenAdIds = $this->ads->where('user_id', $hidden)->pluck('id')->all();
+
+    expect(array_intersect($hiddenAdIds, collect($response->json('data'))->pluck('id')->all()))->toBe([])
+        ->and($response->json('meta.total'))->toBe(max(0, $everything - $hiddenListed));
 });
 
 it('lists the feed with the common filters within budget', function (): void {
@@ -70,18 +91,18 @@ it('lists the feed with the common filters within budget', function (): void {
         'sort' => 'price_asc',
     ]);
 
-    $this->assertQueryBudget(10, fn () => getJson("/api/v1/ads?{$query}")->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(11, fn () => getJson("/api/v1/ads?{$query}")->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('searches by keyword on the database within budget', function (): void {
-    $this->assertQueryBudget(13, fn () => getJson('/api/v1/search?q=camera')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(14, fn () => getJson('/api/v1/search?q=camera')->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('opens an ad with a full gallery within budget, then warm from the cache', function (): void {
     $ad = $this->ads->first();
     $this->attachImageRows($ad, 5);
 
-    $detail = $this->assertQueryBudget(13, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
+    $detail = $this->assertQueryBudget(14, fn () => getJson("/api/v1/ads/{$ad->id}")->assertOk());
 
     expect($detail->json('data.images'))->toHaveCount(8);
 
@@ -97,14 +118,14 @@ it('shows a business seller profile within budget', function (): void {
     $seller = $this->sellers->first();
     app(FollowGraph::class)->link($this->viewer, $seller);
 
-    $this->assertQueryBudget(4, fn () => getJson("/api/v1/users/{$seller->id}/public-profile")->assertOk());
+    $this->assertQueryBudget(5, fn () => getJson("/api/v1/users/{$seller->id}/public-profile")->assertOk());
 });
 
 it('lists a seller ads within budget', function (): void {
     $seller = $this->sellers->first();
     $this->listBusyAds(collect([$seller]), 18);
 
-    $this->assertQueryBudget(8, fn () => getJson("/api/v1/users/{$seller->id}/ads")->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(9, fn () => getJson("/api/v1/users/{$seller->id}/ads")->assertOk()->assertJsonCount(20, 'data'));
 });
 
 it('lists the companies directory within budget', function (): void {
@@ -113,5 +134,5 @@ it('lists the companies directory within budget', function (): void {
         app(FollowGraph::class)->link($this->viewer, $company);
     }
 
-    $this->assertQueryBudget(6, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
+    $this->assertQueryBudget(7, fn () => getJson('/api/v1/companies')->assertOk()->assertJsonCount(20, 'data'));
 });

@@ -7,6 +7,7 @@ import {
   setPhoneVerifiedNonReactive,
   useAuthStore,
 } from '@/store/auth';
+import { useFailedMessagesStore } from '@/store/failed-messages';
 
 const fakeUser = { id: 'u1', full_name: 'Tester', email: 't@example.com' } as User;
 
@@ -34,6 +35,15 @@ describe('auth store', () => {
     expect(getAccessToken()).toBeNull();
     setAccessTokenNonReactive('AT2');
     expect(getAccessToken()).toBe('AT2');
+  });
+
+  it('clearAuth drops the chat messages the account could not send, so the next sign-in never sees them', () => {
+    useFailedMessagesStore.getState().add({ conversationId: 'c1', body: 'Hello', type: 'text', idempotencyKey: 'send-key-0000000000009' });
+    expect(useFailedMessagesStore.getState().items).toHaveLength(1);
+
+    clearAuthNonReactive();
+
+    expect(useFailedMessagesStore.getState().items).toEqual([]);
   });
 
   it('clearAuth wipes user + token but leaves isHydrated intact', () => {

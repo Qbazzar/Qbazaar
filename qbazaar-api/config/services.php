@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Services\Sms\DemoRecipientGuard;
+
 return [
 
     /*
@@ -144,6 +146,13 @@ return [
         'public_key' => env('PAYMENT_PUBLIC_KEY'),
         'secret_key' => env('PAYMENT_SECRET_KEY'),
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
+    ],
+
+    // Demo accounts carry made-up addresses and numbers: nothing real is ever
+    // delivered to them. Keep this on in production.
+    'demo_guard' => [
+        'enabled' => DemoRecipientGuard::switchedOn(env('DEMO_DELIVERY_GUARD')),
+        'email_domains' => ['demo.qbazaar.qa'],
     ],
 
 ];

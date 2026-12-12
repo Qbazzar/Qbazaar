@@ -167,6 +167,40 @@ return [
         ],
         'filed' => 'Report filed',
         'automatic_reporter' => 'Automatic moderation',
+        'reference' => 'Reference',
+        'errors' => [
+            'assignee_cannot_act' => 'That staff member cannot act on this report.',
+            'already_escalated' => 'The report is already escalated to this role or a higher one.',
+            'closed' => 'The report is closed.',
+        ],
+        'workflow' => [
+            'title' => 'Assignment and escalation',
+            'assigned_to' => 'Assigned to',
+            'unassigned' => 'Not assigned',
+            'assign_me' => 'Assign to me',
+            'unassign' => 'Release',
+            'escalated_to' => 'Escalated to',
+            'escalate' => 'Escalate',
+            'escalate_role' => 'Escalate to',
+            'escalate_reason' => 'Why is it escalated?',
+            'queue_only' => 'Only :role and above can decide on this report.',
+            'filter_assignee' => 'Assignee',
+            'filter_escalated' => 'Escalation',
+            'mine' => 'Assigned to me',
+            'none' => 'Not assigned',
+            'escalated_any' => 'Escalated',
+            'escalated_no' => 'Not escalated',
+        ],
+        'history' => [
+            'title' => 'Status and decisions',
+            'empty' => 'No history yet.',
+            'reason' => 'Reason',
+        ],
+        'decision' => [
+            'reason' => 'Reason for the decision',
+            'reason_placeholder' => 'Why is the report reviewed or dismissed? The reporter does not see this note.',
+            'bulk_reason' => 'Reason for dismissing the selected reports',
+        ],
     ],
 
     'location' => [
@@ -429,6 +463,18 @@ return [
 
     'support' => [
         'assigned_to_me' => 'Assign to me',
+        'errors' => [
+            'close_reason_required' => 'Write why the ticket is resolved or closed.',
+            'assignee_cannot_reply' => 'A ticket cannot be assigned to a staff member who cannot reply to tickets.',
+        ],
+        'history' => [
+            'title' => 'Ticket history',
+            'reason' => 'Reason',
+            'empty' => 'No history yet.',
+            'unassigned' => 'Not assigned',
+        ],
+        'unassign' => 'Release',
+        'close_reason' => 'Reason for resolving or closing',
         'reply' => 'Reply',
         'change_status' => 'Change status',
         'category' => [
@@ -1068,10 +1114,15 @@ return [
         'report_resolved' => 'The report was marked as reviewed.',
         'report_dismissed' => 'The report was dismissed.',
         'report_actioned' => 'The report was acted on.',
-        'reports_dismissed' => ':count reports were dismissed.',
+        'report_assigned' => 'The report was assigned.',
+        'report_unassigned' => 'The report was released.',
+        'report_escalated' => 'The report was escalated.',
+        'reports_dismissed' => ':count reports were dismissed, :skipped skipped (already decided, or escalated above your role).',
         'support_replied' => 'The reply was sent.',
         'support_status_updated' => 'The ticket status was updated.',
         'support_assigned' => 'The ticket was assigned to you.',
+        'support_assigned_other' => 'The ticket was assigned.',
+        'support_unassigned' => 'The ticket was released.',
     ],
 
     'validation' => [
@@ -1105,7 +1156,9 @@ return [
         'test_sms_number' => 'Test number',
         'test_sms_number_hint' => 'International format, e.g. +97455000000. Sent through the saved provider settings.',
         'sms_webhook_note' => 'Delivery reports reach QBazaar through an automatic callback (each message carries its own secret link), with a 5-minute poll as a fallback. Nothing to set up in the Infobip portal.',
-        'test_email_to' => 'Sent to your own address: :to',
+        'test_email_to' => 'Leave empty to send to your own address: :to',
+        'test_email_recipient' => 'Send the test to',
+        'test_email_demo' => 'Not sent: this is a demo account, and no real email is ever delivered to demo accounts. Type a real address in "Send the test to".',
         'test_failed' => 'Sending failed. Check the credentials and the server log.',
         'save_first' => 'Save your changes before sending a test; it uses the stored settings.',
         'test_push_button' => 'Send test push to my devices',
@@ -1211,7 +1264,7 @@ return [
         'all_statuses' => 'All statuses',
         'empty' => 'No SMS has been sent yet.',
         'columns' => ['created' => 'Time', 'provider' => 'Provider', 'purpose' => 'Purpose', 'recipient' => 'Recipient', 'status' => 'Status', 'error' => 'Error code', 'delivered' => 'Delivered at'],
-        'status' => ['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'failed' => 'Failed', 'unknown' => 'No report'],
+        'status' => ['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'failed' => 'Failed', 'unknown' => 'No report', 'skipped_demo' => 'Skipped (demo account)'],
         'purpose' => ['otp' => 'Verification code', 'device_check' => 'New-device check', 'test' => 'Admin test'],
     ],
 
@@ -1956,6 +2009,9 @@ return [
                 'suspend-ad' => 'Reported ad suspended',
                 'ban-user' => 'Reported user banned',
                 'sanction' => 'Acted on the reported item',
+                'assign' => 'Report assigned',
+                'unassign' => 'Report released',
+                'escalate' => 'Report escalated',
             ],
             'offers' => [
                 'cancel' => 'Offer cancelled by staff',
@@ -1964,6 +2020,7 @@ return [
                 'reply' => 'Ticket reply',
                 'status' => 'Ticket status changed',
                 'assign' => 'Ticket assigned',
+                'unassign' => 'Ticket released',
             ],
             'companies' => [
                 'verify' => 'Company verified',

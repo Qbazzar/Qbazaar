@@ -10,7 +10,7 @@ import { focusRing } from '@/components/design-system/focus-ring';
 import { apiErrorMessage } from '@/components/account/api-error-message';
 import { AlertCircleReportIcon, BlockIcon } from '@/components/design-system/icons';
 import { blockUser } from '@/lib/api/users';
-import { messagingKeys } from '@/lib/queries/messaging';
+import { refreshAfterBlockChange } from '@/lib/queries/block-refresh';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -39,8 +39,7 @@ export function ChatSettingsMenu({ peer }: ChatSettingsMenuProps) {
     mutationFn: () => blockUser(peer.id),
     onSuccess: () => {
       showDesignToast(t('messaging.menu.blocked', { name: peer.full_name.split(' ')[0] }));
-      queryClient.invalidateQueries({ queryKey: ['account', 'blocked-users'] });
-      queryClient.invalidateQueries({ queryKey: messagingKeys.lists() });
+      refreshAfterBlockChange(queryClient);
       setBlockOpen(false);
     },
     onError: (err) => toast.error(apiErrorMessage(err)),

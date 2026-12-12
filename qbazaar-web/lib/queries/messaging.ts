@@ -54,7 +54,7 @@ import type {
 } from '@/lib/api/types';
 import { isPhoneNotVerifiedError } from '@/lib/auth/phone-gate';
 import { useAuthStore } from '@/store/auth';
-import { useFailedMessagesStore } from '@/store/failed-messages';
+import { useFailedMessagesStore, type FailedMessage } from '@/store/failed-messages';
 import { useMessagingStore } from '@/store/messaging';
 
 const SECOND = 1000;
@@ -188,6 +188,27 @@ interface SendVars {
 }
 
 /**
+ * A 4xx answer other than "not signed in", "timed out" or "too many requests" will not change on a
+ * second try (a blocked pair, a chat the seller closed), so the message keeps the refusal and gets no
+ * Retry. A 401 is excluded: the token refresh may still succeed, or the session has ended.
+ */
+function refusalOf(err: unknown): Pick<FailedMessage, 'refusedCode' | 'refusedDetail'> {
+  const { status, code, details, message } = (err ?? {}) as {
+    status?: unknown;
+    code?: unknown;
+    details?: Record<string, string[]> | null;
+    message?: unknown;
+  };
+  const permanent =
+    typeof status === 'number' && status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+  if (!permanent) return {};
+  if (status !== 422) return { refusedCode: String(code) };
+  const fieldMessage = Object.values(details ?? {}).flat()[0];
+  const detail = fieldMessage ?? (typeof message === 'string' ? message : '');
+  return { refusedCode: 'invalid', refusedDetail: detail.trim() || undefined };
+}
+
+/**
  * Optimistically appends a temporary message into the infinite cache so the
  * UI feels instant. On success the real server payload replaces the temp
  * row; on error we roll back to the previous snapshot.
@@ -244,12 +265,15 @@ export function useSendMessageMutation(): UseMutationResult<
     },
     onError: (err, vars, context) => {
       // A message the server refused for the phone gate is not lost: the composer keeps the draft.
-      if (!isPhoneNotVerifiedError(err)) {
+      // After a failed token refresh the session is gone (clearAuth emptied the store): keep it empty.
+      const signedIn = useAuthStore.getState().user !== null;
+      if (signedIn && !isPhoneNotVerifiedError(err)) {
         useFailedMessagesStore.getState().add({
           conversationId: vars.conversationId,
           body: vars.body,
           type: vars.type ?? 'text',
           idempotencyKey: vars.idempotencyKey,
+          ...refusalOf(err),
         });
       }
       if (!context) return;

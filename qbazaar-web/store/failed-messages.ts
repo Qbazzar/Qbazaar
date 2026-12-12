@@ -15,12 +15,17 @@ export interface FailedMessage {
   type: MessageType;
   idempotencyKey: string;
   failedAt: string;
+  /** Set when the server refused the message for good: the error code (translated when shown) and no Retry. */
+  refusedCode?: string;
+  /** The server's own validation message for a 422, shown instead of a generic text. */
+  refusedDetail?: string;
 }
 
 interface FailedMessagesState {
   items: FailedMessage[];
   add: (message: Omit<FailedMessage, 'id' | 'failedAt'>) => void;
   remove: (id: string) => void;
+  clear: () => void;
 }
 
 export const useFailedMessagesStore = create<FailedMessagesState>((set) => ({
@@ -33,4 +38,5 @@ export const useFailedMessagesStore = create<FailedMessagesState>((set) => ({
       return { items: [...others, entry] };
     }),
   remove: (id) => set((state) => ({ items: state.items.filter((item) => item.id !== id) })),
+  clear: () => set({ items: [] }),
 }));
