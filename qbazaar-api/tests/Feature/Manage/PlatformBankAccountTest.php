@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\IntegrationSetting;
 use App\Enums\PlatformSetting;
 use App\Models\User;
+use App\Notifications\Admin\PlatformBankAccountChangedNotification;
 use App\Services\Admin\AdminAuditLogger;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\WorkerRestarter;
@@ -12,6 +13,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 use function Pest\Laravel\actingAs;
 
@@ -140,24 +142,98 @@ it('forbids staff without settings.manage from the settings form', function (): 
     actingAs($moderator)->put('/admin/settings', bankSettingsPayload(fullBankAccount()))->assertForbidden();
 });
 
-it('audits a change with masked old and new values', function (): void {
+it('audits the full old and new values, so a change that keeps the last four characters is visible', function (): void {
     configureBankAccount($this->admin);
+
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA82DOHB00001234567891ABCDEFG', 'bank_beneficiary' => 'Someone Else']));
+
+    $entries = Activity::query()
+        ->where('log_name', AdminAuditLogger::LOG_NAME)
+        ->where('event', 'admin.settings.bank_account')
+        ->latest('id')->get()
+        ->keyBy(fn (Activity $a): string => $a->properties['key']);
+
+    expect($entries['bank_iban']->causer_id)->toBe($this->admin->id)
+        ->and($entries['bank_iban']->properties['old'])->toBe(SAMPLE_QA_IBAN)
+        ->and($entries['bank_iban']->properties['new'])->toBe('QA82DOHB00001234567891ABCDEFG')
+        ->and(substr(SAMPLE_QA_IBAN, -4))->toBe(substr('QA82DOHB00001234567891ABCDEFG', -4))
+        ->and($entries['bank_beneficiary']->properties['old'])->toBe('QBazaar W.L.L.')
+        ->and($entries['bank_beneficiary']->properties['new'])->toBe('Someone Else');
+});
+
+it('keeps the notes truncated in the audit entry', function (): void {
+    configureBankAccount($this->admin);
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_note_en' => str_repeat('x', 200)]));
+
+    $entry = Activity::query()->where('properties->key', 'bank_note_en')->latest('id')->firstOrFail();
+
+    expect(mb_strlen($entry->properties['new']))->toBeLessThanOrEqual(60);
+});
+
+function secondSuperAdmin(): User
+{
+    $other = User::factory()->create();
+    $other->assignRole('super_admin');
+
+    return $other;
+}
+
+it('alerts the other super admins, not the actor or moderators, when the IBAN or beneficiary changes', function (): void {
+    configureBankAccount($this->admin);
+    $other = secondSuperAdmin();
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $moderator->givePermissionTo('settings.manage');
+    Notification::fake();
 
     actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA94QNBA000000000012345678901']));
 
-    $entry = Activity::query()
-        ->where('log_name', AdminAuditLogger::LOG_NAME)
-        ->where('event', 'admin.settings.bank_account')
-        ->where('properties->key', 'bank_iban')
-        ->latest('id')->firstOrFail();
+    Notification::assertSentTo($other, PlatformBankAccountChangedNotification::class, function (PlatformBankAccountChangedNotification $n): bool {
+        return $n->iban === ['old' => SAMPLE_QA_IBAN, 'new' => 'QA94QNBA000000000012345678901']
+            && $n->beneficiary === ['old' => 'QBazaar W.L.L.', 'new' => 'QBazaar W.L.L.']
+            && $n->actorName === $this->admin->full_name
+            && in_array('mail', $n->via($this), true)
+            && in_array('database', $n->via($this), true);
+    });
+    Notification::assertNotSentTo($this->admin, PlatformBankAccountChangedNotification::class);
+    Notification::assertNotSentTo($moderator, PlatformBankAccountChangedNotification::class);
+    Notification::assertSentTimes(PlatformBankAccountChangedNotification::class, 1);
+});
 
-    expect($entry->causer_id)->toBe($this->admin->id)
-        ->and($entry->properties['old'])->toBe('QA** **** DEFG')
-        ->and($entry->properties['new'])->toBe('QA** **** 8901');
+it('alerts on a beneficiary change too', function (): void {
+    configureBankAccount($this->admin);
+    $other = secondSuperAdmin();
+    Notification::fake();
 
-    expect(json_encode(Activity::query()->get()->toArray()))
-        ->not->toContain(SAMPLE_QA_IBAN)
-        ->not->toContain('QA94QNBA000000000012345678901');
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_beneficiary' => 'Someone Else']));
+
+    Notification::assertSentTo($other, PlatformBankAccountChangedNotification::class);
+});
+
+it('sends nothing on a save that changes nothing or only the notes, SWIFT or bank name', function (): void {
+    configureBankAccount($this->admin);
+    secondSuperAdmin();
+    Notification::fake();
+
+    configureBankAccount($this->admin);
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_note_en' => 'New note', 'bank_swift' => 'QNBAQAQA', 'bank_name' => 'Other Bank']));
+
+    Notification::assertNothingSent();
+});
+
+it('builds the alert without a query per recipient', function (): void {
+    configureBankAccount($this->admin);
+    foreach (range(1, 4) as $i) {
+        secondSuperAdmin();
+    }
+    Notification::fake();
+
+    DB::enableQueryLog();
+    actingAs($this->admin)->put('/admin/settings', bankSettingsPayload(['bank_iban' => 'QA94QNBA000000000012345678901']));
+    $userQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'select * from "users" where "id" in') || str_starts_with($q['query'], 'select * from `users` where `id` in'));
+
+    expect($userQueries)->toHaveCount(1);
+    Notification::assertSentTimes(PlatformBankAccountChangedNotification::class, 4);
 });
 
 it('does not audit a save that changes nothing', function (): void {

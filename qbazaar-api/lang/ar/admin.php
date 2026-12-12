@@ -1059,6 +1059,13 @@ return [
             'payment_mode' => ['test' => 'تجريبي', 'live' => 'فعلي'],
             'push_apns_environment' => ['production' => 'الإنتاج', 'sandbox' => 'Sandbox (نسخ التطوير)'],
         ],
+        'bank_alert' => [
+            'title' => 'تم تغيير حساب التحويل البنكي',
+            'body' => 'قام :actor بتغيير الحساب البنكي الذي يحوّل إليه البائعون، في :at.',
+            'iban' => 'الآيبان: :old -> :new.',
+            'beneficiary' => 'المستفيد: :old -> :new.',
+            'not_you' => 'إذا لم تكن تتوقع هذا التغيير، راجع سجل التدقيق وأعد الحساب الصحيح فوراً.',
+        ],
         'fields' => [
             'contact_support_email' => ['label' => 'بريد الدعم', 'help' => ''],
             'contact_phone' => ['label' => 'الهاتف', 'help' => 'بالصيغة الدولية مثل ‎+97444000000.'],

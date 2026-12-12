@@ -1118,6 +1118,13 @@ return [
             'payment_mode' => ['test' => 'Test', 'live' => 'Live'],
             'push_apns_environment' => ['production' => 'Production', 'sandbox' => 'Sandbox (development builds)'],
         ],
+        'bank_alert' => [
+            'title' => 'Bank transfer account changed',
+            'body' => ':actor changed the bank account sellers pay into, at :at.',
+            'iban' => 'IBAN: :old -> :new.',
+            'beneficiary' => 'Beneficiary: :old -> :new.',
+            'not_you' => 'If you did not expect this change, check the audit log and reset the account at once.',
+        ],
         'fields' => [
             'contact_support_email' => ['label' => 'Support email', 'help' => ''],
             'contact_phone' => ['label' => 'Phone', 'help' => 'International format, e.g. +97444000000.'],
