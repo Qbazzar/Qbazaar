@@ -1,0 +1,20 @@
+name: tmp-pint-diff
+on:
+  push:
+    branches: [feat/sms-infobip]
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: qbazaar-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - run: composer install --prefer-dist --no-progress --no-interaction --ignore-platform-reqs
+      - run: vendor/bin/pint app/Notifications/Channels/SmsChannel.php app/Services/Settings/IntegrationTester.php tests/Feature/Manage/IntegrationSettingsTest.php
+      - run: git diff | cat -A | head -150
