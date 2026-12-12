@@ -73,6 +73,16 @@ describe('CheckoutView', () => {
     expect(screen.queryByText(/Sold by/)).not.toBeInTheDocument();
   });
 
+  it('the trail leads from Home to the ad being bought, as the design\'s Product step does', async () => {
+    vi.mocked(getCheckout).mockResolvedValue(buildCheckout({ order: buildOrder({ id: 'order-1' }) }));
+    renderWithClient(<CheckoutView orderId="order-1" />);
+
+    const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    const adLink = within(trail).getByRole('link', { name: /200 L aquarium with fish/ });
+    expect(adLink).toHaveAttribute('href', '/ads/01m48bam2zb1w4zm15wjes1esj');
+    expect(within(trail).queryByRole('link', { name: 'My orders' })).not.toBeInTheDocument();
+  });
+
   it('holds the subtitle line while the ad loads, so the summary does not jump', async () => {
     vi.mocked(getCheckout).mockResolvedValue(buildCheckout({ order: buildOrder({ id: 'order-1' }) }));
     vi.mocked(getAd).mockReturnValue(new Promise(() => {}));
