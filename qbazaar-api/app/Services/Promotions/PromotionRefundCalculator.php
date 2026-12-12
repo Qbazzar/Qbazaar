@@ -42,10 +42,17 @@ final class PromotionRefundCalculator
 
     private function unusedShare(AdPromotion $promotion, string $price, CarbonInterface $at): string
     {
-        $total = $promotion->starts_at->diffInSeconds($promotion->ends_at, false);
-        $remaining = $at->diffInSeconds($promotion->ends_at, false);
+        $starts = $promotion->starts_at;
+        $ends = $promotion->ends_at;
 
-        if ($promotion->ends_at === null || $total <= 0 || $remaining <= 0) {
+        if ($starts === null || $ends === null) {
+            return Money::ZERO;
+        }
+
+        $total = $starts->diffInSeconds($ends, false);
+        $remaining = $at->diffInSeconds($ends, false);
+
+        if ($total <= 0 || $remaining <= 0) {
             return Money::ZERO;
         }
 
