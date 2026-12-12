@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ApiClientError } from '@/lib/api/auth';
 import { UserErrorCode } from '@/lib/api/types';
 import { setClientLocale } from '@/lib/i18n/locale';
+import { t } from '@/lib/i18n/messages';
 
 import { apiErrorLink, apiErrorMessage } from './api-error-message';
 
@@ -23,15 +24,18 @@ describe('apiErrorMessage', () => {
 
 describe('apiErrorLink', () => {
   it('sends an open order to that order and money matters to the wallet', () => {
-    expect(apiErrorLink(error('ACCOUNT_004', { order_id: 'o1' }))?.href).toBe('/account/orders/o1');
-    expect(apiErrorLink(error('ACCOUNT_004'))?.href).toBe('/account/orders');
-    expect(apiErrorLink(error('ACCOUNT_005'))?.href).toBe('/account/wallet');
-    expect(apiErrorLink(error('USER_005'))).toBeNull();
+    expect(apiErrorLink(error('ACCOUNT_004', { order_id: 'o1' }), true)?.href).toBe('/account/orders/o1');
+    expect(apiErrorLink(error('ACCOUNT_004'), true)?.href).toBe('/account/orders');
+    for (const code of ['ACCOUNT_003', 'ACCOUNT_005', 'ACCOUNT_006']) {
+      expect(apiErrorLink(error(code), true)?.href).toBe('/account/wallet');
+    }
+    expect(apiErrorLink(error('USER_005'), true)).toBeNull();
   });
 
-  it('has no wallet to send money matters to while payments are off, and still sends an open order to it', () => {
+  it('sends money matters to support while payments are off, and still sends an open order to it', () => {
     for (const code of ['ACCOUNT_003', 'ACCOUNT_005', 'ACCOUNT_006']) {
-      expect(apiErrorLink(error(code), false)).toBeNull();
+      expect(apiErrorLink(error(code), false)?.href).toBe('/support/new');
+      expect(apiErrorMessage(error(code, { amount: '9.00', currency: 'QAR' }), false)).toBe(t('account.errors.balance_contact'));
     }
     expect(apiErrorLink(error('ACCOUNT_004', { order_id: 'o1' }), false)?.href).toBe('/account/orders/o1');
   });

@@ -114,7 +114,7 @@ export function OrderActionsBar({ order, now }: { order: Order; now?: number }) 
     );
 
   const total = formatMoney(order.total, order.currency);
-  const commission = order.commission ? formatMoney(order.commission.amount, order.currency) : formatMoney('0', order.currency);
+  const commission = paymentsEnabled ? formatMoney(order.commission?.amount ?? '0', order.currency) : '';
 
   return (
     <>

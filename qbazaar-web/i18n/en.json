@@ -517,6 +517,8 @@
       "FAV_002": "You have reached the limit of favorite categories. Remove one to add another.",
       "CAT_001": "This category is no longer available.",
       "link_wallet": "Open my wallet",
+      "balance_contact": "There is still an amount recorded on your account. Contact support and we will close it with you, then you can delete your account.",
+      "link_support": "Contact support",
       "link_order": "Open the order"
     },
     "saved_searches": {
@@ -2440,7 +2442,7 @@
   "help": {
     "title": "Help center",
     "subtitle": "Search the help center or pick a topic. Most questions have answers in under 30 seconds.",
-    "search_placeholder": "Search 'how to post', 'safe meetup', 'refund'…",
+    "search_placeholder": "Search 'how to post', 'safe meetup', 'report an ad'…",
     "search_submit": "Search",
     "search_min_chars": "Type at least two characters to search",
     "categories_title": "Browse by topic",

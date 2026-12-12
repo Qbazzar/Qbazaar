@@ -108,16 +108,20 @@ describe('account deletion refusals', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('explains a wallet refusal without a link to the wallet while payments are off', async () => {
-    paymentsOn = false;
-    vi.mocked(requestAccountDeletion).mockRejectedValue(apiError('ACCOUNT_005', { amount: '40.00', currency: 'QAR' }));
+  it.each(['ACCOUNT_003', 'ACCOUNT_005', 'ACCOUNT_006'])(
+    'sends a %s refusal to support, with no wallet words, while payments are off',
+    async (code) => {
+      paymentsOn = false;
+      vi.mocked(requestAccountDeletion).mockRejectedValue(apiError(code, { amount: '40.00', currency: 'QAR' }));
 
-    const dialog = await submitDelete();
+      const dialog = await submitDelete();
 
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('wallet still holds 40.00 QAR');
-    expect(within(alert).queryByRole('link')).toBeNull();
-  });
+      const alert = await within(dialog).findByRole('alert');
+      expect(alert).toHaveTextContent(t('account.errors.balance_contact'));
+      expect(alert).not.toHaveTextContent(/wallet|withdraw|settle/i);
+      expect(within(alert).getByRole('link')).toHaveAttribute('href', '/support/new');
+    },
+  );
 
   it('says the emailed code still works when a refusal blocks a deletion confirmed with it', async () => {
     vi.mocked(requestAccountDeletion).mockRejectedValue(apiError('ACCOUNT_005', { amount: '40.00', currency: 'QAR' }));

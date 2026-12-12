@@ -357,11 +357,6 @@ function mapFieldErrors(
   return mapped;
 }
 
-/** The refusals that say why a deletion cannot go through, with or without a page to fix it. */
-function isRefusal(err: ApiClientError): boolean {
-  return ['ACCOUNT_003', 'ACCOUNT_004', 'ACCOUNT_005', 'ACCOUNT_006'].includes(err.code);
-}
-
 /**
  * Both `DELETE /account/delete-request` and `POST /account/deactivate` answer
  * a wrong password with USER_005 and a wrong or expired code with ACCOUNT_001
@@ -391,8 +386,8 @@ function handleLifecycleError(
     return;
   }
   const link = apiErrorLink(err, paymentsEnabled);
-  if (link || isRefusal(err)) {
-    setRefusal({ message: apiErrorMessage(err), link });
+  if (link) {
+    setRefusal({ message: apiErrorMessage(err, paymentsEnabled), link });
     return;
   }
   toast.error(apiErrorMessage(err));
