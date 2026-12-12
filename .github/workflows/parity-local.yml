@@ -192,7 +192,10 @@ jobs:
           [ "$missing" = "0" ] || { echo "::error::$missing business accounts still have no logo"; exit 1; }
           q "UPDATE business_profiles bp JOIN (SELECT u.id, ROW_NUMBER() OVER (ORDER BY u.email) AS pos FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active') ranked ON ranked.id = bp.user_id SET bp.featured_position = ranked.pos WHERE ranked.pos <= 5"
           pinned="$(q "SELECT COUNT(*) FROM business_profiles WHERE featured_position IS NOT NULL")"
-          [ "$pinned" -ge 5 ] || { echo "::error::only $pinned featured companies are pinned"; exit 1; }
+          # The seed holds only a few business accounts (the design's), so the rail lists all of them: every one must be pinned.
+          businesses="$(q "SELECT COUNT(*) FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active'")"
+          expected=$(( businesses > 5 ? 5 : businesses ))
+          { [ "$expected" -ge 3 ] && [ "$pinned" -eq "$expected" ]; } || { echo "::error::$pinned of $businesses business accounts are pinned"; exit 1; }
           echo "Featured companies:"
           q "SELECT bp.featured_position, u.email, u.avatar_url FROM business_profiles bp JOIN users u ON u.id = bp.user_id WHERE bp.featured_position IS NOT NULL ORDER BY bp.featured_position"
           q "UPDATE orders SET buyer_id = '$demo' WHERE status = 'created' AND seller_id <> '$demo' AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created') AS own) ORDER BY created_at DESC LIMIT 1"
