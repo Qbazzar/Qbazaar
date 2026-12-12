@@ -9,7 +9,7 @@ use Illuminate\Support\Arr;
  */
 function langFiles(string $locale): array
 {
-    return collect(glob(lang_path($locale . '/*.php')))->map(fn (string $path): string => basename($path))->sort()->values()->all();
+    return collect(glob(dirname(__DIR__, 3) . '/lang/' . $locale . '/*.php'))->map(fn (string $path): string => basename($path))->sort()->values()->all();
 }
 
 it('ships the same translation files in English and Arabic', function (): void {
@@ -17,8 +17,8 @@ it('ships the same translation files in English and Arabic', function (): void {
 });
 
 it('has the same translation keys in English and Arabic', function (string $file): void {
-    $en = array_keys(Arr::dot(require lang_path('en/' . $file)));
-    $ar = array_keys(Arr::dot(require lang_path('ar/' . $file)));
+    $en = array_keys(Arr::dot(require dirname(__DIR__, 3) . '/lang/en/' . $file));
+    $ar = array_keys(Arr::dot(require dirname(__DIR__, 3) . '/lang/ar/' . $file));
 
     expect(array_values(array_diff($en, $ar)))->toBe([], "keys missing in ar/{$file}")
         ->and(array_values(array_diff($ar, $en)))->toBe([], "keys missing in en/{$file}");

@@ -7,6 +7,7 @@
  * `{ success, data }` envelope so callers stay envelope-agnostic.
  */
 import { isAxiosError } from './is-axios-error';
+import { idempotent } from './request';
 import type { Locale } from '@/lib/i18n/locale';
 import { api } from './client';
 import { ApiClientError } from './auth';

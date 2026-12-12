@@ -5,11 +5,14 @@ declare(strict_types=1);
 use App\Enums\AdStatus;
 use App\Enums\SanctionReason;
 use App\Models\User;
+use App\Notifications\Ads\AdRejectedNotification;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -31,7 +34,7 @@ beforeEach(function (): void {
     $this->staff = User::factory()->create()->assignRole('super_admin');
 });
 
-function rejectAs(User $staff, string $adId, array $body): Illuminate\Testing\TestResponse
+function rejectAs(User $staff, string $adId, array $body): TestResponse
 {
     return test()->actingAs($staff)->post("/admin/ads/{$adId}/reject", $body);
 }
@@ -111,14 +114,14 @@ it('requires a preset reason when staff reject a single ad', function (): void {
 });
 
 it('sends the seller the preset reason when staff reject a single ad', function (): void {
-    Illuminate\Support\Facades\Notification::fake();
+    Notification::fake();
     $ad = $this->makeAd($this->seller, ['status' => AdStatus::PENDING->value]);
 
     rejectAs($this->staff, $ad->id, ['reason' => 'wrong_category'])->assertSessionHasNoErrors();
 
-    Illuminate\Support\Facades\Notification::assertSentTo(
+    Notification::assertSentTo(
         $this->seller,
-        App\Notifications\Ads\AdRejectedNotification::class,
+        AdRejectedNotification::class,
         fn ($n): bool => ($n->result->details['reason'] ?? null) === 'wrong_category',
     );
 });
