@@ -122,10 +122,10 @@ export function FavoriteButton({
         className,
       )}
     >
-      {/* A saved ad's heart is filled with the brand colour (product.html favFill). */}
+      {/* A saved ad's heart is filled with the brand colour and keeps its grey outline (favFill in the design). */}
       <HeartIcon
         aria-hidden="true"
-        className={favorited ? 'fill-qb-brand text-qb-brand' : 'fill-transparent'}
+        className={favorited ? 'fill-qb-brand' : 'fill-transparent'}
       />
       {withLabel ? <span className="font-medium">{label}</span> : null}
     </button>
