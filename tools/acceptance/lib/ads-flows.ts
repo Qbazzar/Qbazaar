@@ -294,8 +294,11 @@ export async function chooseCategory(person: Actor, trail: string[]): Promise<vo
   await page.locator('#post-ad-categoryId').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  for (const name of trail) {
-    await dialog.locator('ul:visible').last().getByRole('button', { name, exact: true }).click();
+  for (const [level, name] of trail.entries()) {
+    // One list per level, labelled by the heading `post-ad-picker-level-<n>`; on a phone only one is shown at a time.
+    const option = dialog.locator(`ul[aria-labelledby="post-ad-picker-level-${level}"]`).getByRole('button', { name, exact: true });
+    await expect(option).toBeVisible();
+    await option.click();
   }
   await dialog.getByRole('button', { name: person.tr('post_ad.picker.add') }).click();
   await expect(dialog).toBeHidden();
@@ -313,18 +316,24 @@ export async function chooseFirstOption(page: Page, trigger: Locator): Promise<v
 }
 
 /** Custom fields of the chosen category that are required: any plausible value will do. */
-async function fillRequiredDetails(page: Page): Promise<void> {
+async function fillRequiredDetails(person: Actor): Promise<void> {
+  const { page } = person;
   const inputs = page.locator('input[aria-required="true"]:visible');
   for (let index = 0; index < (await inputs.count()); index += 1) {
     const input = inputs.nth(index);
-    if (!(await input.inputValue())) await input.fill((await input.getAttribute('inputmode')) === 'numeric' ? '5' : 'Acceptance');
+    if (await input.inputValue()) continue;
+    const type = await input.getAttribute('type');
+    const numeric = (await input.getAttribute('inputmode')) === 'decimal';
+    await input.fill(type === 'date' ? '2030-01-01' : numeric ? '5' : 'Acceptance');
   }
+  const placeholder = person.tr('post_ad.details.choose');
   const selects = page.locator('button[role="combobox"][aria-required="true"]:visible');
   for (let index = 0; index < (await selects.count()); index += 1) {
     const select = selects.nth(index);
-    if ((await select.getAttribute('data-empty')) !== null || /^\s*$/.test((await select.innerText()).replace(/[^\p{L}\p{N}]/gu, ''))) {
-      await chooseFirstOption(page, select);
-    }
+    if ((await select.innerText()).trim() !== placeholder) continue;
+    await select.click();
+    // The first entry of a custom select is the empty choice, so the last one is a real value.
+    await page.locator('[role="listbox"] [role="option"]:visible').last().click();
   }
 }
 
@@ -336,7 +345,7 @@ export async function fillAdForm(person: Actor, form: AdForm): Promise<void> {
   await chooseCategory(person, await categoryPath(person.locale));
   await page.locator('#post-ad-price').fill(form.price ?? '500');
   await chooseFirstOption(page, page.locator('#post-ad-locationId'));
-  await fillRequiredDetails(page);
+  await fillRequiredDetails(person);
   await addPhotos(person, form.photos ?? 2);
 }
 
@@ -357,7 +366,7 @@ export function reviewHeading(person: Actor): Locator {
 export async function publishFromForm(person: Actor, { confirm = true }: { confirm?: boolean } = {}): Promise<void> {
   const { page } = person;
   await page.getByRole('button', { name: person.tr('post_ad.actions.add_ads') }).click();
-  await page.getByRole('checkbox').check();
+  await page.locator('#post-ad-terms').check();
   if (!confirm) return;
   await page.getByRole('button', { name: person.tr('post_ad.actions.confirm_publish') }).click();
   await expect(reviewHeading(person)).toBeVisible();
@@ -367,7 +376,7 @@ export async function publishFromForm(person: Actor, { confirm = true }: { confi
 
 export async function openMyAds(person: Actor, tab?: 'all' | 'active' | 'drafts' | 'sold' | 'expired'): Promise<void> {
   await person.goto('/account/ads');
-  if (tab && tab !== 'all') await person.page.getByRole('tab', { name: person.tr(`ads.my.tabs.${tab}`) }).click();
+  if (tab && tab !== 'all') await person.page.getByRole('tab', { name: person.tr(`ads.my.tabs.${tab === 'drafts' ? 'draft' : tab}`) }).click();
 }
 
 /** The row of one ad in My ads, found by its (unique) title. */

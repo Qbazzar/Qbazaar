@@ -23,8 +23,13 @@ async function openAndCheckWidth(actor: Actor, path: string): Promise<void> {
   await actor.expectNoHorizontalScroll();
 }
 
-async function openLanguageMenu(actor: Actor): Promise<void> {
-  await actor.page.getByRole('button', { name: actor.tr('layout.language.label') }).click();
+/** Desktop: the panel opens when the pointer rests on the globe (a click would toggle it shut again). Phone: a tap. */
+async function openLanguageMenu(actor: Actor, pageLocale: 'en' | 'ar' = actor.locale): Promise<void> {
+  const globe = actor.page.getByRole('button', { name: tr(pageLocale, 'layout.language.label') });
+  const desktop = (actor.page.viewportSize()?.width ?? 0) > 760;
+  if (desktop) await globe.hover();
+  else await globe.click();
+  await expect(actor.page.getByRole('group', { name: tr(pageLocale, 'layout.language.title') })).toBeVisible();
 }
 
 scenario(
@@ -66,7 +71,7 @@ scenario(
     });
     await ctx.step('Switching back restores the starting language', async () => {
       await visitor.goto('/');
-      await visitor.page.getByRole('button', { name: tr(other, 'layout.language.label') }).click();
+      await openLanguageMenu(visitor, other);
       await visitor.page.locator(`button[lang="${ctx.locale}"]`).click();
       await expect(html).toHaveAttribute('lang', ctx.locale);
     });

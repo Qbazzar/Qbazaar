@@ -132,7 +132,7 @@ export async function createLiveAd(sellerKey: string, label: string, price = 100
   const photo = new FormData();
   photo.append('images[]', new Blob([fs.readFileSync(PHOTO)], { type: 'image/jpeg' }), 'photo.jpg');
   ok(await call(sellerKey, 'POST', `/ads/${id}/images`, undefined, photo), 'uploading the photo');
-  ok(await call(sellerKey, 'POST', `/ads/${id}/publish`, {}), 'submitting the ad');
+  ok(await call(sellerKey, 'POST', `/ads/${id}/publish`, { accepted_terms: true }), 'submitting the ad');
   await approveAsModerator(id);
 
   const live = data(ok(await call(sellerKey, 'GET', `/ads/${id}`), 'reading the ad back'));

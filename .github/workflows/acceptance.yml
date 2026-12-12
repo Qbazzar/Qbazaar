@@ -252,6 +252,7 @@ jobs:
           ACCEPTANCE_CREDENTIALS_FILE: ${{ runner.temp }}/acceptance-credentials.json
           ACCEPTANCE_EVIDENCE_DIR: ${{ github.workspace }}/acceptance-evidence
           ACCEPTANCE_DB_NAME: qbazaar_acceptance
+          ACCEPTANCE_API_DIR: ${{ github.workspace }}/qbazaar-api
         run: npx playwright test
 
       - name: Write the job summary

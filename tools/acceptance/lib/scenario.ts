@@ -6,6 +6,7 @@ import { expect, test, type BrowserContext, type Page, type TestInfo } from '@pl
 import { account, apiAs, type Account, type ApiClient } from './accounts';
 import { API_URL, EVIDENCE_DIR, isLocalUrl, isProductionUrl, WEB_URL } from './env';
 import { tr, trPattern, type Locale } from './i18n';
+import { resetThrottles } from './stack';
 
 export type Device = 'desktop' | 'phone';
 export type Axis = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
@@ -188,6 +189,22 @@ export class ScenarioContext {
     return `${this.meta.id}__${this.variant.locale}-${this.variant.device}${this.variant.width ? this.variant.width : ''}`;
   }
 
+  /** For a failed scenario: what each person saw at the end (a picture and the visible text), under evidence/debug. */
+  async captureFailure(): Promise<void> {
+    const dir = path.join(EVIDENCE_DIR, 'debug');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const actor of this.actors) {
+      const base = path.join(dir, `${this.baseName()}__${slug(actor.name)}`);
+      try {
+        await actor.page.screenshot({ path: `${base}.png`, timeout: 5000 });
+        const text = await actor.page.evaluate(() => document.body.innerText.slice(0, 4000));
+        fs.writeFileSync(`${base}.txt`, `${actor.page.url()}\n\n${text}\n`);
+      } catch {
+        // The page may already be closed; the error of the scenario is what matters.
+      }
+    }
+  }
+
   /** Closes every browser (which finishes the videos) and copies them next to the report. */
   async finish(): Promise<void> {
     const dir = path.join(EVIDENCE_DIR, 'videos');
@@ -223,10 +240,14 @@ export function scenario(meta: ScenarioMeta, body: (ctx: ScenarioContext) => Pro
 
     test(`${meta.id} · ${meta.titleEn} [${label}]`, { annotation }, async ({ browser }, info) => {
       if (meta.knownBug) test.fail(true, meta.knownBug.summary);
+      resetThrottles();
       const ctx = new ScenarioContext(meta, variant, info, browser);
       try {
         await body(ctx);
         expect(ctx.violations, 'the scenario must never reach production').toEqual([]);
+      } catch (error) {
+        await ctx.captureFailure();
+        throw error;
       } finally {
         await ctx.finish();
       }

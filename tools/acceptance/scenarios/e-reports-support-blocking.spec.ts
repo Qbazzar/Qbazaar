@@ -48,7 +48,7 @@ scenario(
 
     const dialog = member.page.getByRole('dialog');
     await ctx.step('Open the report form', async () => {
-      await member.page.getByRole('button', { name: ctx.tr('reports.title'), exact: true }).first().click();
+      await member.page.getByRole('button', { name: ctx.tr('ads.detail.report_ad'), exact: true }).first().click();
       await expect(dialog.getByText(ctx.tr('reports.dialog.title_ad'))).toBeVisible();
       await member.shot('report form');
     });
@@ -155,13 +155,13 @@ scenario(
     await ctx.step('The moderator takes the third report and escalates it to a higher role', async () => {
       await moderator.gotoApiPage(`/admin/reports/${toEscalate.id}`);
       await moderator.page.getByRole('button', { name: 'تعيين البلاغ لي' }).click();
-      await expect(moderator.page.locator('#report-workflow')).toContainText(account('moderator').name);
+      await expect(moderator.page.locator('form[action$="/unassign"]')).toBeVisible();
 
       const form = moderator.page.locator('form[action$="/escalate"]');
       await form.locator('select[name="role"]').selectOption({ index: 0 });
       await form.locator('textarea[name="reason"]').fill(`Needs a senior decision ${tag}`);
       await form.getByRole('button', { name: 'تصعيد' }).click();
-      await expect(moderator.page.locator('#report-workflow')).toContainText('فما فوق فقط');
+      await expect(moderator.page.locator('section[aria-labelledby="report-workflow-title"]')).toContainText('فما فوق فقط');
       await moderator.shot('escalated, only the higher role may decide');
     });
 
@@ -386,7 +386,7 @@ scenario(
         await blockerScreen.goto(`/u/${blocked.id}`);
         await expect(blockerScreen.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
         await blockerScreen.goto(`/ads/${blockedAd.id}`);
-        await expect(blockerScreen.page.getByRole('button', { name: ctx.tr('reports.title'), exact: true }).first()).toBeVisible();
+        await expect(blockerScreen.page.getByRole('button', { name: ctx.tr('ads.detail.report_ad'), exact: true }).first()).toBeVisible();
         await blockedScreen.goto(`/u/${blocker.id}`);
         await expect(blockedScreen.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
         await blockerScreen.shot('profile visible again');

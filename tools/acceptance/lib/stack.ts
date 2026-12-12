@@ -88,3 +88,14 @@ export function mailSince(mark: LogMark, needle: string | RegExp): string | null
   const hits = parts.filter((part) => (typeof needle === 'string' ? part.includes(needle) : needle.test(part)));
   return hits.at(-1) ?? null;
 }
+
+/**
+ * Every scenario starts with empty throttles. The sign-in limit is five tries a minute per account (a product rule),
+ * and a run signs the same accounts in many times, so the limiter store (the file cache of this throwaway stack)
+ * is emptied between scenarios. A scenario about a limit still meets it: it triggers it inside its own body.
+ */
+export function resetThrottles(): void {
+  const dir = process.env.ACCEPTANCE_API_DIR;
+  if (!dir) throw new Error('ACCEPTANCE_API_DIR is not set');
+  execFileSync('php', ['artisan', 'cache:clear'], { cwd: dir, stdio: 'ignore' });
+}

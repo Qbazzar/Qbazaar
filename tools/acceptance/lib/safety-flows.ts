@@ -138,7 +138,7 @@ export async function decideReport(staff: Actor, reportId: string, decision: Rep
     const label = decision === 'dismiss' ? 'رفض البلاغ' : 'تعليم كمراجَع';
     await staff.page.locator('form[action$="/resolve"]').getByRole('button', { name: label }).click();
   }
-  await expect(staff.page.locator('#report-decisions')).toContainText(reason);
+  await expect(staff.page.locator('section[aria-labelledby="report-decisions-title"]')).toContainText(reason);
 }
 
 export async function signInStaff(staff: Actor): Promise<void> {

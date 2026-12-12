@@ -122,7 +122,7 @@ export function resetLink(token: string, email: string): string {
 
 /** Makes the active, unused code of a phone count as expired (a day in the past, whatever the time zone). */
 export function expireActiveCode(phone: string): void {
-  sqlScalar(`UPDATE otp_codes SET expires_at = NOW() - INTERVAL 1 DAY WHERE phone = '${phone}' AND used_at IS NULL; SELECT ROW_COUNT()`);
+  sqlScalar(`UPDATE otp_codes SET expires_at = NOW() - INTERVAL 1 DAY WHERE recipient = '${phone}' AND used_at IS NULL; SELECT ROW_COUNT()`);
 }
 
 export function phoneIsVerified(phone: string): boolean {
