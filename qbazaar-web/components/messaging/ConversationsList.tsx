@@ -118,7 +118,7 @@ export function ConversationsList({ activeConversationId, onSelect }: Props) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('messaging.search_placeholder')}
           aria-label={t('messaging.search_label')}
-          // A bare field as the design's (width 100% and a shrinking icon, so the field is as wide as there): the browser's black text, grey placeholder and 1×2 px padding.
+          // A bare browser field, as in the design.
           className="w-full bg-transparent px-0.5 py-px font-qb text-qb-body-sm text-qb-black outline-none placeholder:text-qb-ink-muted"
         />
       </label>

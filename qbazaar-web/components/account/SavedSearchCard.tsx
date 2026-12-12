@@ -80,7 +80,8 @@ export function SavedSearchCard({ search, labels }: Props) {
               <Menu.Trigger
                 aria-label={t('account.saved_searches.menu_label', { name: search.name })}
                 className={cn(
-                  'qb-motion flex h-7 shrink-0 cursor-pointer items-start text-[22px] leading-none text-qb-ink-subtle hover:text-qb-brand',
+                  // The design's bare glyph, with a wider invisible tap area.
+                  "qb-motion relative flex h-7 shrink-0 cursor-pointer items-start text-[22px] leading-none text-qb-ink-subtle before:absolute before:-inset-2 before:content-[''] hover:text-qb-brand",
                   focusRing,
                 )}
               >
