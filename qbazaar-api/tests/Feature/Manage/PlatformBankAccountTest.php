@@ -94,7 +94,8 @@ it('returns null until the bank, beneficiary and IBAN are all set', function ():
 });
 
 it('keeps the account away from guests', function (): void {
-    configureBankAccount($this->admin);
+    // Stored directly: acting as the admin first would leave that session signed in for the guest requests.
+    app(IntegrationSettings::class)->put(IntegrationSetting::BANK_IBAN, SAMPLE_QA_IBAN, $this->admin);
 
     $this->getJson('/api/v1/account/wallet')->assertUnauthorized();
     $this->getJson('/api/v1/promotions')->assertOk()->assertDontSee('QA58');
