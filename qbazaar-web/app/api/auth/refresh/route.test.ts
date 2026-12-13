@@ -228,4 +228,24 @@ describe('POST /api/auth/refresh', () => {
     expect(res.status).toBe(502);
     expect(res.headers.get('set-cookie')).toBeNull();
   });
+
+  it('answers a body that times out while being read like any passing problem, cookie untouched', async () => {
+    const broken = { ok: true, status: 200, json: () => Promise.reject(new DOMException('timed out', 'TimeoutError')) };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(broken));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(502);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('marks the device cookie Secure in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubGlobal('fetch', upstreamOk());
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+    const line = res.headers.getSetCookie().find((l) => l.startsWith('qb_device_id=')) ?? '';
+
+    expect(line).toMatch(/;\s*Secure/i);
+  });
 });

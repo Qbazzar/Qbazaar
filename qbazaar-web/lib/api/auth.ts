@@ -99,6 +99,10 @@ function toApiClientError(err: unknown): ApiClientError {
   });
 }
 
+// Counts the sign-ins that have started, so a sign-out can tell that a new
+// session began while it was waiting.
+let signInMarker = 0;
+
 /**
  * Hand the refresh token off to our Next.js route so it can set the HTTP-only
  * cookie. Best-effort: a failure here is logged but doesn't sink the flow,
@@ -107,6 +111,11 @@ function toApiClientError(err: unknown): ApiClientError {
  * cookie, so the sign-in ends when the browser closes.
  */
 async function persistRefreshToken(refreshToken: string, remember = true): Promise<void> {
+  // Marks the new session before its cookie is written, which is earlier
+  // than the store is filled: a sign-out still waiting must not clear it.
+  signInMarker += 1;
+  // A refresh still running would set an older cookie after ours.
+  if (refreshInFlight) await waitFor(refreshInFlight, LOGOUT_REFRESH_WAIT_MS);
   try {
     await fetch('/api/auth/session', {
       method: 'POST',
@@ -232,11 +241,16 @@ function waitFor<T>(pending: Promise<T>, ms: number): Promise<T | null> {
  * End that session with its own token (the one we hold died with the
  * rotation) and clear the cookie again, unless someone signed in meanwhile.
  */
-function endLateRefresh(pending: Promise<RefreshOutcome>): void {
+function endLateRefresh(pending: Promise<RefreshOutcome>, marker: number): void {
   void pending.then(async (outcome) => {
     if (outcome.status === 'ok') await endSession(outcome.token.access_token).catch(() => undefined);
-    if (!getAccessToken()) await clearRefreshTokenCookie();
+    await clearCookieIfStillSignedOut(marker);
   });
+}
+
+/** Only while nobody signed in since the sign-out began: the cookie would be theirs. */
+async function clearCookieIfStillSignedOut(marker: number): Promise<void> {
+  if (signInMarker === marker && !getAccessToken()) await clearRefreshTokenCookie();
 }
 
 /**
@@ -246,14 +260,18 @@ function endLateRefresh(pending: Promise<RefreshOutcome>): void {
  * access token the caller holds.
  */
 export async function logout(accessToken: string | null = getAccessToken()): Promise<void> {
+  const marker = signInMarker;
   const pending = refreshInFlight;
+  // At once, before any waiting: the cookie must not outlive the tap.
+  await clearRefreshTokenCookie();
   let landed: RefreshOutcome | null = null;
   try {
     landed = pending ? await waitFor(pending, LOGOUT_REFRESH_WAIT_MS) : null;
     await endSession(landed?.status === 'ok' ? landed.token.access_token : accessToken);
   } finally {
-    await clearRefreshTokenCookie();
-    if (pending && !landed) endLateRefresh(pending);
+    // A refresh that landed meanwhile may have set a new cookie.
+    if (landed) await clearCookieIfStillSignedOut(marker);
+    else if (pending) endLateRefresh(pending, marker);
   }
 }
 

@@ -98,8 +98,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return res;
   }
 
-  const json = (await upstream.json()) as UpstreamAuthResponse;
-  const tokens = json.data?.tokens;
+  // A body that times out mid-read is a passing problem like the rest: 502, cookie untouched.
+  const json = (await upstream.json().catch(() => null)) as UpstreamAuthResponse | null;
+  const tokens = json?.data?.tokens;
   if (!tokens?.access_token || !tokens.refresh_token) {
     return errorResponse(502, 'AUTH_010', 'errors.auth.token_invalid', 'Malformed refresh response');
   }

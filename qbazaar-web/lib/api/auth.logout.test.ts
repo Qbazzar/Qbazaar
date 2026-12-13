@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/lib/api/client';
-import { logout, refresh } from '@/lib/api/auth';
+import { login, logout, refresh } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/auth';
 
 const token = { access_token: 'NEW', token_type: 'Bearer', expires_in: 900 };
@@ -67,7 +67,8 @@ describe('logout()', () => {
     await refreshing;
 
     expect(bearers(post)).toEqual(['Bearer NEW']);
-    expect(sessionCalls).toEqual(['DELETE']);
+    // At once, and again because the refresh landed meanwhile.
+    expect(sessionCalls).toEqual(['DELETE', 'DELETE']);
   });
 
   it('does not wait more than a few seconds for a refresh that is still running', async () => {
@@ -96,6 +97,49 @@ describe('logout()', () => {
 
     expect(bearers(post)).toEqual(['Bearer OLD', 'Bearer NEW']);
     expect(sessionCalls).toEqual(['DELETE', 'DELETE']);
+  });
+
+  it('clears the cookie at once, before waiting for a running refresh', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ status: 204 });
+    void refresh();
+
+    void logout('OLD');
+    await flush();
+
+    expect(sessionCalls).toEqual(['DELETE']);
+  });
+
+  it('keeps the cookie of a sign-in that happened while sign-out waited, even before the store is filled', async () => {
+    const signedIn = { success: true, data: { user: { id: 'u2' }, tokens: { access_token: 'AT2', refresh_token: 'RT2', token_type: 'Bearer', expires_in: 900 } } };
+    vi.spyOn(api, 'post').mockImplementation((async (url: string) =>
+      url.includes('login') ? { status: 200, data: signedIn } : { status: 204 }) as never);
+    void refresh();
+
+    const out = logout('OLD');
+    const signIn = login({ identifier: 'a@b.qa', password: 'x' });
+    await vi.advanceTimersByTimeAsync(3100);
+    await out;
+    await signIn;
+    landRefresh?.(Response.json({ success: true, data: { token } }));
+    await flush();
+
+    // Cleared at once, then only the new session's cookie was written.
+    expect(sessionCalls).toEqual(['DELETE', 'POST']);
+  });
+
+  it('writes a new sign-in cookie only after a refresh still running has landed', async () => {
+    const signedIn = { success: true, data: { user: { id: 'u2' }, tokens: { access_token: 'AT2', refresh_token: 'RT2', token_type: 'Bearer', expires_in: 900 } } };
+    vi.spyOn(api, 'post').mockResolvedValue({ status: 200, data: signedIn });
+    void refresh();
+
+    const signIn = login({ identifier: 'a@b.qa', password: 'x' });
+    await flush();
+    expect(sessionCalls).toEqual([]);
+
+    landRefresh?.(Response.json({ success: true, data: { token } }));
+    await signIn;
+
+    expect(sessionCalls).toEqual(['POST']);
   });
 
   it('still ends the late session when the old token was already deleted (401)', async () => {
