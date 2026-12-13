@@ -28,9 +28,11 @@ function seededClient(setup: (seed: QueryClient) => void): QueryClient {
   return client;
 }
 
-const wrap = (client: QueryClient) => ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={client}>{children}</QueryClientProvider>
-);
+function wrap(client: QueryClient) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
