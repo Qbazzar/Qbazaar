@@ -44,6 +44,17 @@ interface ApiFetchOptions {
  * route.
  */
 export async function fetchApiJson<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions = {}): Promise<T | null> {
+  return (await fetchApiOutcome<T>(path, cachePolicy, options)).json;
+}
+
+/** What a server fetch came back with: the body when it worked, and the status when the API answered. */
+interface ApiOutcome<T> {
+  json: T | null;
+  /** `null` when there was no answer at all (network failure, timeout). */
+  status: number | null;
+}
+
+async function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
   try {
     const res = await fetch(`${apiOrigin()}${path}`, {
       headers: { Accept: 'application/json', ...(options.language ? { 'Accept-Language': options.language } : {}) },
@@ -51,12 +62,28 @@ export async function fetchApiJson<T>(path: string, cachePolicy: ApiCachePolicy,
       signal: AbortSignal.timeout(options.timeoutMs ?? API_TIMEOUT_MS),
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) return { json: null, status: res.status };
 
-    return (await res.json()) as T;
+    return { json: (await res.json()) as T, status: res.status };
   } catch {
-    return null;
+    return { json: null, status: null };
   }
+}
+
+/** A record read for a detail page: `missing` is true only when the API itself said 404 or 410. */
+export interface ApiRecord<T> {
+  data: T | null;
+  missing: boolean;
+}
+
+/**
+ * Like `fetchApiData`, but tells "the API says it does not exist" from "the read failed", so a
+ * page can answer 404 for the first and keep rendering through the second.
+ */
+export async function fetchApiRecord<T>(path: string, revalidateSeconds = 3600, options: ApiFetchOptions = {}): Promise<ApiRecord<T>> {
+  const { json, status } = await fetchApiOutcome<{ data?: T }>(path, revalidateSeconds, options);
+
+  return { data: json?.data ?? null, missing: status === 404 || status === 410 };
 }
 
 /** `fetchApiJson` unwrapped from the `{ success, data }` envelope. */

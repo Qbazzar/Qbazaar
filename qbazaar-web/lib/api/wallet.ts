@@ -5,6 +5,7 @@
  */
 import { proofBody } from './account';
 import { api } from './client';
+import { multipartConfig } from './multipart';
 import type {
   BankAccount,
   BankAccountPayload,
@@ -59,9 +60,7 @@ export function createSettlement(payload: SettlementPayload, idempotencyKey: str
   form.append('proof', payload.proof);
   const { headers } = idempotent(idempotencyKey);
   return unwrap(
-    api.post<SuccessEnvelope<Settlement>>(`${WALLET}/settlements`, form, {
-      headers: { ...headers, 'Content-Type': 'multipart/form-data' },
-    }),
+    api.post<SuccessEnvelope<Settlement>>(`${WALLET}/settlements`, form, multipartConfig({ headers }),
   );
 }
 

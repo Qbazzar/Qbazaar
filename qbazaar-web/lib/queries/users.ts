@@ -17,7 +17,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 
-import { ApiClientError } from '@/lib/api/auth';
+import type { ApiClientError } from '@/lib/api/auth';
 import {
   followUser,
   getPublicProfile,
@@ -37,6 +37,7 @@ import { getLocale } from '@/lib/i18n/locale';
 import type { SellerAdsQuery } from '@/lib/users/seller-ads-filters';
 import { useAuthStore } from '@/store/auth';
 
+import { retryUnlessNotFound } from './retry';
 import { useViewerKey } from './viewer';
 
 const MINUTE = 60 * 1000;
@@ -73,11 +74,7 @@ export function usePublicProfileQuery(
     initialData,
     initialDataUpdatedAt: 0,
     staleTime: options?.staleTime ?? MINUTE,
-    retry: (failureCount, err) => {
-      // A 404 means the user doesn't exist; retrying won't change that.
-      if (err instanceof ApiClientError && err.status === 404) return false;
-      return failureCount < 2;
-    },
+    retry: retryUnlessNotFound,
   });
 }
 

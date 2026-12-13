@@ -12,6 +12,7 @@
  * consistent without manual cache surgery in callers.
  */
 import { adKeys } from './ads-keys';
+import { retryUnlessNotFound } from './retry';
 import { GUEST_VIEWER, guestCopy, quietUntilConfirmed, useViewerKey } from './viewer';
 import {
   useMutation,
@@ -83,14 +84,16 @@ export function useAdQuery(
   initialData?: Ad,
 ): UseQueryResult<Ad, ApiClientError> {
   const isHydrated = useAuthStore((state) => state.isHydrated);
+  const viewer = useViewerKey();
 
   return useQuery({
-    queryKey: adKeys.detail(id ?? ''),
+    queryKey: adKeys.viewerDetail(id ?? '', viewer),
     queryFn: () => getAd(id as string, getLocale()),
     enabled: Boolean(id) && isHydrated,
     staleTime: MINUTE,
     initialData,
     initialDataUpdatedAt: 0,
+    retry: retryUnlessNotFound,
   });
 }
 

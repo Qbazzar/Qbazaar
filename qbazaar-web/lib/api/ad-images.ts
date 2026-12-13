@@ -8,6 +8,7 @@
 import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
+import { multipartConfig } from './multipart';
 import type { ErrorEnvelope, Media, SuccessEnvelope } from './types';
 
 function toApiClientError(err: unknown): ApiClientError {
@@ -37,10 +38,6 @@ function toApiClientError(err: unknown): ApiClientError {
     message: 'Unknown error',
   });
 }
-
-// The shared client gives up after 15 s, which a photo on a slow mobile link
-// can exceed even after the browser shrank it.
-const UPLOAD_TIMEOUT_MS = 120_000;
 
 export interface UploadAdImagesOptions {
   /** 0-100 progress for the combined multipart upload. */
@@ -77,16 +74,14 @@ export async function uploadAdImages(
     const { data } = await api.post<SuccessEnvelope<{ images: Media[] }>>(
       `/api/v1/ads/${encodeURIComponent(adId)}/images`,
       form,
-      {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      multipartConfig({
         signal: options.signal,
-        timeout: UPLOAD_TIMEOUT_MS,
         onUploadProgress: (event) => {
           if (!options.onProgress || !event.total) return;
           const percent = Math.round((event.loaded * 100) / event.total);
           options.onProgress(Math.min(100, Math.max(0, percent)));
         },
-      },
+      }),
     );
     return data.data.images ?? [];
   } catch (err) {

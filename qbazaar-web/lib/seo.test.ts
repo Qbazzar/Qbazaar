@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchApiData, fetchApiJson, fetchApiPage } from './seo';
+import { fetchApiData, fetchApiJson, fetchApiPage, fetchApiRecord } from './seo';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -80,5 +80,28 @@ describe('fetchApiPage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 'a' } })));
 
     await expect(fetchApiPage('/api/v1/companies')).resolves.toBeNull();
+  });
+});
+
+describe('fetchApiRecord', () => {
+  it('is missing only when the API answers 404 or 410', async () => {
+    for (const status of [404, 410]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status })));
+      await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: null, missing: true });
+    }
+  });
+
+  it('is not missing when the API fails or does not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 500 })));
+    await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: null, missing: false });
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+    await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: null, missing: false });
+  });
+
+  it('unwraps the record when it exists', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 1 } })));
+
+    await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: { id: 1 }, missing: false });
   });
 });
