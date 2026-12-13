@@ -60,7 +60,7 @@ export function createSettlement(payload: SettlementPayload, idempotencyKey: str
   form.append('proof', payload.proof);
   const { headers } = idempotent(idempotencyKey);
   return unwrap(
-    api.post<SuccessEnvelope<Settlement>>(`${WALLET}/settlements`, form, multipartConfig({ headers }),
+    api.post<SuccessEnvelope<Settlement>>(`${WALLET}/settlements`, form, multipartConfig({ headers })),
   );
 }
 
