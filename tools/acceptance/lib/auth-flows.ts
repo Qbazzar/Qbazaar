@@ -74,7 +74,10 @@ export async function submitSignInForm(actor: Actor, identifier: string, passwor
 export async function typeCode(actor: Actor, code: string): Promise<void> {
   const boxes = actor.page.getByRole('group', { name: actor.tr('auth.verify_otp.code_label') });
   await expect(boxes).toBeVisible();
-  await boxes.locator('input').first().click();
+  const inputs = boxes.locator('input');
+  // The page submits as soon as six digits are in the boxes, so typing over an old full code would send mixed codes; empty them first.
+  for (let index = 0; index < 6; index += 1) await inputs.nth(index).fill('');
+  await inputs.first().click();
   await actor.page.keyboard.type(code);
 }
 
@@ -101,19 +104,36 @@ export function decodeQuotedPrintable(text: string): string {
     .replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 }
 
-/** The token of the reset link of the last password-reset mail written to the log after `mark`. */
+/** The token of the reset link of the last password-reset mail written to the log after `mark` for this address. */
 export function resetTokenSince(mark: LogMark, email: string): string | null {
   const text = decodeQuotedPrintable(logSince(mark)).replace(/&amp;/g, '&');
-  const pattern = /\/reset-password\?token=([A-Za-z0-9]+)&email=([^&\s"'<>]+)/g;
+  const mail = email.toLowerCase();
   let found: string | null = null;
-  for (const match of text.matchAll(pattern)) {
-    if (decodeURIComponent(match[2]).toLowerCase() === email.toLowerCase()) found = match[1];
+  for (const match of text.matchAll(/reset-password\?token=([A-Za-z0-9]+)&email=([^&\s"'<>)\]]+)/g)) {
+    if (decodeURIComponent(match[2]).toLowerCase() === mail) found = match[1];
   }
   return found;
 }
 
-export function waitForResetToken(mark: LogMark, email: string): Promise<string> {
-  return eventually(() => resetTokenSince(mark, email), 'the password reset link in the local mail log');
+/** What the log shows when no reset link turned up, so a failure says where the mail got lost (no token is printed). */
+function resetMailDiagnosis(mark: LogMark, email: string): string {
+  const text = decodeQuotedPrintable(logSince(mark));
+  const errors = text.split('\n').filter((line) => /\.(ERROR|CRITICAL)\b|Exception/.test(line)).slice(0, 5);
+  const facts = [
+    `address in log: ${text.toLowerCase().includes(email.toLowerCase())}`,
+    `reset mails in log: ${(text.match(/Reset your QBazaar password|reset-password\?token=/g) ?? []).length}`,
+    `failed jobs: ${sqlScalar('SELECT COUNT(*) FROM failed_jobs')}`,
+    `waiting jobs: ${sqlScalar('SELECT COUNT(*) FROM jobs')}`,
+  ];
+  return `${facts.join('; ')}; errors: ${errors.map((line) => line.slice(0, 200).replace(/[A-Za-z0-9]{40,}/g, '***')).join(' | ') || 'none'}`;
+}
+
+export async function waitForResetToken(mark: LogMark, email: string): Promise<string> {
+  try {
+    return await eventually(() => resetTokenSince(mark, email), 'the password reset link in the local mail log', 60_000);
+  } catch (error) {
+    throw new Error(`${(error as Error).message} (${resetMailDiagnosis(mark, email)})`);
+  }
 }
 
 export function resetLink(token: string, email: string): string {

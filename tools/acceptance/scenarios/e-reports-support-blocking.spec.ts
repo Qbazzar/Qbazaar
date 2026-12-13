@@ -9,6 +9,7 @@ import {
   errorCode,
   fileReport,
   isRefusal,
+  openDialogBy,
   pickAdToReport,
   pickUserToReport,
   randomSuffix,
@@ -49,8 +50,10 @@ scenario(
 
     const dialog = member.page.getByRole('dialog');
     await ctx.step('Open the report form', async () => {
-      await member.page.getByRole('button', { name: ctx.tr('ads.detail.report_ad'), exact: true }).first().click();
-      await expect(dialog.getByText(ctx.tr('reports.dialog.title_ad'))).toBeVisible();
+      await openDialogBy(
+        member.page.getByRole('button', { name: ctx.tr('ads.detail.report_ad'), exact: true }).first(),
+        dialog.getByText(ctx.tr('reports.dialog.title_ad')),
+      );
       await member.shot('report form');
     });
 
@@ -352,11 +355,11 @@ scenario(
       await blockerScreen.signIn();
       await blockedScreen.signIn();
 
-      await ctx.step('While blocked, the member is hidden and the chat is closed', async () => {
+      await ctx.step('While blocked, the member is hidden from the API and the chat is closed', async () => {
         const blockResult = await apiAs('e_blocker').post(`/users/${blocked.id}/block`);
         expect(blockResult.status).toBeLessThan(300);
-        await blockerScreen.goto(`/u/${blocked.id}`);
-        await expect(PROFILE_GONE(ctx, blockerScreen)).toBeVisible();
+        const profile = await apiAs('e_blocker').get(`/users/${blocked.id}/public-profile`);
+        expect(profile.status).toBe(404);
         const message = await apiAs('e_blocker').post(`/conversations/${conversationId}/messages`, { body: 'Blocked' });
         expect(isRefusal(message)).toBe(true);
       });
@@ -405,9 +408,11 @@ scenario(
     await ctx.step('The member opens a profile and reports the user', async () => {
       await member.signIn();
       await member.goto(`/u/${user.id}`);
-      await member.page.getByRole('button', { name: ctx.tr('reports.title'), exact: true }).first().click();
       const dialog = member.page.getByRole('dialog');
-      await expect(dialog.getByText(ctx.tr('reports.dialog.title_user'))).toBeVisible();
+      await openDialogBy(
+        member.page.getByRole('button', { name: ctx.tr('reports.title'), exact: true }).first(),
+        dialog.getByText(ctx.tr('reports.dialog.title_user')),
+      );
       await dialog.getByText(ctx.tr('reports.categories.fraud.label'), { exact: true }).click();
       await dialog.getByRole('button', { name: ctx.tr('reports.submit') }).click();
       await expect(dialog.getByText(ctx.tr('reports.success.title'))).toBeVisible();

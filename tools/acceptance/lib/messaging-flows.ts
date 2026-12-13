@@ -78,6 +78,10 @@ export async function createActiveAd(sellerKey: string, options: { title?: strin
   sql(
     `UPDATE ads SET status = 'active', published_at = NOW(), expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY) WHERE id = '${id}'`,
   );
+  // The seller page pages over the stored counter, which the SQL activation above bypasses.
+  sql(
+    `UPDATE users SET active_ads_count = (SELECT COUNT(*) FROM ads WHERE ads.user_id = users.id AND ads.status = 'active') WHERE id = (SELECT user_id FROM ads WHERE id = '${id}')`,
+  );
   if (sqlScalar(`SELECT status FROM ads WHERE id = '${id}'`) !== 'active') throw new Error('The ad could not be listed');
   return { id, title };
 }
@@ -112,11 +116,19 @@ export async function deleteAd(sellerKey: string, adId: string): Promise<void> {
   expectOk(await client(sellerKey).delete(`/ads/${adId}`), 'delete the ad');
 }
 
+/** How many photo messages the API holds for a conversation. */
+export async function photoMessageCount(key: string, conversationId: string): Promise<number> {
+  const result = await client(key).get<{ data: { type?: string }[] }>(`/conversations/${conversationId}/messages?per_page=50`);
+  expectOk(result, 'read the messages');
+  return result.body.data.filter((message) => message.type === 'image').length;
+}
+
 /** Bodies of the messages of a conversation, oldest first, as the API stores them. */
 export async function messageBodies(key: string, conversationId: string): Promise<string[]> {
-  const result = await client(key).get<{ data: { body: string | null; created_at: string }[] }>(`/conversations/${conversationId}/messages?per_page=50`);
+  const result = await client(key).get<{ data: { id: string; body: string | null; type?: string }[] }>(`/conversations/${conversationId}/messages?per_page=50`);
   expectOk(result, 'read the messages');
-  return [...result.body.data].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((message) => message.body ?? '');
+  // The API lists newest first; ids are time-ordered, and created_at ties within a second, so order by id.
+  return [...result.body.data].sort((a, b) => a.id.localeCompare(b.id)).map((message) => message.body ?? '');
 }
 
 /* ── Screens ─────────────────────────────────────────────────────────────── */

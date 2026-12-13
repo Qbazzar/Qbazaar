@@ -296,7 +296,12 @@ export async function chooseCategory(person: Actor, trail: string[]): Promise<vo
   await expect(dialog).toBeVisible();
   for (const [level, name] of trail.entries()) {
     // One list per level, labelled by the heading `post-ad-picker-level-<n>`; on a phone only one is shown at a time.
-    const option = dialog.locator(`ul[aria-labelledby="post-ad-picker-level-${level}"]`).getByRole('button', { name, exact: true });
+    const list = dialog.locator(`ul[aria-labelledby="post-ad-picker-level-${level}"]`);
+    // Reopened on a phone, the picker shows only the level of the current choice: step back until this one is shown.
+    for (let step = 0; step < trail.length && !(await list.isVisible()); step += 1) {
+      await dialog.getByRole('button', { name: person.tr('post_ad.picker.back') }).click();
+    }
+    const option = list.getByRole('button', { name, exact: true });
     await expect(option).toBeVisible();
     await option.click();
   }

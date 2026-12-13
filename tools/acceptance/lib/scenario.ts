@@ -69,7 +69,25 @@ export class Actor {
     readonly who: Account | null,
     readonly locale: Locale,
     private readonly scenarioCtx: ScenarioContext,
-  ) {}
+  ) {
+    // Only status, path and time are kept (no query, no headers, no bodies), so nothing secret can end up in the evidence.
+    page.on('response', (response) => {
+      if (response.status() < 400 || !response.url().startsWith(API_URL)) return;
+      this.failedResponses.push({ status: response.status(), path: new URL(response.url()).pathname, at: new Date().toISOString() });
+    });
+  }
+
+  readonly failedResponses: Array<{ status: number; path: string; at: string }> = [];
+
+  /** A signed-in person was sent to /login in the middle of a flow: counted, never hidden. */
+  reportSessionLost(): void {
+    this.scenarioCtx.sessionLost.push({
+      actor: this.name,
+      url: this.page.url().replace(/\?.*$/, ''),
+      at: new Date().toISOString(),
+      recent401s: this.failedResponses.filter((item) => item.status === 401).slice(-5),
+    });
+  }
 
   get api(): ApiClient {
     if (!this.who) throw new Error(`${this.name} is a guest and has no API client`);
@@ -116,6 +134,7 @@ export class Actor {
 export class ScenarioContext {
   readonly actors: Actor[] = [];
   readonly violations: string[] = [];
+  readonly sessionLost: Array<{ actor: string; url: string; at: string; recent401s: unknown[] }> = [];
   private shots = 0;
 
   constructor(
@@ -205,6 +224,22 @@ export class ScenarioContext {
     }
   }
 
+  /** Saves the failed API calls of every person and reports each "session lost" event as an annotation of the scenario. */
+  recordSessionEvidence(): void {
+    const failed = this.actors.flatMap((actor) => actor.failedResponses.map((item) => ({ actor: actor.name, ...item })));
+    const dir = path.join(EVIDENCE_DIR, 'debug');
+    if (failed.length > 0 || this.sessionLost.length > 0) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, `${this.baseName()}__api-failures.json`),
+        `${JSON.stringify({ sessionLost: this.sessionLost, failedApiResponses: failed }, null, 2)}\n`,
+      );
+    }
+    if (this.sessionLost.length === 0) return;
+    const detail = JSON.stringify({ count: this.sessionLost.length, events: this.sessionLost });
+    this.info.annotations.push({ type: 'session-lost', description: detail });
+  }
+
   /** Closes every browser (which finishes the videos) and copies them next to the report. */
   async finish(): Promise<void> {
     const dir = path.join(EVIDENCE_DIR, 'videos');
@@ -249,6 +284,7 @@ export function scenario(meta: ScenarioMeta, body: (ctx: ScenarioContext) => Pro
         await ctx.captureFailure();
         throw error;
       } finally {
+        ctx.recordSessionEvidence();
         await ctx.finish();
       }
     });

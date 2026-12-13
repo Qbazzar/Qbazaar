@@ -8,6 +8,7 @@ import {
   dealAwaitingHandover,
   dealCompleted,
   dialogOf,
+  gotoSignedIn,
   expectCashOnly,
   openChat,
   openOrder,
@@ -69,7 +70,7 @@ scenario(
     const counterPrice = 1350;
 
     await ctx.step('The buyer opens the ad and starts an offer', async () => {
-      await buyer.goto(`/ads/${ad.id}/offer`);
+      await gotoSignedIn(buyer, `/ads/${ad.id}/offer`);
       await buyer.page.getByLabel(ctx.tr('orders.deal.your_offer')).fill('1200');
       await buyer.shot('offer form filled');
       await buyer.page.getByRole('button', { name: ctx.tr('orders.deal.send_offer') }).click();
@@ -83,7 +84,7 @@ scenario(
 
     await ctx.step('The seller opens the chat, sees the offer and answers with a counter-offer', async () => {
       await openChat(seller, conversation);
-      await afterReload(seller.page, async () => {
+      await afterReload(seller, async () => {
         await expect(cardWith(seller.page, '1,200.00').first()).toBeVisible({ timeout: 3_000 });
       });
       await seller.shot('seller sees the offer');
@@ -95,7 +96,7 @@ scenario(
 
     await ctx.step('The buyer sees the counter-offer and accepts it', async () => {
       await openChat(buyer, conversation);
-      await afterReload(buyer.page, async () => {
+      await afterReload(buyer, async () => {
         await expect(cardWith(buyer.page, amountText(counterPrice)).first()).toBeVisible({ timeout: 3_000 });
       });
       await buyer.shot('buyer sees the counter-offer');
@@ -131,8 +132,8 @@ scenario(
 
     await ctx.step('The buyer opens "Buy now" and sends a purchase request', async () => {
       await buyer.goto(`/ads/${ad.id}`);
-      await buyer.goto(`/ads/${ad.id}/buy`);
-      await buyer.page.getByLabel(ctx.tr('orders.deal.message')).fill('I can collect it this weekend.');
+      await gotoSignedIn(buyer, `/ads/${ad.id}/buy`);
+      await buyer.page.locator('textarea').first().fill('I can collect it this weekend.');
       await buyer.shot('purchase request form');
       await buyer.page.getByRole('button', { name: ctx.tr('orders.deal.send_request') }).click();
       await expect(buyer.page).toHaveURL(/\/account\/messages\?c=/);
@@ -140,8 +141,8 @@ scenario(
     const conversation = conversationIdFromUrl(buyer);
 
     await ctx.step('The seller is notified about the request', async () => {
-      await seller.goto('/account/notifications');
-      await afterReload(seller.page, async () => {
+      await gotoSignedIn(seller, '/account/notifications');
+      await afterReload(seller, async () => {
         await expect(seller.page.getByText(ad.title).first()).toBeVisible({ timeout: 3_000 });
       });
       await seller.shot('seller notification');
@@ -161,7 +162,7 @@ scenario(
 
     await ctx.step('An order now exists for the buyer, waiting for checkout', async () => {
       await openChat(buyer, conversation);
-      await afterReload(buyer.page, async () => {
+      await afterReload(buyer, async () => {
         await expect(buyer.page.getByRole('link', { name: ctx.tr('orders.card.checkout') }).last()).toBeVisible({ timeout: 3_000 });
       });
       const orderId = await orderIdFromCard(buyer, ctx);
@@ -402,7 +403,7 @@ scenario(
 
     await ctx.step('The seller opens the chat and rejects the request', async () => {
       await openChat(seller, deal.conversationId);
-      await afterReload(seller.page, async () => {
+      await afterReload(seller, async () => {
         await expect(seller.page.getByRole('button', { name: ctx.tr('orders.card.decline') }).first()).toBeVisible({ timeout: 3_000 });
       });
       await seller.shot('request before rejecting');
@@ -413,7 +414,7 @@ scenario(
 
     await ctx.step('The buyer sees the rejection and cannot continue to an order', async () => {
       await openChat(buyer, deal.conversationId);
-      await afterReload(buyer.page, async () => {
+      await afterReload(buyer, async () => {
         await expect(buyer.page.getByText(ctx.tr('orders.card.outcome.request_rejected')).first()).toBeVisible({ timeout: 3_000 });
       });
       await expect(buyer.page.getByRole('link', { name: ctx.tr('orders.card.checkout') })).toHaveCount(0);
@@ -432,8 +433,6 @@ scenario(
   },
   async (ctx) => {
     const ad = await createLiveAd('c_seller5', 'Cash only', 450);
-    const deal = await dealAtCheckout(ad, BUYER);
-    const orderId = deal.orderId as string;
     const guest = await ctx.actor('visitor', null);
     const { buyer, seller } = await signInBoth(ctx, 'c_seller5');
 
@@ -449,14 +448,18 @@ scenario(
     });
 
     await ctx.step('The purchase request page offers no electronic payment', async () => {
-      await buyer.goto(`/ads/${ad.id}/buy`);
+      await gotoSignedIn(buyer, `/ads/${ad.id}/buy`);
       await expect(buyer.page.getByRole('button', { name: ctx.tr('orders.deal.send_request') })).toBeVisible();
       await expectCashOnly(buyer.page, 'buy page');
       await buyer.shot('buy page');
     });
 
+    // The ad is reserved for the buyer once the request is accepted, so the order is made after the buy page was seen.
+    const deal = await dealAtCheckout(ad, BUYER);
+    const orderId = deal.orderId as string;
+
     await ctx.step('The checkout offers cash only', async () => {
-      await buyer.goto(`/checkout/${orderId}`);
+      await gotoSignedIn(buyer, `/checkout/${orderId}`);
       await expect(buyer.page.getByRole('button', { name: ctx.tr('orders.checkout.place_order') })).toBeVisible();
       const methods = buyer.page.locator('input[name="payment_method"]');
       await expect(methods).toHaveCount(1);
@@ -486,7 +489,7 @@ scenario(
         ['seller ads', seller, '/account/ads'],
         ['seller account', seller, '/account'],
       ] as const) {
-        await person.goto(path);
+        await gotoSignedIn(person, path);
         await expectCashOnly(person.page, label);
       }
       await seller.shot('seller ads, no promote');

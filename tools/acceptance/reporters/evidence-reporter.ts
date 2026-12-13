@@ -25,6 +25,7 @@ interface Entry {
   screenshots: string[];
   steps: string[];
   knownBug: { summary: string; note: string } | null;
+  sessionLost: number;
   error: string | null;
 }
 
@@ -43,6 +44,11 @@ function passwords(): string[] {
 
 function annotation(test: TestCase, type: string): string {
   return test.annotations.find((item) => item.type === type)?.description ?? '';
+}
+
+function sessionLostCount(test: TestCase): number {
+  const raw = annotation(test, 'session-lost');
+  return raw ? (JSON.parse(raw) as { count: number }).count : 0;
 }
 
 function classify(test: TestCase, result: TestResult): Result {
@@ -92,6 +98,7 @@ export default class EvidenceReporter implements Reporter {
       screenshots: this.attachments(result, 'screenshot:'),
       steps: result.steps.filter((step) => step.category === 'test.step').map((step) => this.scrub(step.title)),
       knownBug: bug ? { summary, note } : null,
+      sessionLost: sessionLostCount(test),
       error: result.error ? this.scrub(result.error.message ?? '').slice(0, 2000) : null,
     });
   }
@@ -110,6 +117,7 @@ export default class EvidenceReporter implements Reporter {
         fixedButMarkedKnownFailing: counts('fixed-but-marked-known-failing'),
         skipped: counts('skipped'),
         retried: entries.filter((entry) => entry.retries > 0).length,
+        sessionLostEvents: entries.reduce((sum, entry) => sum + entry.sessionLost, 0),
       },
       scenarios: entries,
     };

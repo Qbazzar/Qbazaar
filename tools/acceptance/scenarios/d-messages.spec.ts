@@ -1,5 +1,6 @@
 import { account } from '../lib/accounts';
 import {
+  photoMessageCount,
   conversationIdFromUrl,
   createActiveAd,
   deleteAd,
@@ -119,7 +120,11 @@ scenario(
         mimeType: 'image/png',
         buffer: gradientPng(),
       });
+      // The server must hold the photo first; then the thread is reopened so a lazy or signed image is read fresh.
+      await expect.poll(() => photoMessageCount(BUYER, conversationId), { timeout: 30_000 }).toBe(1);
+      await openConversation(buyer, conversationId);
       const picture = thread(buyer).getByRole('img', { name: buyer.tr('messaging.photo_alt') });
+      await picture.scrollIntoViewIfNeeded();
       await expect(picture).toBeVisible();
       await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
       await buyer.shot('photo sent');
@@ -414,7 +419,7 @@ scenario(
     await ctx.step('The saved ads page still opens, and the ad is gone or clearly marked unavailable', async () => {
       await buyer.goto('/account/favorites');
       await expect(buyer.page.getByRole('heading', { name: buyer.tr('favorites.wishlist_title') }).first()).toBeVisible();
-      await expect(buyer.page.getByRole('alert')).toHaveCount(0);
+      await expect(buyer.page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
       const link = buyer.page.getByRole('link', { name: ad.title });
       if ((await link.count()) > 0) {
         const card = buyer.page.locator('article').filter({ has: link });

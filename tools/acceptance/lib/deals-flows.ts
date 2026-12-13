@@ -194,16 +194,38 @@ export function dialogOf(page: Page): Locator {
   return page.locator('[role="dialog"], [role="alertdialog"]').last();
 }
 
+const LOGIN_URL = /\/login(\?|$)/;
+
+/**
+ * Opens a page of the signed-in area. The run showed the web sending a freshly signed-in person back to /login on
+ * some navigations (C1, C2, C9); signing in again lets the scenario go on, but every such event is counted as "session lost" in results.json and is never hidden.
+ */
+export async function gotoSignedIn(who: Actor, pathName: string): Promise<void> {
+  await who.goto(pathName);
+  await who.page.waitForLoadState('networkidle');
+  if (!LOGIN_URL.test(who.page.url())) return;
+  who.reportSessionLost();
+  await who.signIn({ from: pathName });
+  await who.goto(pathName);
+}
+
 /** Runs `check` again after a reload until it passes: the other side's action arrives without a live connection. */
-export async function afterReload(page: Page, check: () => Promise<void>, timeoutMs = 60_000): Promise<void> {
+export async function afterReload(who: Actor, check: () => Promise<void>, timeoutMs = 60_000): Promise<void> {
+  const here = new URL(who.page.url());
   await expect(async () => {
-    await page.reload();
+    await who.page.reload();
+    await who.page.waitForLoadState('networkidle');
+    if (LOGIN_URL.test(who.page.url())) {
+      who.reportSessionLost();
+      await who.signIn({ from: `${here.pathname}${here.search}` });
+      await who.goto(`${here.pathname}${here.search}`);
+    }
     await check();
   }).toPass({ timeout: timeoutMs, intervals: [1_000, 2_000, 3_000] });
 }
 
 export async function openChat(who: Actor, conversationId: string): Promise<void> {
-  await who.goto(`/account/messages?c=${encodeURIComponent(conversationId)}`);
+  await gotoSignedIn(who, `/account/messages?c=${encodeURIComponent(conversationId)}`);
 }
 
 /** A card of the chat (offer, counter-offer or purchase request) that shows `text`, such as an amount. */
@@ -216,7 +238,7 @@ export function orderUrl(orderId: string): string {
 }
 
 export async function openOrder(who: Actor, orderId: string): Promise<void> {
-  await who.goto(orderUrl(orderId));
+  await gotoSignedIn(who, orderUrl(orderId));
   await expect(who.page.locator('h1')).toBeVisible();
 }
 
