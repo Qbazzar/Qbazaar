@@ -60,43 +60,45 @@ class RotatedTokenWindow
     {
         $entry = $this->read($used->id);
 
-        for ($step = 0; $entry !== null && $step < self::MAX_CHAIN_STEPS; $step++) {
-            $successor = $this->liveSuccessor($entry['next_id']);
+        if ($entry === null) {
+            return null;
+        }
 
-            if ($successor === null) {
+        for ($step = 0; $entry !== null && $step < self::MAX_CHAIN_STEPS; $step++) {
+            /** @var RefreshToken|null $next */
+            $next = RefreshToken::query()->find($entry['next_id']);
+
+            if ($next === null || $next->isExpired()) {
                 break;
             }
 
-            if ($this->isAnotherClient($successor['access'], $deviceLabel)) {
-                return null;
+            if (! $next->isUsed()) {
+                return $this->handBack($next, $entry, $deviceLabel);
             }
 
-            if (! $successor['refresh']->isUsed()) {
-                return $this->toPair($entry);
-            }
-
-            $entry = $this->read($successor['refresh']->id);
+            $entry = $this->read($next->id);
         }
 
         throw new DomainException(ErrorCode::AUTH_TOKEN_INVALID);
     }
 
     /**
-     * @return array{refresh: RefreshToken, access: PersonalAccessToken}|null
+     * @param array{next_id: string, access_token: string, refresh_token: string, expires_at: int} $entry
+     *
+     * @throws DomainException when the session's access token is gone
      */
-    private function liveSuccessor(string $nextId): ?array
+    private function handBack(RefreshToken $live, array $entry, ?string $deviceLabel): ?TokenPair
     {
-        /** @var RefreshToken|null $refresh */
-        $refresh = RefreshToken::query()->find($nextId);
+        /** @var PersonalAccessToken|null $access */
+        $access = $live->personal_access_token_id === null
+            ? null
+            : PersonalAccessToken::query()->find($live->personal_access_token_id);
 
-        if ($refresh === null || $refresh->isExpired() || $refresh->personal_access_token_id === null) {
-            return null;
+        if ($access === null) {
+            throw new DomainException(ErrorCode::AUTH_TOKEN_INVALID);
         }
 
-        /** @var PersonalAccessToken|null $access */
-        $access = PersonalAccessToken::query()->find($refresh->personal_access_token_id);
-
-        return $access === null ? null : ['refresh' => $refresh, 'access' => $access];
+        return $this->isAnotherClient($access, $deviceLabel) ? null : $this->toPair($entry);
     }
 
     // The IP is left out on purpose: mobile networks change it between two tries.
