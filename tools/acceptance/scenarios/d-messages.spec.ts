@@ -437,7 +437,7 @@ scenario(
     await ctx.step('The address of the deleted ad shows a normal not-found page', async () => {
       await buyer.page.goto(`${new URL(buyer.page.url()).origin}/ads/${ad.id}`);
       // A signed-in person may get status 200: the server cannot know whether they own the ad. The page is the not-found page.
-      await expect(buyer.page.getByRole('heading', { name: buyer.tr('errors.not_found_heading') })).toBeVisible();
+      await expect(buyer.page.getByRole('heading', { name: buyer.tr('ads.errors.ad_not_found') })).toBeVisible();
     });
     await ctx.step('A visitor without a session gets the real 404 status for the deleted ad', async () => {
       const visitor = await ctx.actor('visitor', null);

@@ -1,8 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
 
 import { expect } from '@playwright/test';
 
-import { API_URL, WEB_URL } from './env';
+import { API_URL, EVIDENCE_DIR, WEB_URL } from './env';
 import { tr, trPattern, type Locale } from './i18n';
 import type { Actor } from './scenario';
 import { eventually, logSince, sqlScalar, type LogMark } from './stack';
@@ -75,6 +77,8 @@ export async function typeCode(actor: Actor, code: string): Promise<void> {
   const boxes = actor.page.getByRole('group', { name: actor.tr('auth.verify_otp.code_label') });
   await expect(boxes).toBeVisible();
   const inputs = boxes.locator('input');
+  // The boxes are disabled while the page sends the previous code; typing into them then loses digits.
+  for (let index = 0; index < 6; index += 1) await expect(inputs.nth(index)).toBeEnabled();
   // The page submits as soon as six digits are in the boxes, so typing over an old full code would send mixed codes; empty them first.
   for (let index = 0; index < 6; index += 1) await inputs.nth(index).fill('');
   await inputs.first().click();
@@ -123,9 +127,18 @@ export function resetTokenSince(mark: LogMark, email: string): string | null {
   return found;
 }
 
+/** Keeps the mail part of the log (tokens, codes and long strings masked) so a missing link can be inspected afterwards. */
+function saveMailExcerpt(raw: string): void {
+  const dir = path.join(EVIDENCE_DIR, 'debug');
+  fs.mkdirSync(dir, { recursive: true });
+  const masked = raw.replace(/[A-Za-z0-9%_-]{40,}/g, '***').replace(/(?<!\d)\d{6}(?!\d)/g, '[code]');
+  fs.writeFileSync(path.join(dir, `reset-mail-log-${Date.now()}.txt`), masked.slice(-20_000));
+}
+
 /** What the log shows when no reset link turned up, so a failure says where the mail got lost (no token is printed). */
 function resetMailDiagnosis(mark: LogMark, email: string): string {
   const raw = logSince(mark);
+  saveMailExcerpt(raw);
   const text = decodeMailLog(raw);
   const encodings = [...new Set([...raw.matchAll(/Content-Transfer-Encoding: (\S+)/gi)].map((match) => match[1].toLowerCase()))].join(',');
   const errors = text.split('\n').filter((line) => /\.(ERROR|CRITICAL)\b|Exception/.test(line)).slice(0, 5);
