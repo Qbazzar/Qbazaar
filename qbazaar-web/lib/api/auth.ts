@@ -17,6 +17,7 @@
  * refreshes on every page load, and axios then loads only once the page calls
  * the API itself (lib/api/client.ts).
  */
+import { getAccessToken } from '@/store/auth';
 import { api } from './client';
 import { isAxiosError } from './is-axios-error';
 import { withTurnstile } from './turnstile';
@@ -197,23 +198,62 @@ export async function verifyNewDevice(
   }
 }
 
-export async function logout(): Promise<void> {
+/** How long sign-out waits for a refresh that is still running. */
+const LOGOUT_REFRESH_WAIT_MS = 3000;
+
+async function endSession(accessToken: string | null): Promise<void> {
+  if (!accessToken) return;
   try {
-    // A refresh still running would answer with a new cookie after ours is
-    // cleared, so let it finish first.
-    await settleRefresh();
-    await api.post('/api/v1/auth/logout');
+    // `_retried` keeps a failing call from starting a refresh of its own.
+    await api.post('/api/v1/auth/logout', undefined, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      _skipAuth: true,
+      _retried: true,
+    } as object);
   } catch (err) {
     // Even if the backend call fails, we still want to clear our local cookie.
     // We only swallow expected auth errors; surface anything else.
-    if (
-      !isAxiosError(err) ||
-      ![401, 204].includes(err.response?.status ?? 0)
-    ) {
+    if (!isAxiosError(err) || ![401, 204].includes(err.response?.status ?? 0)) {
       throw toApiClientError(err);
     }
+  }
+}
+
+function waitFor<T>(pending: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * A refresh that lands after sign-out brings a new session and a new cookie.
+ * End that session with its own token (the one we hold died with the
+ * rotation) and clear the cookie again, unless someone signed in meanwhile.
+ */
+function endLateRefresh(pending: Promise<RefreshOutcome>): void {
+  void pending.then(async (outcome) => {
+    if (outcome.status === 'ok') await endSession(outcome.token.access_token).catch(() => undefined);
+    if (!getAccessToken()) await clearRefreshTokenCookie();
+  });
+}
+
+/**
+ * Ends the session. The caller clears the local state first, so the person
+ * sees the sign-out at once; this then waits at most a few seconds for a
+ * refresh still running, since a finished rotation has already replaced the
+ * access token the caller holds.
+ */
+export async function logout(accessToken: string | null = getAccessToken()): Promise<void> {
+  const pending = refreshInFlight;
+  let landed: RefreshOutcome | null = null;
+  try {
+    landed = pending ? await waitFor(pending, LOGOUT_REFRESH_WAIT_MS) : null;
+    await endSession(landed?.status === 'ok' ? landed.token.access_token : accessToken);
   } finally {
     await clearRefreshTokenCookie();
+    if (pending && !landed) endLateRefresh(pending);
   }
 }
 
@@ -237,12 +277,18 @@ interface Attempt {
   retry: boolean;
 }
 
+// Longer than the route's own limit on its call to the API.
+const REFRESH_TIMEOUT_MS = 10_000;
+
 async function requestRefresh(): Promise<Attempt> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
   try {
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
       credentials: 'include',
       headers: { Accept: 'application/json' },
+      signal: controller.signal,
     });
     // 204: anonymous visitor, no refresh cookie.
     if (res.status === 204) return { outcome: { status: 'anonymous' }, retry: false };
@@ -258,7 +304,10 @@ async function requestRefresh(): Promise<Attempt> {
       ? { outcome: { status: 'unavailable' }, retry: true }
       : { outcome: { status: 'anonymous' }, retry: false };
   } catch {
+    // Includes a request given up on: a passing problem, tried again.
     return { outcome: { status: 'unavailable' }, retry: true };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -287,11 +336,6 @@ export function refresh(): Promise<RefreshOutcome> {
     refreshInFlight = null;
   });
   return refreshInFlight;
-}
-
-/** Resolves once a refresh that is already running has finished; starts none. */
-export async function settleRefresh(): Promise<void> {
-  await refreshInFlight?.catch(() => undefined);
 }
 
 // ── OTP ─────────────────────────────────────────────────────────────────────

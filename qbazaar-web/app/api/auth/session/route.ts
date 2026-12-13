@@ -3,6 +3,7 @@
  *
  *   POST   /api/auth/session  { refresh_token, remember? }   → set the HTTP-only cookie
  *          (`remember: false` makes it a browser-session cookie)
+ *          and, when the browser has none yet, the device-id cookie beside it
  *   DELETE /api/auth/session                       → clear the cookie
  *
  * Called by `lib/api/auth.ts` right after a successful register/login (POST)
@@ -18,8 +19,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { hasJsonBody, isRefreshTokenShape, isSameOriginRequest } from '@/lib/api/auth-route-guards';
 import {
+  DEVICE_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   SESSION_ONLY_COOKIE_NAME,
+  deviceCookieOptions,
+  newDeviceId,
+  readDeviceId,
   refreshCookieOptions,
 } from '@/lib/api/refresh-cookie';
 
@@ -45,6 +50,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const res = NextResponse.json({ success: true, data: { saved: true } });
   res.cookies.set(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions(sessionOnly ? 'session' : undefined));
   res.cookies.set(SESSION_ONLY_COOKIE_NAME, sessionOnly ? '1' : '', refreshCookieOptions(sessionOnly ? 'session' : 0));
+  if (!readDeviceId(req)) res.cookies.set(DEVICE_COOKIE_NAME, newDeviceId(), deviceCookieOptions());
   return res;
 }
 

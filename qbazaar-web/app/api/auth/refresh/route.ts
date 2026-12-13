@@ -15,9 +15,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { forwardedClientHeaders, isRefreshTokenShape, isSameOriginRequest } from '@/lib/api/auth-route-guards';
 import {
+  DEVICE_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
+  deviceCookieOptions,
   getUpstreamApiUrl,
   isSessionOnly,
+  newDeviceId,
+  readDeviceId,
   readRefreshCookie,
   refreshCookieOptions,
 } from '@/lib/api/refresh-cookie';
@@ -34,6 +38,9 @@ interface UpstreamAuthResponse {
     };
   };
 }
+
+// Shorter than the browser's own limit for the same call, so the route answers first.
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!isSameOriginRequest(req)) {
@@ -53,11 +60,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return res;
   }
 
+  // Without the cookie none is sent (and none invented): two overlapping first
+  // requests must both use the fallback fingerprint, which is the same for both.
+  const deviceId = readDeviceId(req);
   const upstream = await fetch(`${getUpstreamApiUrl()}/api/v1/auth/refresh`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...forwardedClientHeaders(req) },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...forwardedClientHeaders(req),
+      ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
+    },
     body: JSON.stringify({ refresh_token: refreshToken }),
     cache: 'no-store',
+    // Given up on, it counts as a passing problem: the client tries again.
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   }).catch(() => null);
 
   if (!upstream || !upstream.ok) {
@@ -103,6 +120,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     tokens.refresh_token,
     refreshCookieOptions(isSessionOnly(req) ? 'session' : undefined),
   );
+  // Next to the refresh cookie, in the same response, so they travel together.
+  if (!deviceId) res.cookies.set(DEVICE_COOKIE_NAME, newDeviceId(), deviceCookieOptions());
   return res;
 }
 

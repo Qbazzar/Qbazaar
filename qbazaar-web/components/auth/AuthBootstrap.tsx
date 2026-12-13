@@ -119,12 +119,14 @@ export function AuthBootstrap() {
     return () => clearTimeout(timer);
   }, []);
 
+  // In the page flow at the top, not fixed: nothing at the bottom (the
+  // impersonation bar, chat composer, sticky action bars) is covered.
   if (!gaveUp) return null;
 
   return (
     <div
       role="alert"
-      className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-3 bg-qb-ink px-4 py-2.5 font-qb text-qb-caption text-qb-surface"
+      className="flex items-center justify-center gap-3 bg-qb-ink px-4 py-2.5 font-qb text-qb-caption text-qb-surface"
     >
       <span>{t('session.unavailable', 'تعذّر استعادة جلستك الآن. حاول مرة أخرى.')}</span>
       {/* The brand focus colour is too dark on the ink bar. */}

@@ -160,11 +160,20 @@ export async function registerDeviceToken(
   }
 }
 
-export async function unregisterDeviceToken(token: string): Promise<void> {
+/**
+ * `accessToken` is for sign-out: the local session is already cleared by then,
+ * so the call carries the token it was started under and never starts a refresh.
+ */
+export async function unregisterDeviceToken(token: string, accessToken?: string | null): Promise<void> {
   try {
     // FCM tokens are too long (and too sensitive) for the URL, so the
     // contract carries the token in the DELETE body. Always 204 server-side.
-    await api.delete(DEVICE_TOKENS_BASE, { data: { token } });
+    await api.delete(DEVICE_TOKENS_BASE, {
+      data: { token },
+      ...(accessToken
+        ? { headers: { Authorization: `Bearer ${accessToken}` }, _skipAuth: true, _retried: true }
+        : {}),
+    } as object);
   } catch (err) {
     throw toApiClientError(err);
   }

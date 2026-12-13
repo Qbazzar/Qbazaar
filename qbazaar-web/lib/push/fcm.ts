@@ -200,7 +200,7 @@ export async function enablePush(): Promise<EnablePushResult> {
  * block a sign-out. Returns immediately when push was never enabled, so the
  * common path costs neither a network call nor a firebase chunk download.
  */
-export async function disablePush(): Promise<void> {
+export async function disablePush(accessToken?: string | null): Promise<void> {
   const token = getStoredPushToken();
   if (!token) return;
 
@@ -208,7 +208,7 @@ export async function disablePush(): Promise<void> {
   storePushToken(null);
 
   try {
-    await unregisterDeviceToken(token);
+    await unregisterDeviceToken(token, accessToken);
   } catch {
     // Backend prunes stale tokens on FCM delivery failures, so a missed
     // unregister self-heals server-side.
