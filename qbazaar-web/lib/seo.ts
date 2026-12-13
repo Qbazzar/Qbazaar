@@ -44,18 +44,36 @@ interface ApiFetchOptions {
  * route.
  */
 export async function fetchApiJson<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions = {}): Promise<T | null> {
-  try {
+  return withDeadline(options.timeoutMs ?? API_TIMEOUT_MS, async (signal) => {
     const res = await fetch(`${apiOrigin()}${path}`, {
       headers: { Accept: 'application/json', ...(options.language ? { 'Accept-Language': options.language } : {}) },
       ...(cachePolicy === 'no-store' ? { cache: 'no-store' as const } : { next: { revalidate: cachePolicy } }),
-      signal: AbortSignal.timeout(options.timeoutMs ?? API_TIMEOUT_MS),
+      signal,
     });
 
-    if (!res.ok) return null;
+    return res.ok ? ((await res.json()) as T) : null;
+  });
+}
 
-    return (await res.json()) as T;
-  } catch {
-    return null;
+/**
+ * Runs `read` and gives up with `null` after `timeoutMs`. The abort signal alone
+ * is not enough: Next's patched fetch can wait on its cache lock without
+ * looking at it, so the caller must stop waiting on its own clock.
+ */
+async function withDeadline<T>(timeoutMs: number, read: (signal: AbortSignal) => Promise<T | null>): Promise<T | null> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(null);
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([read(controller.signal).catch(() => null), deadline]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
