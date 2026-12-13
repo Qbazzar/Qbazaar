@@ -216,6 +216,60 @@ scenario(
 
 scenario(
   {
+    id: 'A10',
+    axis: 'A',
+    titleEn: 'Five wrong passwords lock the member out; the emailed reset link lets them in straight away',
+    titleAr: 'خمس كلمات مرور خاطئة تقفل الحساب، ورابط إعادة التعيين بالبريد يُدخل العضو فوراً',
+  },
+  async (ctx) => {
+    // A fresh account: the lock is per account and the reset changes the password.
+    const person = freshPerson('locked');
+    await registerViaApi(person, ctx.locale);
+    const newPassword = strongPassword();
+    const member = await ctx.actor('member', null);
+    const page = member.page;
+
+    await ctx.step('Five wrong passwords are refused, one after the other', async () => {
+      await member.goto('/login');
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await submitSignInForm(member, person.email, `${person.password}-wrong-${attempt}`);
+        await expect(page.getByText(ctx.tr('auth.errors.AUTH_001')).first()).toBeVisible();
+      }
+    });
+    await ctx.step('The right password is now refused too: the member is locked out and the page says so', async () => {
+      await submitSignInForm(member, person.email, person.password);
+      await expect(page.getByText(ctx.tr('auth.errors.AUTH_006')).first()).toBeVisible();
+      await member.shot('locked out after five wrong passwords');
+    });
+
+    const mark = logMark();
+    await ctx.step('The member asks for a reset link', async () => {
+      await member.goto('/forgot-password');
+      await page.locator('input[type="email"]').fill(person.email);
+      await page.getByRole('button', { name: ctx.tr('auth.forgot_password.submit'), exact: true }).click();
+      await expect(page.getByText(ctx.tr('auth.forgot_password.success_title'))).toBeVisible();
+    });
+    const token = await waitForResetToken(mark, person.email);
+    await ctx.step('The new password from the emailed link works at once, with no waiting for the lock', async () => {
+      await page.goto(resetLink(token, person.email));
+      const fields = page.locator('input[type="password"]');
+      await fields.nth(0).fill(newPassword);
+      await fields.nth(1).fill(newPassword);
+      await page.getByRole('button', { name: ctx.tr('auth.reset_password.submit') }).click();
+      await expect(page).toHaveURL(/\/(account|login)/);
+      if (/\/login/.test(page.url())) {
+        await submitSignInForm(member, person.email, newPassword);
+        await expect(page).not.toHaveURL(/\/login/);
+      }
+      await member.goto('/account');
+      await expect(page).toHaveURL(/\/account/);
+      await member.shot('signed in right after the reset');
+    });
+  },
+);
+
+scenario(
+  {
     id: 'A6',
     axis: 'A',
     titleEn: 'After signing in, the member returns to the page they were trying to open',

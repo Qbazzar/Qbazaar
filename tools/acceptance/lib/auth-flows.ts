@@ -102,23 +102,13 @@ export async function signOutViaMenu(actor: Actor, phone: boolean): Promise<void
   await actor.page.getByRole('button', { name: actor.tr('layout.menu.log_out') }).first().click();
 }
 
-/** Mail bodies are quoted-printable in the log: undo the soft line breaks and =XX escapes. */
-export function decodeQuotedPrintable(text: string): string {
-  return text
-    .replace(/=\r?\n/g, '')
-    .replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-}
-
-/** Arabic mail bodies may be written as base64 instead of quoted-printable: decode those parts too, so the link can be read. */
-export function decodeMailLog(raw: string): string {
-  const base64Parts = [...raw.matchAll(/Content-Transfer-Encoding: base64\r?\n(?:[A-Za-z-]+: [^\n]*\r?\n)*\r?\n([A-Za-z0-9+\/=\r\n]+)/gi)];
-  const decoded = base64Parts.map((match) => Buffer.from(match[1].replace(/\s+/g, ''), 'base64').toString('utf8'));
-  return [decodeQuotedPrintable(raw), ...decoded].join('\n');
-}
-
-/** The token of the reset link of the last password-reset mail written to the log after `mark` for this address. */
+/**
+ * The token of the reset link of the last password-reset mail written to the log after `mark` for this address.
+ * The log is read as it is: Laravel's log mailer already decodes quoted-printable before it writes, so decoding it
+ * again would turn a token such as `12ab…` (the `=12` of `token=12ab…`) into a control character.
+ */
 export function resetTokenSince(mark: LogMark, email: string): string | null {
-  const text = decodeMailLog(logSince(mark)).replace(/&amp;/g, '&');
+  const text = logSince(mark).replace(/&amp;/g, '&');
   const mail = email.toLowerCase();
   let found: string | null = null;
   for (const match of text.matchAll(/reset-password\?token=([A-Za-z0-9]+)&email=([^&\s"'<>)\]]+)/g)) {
@@ -139,7 +129,7 @@ function saveMailExcerpt(raw: string): void {
 function resetMailDiagnosis(mark: LogMark, email: string): string {
   const raw = logSince(mark);
   saveMailExcerpt(raw);
-  const text = decodeMailLog(raw);
+  const text = raw;
   const encodings = [...new Set([...raw.matchAll(/Content-Transfer-Encoding: (\S+)/gi)].map((match) => match[1].toLowerCase()))].join(',');
   const errors = text.split('\n').filter((line) => /\.(ERROR|CRITICAL)\b|Exception/.test(line)).slice(0, 5);
   const facts = [

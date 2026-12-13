@@ -17,7 +17,7 @@ Actual (before the fix): the page kept the anonymous copy it was loaded with and
 Where: `qbazaar-web/lib/queries/users.ts:59-79` (`initialData`) and `qbazaar-web/app/u/[id]/SellerProfileClient.tsx:26`.
 E9 no longer carries the known-bug mark: it must pass now.
 
-### Bug 2: two page loads in a row sign the person out (fix: PR #365)
+### Bug 2: two page loads in a row sign the person out (fixed by PR #365, merged)
 
 Scenarios: C2 (both variants). Run 49109593846.
 Steps: signed in as the buyer, open `/ads/{id}` and at once `/ads/{id}/buy`, fill the note, press send.
@@ -27,7 +27,7 @@ The loss comes through `/api/auth/refresh`, not through a failed API call. The t
 the scenario is the proof of the fix. The run counts every unexpected landing on `/login` (session-lost events) and
 saves the failed answers of the API and of `/api/auth/*` in `evidence/debug/<scenario>__api-failures.json`.
 
-### Bug 3: a chat photo is sent as JSON and the API answers 422 (fix: branch fix/chat-photo-and-missing-pages)
+### Bug 3: a chat photo is sent as JSON and the API answers 422 (fixed by PR #367, merged)
 
 Scenarios: D2 (both variants). Run 49109593846.
 Steps: in a chat, attach a photo and send it.
@@ -35,7 +35,7 @@ Expected: the photo appears in the thread.
 Actual: the web sends the photo as JSON, the API answers 422, and no image message exists.
 The test asks the API for the image message first, so this shows as "no image message".
 
-### Bug 4: not-found pages answer HTTP 200 (fix: branch fix/chat-photo-and-missing-pages, and PR #364 for the tab title)
+### Bug 4: not-found pages answer HTTP 200 and hidden payment pages name the feature in the tab title (fixed by PR #367 for the status and PR #364 for the title, both merged)
 
 Scenarios: D8 (deleted ad), C10 (wallet, promotions, promote).
 Steps: open the address of a deleted ad; open `/account/wallet`, `/account/promotions`, `/account/ads/{id}/promote`
@@ -46,6 +46,27 @@ Actual: the page shows the not-found text but the status is 200. The wallet, pro
 client-side sign-in guard. The tab title was not the not-found title (PR #364).
 The tests check what the person sees (not-found heading and title, no payment wording), and the 404 status for a
 visitor without a session on the deleted ad.
+
+### Bug 5: the right password is refused after register, forgot, reset and sign-in in one minute (fix: the reset-unlock PR, number to follow)
+
+Scenarios: A5 (first attempt), A10.
+Steps: register, ask for a reset link, reset the password (the page signs the member in), sign in with a wrong password,
+then with the right one, all inside one minute.
+Expected: the right password signs in.
+Actual: the API answers 429. The six calls are all counted on the one `throttle:auth` bucket, which allows five a minute per
+IP and account. The fix gives each auth action its own bucket and lifts the 15 minute lock when a reset succeeds.
+A10 covers the real case behind it: five wrong passwords lock the member out, the emailed link resets the password, and
+the new password signs in straight away.
+
+## Test mistakes that looked like product problems
+
+- A5 (retry): the mail log reader decoded quoted-printable a second time. Laravel's log mailer already decodes it, so a
+  token starting with two digits (`token=12ab…`) became a control character. Fixed in lib/auth-flows.ts.
+
+## Under observation
+
+- D2 (ar phone, first attempt): the sent photo showed as a broken image for 15 s, then passed on the retry. The cause is
+  not established; the run now records requests that fail without an answer (status 0), so the next run shows it.
 
 ## By design (not bugs)
 

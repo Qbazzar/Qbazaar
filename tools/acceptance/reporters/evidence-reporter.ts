@@ -75,8 +75,8 @@ export default class EvidenceReporter implements Reporter {
 
   private attachments(result: TestResult, prefix: string): string[] {
     return result.attachments
-      .filter((item) => item.name.startsWith(prefix) && item.path)
-      .map((item) => path.relative(evidenceDir, item.path!).split(path.sep).join('/'));
+      .filter((item) => item.name.startsWith(prefix) && item.body)
+      .map((item) => item.body!.toString('utf8'));
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {

@@ -56,7 +56,7 @@ const VIEWPORTS = {
 
 /** Small files: the video is scaled down, the screenshots keep the full size. */
 const VIDEO_SIZE = {
-  desktop: { width: 960, height: 600 },
+  desktop: { width: 800, height: 500 },
   phone: { width: 360, height: 780 },
 } as const;
 
@@ -77,6 +77,14 @@ export class Actor {
       const isWebAuth = url.startsWith(WEB_URL) && new URL(url).pathname.startsWith('/api/auth/');
       if (response.status() < 400 || !(isApi || isWebAuth)) return;
       this.failedResponses.push({ status: response.status(), path: new URL(url).pathname, at: new Date().toISOString() });
+    });
+    // A request that never got an answer (reset, aborted, refused) has status 0; images are included on purpose.
+    page.on('requestfailed', (request) => {
+      const url = request.url();
+      if (!url.startsWith(API_URL) && !url.startsWith(WEB_URL)) return;
+      // A page the person left (or reloaded) aborts its own requests; that is not a failure.
+      if (request.failure()?.errorText === 'net::ERR_ABORTED') return;
+      this.failedResponses.push({ status: 0, path: `${new URL(url).pathname} (${request.resourceType()}: ${request.failure()?.errorText ?? 'failed'})`, at: new Date().toISOString() });
     });
     page.on('framenavigated', (frame) => {
       if (frame !== page.mainFrame() || !this.signedIn || this.signingIn) return;
@@ -215,13 +223,22 @@ export class ScenarioContext {
     const dir = path.join(EVIDENCE_DIR, 'screenshots');
     fs.mkdirSync(dir, { recursive: true });
     this.shots += 1;
-    const file = path.join(dir, `${this.baseName()}__${String(this.shots).padStart(2, '0')}-${slug(name)}.png`);
-    await actor.page.screenshot({ path: file });
-    await this.info.attach(`screenshot:${name}`, { path: file, contentType: 'image/png' });
+    const file = path.join(dir, `${this.baseName()}__${String(this.shots).padStart(2, '0')}-${slug(name)}.jpg`);
+    await actor.page.screenshot({ path: file, type: 'jpeg', quality: 85 });
+    await this.info.attach(`screenshot:${name}`, { body: Buffer.from(`screenshots/${path.basename(file)}`), contentType: 'text/plain' });
   }
 
   step<T>(title: string, body: () => Promise<T>): Promise<T> {
     return test.step(title, body);
+  }
+
+  /** A retry starts clean: only the videos and screenshots of the final attempt stay (debug files of a failed attempt are kept as evidence). */
+  clearEarlierAttempt(): void {
+    for (const folder of ['videos', 'screenshots']) {
+      const dir = path.join(EVIDENCE_DIR, folder);
+      if (!fs.existsSync(dir)) continue;
+      for (const name of fs.readdirSync(dir)) if (name.startsWith(`${this.baseName()}__`)) fs.rmSync(path.join(dir, name));
+    }
   }
 
   baseName(): string {
@@ -270,7 +287,8 @@ export class ScenarioContext {
       if (!video) continue;
       const target = path.join(dir, `${this.baseName()}__${slug(actor.name)}.webm`);
       await video.saveAs(target);
-      await this.info.attach(`video:${actor.name}`, { path: target, contentType: 'video/webm' });
+      // The attachment carries the file name inside the evidence folder, which is what results.json lists.
+      await this.info.attach(`video:${actor.name}`, { body: Buffer.from(`videos/${path.basename(target)}`), contentType: 'text/plain' });
     }
   }
 }
@@ -297,6 +315,7 @@ export function scenario(meta: ScenarioMeta, body: (ctx: ScenarioContext) => Pro
       if (meta.knownBug) test.fail(true, meta.knownBug.summary);
       resetThrottles();
       const ctx = new ScenarioContext(meta, variant, info, browser);
+      ctx.clearEarlierAttempt();
       try {
         await body(ctx);
         expect(ctx.violations, 'the scenario must never reach production').toEqual([]);

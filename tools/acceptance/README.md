@@ -8,7 +8,7 @@ request touching this folder). The workflow boots a throwaway stack inside the r
 seed, a queue worker, the built web) and uploads the artifact `acceptance-recorded-run-<run id>`:
 
 - `results.json`: per scenario the axis, English and Arabic title, result, retries, duration, video files, steps.
-- `videos/*.webm`, `screenshots/*.png`.
+- `videos/*.webm`, `screenshots/*.jpg`.
 
 ## Safety
 
