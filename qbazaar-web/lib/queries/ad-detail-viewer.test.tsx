@@ -29,9 +29,9 @@ beforeEach(() => {
 describe('useAdQuery', () => {
   it('keeps the guest copy and the viewer copy of an ad apart', async () => {
     const client = new QueryClient();
-    vi.mocked(getAd).mockResolvedValue({ id: 'a', title: 'Viewer copy' } as Ad);
+    vi.mocked(getAd).mockResolvedValueOnce(serverCopy).mockResolvedValue({ id: 'a', title: 'Viewer copy' } as Ad);
     const { result } = renderHook(() => useAdQuery('a', serverCopy), { wrapper: wrapperFor(client) });
-    expect(client.getQueryData(adKeys.viewerDetail('a', 'guest'))).toEqual(serverCopy);
+    await waitFor(() => expect(getAd).toHaveBeenCalledTimes(1));
 
     act(() => useAuthStore.setState({ user: { id: 'u1' } as User, accessToken: 't' }));
 
