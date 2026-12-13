@@ -75,13 +75,15 @@ export class Actor {
       const url = response.url();
       const isApi = url.startsWith(API_URL);
       const isWebAuth = url.startsWith(WEB_URL) && new URL(url).pathname.startsWith('/api/auth/');
-      if (response.status() < 400 || !(isApi || isWebAuth)) return;
+      // Photos are plain image requests to the media route; they are listed on whichever local host the signed link names.
+      const isMedia = isLocalUrl(url) && new URL(url).pathname.startsWith('/api/v1/media/');
+      if (response.status() < 400 || !(isApi || isWebAuth || isMedia)) return;
       this.failedResponses.push({ status: response.status(), path: new URL(url).pathname, at: new Date().toISOString() });
     });
     // A request that never got an answer (reset, aborted, refused) has status 0; images are included on purpose.
     page.on('requestfailed', (request) => {
       const url = request.url();
-      if (!url.startsWith(API_URL) && !url.startsWith(WEB_URL)) return;
+      if (!isLocalUrl(url)) return;
       // A page the person left (or reloaded) aborts its own requests; that is not a failure.
       if (request.failure()?.errorText === 'net::ERR_ABORTED') return;
       this.failedResponses.push({ status: 0, path: `${new URL(url).pathname} (${request.resourceType()}: ${request.failure()?.errorText ?? 'failed'})`, at: new Date().toISOString() });

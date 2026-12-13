@@ -58,15 +58,18 @@ IP and account. The fix gives each auth action its own bucket and lifts the 15 m
 A10 covers the real case behind it: five wrong passwords lock the member out, the emailed link resets the password, and
 the new password signs in straight away.
 
+### Bug 6: a sent chat photo stays broken until the chat is reopened (fix: branch fix/chat-photo-pending, PR number to follow)
+
+Scenarios: D2 (flaky on the ar phone in run 49121114737).
+Steps: in a chat, attach a photo and send it; look at the thread without reloading.
+Expected: a loading box, then the photo appears by itself.
+Actual: right after sending, the preview is still queued, so the message's `media.url` falls back to the signed original link. The media route answers 404 for that link until the metadata is stripped or a preview exists. The `<img>` asks once and stays broken until the thread is fetched again. Evidence: the first attempt's screenshot shows the broken image with its alt text.
+D2 now sends the photo and waits for it to appear without a reload and without reopening the chat, and fails if a broken image is ever visible. The run records every failed image request to `/api/v1/media/` in `debug/<scenario>__api-failures.json`; a 404 there is evidence, not a failure by itself.
+
 ## Test mistakes that looked like product problems
 
 - A5 (retry): the mail log reader decoded quoted-printable a second time. Laravel's log mailer already decodes it, so a
   token starting with two digits (`token=12ab…`) became a control character. Fixed in lib/auth-flows.ts.
-
-## Under observation
-
-- D2 (ar phone, first attempt): the sent photo showed as a broken image for 15 s, then passed on the retry. The cause is
-  not established; the run now records requests that fail without an answer (status 0), so the next run shows it.
 
 ## By design (not bugs)
 

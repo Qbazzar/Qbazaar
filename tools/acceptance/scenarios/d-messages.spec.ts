@@ -116,18 +116,27 @@ scenario(
       await buyer.shot('too large photo refused');
     });
     await ctx.step('A normal photo is sent and shown in the thread', async () => {
+      // The page must show the photo by itself: no reload and no reopening of the chat. While the server still prepares
+      // the preview the photo may show as a loading box, but never as a broken image.
+      const photoAlt = buyer.tr('messaging.photo_alt');
+      await buyer.page.evaluate((alt) => {
+        const w = window as unknown as { __brokenPhoto?: boolean };
+        w.__brokenPhoto = false;
+        setInterval(() => {
+          const broken = [...document.querySelectorAll<HTMLImageElement>('img')].some((img) => img.alt === alt && img.complete && img.naturalWidth === 0);
+          if (broken) w.__brokenPhoto = true;
+        }, 100);
+      }, photoAlt);
       await buyer.page.getByLabel(buyer.tr('messaging.attach_photo')).setInputFiles({
         name: 'photo.png',
         mimeType: 'image/png',
         buffer: gradientPng(),
       });
-      // The server must hold the photo first; then the thread is reopened so a lazy or signed image is read fresh.
-      await expect.poll(() => photoMessageCount(BUYER, conversationId), { timeout: 30_000 }).toBe(1);
-      await openConversation(buyer, conversationId);
-      const picture = thread(buyer).getByRole('img', { name: buyer.tr('messaging.photo_alt') });
-      await picture.scrollIntoViewIfNeeded();
-      await expect(picture).toBeVisible();
-      await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      const picture = thread(buyer).getByRole('img', { name: photoAlt });
+      await expect(picture).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
+      expect(await buyer.page.evaluate(() => (window as unknown as { __brokenPhoto?: boolean }).__brokenPhoto), 'a broken image was visible').toBe(false);
+      expect(await photoMessageCount(BUYER, conversationId)).toBe(1);
       await buyer.shot('photo sent');
     });
     await ctx.step('The seller sees the photo in the same conversation', async () => {
