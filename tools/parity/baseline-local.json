@@ -580,7 +580,8 @@
       "15d0370acc06": {"severity":"medium","what":"account 1440 en scenario:account-photo-cropper:cropper-open pixel-mismatch"},
       "ab49c9b168c5": {"severity":"high","what":"checkout 744 en text:checkout font-weight","why":"The gate pairs the \"Checkout\" label with the page title in some runs and with the breadcrumb in others (the breadcrumb text arrives after the order loads), so both outcomes are recorded; the title is 32px/600 here against 20px/500 in the design."},
       "d89e8736377c": {"severity":"medium","what":"checkout 744 en text:checkout margin","why":"The gate pairs the \"Checkout\" label with the page title in some runs and with the breadcrumb in others (the breadcrumb text arrives after the order loads), so both outcomes are recorded; the title is 32px/600 here against 20px/500 in the design."},
-      "41dac063c21e": {"severity":"high","what":"checkout 744 en text:checkout rendered-font","why":"The gate pairs the \"Checkout\" label with the page title in some runs and with the breadcrumb in others (the breadcrumb text arrives after the order loads), so both outcomes are recorded; the title is 32px/600 here against 20px/500 in the design."}
+      "41dac063c21e": {"severity":"high","what":"checkout 744 en text:checkout rendered-font","why":"The gate pairs the \"Checkout\" label with the page title in some runs and with the breadcrumb in others (the breadcrumb text arrives after the order loads), so both outcomes are recorded; the title is 32px/600 here against 20px/500 in the design."},
+      "053d833da2a8": {"severity":"low","what":"account 1440 en scenario:account-security-modals step-failed","why":"In some runs the prototype on GitHub Pages does not show its Account Settings link within the 6 s the step waits (the reference failed the step, not the web); the findings of that scenario are then not compared, so a run with and a run without this entry are both fine."}
     }
   }
 }
