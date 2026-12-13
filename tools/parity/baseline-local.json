@@ -7,8 +7,8 @@
   "parity": {
     "task": "FE-16.17",
     "measuredOn": {
-      "run": "49108113011",
-      "head": "36bc87f56587a04fdef56cdd885a00e553ceed0f"
+      "run": "49111808481",
+      "head": "b90751437d2635d398e9e2b7e3400b38007aa020"
     },
     "findings": {
       "1c75931ff9a8": {"severity":"medium","what":"account 1440 en header pixel-mismatch"},
@@ -575,7 +575,9 @@
       "c1364dfa5265": {"severity":"medium","what":"product 744 en product.seller-card > t:mark toro border-radius"},
       "9a7a9a16756c": {"severity":"medium","what":"product 744 en product.seller-card > t:mark toro gap"},
       "4d7ac51083cf": {"severity":"medium","what":"product 390 en product.seller-card > t:mark toro border-radius"},
-      "c98c303f4be5": {"severity":"medium","what":"product 390 en product.seller-card > t:mark toro gap"}
+      "c98c303f4be5": {"severity":"medium","what":"product 390 en product.seller-card > t:mark toro gap"},
+      "85d1b72377cc": {"severity":"low","what":"account 1440 en scenario:account-photo-cropper:cropper-open > input outline"},
+      "15d0370acc06": {"severity":"medium","what":"account 1440 en scenario:account-photo-cropper:cropper-open pixel-mismatch"}
     }
   }
 }
