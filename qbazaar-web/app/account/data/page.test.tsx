@@ -24,7 +24,12 @@ import { t } from '@/lib/i18n/messages';
 import { accountKeys } from '@/lib/queries/account';
 import { useAuthStore } from '@/store/auth';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import AccountDataPage from './page';
+
+// The refusals link to the wallet, which exists only while payments are on.
+let paymentsOn = true;
 
 function apiError(code: string, details?: Record<string, unknown>, status = 422) {
   return new ApiClientError({
@@ -44,7 +49,7 @@ function renderPage(hasPassword = true) {
   client.setQueryData(accountKeys.profile(), profile);
   return render(
     <QueryClientProvider client={client}>
-      <AccountDataPage />
+      {withPayments(<AccountDataPage />, paymentsOn)}
     </QueryClientProvider>,
   );
 }
@@ -76,6 +81,7 @@ async function sendAndTypeCode(dialog: HTMLElement, code = '123456') {
 }
 
 beforeEach(() => {
+  paymentsOn = true;
   setClientLocale('en');
   vi.clearAllMocks();
   vi.mocked(requestReauthCode).mockResolvedValue({ expires_in: 600, can_resend_in: 60 });
@@ -101,6 +107,21 @@ describe('account deletion refusals', () => {
     expect(within(alert).getByRole('link')).toHaveAttribute('href', href);
     expect(replace).not.toHaveBeenCalled();
   });
+
+  it.each(['ACCOUNT_003', 'ACCOUNT_005', 'ACCOUNT_006'])(
+    'sends a %s refusal to support, with no wallet words, while payments are off',
+    async (code) => {
+      paymentsOn = false;
+      vi.mocked(requestAccountDeletion).mockRejectedValue(apiError(code, { amount: '40.00', currency: 'QAR' }));
+
+      const dialog = await submitDelete();
+
+      const alert = await within(dialog).findByRole('alert');
+      expect(alert).toHaveTextContent(t('account.errors.balance_contact'));
+      expect(alert).not.toHaveTextContent(/wallet|withdraw|settle/i);
+      expect(within(alert).getByRole('link')).toHaveAttribute('href', '/support/new');
+    },
+  );
 
   it('says the emailed code still works when a refusal blocks a deletion confirmed with it', async () => {
     vi.mocked(requestAccountDeletion).mockRejectedValue(apiError('ACCOUNT_005', { amount: '40.00', currency: 'QAR' }));

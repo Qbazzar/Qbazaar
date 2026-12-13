@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { SettlementView } from '@/components/wallet/SettlementView';
+import { notFoundUnlessPayments } from '@/lib/features-server';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 
@@ -9,6 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('orders.settlement.title') };
 }
 
-export default function SettlementPage() {
+export default async function SettlementPage() {
+  await notFoundUnlessPayments();
   return <SettlementView />;
 }

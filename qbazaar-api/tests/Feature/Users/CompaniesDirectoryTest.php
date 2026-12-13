@@ -109,7 +109,7 @@ it('loads a page with a fixed number of queries', function (): void {
     DB::enableQueryLog();
     getJson('/api/v1/companies')->assertOk()->assertJsonCount(5, 'data');
 
-    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(5);
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(6);
 });
 
 it('leads with the featured companies in staff order, then the most followed', function (): void {

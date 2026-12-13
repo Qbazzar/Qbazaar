@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircleGreenIcon, CheckIcon } from '@/components/design-system/icons';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import type { PromotionOffer, PromotionType } from '@/lib/api/commerce-types';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
@@ -13,12 +14,13 @@ import { usePostAdStore } from '@/store/post-ad';
 import { FormSection } from './FormParts';
 import { focusWithinRow, promotionRow } from './promotion-row';
 
-/** The admin-priced catalogue with the seller's ticks; no offers while it loads or when it fails. */
+/** The admin-priced catalogue with the seller's ticks; no offers while it loads, when it fails or while payments are off. */
 export function usePromotionChoices() {
-  const { data } = usePromotionOffersQuery();
+  const paymentsEnabled = usePaymentsEnabled();
+  const { data } = usePromotionOffersQuery(paymentsEnabled);
   const chosen = usePostAdStore((state) => state.promotions);
   const toggle = usePostAdStore((state) => state.togglePromotion);
-  return { offers: data ?? [], chosen, toggle };
+  return { offers: paymentsEnabled ? (data ?? []) : [], chosen, toggle };
 }
 
 export function promotionTitle(type: PromotionType): string {

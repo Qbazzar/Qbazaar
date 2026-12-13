@@ -166,6 +166,7 @@ class CompanyDirectory
     {
         $companies->load([
             'businessProfile',
+            'avatarMedia',
             'media' => static fn ($media) => $media->where('collection_name', User::BUSINESS_COVER_COLLECTION),
         ]);
     }

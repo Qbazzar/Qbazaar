@@ -8,6 +8,7 @@ use App\Enums\NotificationTopic;
 use App\Enums\PromotionNotice;
 use App\Models\AdPromotion;
 use App\Notifications\ActivityNotification;
+use App\Services\Payments\PaymentsSwitch;
 
 /**
  * Tells a seller that a paid promotion of their ad started, ended, or had
@@ -24,6 +25,16 @@ class PromotionActivityNotification extends ActivityNotification
         public readonly AdPromotion $promotion,
         public readonly string $adTitle,
     ) {}
+
+    /**
+     * Checked at send time so a notice queued before the switch went off is dropped.
+     *
+     * @return array<int, string>
+     */
+    public function via(mixed $notifiable): array
+    {
+        return app(PaymentsSwitch::class)->enabled() ? parent::via($notifiable) : [];
+    }
 
     protected function topic(): NotificationTopic
     {
@@ -58,7 +69,7 @@ class PromotionActivityNotification extends ActivityNotification
 
     protected function ctaPath(): string
     {
-        return '/account/promotions';
+        return app(PaymentsSwitch::class)->enabled() ? '/account/promotions' : '/account/notifications';
     }
 
     protected function icon(): string

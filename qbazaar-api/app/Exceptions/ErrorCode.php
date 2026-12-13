@@ -147,6 +147,9 @@ enum ErrorCode: string
     case ACCOUNT_WALLET_NOT_EMPTY = 'ACCOUNT_005';
     case ACCOUNT_PAYOUT_PENDING = 'ACCOUNT_006';
 
+    // ── Payments switch ────────────────────────────────────────────────────
+    case PAYMENTS_DISABLED = 'PAYMENTS_001';
+
     // ── Orders (M1b) ───────────────────────────────────────────────────────
     case ORDER_NOT_FOUND = 'ORDER_001';
     case ORDER_INVALID_TRANSITION = 'ORDER_002';
@@ -317,6 +320,7 @@ enum ErrorCode: string
             self::REVIEW_NOT_ELIGIBLE,
             self::TICKET_FORBIDDEN,
             self::ORDER_FORBIDDEN,
+            self::PAYMENTS_DISABLED,
             self::PURCHASE_REQUEST_FORBIDDEN,
             self::FORBIDDEN => 403,
 

@@ -16,7 +16,7 @@ class HelpSeeder extends Seeder
             ['slug' => 'getting-started', 'name' => ['ar' => 'البداية', 'en' => 'Getting Started'], 'icon' => 'Sparkles', 'order' => 1],
             ['slug' => 'buying', 'name' => ['ar' => 'الشراء', 'en' => 'Buying'], 'icon' => 'ShoppingBag', 'order' => 2],
             ['slug' => 'selling', 'name' => ['ar' => 'البيع', 'en' => 'Selling'], 'icon' => 'Tag', 'order' => 3],
-            ['slug' => 'payments-safety', 'name' => ['ar' => 'الدفع والأمان', 'en' => 'Payments & Safety'], 'icon' => 'Shield', 'order' => 4],
+            ['slug' => 'payments-safety', 'name' => ['ar' => 'السلامة', 'en' => 'Safety'], 'icon' => 'Shield', 'order' => 4],
             ['slug' => 'account-security', 'name' => ['ar' => 'الحساب والأمان', 'en' => 'Account & Security'], 'icon' => 'Lock', 'order' => 5],
         ];
 

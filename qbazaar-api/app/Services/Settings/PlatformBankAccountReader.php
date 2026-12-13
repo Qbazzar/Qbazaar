@@ -6,6 +6,7 @@ namespace App\Services\Settings;
 
 use App\Data\Settings\PlatformBankAccount;
 use App\Enums\IntegrationSetting;
+use App\Services\Payments\PaymentsSwitch;
 
 /**
  * The platform's receiving bank account from the integration settings. Reads
@@ -17,10 +18,18 @@ class PlatformBankAccountReader
 {
     public function __construct(
         private readonly IntegrationSettings $settings,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
+    /**
+     * Null as well while payments are off: nothing about the account is shown.
+     */
     public function get(): ?PlatformBankAccount
     {
+        if (! $this->payments->enabled()) {
+            return null;
+        }
+
         $bank = $this->settings->get(IntegrationSetting::BANK_NAME);
         $beneficiary = $this->settings->get(IntegrationSetting::BANK_BENEFICIARY);
         $iban = $this->settings->get(IntegrationSetting::BANK_IBAN);

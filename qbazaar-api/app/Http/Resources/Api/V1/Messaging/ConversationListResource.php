@@ -57,7 +57,7 @@ class ConversationListResource extends JsonResource
             'other_participant' => $other === null ? null : [
                 'id' => $other->id,
                 'full_name' => $other->full_name,
-                'avatar_thumb' => $other->avatarThumbUrl(),
+                'avatar_thumb' => $other->publicAvatarUrl(),
             ],
             'last_message_preview' => app(ChatMessageRenderer::class)->preview($this->resource),
             'last_message_key' => $this->last_message_key,

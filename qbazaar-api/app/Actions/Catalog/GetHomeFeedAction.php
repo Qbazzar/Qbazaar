@@ -225,7 +225,7 @@ class GetHomeFeedAction
                 ->get());
         }
 
-        return $rail->load('latestListedAd.location');
+        return $rail->load(['latestListedAd.location', 'avatarMedia']);
     }
 
     /**

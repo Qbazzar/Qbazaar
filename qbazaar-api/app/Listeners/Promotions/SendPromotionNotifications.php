@@ -13,6 +13,7 @@ use App\Events\Promotions\PromotionRejected;
 use App\Models\Ad;
 use App\Models\User;
 use App\Notifications\Promotions\PromotionActivityNotification;
+use App\Services\Payments\PaymentsSwitch;
 
 /**
  * Tells the seller what happened to a promotion they bought. A wallet
@@ -21,8 +22,16 @@ use App\Notifications\Promotions\PromotionActivityNotification;
  */
 class SendPromotionNotifications
 {
+    public function __construct(
+        private readonly PaymentsSwitch $payments,
+    ) {}
+
     public function handle(PromotionActivated|PromotionExpired|PromotionRejected|PromotionCancelled $event): void
     {
+        if (! $this->payments->enabled()) {
+            return;
+        }
+
         $promotion = $event->promotion;
 
         if ($event instanceof PromotionActivated && $promotion->payment_method === PromotionPaymentMethod::WALLET) {

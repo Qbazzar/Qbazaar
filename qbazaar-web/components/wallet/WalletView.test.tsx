@@ -8,6 +8,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/api/wallet', () => ({ getWallet: vi.fn(), listWalletEntries: vi.fn() }));
 
 import { SettingsShell } from '@/components/account/SettingsShell';
+import { withPayments } from '@/components/features/test-helpers';
 import { renderWithClient } from '@/components/orders/test-utils';
 import type { User } from '@/lib/api/types';
 import { getWallet, listWalletEntries } from '@/lib/api/wallet';
@@ -66,9 +67,11 @@ describe('WalletView', () => {
   it('sits in the account settings menu as the current section', async () => {
     vi.mocked(getWallet).mockResolvedValue(buildWallet());
     renderWithClient(
-      <SettingsShell>
-        <WalletView />
-      </SettingsShell>,
+      withPayments(
+        <SettingsShell>
+          <WalletView />
+        </SettingsShell>,
+      ),
     );
     await screen.findByText('Commission owed');
 

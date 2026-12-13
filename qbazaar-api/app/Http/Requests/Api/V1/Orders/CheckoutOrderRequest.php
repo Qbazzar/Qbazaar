@@ -9,6 +9,7 @@ use App\Enums\Fulfillment;
 use App\Enums\PaymentMethod;
 use App\Http\Requests\Api\V1\Account\Concerns\ValidatesAddressFields;
 use App\Services\Payments\PaymentGateways;
+use App\Services\Payments\PaymentsSwitch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -38,7 +39,7 @@ class CheckoutOrderRequest extends FormRequest
     public function rules(): array
     {
         $isDelivery = $this->input('fulfillment') === Fulfillment::DELIVERY->value;
-        $methods = array_map(fn (PaymentMethod $method): string => $method->value, app(PaymentGateways::class)->methods());
+        $methods = array_map(fn (PaymentMethod $method): string => $method->value, app(PaymentGateways::class)->offered(app(PaymentsSwitch::class)->enabled()));
 
         return [
             'fulfillment' => ['required', Rule::enum(Fulfillment::class)],

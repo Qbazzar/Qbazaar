@@ -30,6 +30,7 @@ import { fieldErrorText } from '@/components/auth/FieldError';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { AccountProofField, useAccountProof, type AccountProofState } from '@/components/account/AccountProofField';
 import { ModalActions } from '@/components/account/ModalActions';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { apiErrorLink, apiErrorMessage, type ErrorLink } from '@/components/account/api-error-message';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -65,6 +66,7 @@ function DeleteAccountCard() {
   const [open, setOpen] = useState(false);
   // Loaded with the page, so the dialog knows at once whether to ask for the password or a code.
   const { data: profile } = useAccountProfileQuery();
+  const paymentsEnabled = usePaymentsEnabled();
 
   return (
     <section
@@ -74,7 +76,7 @@ function DeleteAccountCard() {
       <h2 id="delete-account-title" className="mb-3 text-qb-h5 font-semibold tracking-normal text-qb-acct-danger">
         {t('account.data.delete.title')}
       </h2>
-      <p className="mb-5 text-qb-body-sm leading-[1.6] text-qb-ink-faint">{t('account.data.delete.body')}</p>
+      <p className="mb-5 text-qb-body-sm leading-[1.6] text-qb-ink-faint">{t(paymentsEnabled ? 'account.data.delete.body' : 'account.data.delete.body_cash')}</p>
       <label className="mb-5 flex w-fit cursor-pointer items-center gap-2.5 text-qb-body-sm text-qb-ink-body">
         <input
           type="checkbox"
@@ -195,6 +197,7 @@ function LifecycleDialog({
   onConfirm,
 }: LifecycleDialogProps) {
   const proof = useAccountProof(hasPassword);
+  const paymentsEnabled = usePaymentsEnabled();
   // react-hook-form reads the latest resolver on every validation, so a switch of proof applies at once.
   const resolver = useMemo(
     () => zodResolver(flow === 'delete' ? deleteAccountSchema(proof.method) : deactivateSchema(proof.method)),
@@ -218,7 +221,7 @@ function LifecycleDialog({
       try {
         await onConfirm(withReason ? values : { password: values.password, reason }, accountProof);
       } catch (err) {
-        handleLifecycleError(err, form, proof, setRefusal);
+        handleLifecycleError(err, form, proof, setRefusal, paymentsEnabled);
       }
     })(event);
   };
@@ -365,6 +368,7 @@ function handleLifecycleError(
   form: ReturnType<typeof useForm<LifecycleInput>>,
   proof: AccountProofState,
   setRefusal: (refusal: Refusal) => void,
+  paymentsEnabled: boolean,
 ) {
   if (!(err instanceof ApiClientError)) {
     toast.error(t('auth.errors.unknown'));
@@ -381,9 +385,9 @@ function handleLifecycleError(
     toast.error(msg);
     return;
   }
-  const link = apiErrorLink(err);
+  const link = apiErrorLink(err, paymentsEnabled);
   if (link) {
-    setRefusal({ message: apiErrorMessage(err), link });
+    setRefusal({ message: apiErrorMessage(err, paymentsEnabled), link });
     return;
   }
   toast.error(apiErrorMessage(err));

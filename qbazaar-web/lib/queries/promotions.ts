@@ -20,8 +20,10 @@ export const promotionKeys = {
   mine: () => [...promotionKeys.all, 'mine'] as const,
 };
 
-export function usePromotionOffersQuery() {
+/** `enabled` is false while payments are off: the catalogue is not fetched at all. */
+export function usePromotionOffersQuery(enabled = true) {
   return useQuery<PromotionOffer[], ApiClientError>({
+    enabled,
     queryKey: promotionKeys.catalogue(),
     queryFn: () => listPromotionOffers(),
     staleTime: 5 * MINUTE,
