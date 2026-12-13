@@ -2429,6 +2429,10 @@
     "not_found_body": "The link may be broken, or the page may have been moved or removed.",
     "back_home": "Back to home"
   },
+  "session": {
+    "unavailable": "We couldn't restore your session right now.",
+    "retry": "Try again"
+  },
   "impersonate": {
     "loading": "Signing you in…",
     "failed_title": "Couldn't start the session",

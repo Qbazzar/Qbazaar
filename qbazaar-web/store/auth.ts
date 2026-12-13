@@ -23,6 +23,9 @@ export interface AuthState {
   isLoading: boolean;
   // True once `useAuth` has attempted hydration at least once.
   isHydrated: boolean;
+  // The session could not be restored because of a passing problem (busy API,
+  // network); the refresh cookie is untouched, so this is not a sign-out.
+  sessionUnavailable: boolean;
   setAuth: (params: { user: User; accessToken: string }) => void;
   setAccessToken: (accessToken: string | null) => void;
   setUser: (user: User | null) => void;
@@ -35,7 +38,16 @@ export interface AuthState {
   setPhoneVerified: (phoneVerified: boolean) => void;
   setLoading: (isLoading: boolean) => void;
   setHydrated: (isHydrated: boolean) => void;
+  setSessionUnavailable: (sessionUnavailable: boolean) => void;
   clearAuth: () => void;
+}
+
+// Bumped whenever the signed-in person changes (sign-in, sign-out). A refresh
+// that started before the change reads it first and drops its result if it moved.
+let authGeneration = 0;
+
+export function getAuthGeneration(): number {
+  return authGeneration;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -43,7 +55,11 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   isLoading: false,
   isHydrated: false,
-  setAuth: ({ user, accessToken }) => set({ user, accessToken }),
+  sessionUnavailable: false,
+  setAuth: ({ user, accessToken }) => {
+    authGeneration += 1;
+    set({ user, accessToken, sessionUnavailable: false });
+  },
   setAccessToken: (accessToken) => set({ accessToken }),
   setUser: (user) => set({ user }),
   setAvatarUrls: (urls) =>
@@ -67,13 +83,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     ),
   setLoading: (isLoading) => set({ isLoading }),
   setHydrated: (isHydrated) => set({ isHydrated }),
+  setSessionUnavailable: (sessionUnavailable) => set({ sessionUnavailable }),
   clearAuth: () => {
     // Reset cross-cutting per-user caches so a future sign-in doesn't
     // surface the previous account's favorites.
     clearFavoritesNonReactive();
     // Unsent chat messages belong to the account that wrote them.
     useFailedMessagesStore.getState().clear();
-    set({ user: null, accessToken: null, isLoading: false });
+    authGeneration += 1;
+    set({ user: null, accessToken: null, isLoading: false, sessionUnavailable: false });
   },
 }));
 
