@@ -59,7 +59,7 @@ export function useAdsListQuery(
 ): UseQueryResult<PaginatedResponse<AdSummary>, ApiClientError> {
   const client = useQueryClient();
   const viewer = useViewerKey();
-  const query = useQuery({
+  const query = useQuery<PaginatedResponse<AdSummary>, ApiClientError>({
     queryKey: adKeys.list(params, viewer),
     queryFn: () => listAds(params),
     enabled,

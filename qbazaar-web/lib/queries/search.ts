@@ -47,7 +47,7 @@ export function useSearchQuery(
 ): UseQueryResult<SearchResponse, ApiClientError> {
   const client = useQueryClient();
   const viewer = useViewerKey();
-  const query = useQuery({
+  const query = useQuery<SearchResponse, ApiClientError>({
     queryKey: searchKeys.result(params, viewer),
     queryFn: () => runSearch(params),
     staleTime: 30 * SECOND,
