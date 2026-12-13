@@ -37,6 +37,8 @@ import { getLocale } from '@/lib/i18n/locale';
 import type { SellerAdsQuery } from '@/lib/users/seller-ads-filters';
 import { useAuthStore } from '@/store/auth';
 
+import { useViewerKey } from './viewer';
+
 const MINUTE = 60 * 1000;
 const ADS_PER_PAGE = 20;
 
@@ -88,8 +90,10 @@ export function useUserAdsQuery(
   id: string,
   query: SellerAdsQuery = {},
 ): UseInfiniteQueryResult<InfiniteData<PaginatedEnvelope<AdSummary>, number>, ApiClientError> {
+  const viewer = useViewerKey();
   return useInfiniteQuery({
-    queryKey: [...userKeys.ads(id), query],
+    // A blocked seller's ads are hidden from the viewer, so the list is theirs, not the anonymous one.
+    queryKey: [...userKeys.ads(id), viewer, query],
     queryFn: ({ pageParam }) => {
       // getUserAds sends every param it is given, so the sort and the filters ride along with the page.
       const params: GetUserAdsParams & SellerAdsQuery = { ...query, page: pageParam, per_page: ADS_PER_PAGE, lang: getLocale() };
@@ -107,12 +111,15 @@ export function useUserReviewsQuery(
   id: string,
   enabled: boolean,
 ): UseInfiniteQueryResult<InfiniteData<PaginatedEnvelope<Review>, number>, ApiClientError> {
+  const viewer = useViewerKey();
   return useInfiniteQuery({
-    queryKey: userKeys.reviews(id),
+    queryKey: [...userKeys.reviews(id), viewer],
     queryFn: ({ pageParam }) => getUserReviews(id, pageParam),
     initialPageParam: 1,
     getNextPageParam: ({ meta }) => (meta.current_page < meta.last_page ? meta.current_page + 1 : undefined),
     enabled,
+    // Only the viewer changes the key of the same seller; another seller's reviews are never carried over.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === id ? previous : undefined),
     staleTime: 5 * MINUTE,
   });
 }

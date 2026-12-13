@@ -22,7 +22,7 @@ describe('searchSeedParams', () => {
 
   it('builds the key the client builds, whatever the order of the keys', () => {
     const params = searchSeedParams({ q: 'car' });
-    expect(searchKeys.result(params!)).toEqual(searchKeys.result({ per_page: 24, page: 1, q: 'car', sort: 'latest' }));
+    expect(searchKeys.result(params!, 'guest')).toEqual(searchKeys.result({ per_page: 24, page: 1, q: 'car', sort: 'latest' }, 'guest'));
   });
 
   it('ignores a key that changes nothing on the page', () => {
@@ -54,8 +54,8 @@ describe('listingSeedParams', () => {
   });
 
   it('builds the key the listing builds, which leaves unset filters out', () => {
-    const key = adKeys.list(listingSeedParams({ page: '2' }, 'cat-1')!);
-    expect(JSON.stringify(key)).toBe(JSON.stringify(adKeys.list({ category_id: 'cat-1', location_id: undefined, sort: undefined, page: 2 })));
+    const key = adKeys.list(listingSeedParams({ page: '2' }, 'cat-1')!, 'guest');
+    expect(JSON.stringify(key)).toBe(JSON.stringify(adKeys.list({ category_id: 'cat-1', location_id: undefined, sort: undefined, page: 2 }, 'guest')));
   });
 
   it('seeds every ad when there is no category', () => {
@@ -150,7 +150,7 @@ describe('searchSeed of a search that finds nothing', () => {
 
     const state = await searchSeed({ q: 'nothing-matches' }, 'ar');
 
-    const seeded = state?.queries.find((query) => JSON.stringify(query.queryKey) === JSON.stringify(adKeys.featured()));
+    const seeded = state?.queries.find((query) => JSON.stringify(query.queryKey) === JSON.stringify(adKeys.featured('guest')));
     expect(seeded?.state.data).toEqual(featured);
   });
 
