@@ -1,4 +1,5 @@
 import { account, apiAs } from '../lib/accounts';
+import { sql } from '../lib/stack';
 import { signInAdmin } from '../lib/admin';
 import { expect, scenario, type Actor, type ScenarioContext } from '../lib/scenario';
 import {
@@ -294,23 +295,6 @@ scenario(
         await blockerScreen.shot('member blocked');
       });
 
-      await ctx.step('The blocker no longer sees the profile or the ads of the blocked member', async () => {
-        await blockerScreen.goto(`/u/${blocked.id}`);
-        await expect(PROFILE_GONE(ctx, blockerScreen)).toBeVisible();
-        await blockerScreen.goto(`/ads/${blockedAd.id}`);
-        await expect(AD_GONE(ctx, blockerScreen)).toBeVisible();
-        await blockerScreen.shot('blocked member is not visible to the blocker');
-      });
-
-      await ctx.step('The blocked member does not see the blocker either (profile and ads)', async () => {
-        await blockedScreen.signIn();
-        await blockedScreen.goto(`/u/${blocker.id}`);
-        await expect(PROFILE_GONE(ctx, blockedScreen)).toBeVisible();
-        await blockedScreen.goto(`/ads/${blockerAd.id}`);
-        await expect(AD_GONE(ctx, blockedScreen)).toBeVisible();
-        await blockedScreen.shot('blocker is not visible to the blocked member');
-      });
-
       await ctx.step('Nobody can write in the existing conversation, in either direction', async () => {
         const fromBlocker = await apiAs('e_blocker').post(`/conversations/${conversationId}/messages`, { body: 'Are you there?' });
         const fromBlocked = await apiAs('e_blocked').post(`/conversations/${conversationId}/messages`, { body: 'Hello' });
@@ -507,6 +491,65 @@ scenario(
         await expect(blocker.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
         const stillBlocked = await apiAs('e_blocker').get('/account/blocked-users');
         expect(JSON.stringify(stillBlocked.body)).not.toContain(blocked.id);
+      });
+    } finally {
+      await ensureUnblocked('e_blocker', 'e_blocked');
+    }
+  },
+);
+
+// ── E9 ───────────────────────────────────────────────────────────────────────
+scenario(
+  {
+    id: 'E9',
+    axis: 'E',
+    titleEn: 'A blocked pair cannot see each other on the website: profile, ad page, search and category',
+    titleAr: 'الطرفان المحظوران لا يريان بعضهما في الموقع: الملف الشخصي وصفحة الإعلان والبحث والتصنيف',
+    knownBug: {
+      summary: 'A signed-in person who blocked a seller still sees the seller profile and ads: the page keeps the anonymous data it was loaded with after the signed-in request answers 404',
+      note: 'PRODUCT-BUGS.md#bug-1-blocked-member-pages-stay-visible',
+    },
+  },
+  async (ctx) => {
+    const blocker = account('e_blocker');
+    const blocked = account('e_blocked');
+    const blockedAd = adOwnedBy('e_blocked');
+    const blockerAd = adOwnedBy('e_blocker');
+    const category = sql(`SELECT c.slug FROM categories c JOIN ads a ON a.category_id = c.id WHERE a.id = '${blockedAd.id}'`)[0]?.[0];
+
+    await ensureUnblocked('e_blocker', 'e_blocked');
+    try {
+      const blockerScreen = await ctx.actor('blocker', 'e_blocker');
+      const blockedScreen = await ctx.actor('blocked person', 'e_blocked');
+      await blockerScreen.signIn();
+      await blockedScreen.signIn();
+      const blockedCall = await apiAs('e_blocker').post(`/users/${blocked.id}/block`);
+      expect(blockedCall.status, 'blocking through the server').toBeLessThan(300);
+
+      await ctx.step('The blocker no longer sees the profile of the blocked member', async () => {
+        await blockerScreen.goto(`/u/${blocked.id}`);
+        await expect(PROFILE_GONE(ctx, blockerScreen)).toBeVisible();
+        await blockerScreen.shot('blocked member profile');
+      });
+      await ctx.step('The blocker does not see the ad page of the blocked member', async () => {
+        await blockerScreen.goto(`/ads/${blockedAd.id}`);
+        await expect(AD_GONE(ctx, blockerScreen)).toBeVisible();
+      });
+      await ctx.step('The blocker finds none of the blocked member ads in search', async () => {
+        await blockerScreen.goto(`/search?q=${encodeURIComponent(blockedAd.title)}`);
+        await expect(blockerScreen.page.locator('main')).toBeVisible();
+        await expect(blockerScreen.page.locator(`a[href="/ads/${blockedAd.id}"]`)).toHaveCount(0);
+      });
+      await ctx.step('The blocker finds none of the blocked member ads in the category page', async () => {
+        await blockerScreen.goto(`/c/${category}`);
+        await expect(blockerScreen.page.locator('main')).toBeVisible();
+        await expect(blockerScreen.page.locator(`a[href="/ads/${blockedAd.id}"]`)).toHaveCount(0);
+      });
+      await ctx.step('The blocked member does not see the blocker either', async () => {
+        await blockedScreen.goto(`/u/${blocker.id}`);
+        await expect(PROFILE_GONE(ctx, blockedScreen)).toBeVisible();
+        await blockedScreen.goto(`/ads/${blockerAd.id}`);
+        await expect(AD_GONE(ctx, blockedScreen)).toBeVisible();
       });
     } finally {
       await ensureUnblocked('e_blocker', 'e_blocked');
