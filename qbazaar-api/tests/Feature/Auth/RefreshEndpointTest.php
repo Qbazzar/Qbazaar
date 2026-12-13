@@ -95,6 +95,9 @@ it('burns all sibling refresh tokens when a used one is replayed', function (): 
     postJson('/api/v1/auth/refresh', ['refresh_token' => $first->refreshToken])
         ->assertOk();
 
+    // Past the short reuse window, so it is a replay and not an overlapping refresh.
+    $this->travel(31)->seconds();
+
     // Try to reuse the now-used original — should be flagged as replay.
     postJson('/api/v1/auth/refresh', ['refresh_token' => $first->refreshToken])
         ->assertStatus(401)

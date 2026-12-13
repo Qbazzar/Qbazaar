@@ -17,6 +17,7 @@
  * refreshes on every page load, and axios then loads only once the page calls
  * the API itself (lib/api/client.ts).
  */
+import { getAccessToken } from '@/store/auth';
 import { api } from './client';
 import { isAxiosError } from './is-axios-error';
 import { withTurnstile } from './turnstile';
@@ -98,6 +99,10 @@ function toApiClientError(err: unknown): ApiClientError {
   });
 }
 
+// Counts the sign-ins that have started, so a sign-out can tell that a new
+// session began while it was waiting.
+let signInMarker = 0;
+
 /**
  * Hand the refresh token off to our Next.js route so it can set the HTTP-only
  * cookie. Best-effort: a failure here is logged but doesn't sink the flow,
@@ -106,6 +111,11 @@ function toApiClientError(err: unknown): ApiClientError {
  * cookie, so the sign-in ends when the browser closes.
  */
 async function persistRefreshToken(refreshToken: string, remember = true): Promise<void> {
+  // Marks the new session before its cookie is written, which is earlier
+  // than the store is filled: a sign-out still waiting must not clear it.
+  signInMarker += 1;
+  // A refresh still running would set an older cookie after ours.
+  if (refreshInFlight) await waitFor(refreshInFlight, LOGOUT_REFRESH_WAIT_MS);
   try {
     await fetch('/api/auth/session', {
       method: 'POST',
@@ -197,44 +207,153 @@ export async function verifyNewDevice(
   }
 }
 
-export async function logout(): Promise<void> {
+/** How long sign-out waits for a refresh that is still running. */
+const LOGOUT_REFRESH_WAIT_MS = 3000;
+
+async function endSession(accessToken: string | null): Promise<void> {
+  if (!accessToken) return;
   try {
-    await api.post('/api/v1/auth/logout');
+    // `_retried` keeps a failing call from starting a refresh of its own.
+    await api.post('/api/v1/auth/logout', undefined, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      _skipAuth: true,
+      _retried: true,
+    } as object);
   } catch (err) {
     // Even if the backend call fails, we still want to clear our local cookie.
     // We only swallow expected auth errors; surface anything else.
-    if (
-      !isAxiosError(err) ||
-      ![401, 204].includes(err.response?.status ?? 0)
-    ) {
+    if (!isAxiosError(err) || ![401, 204].includes(err.response?.status ?? 0)) {
       throw toApiClientError(err);
     }
+  }
+}
+
+function waitFor<T>(pending: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * A refresh that lands after sign-out brings a new session and a new cookie.
+ * End that session with its own token (the one we hold died with the
+ * rotation) and clear the cookie again, unless someone signed in meanwhile.
+ */
+function endLateRefresh(pending: Promise<RefreshOutcome>, marker: number): void {
+  void pending.then(async (outcome) => {
+    if (outcome.status === 'ok') await endSession(outcome.token.access_token).catch(() => undefined);
+    await clearCookieIfStillSignedOut(marker);
+  });
+}
+
+/** Only while nobody signed in since the sign-out began: the cookie would be theirs. */
+async function clearCookieIfStillSignedOut(marker: number): Promise<void> {
+  if (signInMarker === marker && !getAccessToken()) await clearRefreshTokenCookie();
+}
+
+/**
+ * Ends the session. The caller clears the local state first, so the person
+ * sees the sign-out at once; this then waits at most a few seconds for a
+ * refresh still running, since a finished rotation has already replaced the
+ * access token the caller holds.
+ */
+export async function logout(accessToken: string | null = getAccessToken()): Promise<void> {
+  const marker = signInMarker;
+  const pending = refreshInFlight;
+  // At once, before any waiting: the cookie must not outlive the tap.
+  await clearRefreshTokenCookie();
+  let landed: RefreshOutcome | null = null;
+  try {
+    landed = pending ? await waitFor(pending, LOGOUT_REFRESH_WAIT_MS) : null;
+    await endSession(landed?.status === 'ok' ? landed.token.access_token : accessToken);
   } finally {
-    await clearRefreshTokenCookie();
+    // A refresh that landed meanwhile may have set a new cookie.
+    if (landed) await clearCookieIfStillSignedOut(marker);
+    else if (pending) endLateRefresh(pending, marker);
   }
 }
 
 /**
- * Hits the LOCAL route handler — it's the only thing that knows the
- * HTTP-only refresh-token cookie.
- *
- * Returns the new access token + refreshed user info. The new refresh token
- * never leaves the server.
+ * What a refresh found out. `anonymous` is a definite "no session" (no cookie,
+ * or the API refused it); `unavailable` is a passing problem (busy API, 5xx,
+ * network) where the cookie is most likely still good, so nobody should be
+ * signed out because of it.
  */
-export async function refresh(): Promise<{ token: Token; user?: never } | null> {
+export type RefreshOutcome =
+  | { status: 'ok'; token: Token }
+  | { status: 'anonymous' }
+  | { status: 'unavailable' };
+
+/** Waits before the second and third try of a refresh that hit a passing problem. */
+export const REFRESH_RETRY_DELAYS_MS = [400, 1200] as const;
+
+interface Attempt {
+  outcome: RefreshOutcome;
+  /** False for answers a quick retry cannot improve (a per-minute limit). */
+  retry: boolean;
+}
+
+// Longer than the route's own limit on its call to the API.
+const REFRESH_TIMEOUT_MS = 10_000;
+
+async function requestRefresh(): Promise<Attempt> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
   try {
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
       credentials: 'include',
       headers: { Accept: 'application/json' },
+      signal: controller.signal,
     });
     // 204: anonymous visitor, no refresh cookie.
-    if (!res.ok || res.status === 204) return null;
-    const body = (await res.json()) as Partial<SuccessEnvelope<{ token: Token }>> | null;
-    return body?.data?.token ? { token: body.data.token } : null;
+    if (res.status === 204) return { outcome: { status: 'anonymous' }, retry: false };
+    if (res.ok) {
+      const body = (await res.json()) as Partial<SuccessEnvelope<{ token: Token }>> | null;
+      return body?.data?.token
+        ? { outcome: { status: 'ok', token: body.data.token }, retry: false }
+        : { outcome: { status: 'unavailable' }, retry: true };
+    }
+    // The 429 limit is per minute: retrying after a second would only be refused again.
+    if (res.status === 429) return { outcome: { status: 'unavailable' }, retry: false };
+    return res.status >= 500
+      ? { outcome: { status: 'unavailable' }, retry: true }
+      : { outcome: { status: 'anonymous' }, retry: false };
   } catch {
-    return null;
+    // Includes a request given up on: a passing problem, tried again.
+    return { outcome: { status: 'unavailable' }, retry: true };
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function refreshWithRetry(): Promise<RefreshOutcome> {
+  let attempt = await requestRefresh();
+  for (const delay of REFRESH_RETRY_DELAYS_MS) {
+    if (!attempt.retry) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    attempt = await requestRefresh();
+  }
+  return attempt.outcome;
+}
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+/**
+ * Hits the LOCAL route handler — it's the only thing that knows the
+ * HTTP-only refresh-token cookie.
+ *
+ * Every caller (page-load bootstrap, the 401 interceptor) shares one request
+ * in flight: each refresh rotates the cookie, so two at once would race each
+ * other. The new refresh token never leaves the server.
+ */
+export function refresh(): Promise<RefreshOutcome> {
+  refreshInFlight ??= refreshWithRetry().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
 }
 
 // ── OTP ─────────────────────────────────────────────────────────────────────

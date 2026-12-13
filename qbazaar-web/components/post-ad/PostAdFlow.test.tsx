@@ -1,5 +1,6 @@
 import type { ImgHTMLAttributes } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import userEvent from '@testing-library/user-event';
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -186,6 +187,46 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     const dialog = await screen.findByRole('dialog');
     expect(field).toHaveAttribute('aria-expanded', 'true');
     expect(field).toHaveAttribute('aria-controls', dialog.id);
+  });
+
+  it('opens the category list with the Space key too', async () => {
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
+
+    fireEvent.keyDown(field, { key: ' ' });
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('gives focus back to the category field when the list is closed with Escape', async () => {
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await screen.findByRole('dialog');
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(field).toHaveFocus());
+  });
+
+  it('keeps focus on the category field when the mouse-only Select button opens and closes the list', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
+    const select = screen.getByText(t('post_ad.basic.category_select'), { selector: 'button' });
+
+    await user.click(select);
+    await screen.findByRole('dialog');
+    expect(select).not.toHaveFocus();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(select).not.toHaveFocus();
   });
 
   it('shows what is missing and focuses the first field instead of saving', async () => {

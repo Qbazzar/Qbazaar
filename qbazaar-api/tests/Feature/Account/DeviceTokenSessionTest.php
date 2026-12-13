@@ -104,6 +104,7 @@ it('drops every session device when a used refresh token is replayed', function 
     $unlinked = DeviceToken::factory()->create(['user_id' => $this->user->id]);
 
     postJson('/api/v1/auth/refresh', ['refresh_token' => $session->refreshToken])->assertOk();
+    $this->travel(31)->seconds();
     postJson('/api/v1/auth/refresh', ['refresh_token' => $session->refreshToken])->assertStatus(401);
 
     expect(DeviceToken::query()->whereKey($device->id)->exists())->toBeFalse()

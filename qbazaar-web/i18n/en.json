@@ -2196,7 +2196,6 @@
     "placeholder": "Type your message..",
     "typing": "Typing…",
     "read_indicator": "Read",
-    "unread_count": "{count} unread",
     "load_older": "Show older messages",
     "day": {
       "today": "Today",
@@ -2307,7 +2306,6 @@
     "open_unread": "Unread: {title}",
     "empty_body": "Updates about your ads, messages and saved searches will show up here.",
     "title": "Notifications",
-    "header_label": "Notifications",
     "tabs": {
       "all": "All",
       "unread": "Unread",
@@ -2430,6 +2428,10 @@
     "not_found_heading": "We couldn't find this page",
     "not_found_body": "The link may be broken, or the page may have been moved or removed.",
     "back_home": "Back to home"
+  },
+  "session": {
+    "unavailable": "We couldn't restore your session right now.",
+    "retry": "Try again"
   },
   "impersonate": {
     "loading": "Signing you in…",

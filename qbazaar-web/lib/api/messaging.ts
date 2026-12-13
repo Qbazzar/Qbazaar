@@ -9,6 +9,7 @@
 import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
+import { multipartConfig } from './multipart';
 import { idempotent } from './request';
 import type {
   Conversation,
@@ -195,6 +196,7 @@ export async function sendImageMessage(conversationId: string, image: File, capt
     const { data } = await api.post<SuccessEnvelope<Message>>(
       `${CONVERSATIONS_BASE}/${encodeURIComponent(conversationId)}/messages`,
       form,
+      multipartConfig(),
     );
     return data.data;
   } catch (err) {
