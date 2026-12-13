@@ -37,7 +37,8 @@ export function AdDetailClient({ id, initialAd }: AdDetailClientProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  if (data) return <AdDetailView ad={data} locale={locale} />;
+  // A 404 wins over the copy at hand: the ad is hidden from this viewer or gone.
+  if (data && error?.status !== 404) return <AdDetailView ad={data} locale={locale} />;
   if (isPending) return <AdDetailSkeleton />;
 
   if (error?.status === 404) {

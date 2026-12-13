@@ -129,8 +129,8 @@ export async function searchSeed(bag: SeedParams, locale: Locale): Promise<Dehyd
   // they arrived after the first paint and pushed the footer down (CLS 0.16 to 0.56 on /search).
   const featured = data?.meta.total === 0 ? await featuredSeedData(locale) : null;
   return dehydrated([
-    { key: searchKeys.result(params), data },
-    { key: adKeys.featured(), data: featured },
+    { key: searchKeys.result(params, 'guest'), data },
+    { key: adKeys.featured('guest'), data: featured },
   ]);
 }
 
@@ -154,7 +154,7 @@ export async function listingSeed(bag: SeedParams, categoryId: string | undefine
   if (!params) return undefined;
 
   const data = await fetchApiJson<PaginatedResponse<AdSummary>>(`/api/v1/ads?${queryString({ ...params, lang: locale })}`, LISTING_REVALIDATE_SECONDS, { language: locale, timeoutMs: SEED_TIMEOUT_MS });
-  return dehydrated([{ key: adKeys.list(params), data }]);
+  return dehydrated([{ key: adKeys.list(params, 'guest'), data }]);
 }
 
 /** The sections of a parent category's overview: the guest copy, a signed-in viewer's own key loads by itself. */

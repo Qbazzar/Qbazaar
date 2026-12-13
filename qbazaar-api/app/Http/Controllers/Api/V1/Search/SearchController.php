@@ -59,6 +59,8 @@ class SearchController extends Controller
      * keystroke-by-keystroke calls don't hammer Meilisearch on every
      * character.
      *
+     * Signed-in viewers with blocks skip the shared cache.
+     *
      * @unauthenticated
      */
     public function suggestions(Request $request): JsonResponse
@@ -73,6 +75,12 @@ class SearchController extends Controller
         // Cap at 100 chars defensively — a 1000-char "suggestions" probe is
         // never legitimate and would just hit Meili pointlessly.
         $query = mb_substr($query, 0, 100);
+
+        // A viewer with blocks gets their own answer: the shared cache holds titles of the sellers they must not see.
+        $hidden = $this->blocks->hiddenFrom($this->viewer($request));
+        if ($hidden !== []) {
+            return response()->json($this->search->suggest($query, $hidden));
+        }
 
         $cacheKey = 'search.suggestions:' . sha1(mb_strtolower($query));
 

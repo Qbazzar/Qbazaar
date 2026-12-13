@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,9 +6,12 @@ vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), info:
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/api/reports', () => ({ submitReport: vi.fn() }));
 vi.mock('@/lib/api/users', () => ({ blockUser: vi.fn() }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 import { renderWithClient } from '@/components/orders/test-utils';
 import { setClientLocale } from '@/lib/i18n/locale';
+import { blockUser } from '@/lib/api/users';
 import { t } from '@/lib/i18n/messages';
 
 import { ChatSettingsMenu } from './ChatSettingsMenu';
@@ -35,5 +38,19 @@ describe('ChatSettingsMenu focus', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+});
+
+describe('ChatSettingsMenu block', () => {
+  it('refreshes the server-rendered pages once the block went through', async () => {
+    vi.mocked(blockUser).mockResolvedValue(undefined as never);
+    renderWithClient(<ChatSettingsMenu peer={{ id: 'u2', full_name: 'Sara Ali' }} />);
+
+    await userEvent.click(screen.getByRole('button', { name: t('messaging.menu.label') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: new RegExp(t('messaging.menu.block')) }));
+    const dialog = await screen.findByRole('dialog', { name: 'Block User?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: t('messaging.menu.block') }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 });

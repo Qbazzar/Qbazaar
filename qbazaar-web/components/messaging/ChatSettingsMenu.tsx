@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Menu } from '@base-ui/react/menu';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
@@ -31,6 +32,7 @@ const itemClass =
  */
 export function ChatSettingsMenu({ peer }: ChatSettingsMenuProps) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
@@ -39,7 +41,7 @@ export function ChatSettingsMenu({ peer }: ChatSettingsMenuProps) {
     mutationFn: () => blockUser(peer.id),
     onSuccess: () => {
       showDesignToast(t('messaging.menu.blocked', { name: peer.full_name.split(' ')[0] }));
-      refreshAfterBlockChange(queryClient);
+      refreshAfterBlockChange(queryClient, router);
       setBlockOpen(false);
     },
     onError: (err) => toast.error(apiErrorMessage(err)),
