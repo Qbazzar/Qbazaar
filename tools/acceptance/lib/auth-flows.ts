@@ -94,7 +94,8 @@ export async function signOutViaMenu(actor: Actor, phone: boolean): Promise<void
   } else {
     await actor.page.getByRole('link', { name: trPattern(actor.locale, 'layout.header.account_named') }).first().hover();
   }
-  await actor.page.getByRole('button', { name: actor.tr('layout.menu.log_out') }).click();
+  actor.markSignedOut();
+  await actor.page.getByRole('button', { name: actor.tr('layout.menu.log_out') }).first().click();
 }
 
 /** Mail bodies are quoted-printable in the log: undo the soft line breaks and =XX escapes. */
@@ -104,9 +105,16 @@ export function decodeQuotedPrintable(text: string): string {
     .replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+/** Arabic mail bodies may be written as base64 instead of quoted-printable: decode those parts too, so the link can be read. */
+export function decodeMailLog(raw: string): string {
+  const base64Parts = [...raw.matchAll(/Content-Transfer-Encoding: base64\r?\n(?:[A-Za-z-]+: [^\n]*\r?\n)*\r?\n([A-Za-z0-9+\/=\r\n]+)/gi)];
+  const decoded = base64Parts.map((match) => Buffer.from(match[1].replace(/\s+/g, ''), 'base64').toString('utf8'));
+  return [decodeQuotedPrintable(raw), ...decoded].join('\n');
+}
+
 /** The token of the reset link of the last password-reset mail written to the log after `mark` for this address. */
 export function resetTokenSince(mark: LogMark, email: string): string | null {
-  const text = decodeQuotedPrintable(logSince(mark)).replace(/&amp;/g, '&');
+  const text = decodeMailLog(logSince(mark)).replace(/&amp;/g, '&');
   const mail = email.toLowerCase();
   let found: string | null = null;
   for (const match of text.matchAll(/reset-password\?token=([A-Za-z0-9]+)&email=([^&\s"'<>)\]]+)/g)) {
@@ -117,9 +125,12 @@ export function resetTokenSince(mark: LogMark, email: string): string | null {
 
 /** What the log shows when no reset link turned up, so a failure says where the mail got lost (no token is printed). */
 function resetMailDiagnosis(mark: LogMark, email: string): string {
-  const text = decodeQuotedPrintable(logSince(mark));
+  const raw = logSince(mark);
+  const text = decodeMailLog(raw);
+  const encodings = [...new Set([...raw.matchAll(/Content-Transfer-Encoding: (\S+)/gi)].map((match) => match[1].toLowerCase()))].join(',');
   const errors = text.split('\n').filter((line) => /\.(ERROR|CRITICAL)\b|Exception/.test(line)).slice(0, 5);
   const facts = [
+    `mail encodings: ${encodings || 'none'}`,
     `address in log: ${text.toLowerCase().includes(email.toLowerCase())}`,
     `reset mails in log: ${(text.match(/Reset your QBazaar password|reset-password\?token=/g) ?? []).length}`,
     `failed jobs: ${sqlScalar('SELECT COUNT(*) FROM failed_jobs')}`,

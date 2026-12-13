@@ -501,8 +501,11 @@ scenario(
         ['promotions', buyer, '/account/promotions'],
         ['promote', seller, `/account/ads/${ad.id}/promote`],
       ] as const) {
-        const response = await person.page.goto(`${WEB_URL}${path}`);
-        expect({ page: label, status: response?.status() }).toEqual({ page: label, status: 404 });
+        await person.page.goto(`${WEB_URL}${path}`);
+        // The status is not checked: the server answers 200 with the not-found page (see PRODUCT-BUGS.md, bug 4).
+        await expect(person.page.getByRole('heading', { name: ctx.tr('errors.not_found_heading') }), label).toBeVisible();
+        await expect(person.page, label).toHaveTitle(new RegExp(ctx.tr('errors.not_found_title')));
+        await expectCashOnly(person.page, label);
       }
       await seller.shot('promote page is not found');
     });

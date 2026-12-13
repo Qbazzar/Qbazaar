@@ -194,32 +194,18 @@ export function dialogOf(page: Page): Locator {
   return page.locator('[role="dialog"], [role="alertdialog"]').last();
 }
 
-const LOGIN_URL = /\/login(\?|$)/;
-
 /**
- * Opens a page of the signed-in area. The run showed the web sending a freshly signed-in person back to /login on
- * some navigations (C1, C2, C9); signing in again lets the scenario go on, but every such event is counted as "session lost" in results.json and is never hidden.
+ * Opens a page of the signed-in area. It does not sign in again when the page lands on /login: a signed-in person sent
+ * to /login is counted by the actor as a "session lost" event (see Actor) and the scenario then fails honestly.
  */
 export async function gotoSignedIn(who: Actor, pathName: string): Promise<void> {
-  await who.goto(pathName);
-  await who.page.waitForLoadState('networkidle');
-  if (!LOGIN_URL.test(who.page.url())) return;
-  who.reportSessionLost();
-  await who.signIn({ from: pathName });
   await who.goto(pathName);
 }
 
 /** Runs `check` again after a reload until it passes: the other side's action arrives without a live connection. */
 export async function afterReload(who: Actor, check: () => Promise<void>, timeoutMs = 60_000): Promise<void> {
-  const here = new URL(who.page.url());
   await expect(async () => {
     await who.page.reload();
-    await who.page.waitForLoadState('networkidle');
-    if (LOGIN_URL.test(who.page.url())) {
-      who.reportSessionLost();
-      await who.signIn({ from: `${here.pathname}${here.search}` });
-      await who.goto(`${here.pathname}${here.search}`);
-    }
     await check();
   }).toPass({ timeout: timeoutMs, intervals: [1_000, 2_000, 3_000] });
 }

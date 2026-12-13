@@ -1,3 +1,4 @@
+import { WEB_URL } from '../lib/env';
 import { account } from '../lib/accounts';
 import {
   photoMessageCount,
@@ -434,7 +435,13 @@ scenario(
       await buyer.shot('chat about a deleted ad');
     });
     await ctx.step('The address of the deleted ad shows a normal not-found page', async () => {
-      const response = await buyer.page.goto(`${new URL(buyer.page.url()).origin}/ads/${ad.id}`);
+      await buyer.page.goto(`${new URL(buyer.page.url()).origin}/ads/${ad.id}`);
+      // A signed-in person may get status 200: the server cannot know whether they own the ad. The page is the not-found page.
+      await expect(buyer.page.getByRole('heading', { name: buyer.tr('errors.not_found_heading') })).toBeVisible();
+    });
+    await ctx.step('A visitor without a session gets the real 404 status for the deleted ad', async () => {
+      const visitor = await ctx.actor('visitor', null);
+      const response = await visitor.page.goto(`${WEB_URL}/ads/${ad.id}`);
       expect(response?.status()).toBe(404);
     });
   },

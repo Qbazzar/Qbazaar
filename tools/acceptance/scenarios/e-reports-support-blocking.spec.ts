@@ -510,10 +510,6 @@ scenario(
     axis: 'E',
     titleEn: 'A blocked pair cannot see each other on the website: profile, ad page, search and category',
     titleAr: 'الطرفان المحظوران لا يريان بعضهما في الموقع: الملف الشخصي وصفحة الإعلان والبحث والتصنيف',
-    knownBug: {
-      summary: 'A signed-in person who blocked a seller still sees the seller profile and ads: the page keeps the anonymous data it was loaded with after the signed-in request answers 404',
-      note: 'PRODUCT-BUGS.md#bug-1-blocked-member-pages-stay-visible',
-    },
   },
   async (ctx) => {
     const blocker = account('e_blocker');

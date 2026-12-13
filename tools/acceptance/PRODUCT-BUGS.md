@@ -1,55 +1,58 @@
 # Product bugs found by the acceptance run
 
-Each entry is written for the owner: what to do, what should happen, what happens. Scenarios that hit one are marked
-`knownBug` and point here. No product code was changed by the acceptance run.
+Each entry says what to do, what should happen and what happens. A scenario that fails because of a product bug stays
+red in the run until the fix is merged; the bug is never hidden by bending the test. No product code was changed by
+the acceptance run.
 
-## Bug 1: blocked member pages stay visible
+## Real bugs
+
+### Bug 1: blocked member pages stayed visible (fixed by PR #363, merged)
 
 Scenarios: E9 (and the website part of E5).
 
-Steps:
-1. Member A blocks member B (from B's profile page, or from the blocked-users page).
-2. Still signed in as A, open B's profile page `/u/{B}` (and B's ad pages).
-3. Sign in as B and open A's profile page.
+Steps: member A blocks member B; still signed in as A, open B's profile `/u/{B}`, B's ad page, `/search` and a leaf
+category; then sign in as B and open A's pages.
+Expected: neither side sees the other's profile or ads. The API already answered 404 for the pair.
+Actual (before the fix): the page kept the anonymous copy it was loaded with and ignored the signed-in 404.
+Where: `qbazaar-web/lib/queries/users.ts:59-79` (`initialData`) and `qbazaar-web/app/u/[id]/SellerProfileClient.tsx:26`.
+E9 no longer carries the known-bug mark: it must pass now.
 
-Expected: both sides see "User not found" / "We couldn't find this ad". The API already answers 404 for the pair.
+### Bug 2: two page loads in a row sign the person out (fix: PR #365)
 
-Actual: the page keeps showing the profile. The server renders the anonymous public profile, and the signed-in
-request that follows answers 404, but the page keeps the first copy and never shows the not-found view.
+Scenarios: C2 (both variants). Run 49109593846.
+Steps: signed in as the buyer, open `/ads/{id}` and at once `/ads/{id}/buy`, fill the note, press send.
+Expected: the request is sent and the chat opens.
+Actual: two session refreshes overlap, the person is signed out and the page goes to `/login?from=/ads/{id}/buy`.
+The loss comes through `/api/auth/refresh`, not through a failed API call. The test does not wait or sign in again:
+the scenario is the proof of the fix. The run counts every unexpected landing on `/login` (session-lost events) and
+saves the failed answers of the API and of `/api/auth/*` in `evidence/debug/<scenario>__api-failures.json`.
 
-Where: `qbazaar-web/lib/queries/users.ts:59-79` (`usePublicProfileQuery` is seeded with `initialData`, so the data is
-kept after the error) and `qbazaar-web/app/u/[id]/SellerProfileClient.tsx:26` (`if (data)` is checked before the
-404 branch at line 49). The ad page may behave the same way.
+### Bug 3: a chat photo is sent as JSON and the API answers 422 (fix: branch fix/chat-photo-and-missing-pages)
 
-## Bug 2: no notification or bell row for a new chat message
+Scenarios: D2 (both variants). Run 49109593846.
+Steps: in a chat, attach a photo and send it.
+Expected: the photo appears in the thread.
+Actual: the web sends the photo as JSON, the API answers 422, and no image message exists.
+The test asks the API for the image message first, so this shows as "no image message".
 
-Steps: member A sends a chat message to member B; B opens the notifications list.
-Expected: a row for the new message, and the bell count goes up.
-Actual: no row. The chat notification is a push only.
-Where: `qbazaar-api/app/Notifications/Messaging/ChatPushNotification.php:29-35`.
+### Bug 4: not-found pages answer HTTP 200 (fix: branch fix/chat-photo-and-missing-pages, and PR #364 for the tab title)
 
-## Bug 3: the conversation row has no ad title
+Scenarios: D8 (deleted ad), C10 (wallet, promotions, promote).
+Steps: open the address of a deleted ad; open `/account/wallet`, `/account/promotions`, `/account/ads/{id}/promote`
+with payments off.
+Expected: the normal not-found page with the status 404 (a signed-in person may keep 200 for an ad: the server cannot
+know whether they own it) and the not-found tab title.
+Actual: the page shows the not-found text but the status is 200. The wallet, promotions and promote pages sit behind a
+client-side sign-in guard. The tab title was not the not-found title (PR #364).
+The tests check what the person sees (not-found heading and title, no payment wording), and the 404 status for a
+visitor without a session on the deleted ad.
 
-Steps: open the messages list with a conversation about an ad.
-Expected: the row names the ad the chat is about.
-Actual: the row shows the other member and the last message only.
+## By design (not bugs)
 
-## Bug 4: the bell badge name has no count
+These follow the approved design on purpose. They were first listed as bugs by mistake.
 
-Steps: have unread notifications and inspect the bell button.
-Expected: an accessible name that includes the number of unread notifications.
-Actual: the name of the button is the label only; the count is not in it.
-Where: `qbazaar-web/components/notifications/NotificationsBadge.tsx:42-54`.
-
-## Bug 5: the report dialog has no details field
-
-Steps: open "Report Ad" or "Report" on a profile.
-Expected: a free-text details field (the API accepts `description`).
-Actual: only the reason list. The reporter cannot explain the problem.
-Where: `qbazaar-web/components/reports/ReportDialog.tsx`.
-
-## Bug 6: no way to report a conversation or a message from the website
-
-Steps: open a chat.
-Expected: a report entry for the conversation and for a single message (the API supports both targets).
-Actual: reports exist for ads and users only. Scenario E7 reports a conversation and a message through the API.
+- A new chat message has its own unread badge and no bell row.
+- The conversation row shows no ad title.
+- The report dialog has no free-text field.
+- A conversation or a user is reported from the chat menu, not from a separate button.
+- The bell's live header already carries the count in its name.

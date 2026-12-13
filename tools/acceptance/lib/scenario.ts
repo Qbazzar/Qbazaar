@@ -72,9 +72,25 @@ export class Actor {
   ) {
     // Only status, path and time are kept (no query, no headers, no bodies), so nothing secret can end up in the evidence.
     page.on('response', (response) => {
-      if (response.status() < 400 || !response.url().startsWith(API_URL)) return;
-      this.failedResponses.push({ status: response.status(), path: new URL(response.url()).pathname, at: new Date().toISOString() });
+      const url = response.url();
+      const isApi = url.startsWith(API_URL);
+      const isWebAuth = url.startsWith(WEB_URL) && new URL(url).pathname.startsWith('/api/auth/');
+      if (response.status() < 400 || !(isApi || isWebAuth)) return;
+      this.failedResponses.push({ status: response.status(), path: new URL(url).pathname, at: new Date().toISOString() });
     });
+    page.on('framenavigated', (frame) => {
+      if (frame !== page.mainFrame() || !this.signedIn || this.signingIn) return;
+      const landed = new URL(frame.url());
+      if (landed.pathname === '/login' && landed.searchParams.has('from')) this.reportSessionLost();
+    });
+  }
+
+  private signedIn = false;
+  private signingIn = false;
+
+  /** After a deliberate sign-out the person is a guest again, so a gate sending them to /login is expected. */
+  markSignedOut(): void {
+    this.signedIn = false;
   }
 
   readonly failedResponses: Array<{ status: number; path: string; at: string }> = [];
@@ -86,6 +102,7 @@ export class Actor {
       url: this.page.url().replace(/\?.*$/, ''),
       at: new Date().toISOString(),
       recent401s: this.failedResponses.filter((item) => item.status === 401).slice(-5),
+      recentFailedAnswers: this.failedResponses.slice(-8),
     });
   }
 
@@ -110,11 +127,14 @@ export class Actor {
   /** Signs in through the real sign-in screen (the way a person does). */
   async signIn(options: { from?: string } = {}): Promise<void> {
     if (!this.who) throw new Error('A guest cannot sign in');
+    this.signingIn = true;
     await this.goto(options.from ? `/login?from=${encodeURIComponent(options.from)}` : '/login');
     await this.page.locator('input[autocomplete="username"]').fill(this.who.email);
     await this.page.locator('input[type="password"]').fill(this.who.password);
     await this.page.getByRole('button', { name: tr(this.locale, 'auth.login.submit') }).click();
     await expect(this.page).not.toHaveURL(/\/login(\?|$)/);
+    this.signingIn = false;
+    this.signedIn = true;
   }
 
   async shot(name: string): Promise<void> {
@@ -134,7 +154,7 @@ export class Actor {
 export class ScenarioContext {
   readonly actors: Actor[] = [];
   readonly violations: string[] = [];
-  readonly sessionLost: Array<{ actor: string; url: string; at: string; recent401s: unknown[] }> = [];
+  readonly sessionLost: Array<{ actor: string; url: string; at: string; recent401s: unknown[]; recentFailedAnswers: unknown[] }> = [];
   private shots = 0;
 
   constructor(
