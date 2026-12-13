@@ -4,7 +4,7 @@ import { sellerDisplayName } from '@/components/users/SellerBadges';
 import type { PublicUserProfile } from '@/lib/api/types';
 import { pageMetadata } from '@/lib/page-metadata';
 import { rejectMissing } from '@/lib/missing-record';
-import { fetchApiRecord } from '@/lib/seo';
+import { fetchApiRecord, type ApiRecord } from '@/lib/seo';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 import { SellerProfileClient } from './SellerProfileClient';
@@ -14,16 +14,16 @@ interface PageProps {
 }
 
 /** Cached for five minutes; the metadata and the page read the same entry. */
-function fetchProfile(id: string) {
-  return fetchApiRecord<PublicUserProfile>(`/api/v1/users/${encodeURIComponent(id)}/public-profile`, 300);
+function fetchProfile(id: string): Promise<ApiRecord<PublicUserProfile>> {
+  return fetchApiRecord<PublicUserProfile>(`/api/v1/users/${encodeURIComponent(id)}/public-profile`, 'USER_001', 300);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const [record] = await Promise.all([fetchProfile(id), resolveServerLocale()]);
-  await rejectMissing(record);
+  const keepOutOfSearch = await rejectMissing(record);
   const profile = record.data;
-  if (!profile) return { title: t('users.profile.not_found_title'), robots: { index: false } };
+  if (!profile) return { title: t('users.profile.not_found_title'), ...(keepOutOfSearch ? { robots: { index: false } } : {}) };
 
   const name = sellerDisplayName(profile);
   const about = profile.business_profile?.about?.replace(/\s+/g, ' ').trim().slice(0, 160);

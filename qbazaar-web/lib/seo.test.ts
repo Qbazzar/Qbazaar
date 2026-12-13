@@ -84,24 +84,32 @@ describe('fetchApiPage', () => {
 });
 
 describe('fetchApiRecord', () => {
-  it('is missing only when the API answers 404 or 410', async () => {
-    for (const status of [404, 410]) {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status })));
-      await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: null, missing: true });
+  const notFound = (code: string) => Response.json({ success: false, error: { code } }, { status: 404 });
+
+  it('is missing when the API answers 404 with its own code for that record', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(notFound('AD_001')));
+
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: true });
+  });
+
+  it('is not missing for a 404 that is not about the record: a route or proxy 404, or another code', async () => {
+    for (const response of [new Response('Not Found', { status: 404 }), notFound('NOT_FOUND')]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+      await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
     }
   });
 
   it('is not missing when the API fails or does not answer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 500 })));
-    await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: null, missing: false });
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
-    await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: null, missing: false });
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
   });
 
   it('unwraps the record when it exists', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 1 } })));
 
-    await expect(fetchApiRecord('/api/v1/ads/1')).resolves.toEqual({ data: { id: 1 }, missing: false });
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: { id: 1 }, missing: false });
   });
 });

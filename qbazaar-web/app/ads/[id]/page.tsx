@@ -7,7 +7,7 @@ import { resolveServerLocale } from '@/lib/i18n/server';
 import { formatAdPrice, publicImageUrl } from '@/lib/ads/format';
 import { pageMetadata } from '@/lib/page-metadata';
 import { rejectMissing } from '@/lib/missing-record';
-import { fetchApiRecord } from '@/lib/seo';
+import { fetchApiRecord, type ApiRecord } from '@/lib/seo';
 import { AdJsonLd } from '@/components/seo/AdJsonLd';
 import { ProductMeta } from '@/components/seo/ProductMeta';
 import { AdDetailClient } from './AdDetailClient';
@@ -32,8 +32,8 @@ function metaDescription(ad: Ad, locale: Locale): string | undefined {
  * labels of its category come in the language the request asks for. The
  * metadata and the page call it with the same URL, so they share the entry.
  */
-function fetchAd(id: string, locale: Locale) {
-  return fetchApiRecord<Ad>(`/api/v1/ads/${encodeURIComponent(id)}?lang=${locale}`, 300);
+function fetchAd(id: string, locale: Locale): Promise<ApiRecord<Ad>> {
+  return fetchApiRecord<Ad>(`/api/v1/ads/${encodeURIComponent(id)}?lang=${locale}`, 'AD_001', 300);
 }
 
 export async function generateMetadata({
@@ -41,11 +41,12 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const [{ id }, locale] = await Promise.all([params, resolveServerLocale()]);
   const record = await fetchAd(id, locale);
-  await rejectMissing(record);
+  const keepOutOfSearch = await rejectMissing(record);
   const ad = record.data;
 
   if (!ad) {
-    return { title: t('ads.errors.ad_not_found'), robots: { index: false } };
+    // A failed read says nothing about the ad, so only a missing one is told apart for crawlers.
+    return { title: t('ads.errors.ad_not_found'), ...(keepOutOfSearch ? { robots: { index: false } } : {}) };
   }
 
   return pageMetadata({

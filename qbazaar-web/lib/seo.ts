@@ -52,6 +52,8 @@ interface ApiOutcome<T> {
   json: T | null;
   /** `null` when there was no answer at all (network failure, timeout). */
   status: number | null;
+  /** The API's own error code of a 404 (`AD_001`), absent for a 404 from a router or proxy. */
+  errorCode?: string;
 }
 
 async function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
@@ -62,7 +64,7 @@ async function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, opt
       signal: AbortSignal.timeout(options.timeoutMs ?? API_TIMEOUT_MS),
     });
 
-    if (!res.ok) return { json: null, status: res.status };
+    if (!res.ok) return { json: null, status: res.status, errorCode: await readErrorCode(res) };
 
     return { json: (await res.json()) as T, status: res.status };
   } catch {
@@ -70,7 +72,17 @@ async function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, opt
   }
 }
 
-/** A record read for a detail page: `missing` is true only when the API itself said 404 or 410. */
+async function readErrorCode(res: Response): Promise<string | undefined> {
+  if (res.status !== 404) return undefined;
+  try {
+    const body = (await res.json()) as { error?: { code?: unknown } };
+    return typeof body.error?.code === 'string' ? body.error.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A record read for a detail page: `missing` is true only when the API answered 404 with its own "no such record" code. */
 export interface ApiRecord<T> {
   data: T | null;
   missing: boolean;
@@ -80,10 +92,16 @@ export interface ApiRecord<T> {
  * Like `fetchApiData`, but tells "the API says it does not exist" from "the read failed", so a
  * page can answer 404 for the first and keep rendering through the second.
  */
-export async function fetchApiRecord<T>(path: string, revalidateSeconds = 3600, options: ApiFetchOptions = {}): Promise<ApiRecord<T>> {
-  const { json, status } = await fetchApiOutcome<{ data?: T }>(path, revalidateSeconds, options);
+export async function fetchApiRecord<T>(
+  path: string,
+  notFoundCode: string,
+  revalidateSeconds = 3600,
+  options: ApiFetchOptions = {},
+): Promise<ApiRecord<T>> {
+  const { json, status, errorCode } = await fetchApiOutcome<{ data?: T }>(path, revalidateSeconds, options);
 
-  return { data: json?.data ?? null, missing: status === 404 || status === 410 };
+  // A bare 404 (unknown route, a proxy during a deploy) says nothing about this record.
+  return { data: json?.data ?? null, missing: status === 404 && errorCode === notFoundCode };
 }
 
 /** `fetchApiJson` unwrapped from the `{ success, data }` envelope. */

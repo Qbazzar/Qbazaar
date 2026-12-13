@@ -18,7 +18,7 @@ describe('rejectMissing', () => {
     await expect(rejectMissing({ data: null, missing: true })).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
-  it('lets a signed-in visitor through, flagged so the page stays out of search', async () => {
+  it('lets a signed-in visitor through and flags the record as missing, so the page can stay out of search', async () => {
     cookieNames.add('qb_refresh_token');
 
     await expect(rejectMissing({ data: null, missing: true })).resolves.toBe(true);
