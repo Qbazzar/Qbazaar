@@ -19,6 +19,7 @@ export function guestCopy<T>(client: QueryClient, guestKey: QueryKey, viewer: st
 }
 
 /** The swap from the anonymous copy to the viewer's own is no loading state: nothing dims or jumps. */
-export function quietUntilConfirmed<T extends UseQueryResult>(query: T): T {
-  return query.dataUpdatedAt === 0 && query.data !== undefined && query.isFetching ? { ...query, isFetching: false } : query;
+export function quietUntilConfirmed<TData, TError>(query: UseQueryResult<TData, TError>): UseQueryResult<TData, TError> {
+  const unconfirmed = query.dataUpdatedAt === 0 && query.data !== undefined && query.isFetching;
+  return unconfirmed ? ({ ...query, isFetching: false } as UseQueryResult<TData, TError>) : query;
 }
