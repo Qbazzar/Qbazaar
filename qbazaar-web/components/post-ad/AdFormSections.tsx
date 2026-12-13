@@ -142,7 +142,12 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
             variant="soft"
             tabIndex={-1}
             aria-hidden="true"
-            onClick={() => setPickerOpen(true)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              // The dialog gives focus back to what had it, so the field has it, not this tab-skipped button.
+              document.getElementById(fieldId('categoryId'))?.focus();
+              setPickerOpen(true);
+            }}
             className={cn(
               'h-auto shrink-0 px-[26px] text-qb-body-sm font-medium shadow-(--shadow-qb-brand-tight)',
               buttonLeading,

@@ -188,6 +188,29 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     expect(field).toHaveAttribute('aria-controls', dialog.id);
   });
 
+  it('opens the category list with the Space key too', async () => {
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
+
+    fireEvent.keyDown(field, { key: ' ' });
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('gives focus back to the category field when the list is closed with Escape', async () => {
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await screen.findByRole('dialog');
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(field).toHaveFocus());
+  });
+
   it('shows what is missing and focuses the first field instead of saving', async () => {
     renderFlow();
     await screen.findByRole('heading', { name: t('post_ad.basic.title') });
