@@ -78,7 +78,7 @@ class FollowQueries
     {
         return $query
             ->whereHas($counterpart, static fn (Builder $user) => $user->where('status', UserStatus::ACTIVE->value))
-            ->with($counterpart)
+            ->with($counterpart . '.avatarMedia')
             ->orderByDesc('id')
             ->cursorPaginate((int) config('qbazaar.social.follows_per_page'));
     }

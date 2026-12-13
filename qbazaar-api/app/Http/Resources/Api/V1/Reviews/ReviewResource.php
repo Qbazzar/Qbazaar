@@ -26,7 +26,7 @@ class ReviewResource extends JsonResource
             'reviewer' => $this->whenLoaded('reviewer', fn (): array => [
                 'id' => $this->resource->reviewer->id,
                 'full_name' => $this->resource->reviewer->full_name,
-                'avatar_url' => $this->resource->reviewer->avatar_url,
+                'avatar_url' => $this->resource->reviewer->publicAvatarUrl(),
             ]),
             'ad' => $this->whenLoaded('ad', fn (): array => [
                 'id' => $this->resource->ad->id,

@@ -68,6 +68,7 @@ class ReviewController extends Controller
             ->where('seller_id', $userId)
             ->with([
                 'reviewer' => fn ($query) => $query->withTrashed()->select(['id', 'full_name', 'avatar_url']),
+                'reviewer.avatarMedia',
                 'ad' => fn ($query) => $query->withTrashed()->select(['id', 'title']),
             ])
             ->orderByDesc('created_at')

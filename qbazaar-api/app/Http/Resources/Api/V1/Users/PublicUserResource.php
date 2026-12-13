@@ -37,7 +37,7 @@ class PublicUserResource extends JsonResource
         $payload = [
             'id' => $this->id,
             'full_name' => $this->full_name,
-            'avatar_url' => $this->avatar_url,
+            'avatar_url' => $this->resource->publicAvatarLargeUrl(),
             'account_type' => $this->account_type->value,
             'business_name' => $this->account_type === AccountType::BUSINESS ? $this->businessName() : null,
             'joined_at' => $this->created_at->toIso8601String(),

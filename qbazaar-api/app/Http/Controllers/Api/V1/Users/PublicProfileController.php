@@ -40,6 +40,8 @@ class PublicProfileController extends Controller
             throw new DomainException(ErrorCode::USER_NOT_FOUND);
         }
 
+        $user->load('avatarMedia');
+
         if ($user->isBusiness()) {
             $user->load(['businessProfile', 'media' => fn ($media) => $media->where('collection_name', User::BUSINESS_COVER_COLLECTION)]);
         }
