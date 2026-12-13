@@ -15,6 +15,12 @@ vi.mock('@/components/wallet/WithdrawalView', () => ({ WithdrawalView: () => nul
 vi.mock('@/components/promotions/PromotionsView', () => ({ PromotionsView: () => null }));
 vi.mock('@/components/promotions/PromoteAdView', () => ({ PromoteAdView: () => null }));
 
+import * as PromoteModule from './ads/[id]/promote/page';
+import * as PromotionsModule from './promotions/page';
+import * as WalletModule from './wallet/page';
+import * as BankAccountsModule from './wallet/bank-accounts/page';
+import * as SettlementModule from './wallet/settlements/page';
+import * as WithdrawalModule from './wallet/withdrawals/page';
 import PromotePage, { generateMetadata as PromotePageMetadata } from './ads/[id]/promote/page';
 import PromotionsPage, { generateMetadata as PromotionsPageMetadata } from './promotions/page';
 import WalletPage, { generateMetadata as WalletPageMetadata } from './wallet/page';
@@ -84,5 +90,20 @@ describe.each(METADATA)('%s browser tab title', (_path, metadata) => {
     const result = await metadata();
     expect(typeof result.title).toBe('string');
     expect(result.title).not.toBe('');
+  });
+});
+
+// Static generation would wait for the settings request in the build, and the
+// answer changes at run time anyway.
+describe.each([
+  ['/account/wallet', WalletModule],
+  ['/account/wallet/bank-accounts', BankAccountsModule],
+  ['/account/wallet/settlements', SettlementModule],
+  ['/account/wallet/withdrawals', WithdrawalModule],
+  ['/account/promotions', PromotionsModule],
+  ['/account/ads/{id}/promote', PromoteModule],
+])('%s', (_path, page) => {
+  it('is rendered per request, never in the build', () => {
+    expect(page.dynamic).toBe('force-dynamic');
   });
 });
