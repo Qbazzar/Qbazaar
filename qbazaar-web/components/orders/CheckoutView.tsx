@@ -64,6 +64,7 @@ function productCrumb(ad: { id: string | null; title: string } | undefined) {
 export function CheckoutView({ orderId }: { orderId: string }) {
   const router = useRouter();
   const { user } = useRequireAuth();
+  const paymentsEnabled = usePaymentsEnabled();
   const query = useCheckoutQuery(orderId);
   const [placed, setPlaced] = useState(false);
   const orderHref = `/account/orders/${encodeURIComponent(orderId)}`;
@@ -80,7 +81,13 @@ export function CheckoutView({ orderId }: { orderId: string }) {
           ]}
           className="hidden text-qb-h5 qb-tablet:block"
         />
-        <h1 className="font-qb text-[24px] font-semibold tracking-normal text-qb-ink qb-tablet:mt-5 qb-tablet:text-[32px] qb-desktop:sr-only">
+        <h1
+          className={cn(
+            'font-qb text-[24px] font-semibold tracking-normal text-qb-ink qb-desktop:sr-only',
+            // checkout.html shows the title only up to 600 px and the trail above; the title stays for screen readers.
+            paymentsEnabled ? 'qb-tablet:mt-5 qb-tablet:text-[32px]' : 'qb-tablet:sr-only',
+          )}
+        >
           {t('orders.checkout.title')}
         </h1>
         <div className="mt-6 qb-desktop:mt-[62px]">

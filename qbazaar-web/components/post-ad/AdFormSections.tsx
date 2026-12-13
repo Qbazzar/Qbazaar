@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/design-system/Button';
 import { focusRing } from '@/components/design-system/focus-ring';
@@ -68,6 +68,7 @@ function withEmptyChoice(options: FieldSelectOption[]): FieldSelectOption[] {
 export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
   const { values, errors, update } = useFormField();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const categoryFieldRef = useRef<HTMLDivElement>(null);
   const categoryPath = findPath(tree, values.categoryId)
     .map((node) => localized(node.name))
     .join(' > ');
@@ -114,6 +115,7 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
         <div className="flex items-center gap-3 qb-tablet:items-stretch">
           {/* The one tab stop of the field: the box shows the choice, the "Select" button beside it is for the mouse. */}
           <div
+            ref={categoryFieldRef}
             id={fieldId('categoryId')}
             role="combobox"
             tabIndex={0}
@@ -145,7 +147,7 @@ export function BasicInfoSection({ tree }: { tree: readonly CategoryNode[] }) {
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               // The dialog gives focus back to what had it, so the field has it, not this tab-skipped button.
-              document.getElementById(fieldId('categoryId'))?.focus();
+              categoryFieldRef.current?.focus();
               setPickerOpen(true);
             }}
             className={cn(

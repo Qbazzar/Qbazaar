@@ -19,6 +19,8 @@ import { setClientLocale } from '@/lib/i18n/locale';
 import { buildCheckout, buildOrder } from '@/lib/orders/test-fixtures';
 import { useAuthStore } from '@/store/auth';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import { CheckoutView } from './CheckoutView';
 import { renderWithClient } from './test-utils';
 
@@ -89,6 +91,22 @@ describe('CheckoutView', () => {
 
     const heading = await screen.findByRole('heading', { name: 'Payment method' });
     expect(heading.parentElement).not.toHaveClass('border-b');
+  });
+
+  it('keeps the divided headings and the visible title while payments are on', async () => {
+    vi.mocked(getCheckout).mockResolvedValue(buildCheckout({ order: buildOrder({ id: 'order-1' }) }));
+    renderWithClient(withPayments(<CheckoutView orderId="order-1" />, true));
+
+    const heading = await screen.findByRole('heading', { name: 'Payment method' });
+    expect(heading.parentElement).toHaveClass('border-b');
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('qb-tablet:sr-only');
+  });
+
+  it('shows only the trail on tablets while payments are off, the title staying for screen readers', async () => {
+    vi.mocked(getCheckout).mockResolvedValue(buildCheckout({ order: buildOrder({ id: 'order-1' }) }));
+    renderWithClient(<CheckoutView orderId="order-1" />);
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveClass('qb-tablet:sr-only');
   });
 
   it('holds the subtitle line while the ad loads, so the summary does not jump', async () => {
