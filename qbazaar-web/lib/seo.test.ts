@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchApiData, fetchApiJson, fetchApiPage } from './seo';
+import { fetchApiData, fetchApiJson, fetchApiPage, fetchApiRecord } from './seo';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -23,24 +23,6 @@ describe('fetchApiData', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status: 404 })));
 
     await expect(fetchApiData('/api/v1/ads')).resolves.toBeNull();
-  });
-
-  it('gives up on an API that aborts on timeout', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        (_url: string, init?: RequestInit) =>
-          new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-          }),
-      ),
-    );
-
-    const pending = fetchApiData('/api/v1/ads');
-    await vi.advanceTimersByTimeAsync(5000);
-
-    await expect(pending).resolves.toBeNull();
   });
 });
 
@@ -152,5 +134,47 @@ describe('fetchApiPage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 'a' } })));
 
     await expect(fetchApiPage('/api/v1/companies')).resolves.toBeNull();
+  });
+});
+
+describe('fetchApiRecord', () => {
+  const notFound = (code: string) => Response.json({ success: false, error: { code } }, { status: 404 });
+
+  it('is missing when the API answers 404 with its own code for that record', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(notFound('AD_001')));
+
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: true });
+  });
+
+  it('is not missing for a 404 that is not about the record: a route or proxy 404, or another code', async () => {
+    for (const response of [new Response('Not Found', { status: 404 }), notFound('NOT_FOUND')]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+      await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
+    }
+  });
+
+  it('is not missing when the API fails or does not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 500 })));
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
+  });
+
+  it('is not missing when the read never settles', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+
+    const pending = fetchApiRecord('/api/v1/ads/1', 'AD_001', 60, { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(pending).resolves.toEqual({ data: null, missing: false });
+    vi.useRealTimers();
+  });
+
+  it('unwraps the record when it exists', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 1 } })));
+
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: { id: 1 }, missing: false });
   });
 });

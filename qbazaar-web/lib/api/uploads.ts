@@ -11,6 +11,7 @@
 import { isAxiosError } from './is-axios-error';
 import { api } from './client';
 import { ApiClientError } from './auth';
+import { multipartConfig } from './multipart';
 import type {
   AvatarUploadResponse,
   ErrorEnvelope,
@@ -75,16 +76,14 @@ export async function uploadAvatar(
     const { data } = await api.post<SuccessEnvelope<AvatarUploadResponse>>(
       '/api/v1/uploads/avatar',
       form,
-      {
-        // Let the browser set the multipart boundary header automatically.
-        headers: { 'Content-Type': 'multipart/form-data' },
+      multipartConfig({
         signal: options.signal,
         onUploadProgress: (event) => {
           if (!options.onProgress || !event.total) return;
           const percent = Math.round((event.loaded * 100) / event.total);
           options.onProgress(Math.min(100, Math.max(0, percent)));
         },
-      },
+      }),
     );
     return data.data;
   } catch (err) {

@@ -6,7 +6,8 @@ import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 import { formatAdPrice, publicImageUrl } from '@/lib/ads/format';
 import { pageMetadata } from '@/lib/page-metadata';
-import { fetchApiData } from '@/lib/seo';
+import { rejectMissing } from '@/lib/missing-record';
+import { fetchApiRecord, type ApiRecord } from '@/lib/seo';
 import { AdJsonLd } from '@/components/seo/AdJsonLd';
 import { ProductMeta } from '@/components/seo/ProductMeta';
 import { AdDetailClient } from './AdDetailClient';
@@ -31,18 +32,21 @@ function metaDescription(ad: Ad, locale: Locale): string | undefined {
  * labels of its category come in the language the request asks for. The
  * metadata and the page call it with the same URL, so they share the entry.
  */
-function fetchAd(id: string, locale: Locale): Promise<Ad | null> {
-  return fetchApiData<Ad>(`/api/v1/ads/${encodeURIComponent(id)}?lang=${locale}`, 300);
+function fetchAd(id: string, locale: Locale): Promise<ApiRecord<Ad>> {
+  return fetchApiRecord<Ad>(`/api/v1/ads/${encodeURIComponent(id)}?lang=${locale}`, 'AD_001', 300);
 }
 
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const [{ id }, locale] = await Promise.all([params, resolveServerLocale()]);
-  const ad = await fetchAd(id, locale);
+  const record = await fetchAd(id, locale);
+  const keepOutOfSearch = await rejectMissing(record);
+  const ad = record.data;
 
   if (!ad) {
-    return { title: t('ads.errors.ad_not_found') };
+    // A failed read says nothing about the ad, so only a missing one is told apart for crawlers.
+    return { title: t('ads.errors.ad_not_found'), ...(keepOutOfSearch ? { robots: { index: false } } : {}) };
   }
 
   return pageMetadata({
@@ -65,7 +69,9 @@ export async function generateMetadata({
 export default async function AdDetailPage({ params }: PageProps) {
   // The page renders alongside the root layout, so the JSON-LD names need the request locale here too.
   const [{ id }, locale] = await Promise.all([params, resolveServerLocale()]);
-  const ad = await fetchAd(id, locale);
+  const record = await fetchAd(id, locale);
+  await rejectMissing(record);
+  const ad = record.data;
 
   return (
     <>

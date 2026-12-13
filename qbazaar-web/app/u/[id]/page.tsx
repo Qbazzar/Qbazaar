@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { sellerDisplayName } from '@/components/users/SellerBadges';
 import type { PublicUserProfile } from '@/lib/api/types';
 import { pageMetadata } from '@/lib/page-metadata';
-import { fetchApiData } from '@/lib/seo';
+import { rejectMissing } from '@/lib/missing-record';
+import { fetchApiRecord, type ApiRecord } from '@/lib/seo';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 import { SellerProfileClient } from './SellerProfileClient';
@@ -13,14 +14,16 @@ interface PageProps {
 }
 
 /** Cached for five minutes; the metadata and the page read the same entry. */
-function fetchProfile(id: string): Promise<PublicUserProfile | null> {
-  return fetchApiData<PublicUserProfile>(`/api/v1/users/${encodeURIComponent(id)}/public-profile`, 300);
+function fetchProfile(id: string): Promise<ApiRecord<PublicUserProfile>> {
+  return fetchApiRecord<PublicUserProfile>(`/api/v1/users/${encodeURIComponent(id)}/public-profile`, 'USER_001', 300);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const [profile] = await Promise.all([fetchProfile(id), resolveServerLocale()]);
-  if (!profile) return { title: t('users.profile.not_found_title') };
+  const [record] = await Promise.all([fetchProfile(id), resolveServerLocale()]);
+  const keepOutOfSearch = await rejectMissing(record);
+  const profile = record.data;
+  if (!profile) return { title: t('users.profile.not_found_title'), ...(keepOutOfSearch ? { robots: { index: false } } : {}) };
 
   const name = sellerDisplayName(profile);
   const about = profile.business_profile?.about?.replace(/\s+/g, ' ').trim().slice(0, 160);
@@ -40,6 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function PublicProfilePage({ params }: PageProps) {
   const { id } = await params;
-  const profile = await fetchProfile(id);
-  return <SellerProfileClient id={id} initialProfile={profile ?? undefined} />;
+  const record = await fetchProfile(id);
+  await rejectMissing(record);
+  return <SellerProfileClient id={id} initialProfile={record.data ?? undefined} />;
 }

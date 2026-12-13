@@ -121,7 +121,7 @@ export function useToggleFavoriteMutation(): UseMutationResult<
       // Reconcile in case the server disagrees with our optimistic flip.
       setOne(adId, response.favorited);
       // A cached ad page lays its own flag over the store when it mounts again.
-      qc.setQueryData<Ad>(adKeys.detail(adId), (ad) => (ad ? { ...ad, is_favorited: response.favorited } : ad));
+      qc.setQueriesData<Ad>({ queryKey: adKeys.detail(adId) }, (ad) => (ad ? { ...ad, is_favorited: response.favorited } : ad));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: favoritesKeys.lists() });
