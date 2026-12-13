@@ -54,6 +54,7 @@ import { uploadAdImages } from '@/lib/api/ad-images';
 import { createAd, deleteAd, publishAd, updateAd } from '@/lib/api/ads';
 import { getCategoryTree } from '@/lib/api/categories';
 import { getQatarLocations } from '@/lib/api/locations';
+import { withPayments } from '@/components/features/test-helpers';
 import { listPromotionOffers } from '@/lib/api/promotions';
 import type { AccountSummary, Ad, CategoryNode, Location, Media, User } from '@/lib/api/types';
 import { t } from '@/lib/i18n/messages';
@@ -121,18 +122,18 @@ const MEDIA = {
   sizes: { thumbnail: 'https://cdn.qbazaar.test/501-thumb.jpg', medium: '', large: '', original_webp: '' },
 } as unknown as Media;
 
-function renderFlow(editing?: Ad) {
+function renderFlow(editing?: Ad, payments = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PostAdFlow user={USER} ad={editing} breadcrumb={[{ label: 'Home', href: '/' }, { label: 'Add Ads' }]} />
+      {withPayments(<PostAdFlow user={USER} ad={editing} breadcrumb={[{ label: 'Home', href: '/' }, { label: 'Add Ads' }]} />, payments)}
     </QueryClientProvider>,
   );
 }
 
 async function fillRequiredFields() {
   fireEvent.change(screen.getByLabelText(t('post_ad.basic.ad_title')), { target: { value: 'Toyota Land Cruiser 2021' } });
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(t('post_ad.basic.category_select')) }));
+  fireEvent.click(screen.getByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'مركبات' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'سيارات' }));
@@ -167,10 +168,24 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     await screen.findByRole('combobox', { name: t('post_ad.location.area') });
     expect(screen.getByRole('textbox', { name: t('post_ad.price.price') })).toHaveAttribute('id', 'post-ad-price');
 
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('post_ad.basic.category_select')) }));
+    fireEvent.click(screen.getByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) }));
     await screen.findByRole('dialog');
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+
+  it('opens the category list from the category field itself, by mouse or keyboard', async () => {
+    renderFlow();
+    const field = await screen.findByRole('combobox', { name: new RegExp(t('post_ad.basic.category')) });
+    expect(field).toHaveAttribute('tabindex', '0');
+    expect(field).toHaveAttribute('aria-expanded', 'false');
+    // The "Select" button is for the mouse only: no second tab stop, nothing extra for a screen reader.
+    expect(screen.queryByRole('button', { name: new RegExp(t('post_ad.basic.category_select')) })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(field, { key: 'Enter' });
+    const dialog = await screen.findByRole('dialog');
+    expect(field).toHaveAttribute('aria-expanded', 'true');
+    expect(field).toHaveAttribute('aria-controls', dialog.id);
   });
 
   it('shows what is missing and focuses the first field instead of saving', async () => {
@@ -222,18 +237,36 @@ describe('PostAdFlow', { timeout: FLOW_TIMEOUT }, () => {
     expect(updateAd).not.toHaveBeenCalled();
 
     fireEvent.click(confirm);
-    expect(await screen.findByText(t('post_ad.publish.terms_required'))).toBeInTheDocument();
+    // The validation message renders after a state update; under CI load the default 1 s wait is too tight.
+    expect(await screen.findByText(t('post_ad.publish.terms_required'), {}, { timeout: 8000 })).toBeInTheDocument();
     expect(publishAd).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(t('post_ad.publish.terms_link')) }));
     fireEvent.click(confirm);
 
-    expect(await screen.findByRole('heading', { name: t('post_ad.review.title') })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: t('post_ad.review.title') }, { timeout: 8000 })).toBeInTheDocument();
     expect(publishAd).toHaveBeenCalledWith('ad-1', { acceptedTerms: true, idempotencyKey: expect.any(String) });
     // An ad in review can't be promoted yet, so the chosen promotion points to Promotions.
     expect(screen.getByRole('heading', { name: t('post_ad.review.promotions_title') })).toBeInTheDocument();
     expect(screen.getByText(t('post_ad.review.promotions_pending'))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: t('post_ad.review.go_promotions') })).toHaveAttribute('href', '/account/promotions');
+  });
+
+  it('offers no promotion and never asks for the catalogue while payments are off', async () => {
+    vi.mocked(createAd).mockResolvedValue(ad());
+    renderFlow(undefined, false);
+    await screen.findByRole('combobox', { name: t('post_ad.location.area') });
+    await fillRequiredFields();
+    fireEvent.click(screen.getByRole('button', { name: t('post_ad.actions.save_draft') }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(t('post_ad.toast.draft_saved'), expect.anything()));
+    const file = new File([new Uint8Array(2000)], 'car.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText(t('post_ad.basic.images')), { target: { files: [file] } });
+    await waitFor(() => expect(uploadAdImages).toHaveBeenCalled());
+
+    await screen.findByRole('button', { name: t('post_ad.actions.add_ads') });
+    expect(screen.queryByRole('checkbox', { name: new RegExp(`^${t('orders.promotion.types.highlight')}`) })).toBeNull();
+    expect(screen.queryByText(t('post_ad.promote.title'))).toBeNull();
+    expect(listPromotionOffers).not.toHaveBeenCalled();
   });
 
   it('retries a failed first save with the same key, so a lost response cannot make a second draft', async () => {

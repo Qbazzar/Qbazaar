@@ -377,6 +377,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Payments master switch
+    |--------------------------------------------------------------------------
+    | Off for this stage: no online payment, wallet, commission or paid
+    | promotion. A super admin overrides this from /admin/settings (setting
+    | `payments_enabled`); App\Services\Payments\PaymentsSwitch answers it.
+    */
+    'payments' => [
+        'enabled' => (bool) env('PAYMENTS_ENABLED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Orders and wallet
     |--------------------------------------------------------------------------
     */

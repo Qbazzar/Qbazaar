@@ -12,6 +12,8 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCheckIcon, LoaderCircleIcon } from '@/components/design-system/icons';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
+import { NOTIFICATIONS_PATH, notificationTarget } from '@/lib/features';
 import { DynamicIcon } from '@/components/ui/dynamic-icon';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,13 +36,17 @@ export function NotificationsPopover() {
   });
   const markRead = useMarkNotificationReadMutation();
   const markAllRead = useMarkAllNotificationsReadMutation();
+  const paymentsEnabled = usePaymentsEnabled();
 
   const items = data?.data ?? [];
   const hasUnread = items.some((n) => !n.read_at);
 
   const handleRowClick = (n: Notification) => {
     if (!n.read_at) markRead.mutate(n.id);
-    if (n.cta_url) router.push(n.cta_url);
+    const target = notificationTarget(n.cta_url, paymentsEnabled);
+    // A link into a hidden page opens the list instead of doing nothing.
+    if (target) router.push(target);
+    else if (n.cta_url) router.push(NOTIFICATIONS_PATH);
   };
 
   return (

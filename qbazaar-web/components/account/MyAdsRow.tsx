@@ -49,9 +49,9 @@ interface Props {
 const rowButton =
   'qb-motion inline-flex cursor-pointer items-center gap-2 rounded-qb-md bg-qb-acct-tile px-[18px] py-3 font-qb-label text-qb-caption leading-[1.15] font-medium whitespace-nowrap text-qb-acct-meta hover:brightness-[.96] disabled:cursor-progress disabled:opacity-60 [&_svg]:size-[15px]';
 
-/** "Reserve" draws in the browser's own button colours in the design (#f0f0f0, black); orange-tinted while reserved. */
+/** "Reserve" draws in the browser's own button colours in the design (#efefef, black); orange-tinted while reserved. */
 const reserveButton = (reserved: boolean) =>
-  reserved ? 'bg-qb-brand-soft text-qb-brand' : 'bg-qb-fill-disabled text-qb-black';
+  reserved ? 'bg-qb-brand-soft text-qb-brand' : 'bg-qb-acct-native-button text-qb-black';
 
 export function MyAdsRow({ ad, category }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);

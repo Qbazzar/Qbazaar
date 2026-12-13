@@ -13,18 +13,20 @@ import { setClientLocale } from '@/lib/i18n/locale';
 import { buildOrder } from '@/lib/orders/test-fixtures';
 import { useAuthStore } from '@/store/auth';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import { OrdersListView } from './OrdersListView';
 
 function page(data: Order[], nextCursor: string | null = null) {
   return { success: true as const, data, meta: { per_page: 20, has_more: nextCursor !== null, next_cursor: nextCursor } };
 }
 
-function renderList(search = '') {
+function renderList(search = '', payments = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <NuqsTestingAdapter searchParams={search}>
       <QueryClientProvider client={client}>
-        <OrdersListView />
+        {withPayments(<OrdersListView />, payments)}
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
@@ -72,5 +74,18 @@ describe('OrdersListView', () => {
 
     expect(await screen.findByRole('heading', { name: 'No sales yet' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'My ads' })).toHaveAttribute('href', '/account/ads');
+  });
+
+  it('links to the payment method and withdrawal pages only while payments are on', async () => {
+    vi.mocked(listOrders).mockResolvedValue(page([]));
+    const { unmount } = renderList('', true);
+    expect(await screen.findByRole('link', { name: 'Payment Method' })).toHaveAttribute('href', '/account/wallet/bank-accounts');
+    expect(screen.getByRole('link', { name: 'Withdraw Funds' })).toHaveAttribute('href', '/account/wallet/withdrawals');
+    unmount();
+
+    renderList('', false);
+    expect(await screen.findByRole('heading', { name: 'No purchases yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Payment Method' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Withdraw Funds' })).toBeNull();
   });
 });

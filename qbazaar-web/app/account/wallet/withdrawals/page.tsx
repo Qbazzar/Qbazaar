@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { WithdrawalView } from '@/components/wallet/WithdrawalView';
+import { notFoundUnlessPayments } from '@/lib/features-server';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 
@@ -9,6 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('orders.withdrawal.title') };
 }
 
-export default function WithdrawalPage() {
+export default async function WithdrawalPage() {
+  await notFoundUnlessPayments();
   return <WithdrawalView />;
 }

@@ -35,6 +35,20 @@ final class PaymentGateways
     }
 
     /**
+     * What the checkout offers: every method while payments are on, only the
+     * ones that keep the money out of the platform (cash) while they are off.
+     *
+     * @return list<PaymentMethod>
+     */
+    public function offered(bool $paymentsEnabled): array
+    {
+        return array_values(array_filter(
+            $this->methods(),
+            fn (PaymentMethod $method): bool => $paymentsEnabled || ! $this->for($method)->holdsFundsInEscrow(),
+        ));
+    }
+
+    /**
      * @return list<PaymentMethod>
      */
     public function methods(): array

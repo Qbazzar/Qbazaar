@@ -5,6 +5,7 @@ import { ChatSquareIcon, HeadsetSupportIcon } from '@/components/design-system/i
 import { LinkTile } from '@/components/design-system/LinkTile';
 import { PageShell } from '@/components/design-system/PageShell';
 import { HelpHero } from '@/components/help/HelpHero';
+import { getPaymentsEnabled } from '@/lib/features-server';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
 import { pageMetadata } from '@/lib/page-metadata';
@@ -22,6 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SupportLandingPage() {
   // Pages render in parallel with the root layout, so prime the locale here too.
   await resolveServerLocale();
+  const paymentsEnabled = await getPaymentsEnabled();
 
   return (
     <PageShell
@@ -43,7 +45,7 @@ export default async function SupportLandingPage() {
             href="/help"
             icon={<Icon icon={HeadsetSupportIcon} size="lg" />}
             title={t('support.browse_help')}
-            description={t('support.browse_help_sub')}
+            description={t(paymentsEnabled ? 'support.browse_help_sub' : 'support.browse_help_sub_cash')}
           />
         </li>
         <li>

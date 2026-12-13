@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { CalendarIcon, CheckCircleIcon, UsersIcon } from '@/components/design-system/icons';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { intlLocale } from '@/lib/i18n/format';
 import { getLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
@@ -41,6 +42,7 @@ export function ProfileSummary({
   className,
 }: ProfileSummaryProps) {
   const since = formatJoinDate(joinedAt);
+  const paymentsEnabled = usePaymentsEnabled();
   return (
     <div
       className={cn(
@@ -92,7 +94,7 @@ export function ProfileSummary({
         <CheckCircleIcon aria-hidden="true" className="size-6 shrink-0 text-qb-brand" strokeWidth={1.6} />
         <span>
           <span className="block text-qb-body font-medium text-qb-ink-title">{t('account.my_ads.sales_title')}</span>
-          <span className="mt-0.5 block text-qb-caption text-qb-ink-subtle">{t('account.my_ads.sales_body')}</span>
+          <span className="mt-0.5 block text-qb-caption text-qb-ink-subtle">{t(paymentsEnabled ? 'account.my_ads.sales_body' : 'account.my_ads.sales_body_cash')}</span>
         </span>
       </Link>
     </div>

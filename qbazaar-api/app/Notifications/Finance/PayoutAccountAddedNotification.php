@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
 use App\Notifications\Concerns\SendsPush;
+use App\Services\Payments\PaymentsSwitch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -36,6 +37,11 @@ class PayoutAccountAddedNotification extends Notification implements ShouldQueue
      */
     public function via(mixed $notifiable): array
     {
+        // Checked again here so a notice queued before the switch went off is dropped too.
+        if (! app(PaymentsSwitch::class)->enabled()) {
+            return [];
+        }
+
         $channels = ['mail', 'database'];
 
         if ($this->pushEnabledFor($notifiable)) {
@@ -49,10 +55,14 @@ class PayoutAccountAddedNotification extends Notification implements ShouldQueue
     {
         $locale = $this->localeOf($notifiable);
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject($this->title($locale))
-            ->line($this->body($locale))
-            ->action(__('messages.finance_notifications.payout_account_added.action', [], $locale), $this->bankAccountsUrl());
+            ->line($this->body($locale));
+
+        // The payout pages are hidden while payments are off, so there is nothing to open.
+        return app(PaymentsSwitch::class)->enabled()
+            ? $mail->action(__('messages.finance_notifications.payout_account_added.action', [], $locale), $this->bankAccountsUrl())
+            : $mail;
     }
 
     /**
@@ -84,7 +94,9 @@ class PayoutAccountAddedNotification extends Notification implements ShouldQueue
 
     private function bankAccountsUrl(): string
     {
-        return rtrim((string) config('qbazaar.web_url', config('app.url')), '/') . '/account/wallet/bank-accounts';
+        $path = app(PaymentsSwitch::class)->enabled() ? '/account/wallet/bank-accounts' : '/account/notifications';
+
+        return rtrim((string) config('qbazaar.web_url', config('app.url')), '/') . $path;
     }
 
     private function localeOf(mixed $notifiable): string

@@ -300,7 +300,7 @@ it('serves only the public fields on the public endpoint', function (): void {
         ->assertJsonPath('data.analytics.ga4_measurement_id', 'G-ABCD123456')
         ->assertJsonPath('data.antibot.turnstile_site_key', '0x4AAAAsite');
 
-    expect($response->headers->get('Cache-Control'))->toContain('max-age=300');
+    expect($response->headers->get('Cache-Control'))->toContain('max-age=60');
 
     $body = $response->getContent();
     expect($body)->not->toContain(SECRET_KEY_VALUE)

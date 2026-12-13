@@ -26,6 +26,8 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- The payment, wallet, commission and promotion tests exercise the flows that the switch (off in production) gates; the OFF cases set config themselves. -->
+        <env name="PAYMENTS_ENABLED" value="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="HOME_FEED_REFRESH_DEBOUNCE_SECONDS" value="0"/>

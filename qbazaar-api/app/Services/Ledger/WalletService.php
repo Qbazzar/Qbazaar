@@ -13,6 +13,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Services\Payments\PaymentsSwitch;
 use App\Services\Settings\SettingsService;
 use App\Support\Money;
 use Illuminate\Contracts\Pagination\CursorPaginator;
@@ -34,6 +35,7 @@ class WalletService
     public function __construct(
         private readonly LedgerAccounts $accounts,
         private readonly SettingsService $settings,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     public function summary(string $userId): WalletSummary
@@ -48,7 +50,7 @@ class WalletService
             withdrawable: $this->withdrawable($available, $debt),
             commissionDebt: $debt,
             debtCeiling: $ceiling,
-            canAcceptOrders: ! $this->isOverCeiling($debt, $ceiling),
+            canAcceptOrders: ! $this->isOverCeiling($debt, $ceiling) || ! $this->payments->enabled(),
         );
     }
 
@@ -90,10 +92,15 @@ class WalletService
 
     /**
      * A seller whose unpaid commission has reached the admin-set ceiling
-     * takes no new orders until they settle.
+     * takes no new orders until they settle. With payments off there is no
+     * way to settle, so old debt never blocks a sale.
      */
     public function canAcceptOrders(string $sellerId): bool
     {
+        if (! $this->payments->enabled()) {
+            return true;
+        }
+
         return ! $this->isOverCeiling(
             $this->accounts->balanceOf(LedgerAccountType::USER_COMMISSION_RECEIVABLE, $sellerId),
             $this->settings->decimal(PlatformSetting::COMMISSION_DEBT_CEILING),

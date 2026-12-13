@@ -6,6 +6,7 @@ namespace App\Services\Promotions;
 
 use App\Data\Promotions\PromotionOffer;
 use App\Enums\PromotionType;
+use App\Services\Payments\PaymentsSwitch;
 use App\Services\Settings\SettingsService;
 
 /**
@@ -17,13 +18,20 @@ class PromotionCatalog
 {
     public function __construct(
         private readonly SettingsService $settings,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     /**
+     * Nothing is on sale while payments are off.
+     *
      * @return list<PromotionOffer>
      */
     public function all(): array
     {
+        if (! $this->payments->enabled()) {
+            return [];
+        }
+
         return array_map($this->offerFor(...), PromotionType::cases());
     }
 

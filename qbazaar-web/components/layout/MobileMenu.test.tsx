@@ -14,6 +14,7 @@ vi.mock('@/lib/api/auth', () => ({ logout: vi.fn() }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
 
+import { withPayments } from '@/components/features/test-helpers';
 import { logout } from '@/lib/api/auth';
 
 import { MobileMenu } from './MobileMenu';
@@ -60,7 +61,7 @@ describe('MobileMenu', () => {
 
   it('gives members their pages and the post-ad action', async () => {
     const user = userEvent.setup();
-    render(<MobileMenu signedIn />);
+    render(withPayments(<MobileMenu signedIn />));
 
     await user.click(screen.getByRole('button', { name: 'Open menu' }));
 
@@ -69,6 +70,16 @@ describe('MobileMenu', () => {
     expect(screen.getByRole('link', { name: 'Wallet' })).toHaveAttribute('href', '/account/wallet');
     expect(screen.getByRole('link', { name: 'Add Ads' })).toHaveAttribute('href', '/post-ad');
     expect(screen.queryByRole('link', { name: 'Sign Up' })).toBeNull();
+  });
+
+  it('has no Wallet row for a member while payments are off', async () => {
+    const user = userEvent.setup();
+    render(withPayments(<MobileMenu signedIn />, false));
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    expect(await screen.findByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/account/orders');
+    expect(screen.queryByRole('link', { name: 'Wallet' })).toBeNull();
   });
 
   it('signs a signed-in user out and lands on the login page', async () => {

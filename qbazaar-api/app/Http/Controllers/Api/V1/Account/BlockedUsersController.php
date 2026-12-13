@@ -31,6 +31,7 @@ class BlockedUsersController extends Controller
         $this->authorize('view', $user);
 
         $paginator = $user->blockedUsers()
+            ->with('avatarMedia')
             ->orderByPivot('created_at', 'desc')
             ->paginate(20);
 

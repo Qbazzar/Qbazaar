@@ -27,6 +27,11 @@ final readonly class SettingDefinition
         return new self(SettingType::DECIMAL, $group, $defaultConfigKey, $min, $max);
     }
 
+    public static function boolean(SettingGroup $group, string $defaultConfigKey): self
+    {
+        return new self(SettingType::BOOLEAN, $group, $defaultConfigKey, 0, 1);
+    }
+
     public function defaultValue(): int|string
     {
         return $this->type->cast(config($this->defaultConfigKey));

@@ -32,7 +32,7 @@ class SellerCardResource extends JsonResource
         return [
             'id' => $this->id,
             'full_name' => $this->full_name,
-            'avatar_url' => $this->avatar_url,
+            'avatar_url' => $this->resource->publicAvatarUrl(),
             'account_type' => $this->account_type->value,
             'business_verified' => $this->resource->isVerifiedBusiness(),
             'is_featured' => $this->featured,

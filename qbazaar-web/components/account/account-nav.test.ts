@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SETTINGS_NAV, isNavItemActive, isSettingsPath, settingsSectionFor } from './account-nav';
+import { SETTINGS_NAV, isNavItemActive, isSettingsPath, settingsNav, settingsSectionFor } from './account-nav';
 
 describe('account navigation', () => {
   it('puts the hub and the settings sections in the sidebar shell', () => {
@@ -19,6 +19,15 @@ describe('account navigation', () => {
     const hrefs = SETTINGS_NAV.map((item) => item.href);
     expect(hrefs.indexOf('/account/promotions')).toBe(hrefs.indexOf('/account/wallet') + 1);
     expect(settingsSectionFor('/account/promotions').labelKey).toBe('account.nav.profile_settings');
+  });
+
+  it('drops the Wallet and Promotions rows while payments are off, and keeps the others in order', () => {
+    const off = settingsNav(false).map((item) => item.href);
+
+    expect(off).not.toContain('/account/wallet');
+    expect(off).not.toContain('/account/promotions');
+    expect(off).toEqual(SETTINGS_NAV.map((item) => item.href).filter((href) => href !== '/account/wallet' && href !== '/account/promotions'));
+    expect(settingsNav(true)).toBe(SETTINGS_NAV);
   });
 
   it('matches nested routes but keeps the hub exact', () => {

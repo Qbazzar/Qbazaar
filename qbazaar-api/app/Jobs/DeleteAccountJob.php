@@ -6,10 +6,12 @@ namespace App\Jobs;
 
 use App\Enums\QueueName;
 use App\Exceptions\DomainException;
+use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Account\AccountDeletionOnHoldNotification;
 use App\Services\Account\AccountDeletionGuard;
 use App\Services\Account\AccountEraser;
+use App\Services\Payments\PaymentsSwitch;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -95,6 +97,12 @@ class DeleteAccountJob implements ShouldQueue
             'user_id' => $this->userId,
             'reason' => $blocker->errorCode->value,
         ]);
+
+        // While payments are off the neutral text on the refusal is all the user gets:
+        // an email about a wallet or a payout would point at screens that are hidden.
+        if ($blocker->errorCode !== ErrorCode::ACCOUNT_HAS_OPEN_ORDER && ! app(PaymentsSwitch::class)->enabled()) {
+            return;
+        }
 
         $noticeKey = "account-deletion-on-hold:{$this->userId}";
 

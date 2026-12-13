@@ -29,6 +29,11 @@ class SettingsService
         return (string) $this->value($setting);
     }
 
+    public function enabled(PlatformSetting $setting): bool
+    {
+        return $this->integer($setting) === 1;
+    }
+
     public function value(PlatformSetting $setting): int|string
     {
         $definition = $setting->definition();

@@ -20,6 +20,7 @@ class CashGateway implements PaymentGateway
 {
     public function __construct(
         private readonly LedgerRecipes $recipes,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     public function method(): PaymentMethod
@@ -32,8 +33,19 @@ class CashGateway implements PaymentGateway
         return false;
     }
 
+    /**
+     * While payments are off no commission is booked, whenever the order was
+     * placed: the order is zeroed so what it shows matches the ledger, and a
+     * later switch-on charges nothing for it.
+     */
     public function settleHandover(Order $order, LedgerActor $actor): ?LedgerTransaction
     {
+        if (! $this->payments->enabled()) {
+            $order->forceFill(['commission_rate' => '0.00', 'commission_amount' => '0.00'])->save();
+
+            return null;
+        }
+
         return $this->recipes->chargeCommission($order, $actor);
     }
 

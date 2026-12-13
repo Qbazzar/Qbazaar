@@ -37,7 +37,7 @@ class BlockedUserResource extends JsonResource
         return [
             'id' => $this->id,
             'full_name' => $this->full_name,
-            'avatar_url' => $this->avatar_url,
+            'avatar_url' => $this->resource->publicAvatarUrl(),
             'blocked_at' => $blockedAt?->toIso8601String(),
         ];
     }

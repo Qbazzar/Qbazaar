@@ -18,6 +18,7 @@ use App\Observers\AdPurchaseRequestsObserver;
 use App\Observers\AdReviewQueueObserver;
 use App\Observers\SellerAdsCountObserver;
 use App\Observers\TaxonomyCacheObserver;
+use App\Observers\UserAvatarCacheObserver;
 use App\Observers\UserObserver;
 use App\Services\Ads\Views\AdViewCounter;
 use App\Services\Ads\Views\AdViewCountWriter;
@@ -95,7 +96,7 @@ class AppServiceProvider extends ServiceProvider
         Location::observe(TaxonomyCacheObserver::class);
         Ad::observe([SellerAdsCountObserver::class, AdDetailCacheObserver::class]);
         Ad::observe(AdPurchaseRequestsObserver::class);
-        Media::observe(AdDetailCacheObserver::class);
+        Media::observe([AdDetailCacheObserver::class, UserAvatarCacheObserver::class]);
 
         Model::preventLazyLoading(! $this->app->isProduction());
 
