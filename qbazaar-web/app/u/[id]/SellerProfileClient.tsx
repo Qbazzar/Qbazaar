@@ -26,7 +26,8 @@ export function SellerProfileClient({ id, initialProfile }: SellerProfileClientP
   const tab = useSearchParams().get('tab');
   const { data, isPending, isFetchedAfterMount, error, refetch, isFetching } = usePublicProfileQuery(id, initialProfile);
 
-  if (data) {
+  // A 404 from the viewer's own request wins over the anonymous copy: the profile is hidden from them.
+  if (data && error?.status !== 404) {
     return (
       <SellerProfileView
         profile={data}

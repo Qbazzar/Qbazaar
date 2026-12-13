@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Ad;
+use App\Models\Review;
 use App\Models\User;
 use App\Services\Search\AdSearchCriteria;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -224,4 +225,37 @@ it('brings a hidden favourite back after the unblock', function (): void {
     deleteJson("/api/v1/users/{$this->bob->id}/block")->assertNoContent();
 
     expect(listedIds('/api/v1/account/favorites'))->toBe([$this->bobAd->id]);
+});
+
+function reviewOf(User $seller, User $reviewer): void
+{
+    Review::query()->create([
+        'ad_id' => Ad::factory()->active()->create(['user_id' => $seller->id])->id,
+        'seller_id' => $seller->id,
+        'reviewer_id' => $reviewer->id,
+        'rating' => 5,
+    ]);
+}
+
+it('answers not found on the reviews of a seller paired with the viewer by a block', function (): void {
+    reviewOf($this->bob, $this->carol);
+    blocks($this->alice, $this->bob);
+
+    viewingAs($this->alice);
+    getJson("/api/v1/users/{$this->bob->id}/reviews")->assertNotFound();
+    viewingAs($this->bob);
+    getJson("/api/v1/users/{$this->alice->id}/reviews")->assertNotFound();
+    viewingAs(null);
+    getJson("/api/v1/users/{$this->bob->id}/reviews")->assertOk();
+});
+
+it('leaves reviews written by a blocked person out of a seller\'s reviews', function (): void {
+    reviewOf($this->carol, $this->bob);
+    reviewOf($this->carol, $this->alice);
+    blocks($this->alice, $this->bob);
+
+    viewingAs($this->alice);
+    expect(collect(getJson("/api/v1/users/{$this->carol->id}/reviews")->assertOk()->json('data'))->count())->toBe(1);
+    viewingAs(null);
+    expect(collect(getJson("/api/v1/users/{$this->carol->id}/reviews")->assertOk()->json('data'))->count())->toBe(2);
 });
