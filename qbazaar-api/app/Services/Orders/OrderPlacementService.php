@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Services\Ads\AdLifecycleService;
 use App\Services\Ledger\WalletService;
 use App\Services\Payments\PaymentGateways;
+use App\Services\Payments\PaymentsSwitch;
 use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  * the unique `active_ad_id` index backs that up at the database level.
  *
  * The price, the commission rate and the commission amount are computed
- * here, on the server, and frozen on the order.
+ * here, on the server, and frozen on the order. With payments off the rate
+ * is frozen at zero, so no commission debt is ever booked for that order.
  */
 class OrderPlacementService
 {
@@ -35,6 +37,7 @@ class OrderPlacementService
         private readonly WalletService $wallets,
         private readonly PaymentGateways $gateways,
         private readonly AdLifecycleService $ads,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     /**
@@ -95,7 +98,9 @@ class OrderPlacementService
     private function draft(Ad $ad, string $buyerId, OrderSource $source, string $sourceId, string $unitPrice, int $quantity): Order
     {
         $subtotal = Money::multiply(Money::of($unitPrice), $quantity);
-        $rate = $this->rates->rateFor($ad->category_id);
+        // Frozen on the order: one placed while payments are off never owes a
+        // commission, even if it completes after they are switched on.
+        $rate = $this->payments->enabled() ? $this->rates->rateFor($ad->category_id) : Money::ZERO;
 
         $order = new Order;
         $order->forceFill([

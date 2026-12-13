@@ -7,6 +7,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Exceptions\NotFoundErrorCode;
 use App\Http\Middleware\ApiResponseWrapper;
+use App\Http\Middleware\EnsurePaymentsEnabled;
 use App\Http\Middleware\EnsurePhoneVerified;
 use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -247,6 +248,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active.user' => EnsureUserIsActive::class,
             'phone.verified' => EnsurePhoneVerified::class,
             'idempotent' => Idempotent::class,
+            'payments.on' => EnsurePaymentsEnabled::class,
             'staff' => EnsureStaff::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,

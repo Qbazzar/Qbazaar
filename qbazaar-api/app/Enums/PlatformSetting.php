@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Models\User;
 use App\Services\Settings\SettingDefinition;
 
 /**
@@ -32,6 +33,7 @@ enum PlatformSetting: string
     case ORDER_DISPUTE_WINDOW_HOURS = 'order_dispute_window_hours';
     case ESCROW_AUTO_RELEASE_DAYS = 'escrow_auto_release_days';
     case ORDER_STALE_EXPIRY_DAYS = 'order_stale_expiry_days';
+    case PAYMENTS_ENABLED = 'payments_enabled';
 
     public function definition(): SettingDefinition
     {
@@ -55,6 +57,20 @@ enum PlatformSetting: string
             self::ORDER_DISPUTE_WINDOW_HOURS => SettingDefinition::integer(SettingGroup::ORDERS, 'qbazaar.orders.dispute_window_hours', min: 1, max: 720),
             self::ESCROW_AUTO_RELEASE_DAYS => SettingDefinition::integer(SettingGroup::ORDERS, 'qbazaar.orders.escrow_auto_release_days', min: 1, max: 60),
             self::ORDER_STALE_EXPIRY_DAYS => SettingDefinition::integer(SettingGroup::ORDERS, 'qbazaar.orders.stale_expiry_days', min: 1, max: 180),
+            self::PAYMENTS_ENABLED => SettingDefinition::boolean(SettingGroup::PAYMENTS, 'qbazaar.payments.enabled'),
+        };
+    }
+
+    /**
+     * Whether this user may see and change the setting. The payments switch
+     * turns money flows on for the whole platform, so it is super_admin only
+     * (the same permission that guards the bank and gateway credentials).
+     */
+    public function editableBy(?User $user): bool
+    {
+        return match ($this) {
+            self::PAYMENTS_ENABLED => $user?->can('integrations.manage') ?? false,
+            default => true,
         };
     }
 
@@ -71,11 +87,15 @@ enum PlatformSetting: string
     /**
      * @return array<string, list<self>>
      */
-    public static function grouped(): array
+    public static function grouped(?User $viewer = null): array
     {
         $grouped = [];
 
         foreach (self::cases() as $setting) {
+            if (! $setting->editableBy($viewer)) {
+                continue;
+            }
+
             $grouped[$setting->definition()->group->value][] = $setting;
         }
 

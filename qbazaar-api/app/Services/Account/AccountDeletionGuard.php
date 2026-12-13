@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerAccounts;
+use App\Services\Payments\PaymentsSwitch;
 use App\Support\Money;
 
 /**
@@ -29,6 +30,7 @@ class AccountDeletionGuard
 {
     public function __construct(
         private readonly LedgerAccounts $accounts,
+        private readonly PaymentsSwitch $payments,
     ) {}
 
     /**
@@ -58,7 +60,9 @@ class AccountDeletionGuard
     {
         $debt = $this->accounts->balanceOf(LedgerAccountType::USER_COMMISSION_RECEIVABLE, $user->id);
 
-        if (! Money::isPositive($debt)) {
+        // With payments off nobody can pay the debt, so it must not hold the account.
+        // The ledger rows stay either way.
+        if (! Money::isPositive($debt) || ! $this->payments->enabled()) {
             return null;
         }
 
@@ -90,11 +94,13 @@ class AccountDeletionGuard
             return null;
         }
 
-        return new DomainException(
-            ErrorCode::ACCOUNT_WALLET_NOT_EMPTY,
-            __(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY->messageKey(), ['amount' => $balance]),
-            ['amount' => $balance, 'currency' => $this->currency()],
-        );
+        return $this->payments->enabled()
+            ? new DomainException(
+                ErrorCode::ACCOUNT_WALLET_NOT_EMPTY,
+                __(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY->messageKey(), ['amount' => $balance]),
+                ['amount' => $balance, 'currency' => $this->currency()],
+            )
+            : $this->neutralBlocker(ErrorCode::ACCOUNT_WALLET_NOT_EMPTY);
     }
 
     /**
@@ -108,7 +114,7 @@ class AccountDeletionGuard
         $settlementId = CommissionSettlement::query()->where('pending_user_id', $user->id)->value('id');
 
         if ($settlementId !== null) {
-            return new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, details: ['settlement_id' => (string) $settlementId]);
+            return $this->payoutBlocker(['settlement_id' => (string) $settlementId]);
         }
 
         $withdrawalId = Withdrawal::query()
@@ -118,7 +124,29 @@ class AccountDeletionGuard
 
         return $withdrawalId === null
             ? null
-            : new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, details: ['withdrawal_id' => (string) $withdrawalId]);
+            : $this->payoutBlocker(['withdrawal_id' => (string) $withdrawalId]);
+    }
+
+    /**
+     * While payments are off the wallet is hidden, so "withdraw it" would
+     * leave the user stuck: the message sends them to support, and the
+     * amount stays out of the details so no client prints it.
+     *
+     * @param array<string, string>|null $details
+     */
+    private function neutralBlocker(ErrorCode $code, ?array $details = null): DomainException
+    {
+        return new DomainException($code, (string) __('errors.account.recorded_amount'), $details);
+    }
+
+    /**
+     * @param array<string, string> $details
+     */
+    private function payoutBlocker(array $details): DomainException
+    {
+        return $this->payments->enabled()
+            ? new DomainException(ErrorCode::ACCOUNT_PAYOUT_PENDING, null, $details)
+            : $this->neutralBlocker(ErrorCode::ACCOUNT_PAYOUT_PENDING, $details);
     }
 
     private function currency(): string

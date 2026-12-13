@@ -45,6 +45,8 @@ parameters:
     - tests/Feature/Orders/*
     - tests/Feature/Promotions/*
     - tests/Feature/Wallet/*
+    - tests/Feature/Payments/*
+    - tests/Feature/Cms/PaymentsOffContentTest.php
     - tests/Feature/Deals/*
     - tests/Feature/QueryBudgets/*
     - tests/Feature/Security/StrangerAccessTest.php

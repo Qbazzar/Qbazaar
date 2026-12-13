@@ -25,7 +25,7 @@ class SettingController extends Controller
     public function edit(SettingsService $settings, IntegrationSettings $integrations, Request $request): View
     {
         return view('admin.settings.edit', [
-            'groups' => PlatformSetting::grouped(),
+            'groups' => PlatformSetting::grouped($request->user()),
             'values' => $settings->all(),
             'integrationGroups' => IntegrationGroup::visibleTo($request->user()),
             'integrations' => $integrations,

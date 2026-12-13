@@ -37,7 +37,10 @@ class UpdatePlatformSettingsRequest extends FormRequest
         $rules = [];
 
         foreach (PlatformSetting::cases() as $setting) {
-            $rules[$setting->value] = $setting->definition()->rules();
+            // Input for a setting the actor may not edit is never validated, so never saved.
+            if ($setting->editableBy($this->user())) {
+                $rules[$setting->value] = $setting->definition()->rules();
+            }
         }
 
         return [...$rules, ...$this->integrationRules()];

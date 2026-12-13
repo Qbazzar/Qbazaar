@@ -285,11 +285,11 @@ Route::prefix('account')
         Route::get('/wallet', [WalletController::class, 'show'])->name('wallet.show');
         Route::get('/wallet/transactions', [WalletController::class, 'transactions'])->name('wallet.transactions');
         Route::get('/wallet/settlements', [SettlementController::class, 'index'])->name('wallet.settlements.index');
-        Route::post('/wallet/settlements', [SettlementController::class, 'store'])->middleware(['throttle:uploads', 'idempotent'])->name('wallet.settlements.store');
+        Route::post('/wallet/settlements', [SettlementController::class, 'store'])->middleware(['payments.on', 'throttle:uploads', 'idempotent'])->name('wallet.settlements.store');
         Route::get('/wallet/withdrawals', [WithdrawalController::class, 'index'])->name('wallet.withdrawals.index');
-        Route::post('/wallet/withdrawals', [WithdrawalController::class, 'store'])->middleware('idempotent')->name('wallet.withdrawals.store');
+        Route::post('/wallet/withdrawals', [WithdrawalController::class, 'store'])->middleware(['payments.on', 'idempotent'])->name('wallet.withdrawals.store');
         Route::get('/bank-accounts', [BankAccountController::class, 'index'])->name('bank-accounts.index');
-        Route::post('/bank-accounts', [BankAccountController::class, 'store'])->name('bank-accounts.store');
+        Route::post('/bank-accounts', [BankAccountController::class, 'store'])->middleware('payments.on')->name('bank-accounts.store');
         Route::delete('/bank-accounts/{id}', [BankAccountController::class, 'destroy'])->name('bank-accounts.destroy');
 
         Route::get('/business-profile', [BusinessProfileController::class, 'show'])->name('business-profile.show');
@@ -663,7 +663,7 @@ Route::get('/promotions', [PromotionController::class, 'index'])
 
 Route::middleware(['auth:sanctum', 'active.user', 'throttle:api'])->group(function (): void {
     Route::post('/ads/{id}/promotions', [PromotionController::class, 'store'])
-        ->middleware('idempotent')
+        ->middleware(['payments.on', 'idempotent'])
         ->name('api.v1.ads.promotions.store');
     Route::get('/account/promotions', [PromotionController::class, 'mine'])
         ->name('api.v1.account.promotions.index');

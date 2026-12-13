@@ -349,6 +349,7 @@ return [
     ],
 
     'account' => [
+        'recorded_amount' => 'There is still an amount recorded on your account. Contact support and we will sort it out with you, then you can delete your account.',
         'reauth' => [
             'invalid' => 'The confirmation code is wrong or has expired. Request a new code.',
         ],
@@ -526,6 +527,10 @@ return [
         'delivery' => [
             'unavailable' => 'The seller does not deliver this item; choose pickup.',
         ],
+    ],
+
+    'payments' => [
+        'disabled' => 'Online payments, the wallet and paid promotion are not available yet.',
     ],
 
     'promotion' => [

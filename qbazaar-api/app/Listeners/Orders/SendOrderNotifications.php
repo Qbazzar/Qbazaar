@@ -20,6 +20,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Notifications\Orders\OrderActivityNotification;
 use App\Services\Payments\PaymentGateways;
+use App\Services\Payments\PaymentsSwitch;
 use App\Support\Money;
 
 /**
@@ -31,7 +32,10 @@ use App\Support\Money;
  */
 class SendOrderNotifications
 {
-    public function __construct(private readonly PaymentGateways $gateways) {}
+    public function __construct(
+        private readonly PaymentGateways $gateways,
+        private readonly PaymentsSwitch $payments,
+    ) {}
 
     public function handle(
         OrderCreated|OrderAwaitingHandover|OrderCompleted|OrderCancelled|OrderDisputed|OrderReviewed|OrderReceiptConfirmed $event,
@@ -81,9 +85,11 @@ class SendOrderNotifications
 
         $notices = [[OrderNotice::HANDED_OVER, [$order->buyer_id]]];
 
-        // Cash changed hands outside the platform, so the commission is now a debt.
+        // Cash changed hands outside the platform, so the commission is now a debt;
+        // while payments are off the seller cannot pay it, so no reminder goes out.
         $chargedCommission = ! $this->gateways->for($order->payment_method)->holdsFundsInEscrow()
-            && Money::isPositive($order->commission_amount);
+            && Money::isPositive($order->commission_amount)
+            && $this->payments->enabled();
 
         if ($chargedCommission) {
             $notices[] = [OrderNotice::COMMISSION_DUE, [$order->seller_id]];
