@@ -29,7 +29,7 @@ describe('AuthBootstrap', () => {
   it('restores the session from the refresh cookie and marks hydrated', async () => {
     mockRefresh.mockResolvedValue({
       status: 'ok',
-      token: { access_token: 'AT', token_type: 'Bearer', expires_in: 900 },
+      token: { access_token: 'AT', token_type: 'Bearer', expires_in: 900 } as never,
     });
     mockGetProfile.mockResolvedValue({
       id: 'u1',
@@ -63,7 +63,7 @@ describe('AuthBootstrap', () => {
       .mockResolvedValueOnce({ status: 'unavailable' })
       .mockResolvedValueOnce({
         status: 'ok',
-        token: { access_token: 'AT', token_type: 'Bearer', expires_in: 900 },
+        token: { access_token: 'AT', token_type: 'Bearer', expires_in: 900 } as never,
       });
     mockGetProfile.mockResolvedValue({ id: 'u1', full_name: 'Tester', email: 't@example.com' } as never);
 
