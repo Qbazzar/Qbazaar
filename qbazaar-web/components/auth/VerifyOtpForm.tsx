@@ -280,10 +280,10 @@ export function VerifyOtpForm() {
               length={CODE_LENGTH}
               disabled={submitting}
               ariaInvalid={Boolean(codeError)}
-              ariaDescribedBy={codeError ? 'otp-error' : undefined}
               autoFocus={focusCode}
               className="mt-[34px] mb-1.5"
             />
+            {/* role=alert announces the error once; also pointing aria-describedby at it would read it twice. */}
             <FieldError id="otp-error" message={codeError ?? undefined} />
 
             <p className="mt-[18px] text-start text-qb-body font-medium text-qb-auth-resend">

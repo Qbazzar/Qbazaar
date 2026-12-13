@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { Button } from '@/components/design-system/Button';
 import { Field } from '@/components/design-system/Field';
 import { focusRing } from '@/components/design-system/focus-ring';
@@ -70,6 +71,7 @@ export function ShippingAddressPanel({
   onClearErrors,
   onSaveAddress,
 }: ShippingAddressPanelProps) {
+  const paymentsEnabled = usePaymentsEnabled();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -120,7 +122,7 @@ export function ShippingAddressPanel({
   );
 
   return (
-    <CheckoutPanel title={t('orders.checkout.address_title')} titleId="checkout-address" action={action}>
+    <CheckoutPanel title={t('orders.checkout.address_title')} titleId="checkout-address" action={action} plainHeading={!paymentsEnabled}>
       {editing ? (
         <div className="flex flex-col gap-4">
           {addresses.length > 0 ? (

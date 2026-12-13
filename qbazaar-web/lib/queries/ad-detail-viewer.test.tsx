@@ -68,7 +68,7 @@ describe('what the ad mutations save', () => {
 
     await act(run);
 
-    expect(page.result.current.data).toEqual(saved);
+    await waitFor(() => expect(page.result.current.data).toEqual(saved));
   }
 
   it('shows an ad marked sold to the page that reads the viewer copy', async () => {

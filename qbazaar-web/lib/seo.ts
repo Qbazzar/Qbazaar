@@ -56,19 +56,41 @@ interface ApiOutcome<T> {
   errorCode?: string;
 }
 
-async function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
-  try {
+const NO_ANSWER: ApiOutcome<never> = { json: null, status: null };
+
+function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
+  return withDeadline<ApiOutcome<T>>(options.timeoutMs ?? API_TIMEOUT_MS, NO_ANSWER, async (signal) => {
     const res = await fetch(`${apiOrigin()}${path}`, {
       headers: { Accept: 'application/json', ...(options.language ? { 'Accept-Language': options.language } : {}) },
       ...(cachePolicy === 'no-store' ? { cache: 'no-store' as const } : { next: { revalidate: cachePolicy } }),
-      signal: AbortSignal.timeout(options.timeoutMs ?? API_TIMEOUT_MS),
+      signal,
     });
 
     if (!res.ok) return { json: null, status: res.status, errorCode: await readErrorCode(res) };
 
     return { json: (await res.json()) as T, status: res.status };
-  } catch {
-    return { json: null, status: null };
+  });
+}
+
+/**
+ * Runs `read` and gives up with `fallback` after `timeoutMs`, or when it fails. The abort signal
+ * alone is not enough: Next's patched fetch can wait on its cache lock without looking at it, so
+ * the caller must stop waiting on its own clock.
+ */
+async function withDeadline<T>(timeoutMs: number, fallback: T, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<T>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(fallback);
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([read(controller.signal).catch(() => fallback), deadline]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
