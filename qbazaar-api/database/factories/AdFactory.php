@@ -113,7 +113,9 @@ class AdFactory extends Factory
             $candidate .= ' ' . fake()->word();
         }
 
-        return substr($candidate, 0, 60);
+        // The cut can land right after a space, and the API trims what it receives,
+        // so an unchanged title would come back as a changed one.
+        return rtrim(substr($candidate, 0, 60));
     }
 
     private function randomCategoryId(): string
