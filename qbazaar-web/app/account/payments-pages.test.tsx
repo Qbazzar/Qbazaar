@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND');
   },
 }));
+vi.mock('@/lib/i18n/server', () => ({ resolveServerLocale: async () => 'en' }));
 vi.mock('@/components/wallet/WalletView', () => ({ WalletView: () => null }));
 vi.mock('@/components/wallet/BankAccountsView', () => ({ BankAccountsView: () => null }));
 vi.mock('@/components/wallet/SettlementView', () => ({ SettlementView: () => null }));
@@ -14,14 +15,23 @@ vi.mock('@/components/wallet/WithdrawalView', () => ({ WithdrawalView: () => nul
 vi.mock('@/components/promotions/PromotionsView', () => ({ PromotionsView: () => null }));
 vi.mock('@/components/promotions/PromoteAdView', () => ({ PromoteAdView: () => null }));
 
-import PromotePage from './ads/[id]/promote/page';
-import PromotionsPage from './promotions/page';
-import WalletPage from './wallet/page';
-import BankAccountsPage from './wallet/bank-accounts/page';
-import SettlementPage from './wallet/settlements/page';
-import WithdrawalPage from './wallet/withdrawals/page';
+import PromotePage, { generateMetadata as PromotePageMetadata } from './ads/[id]/promote/page';
+import PromotionsPage, { generateMetadata as PromotionsPageMetadata } from './promotions/page';
+import WalletPage, { generateMetadata as WalletPageMetadata } from './wallet/page';
+import BankAccountsPage, { generateMetadata as BankAccountsPageMetadata } from './wallet/bank-accounts/page';
+import SettlementPage, { generateMetadata as SettlementPageMetadata } from './wallet/settlements/page';
+import WithdrawalPage, { generateMetadata as WithdrawalPageMetadata } from './wallet/withdrawals/page';
 
 const promoteProps = { params: Promise.resolve({ id: '01J9' }), searchParams: Promise.resolve({}) };
+
+const METADATA: Array<[string, () => Promise<{ title?: unknown }>]> = [
+  ['/account/wallet', () => WalletPageMetadata()],
+  ['/account/wallet/bank-accounts', () => BankAccountsPageMetadata()],
+  ['/account/wallet/settlements', () => SettlementPageMetadata()],
+  ['/account/wallet/withdrawals', () => WithdrawalPageMetadata()],
+  ['/account/promotions', () => PromotionsPageMetadata()],
+  ['/account/ads/{id}/promote', () => PromotePageMetadata()],
+];
 
 const PAGES: Array<[string, () => Promise<unknown>]> = [
   ['/account/wallet', () => WalletPage()],
@@ -60,5 +70,19 @@ describe.each(PAGES)('%s', (_path, render) => {
   it('opens while payments are on', async () => {
     fetchApiData.mockResolvedValue({ features: { payments: true } });
     await expect(render()).resolves.toBeTruthy();
+  });
+});
+
+describe.each(METADATA)('%s browser tab title', (_path, metadata) => {
+  it('does not name the hidden feature while payments are off', async () => {
+    fetchApiData.mockResolvedValue({ features: { payments: false } });
+    await expect(metadata()).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('names the page while payments are on', async () => {
+    fetchApiData.mockResolvedValue({ features: { payments: true } });
+    const result = await metadata();
+    expect(typeof result.title).toBe('string');
+    expect(result.title).not.toBe('');
   });
 });

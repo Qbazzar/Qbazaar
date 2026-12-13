@@ -19,6 +19,8 @@ export interface CheckoutPanelProps {
    * divider from edge to edge; `flush` also lets the content reach the edges.
    */
   layout?: 'section' | 'list' | 'flush';
+  /** The heading of checkout.html: 22 px at every width with no divider under it. */
+  plainHeading?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -27,7 +29,7 @@ export interface CheckoutPanelProps {
  * White r24 card with a divided heading, as the checkout sections (682:32513).
  * Radio groups inside label themselves with `aria-labelledby={titleId}`.
  */
-export function CheckoutPanel({ title, titleId, action, layout = 'section', children, className }: CheckoutPanelProps) {
+export function CheckoutPanel({ title, titleId, action, layout = 'section', plainHeading = false, children, className }: CheckoutPanelProps) {
   if (layout !== 'section') {
     // payment-method.html: an r20 card, its 24 px title 6 px over a divider 20 px below.
     return (
@@ -39,6 +41,19 @@ export function CheckoutPanel({ title, titleId, action, layout = 'section', chil
           {action}
         </div>
         <div className={layout === 'list' ? 'px-[clamp(18px,3vw,32px)] py-7' : 'px-[clamp(18px,3vw,32px)] pb-3'}>{children}</div>
+      </section>
+    );
+  }
+  if (plainHeading) {
+    return (
+      <section aria-labelledby={titleId} className={cn(panelClass, panelPadding, className)}>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id={titleId} className="font-qb text-qb-h4 font-medium tracking-normal text-qb-ink-title">
+            {title}
+          </h2>
+          {action}
+        </div>
+        <div className="mt-[18px]">{children}</div>
       </section>
     );
   }

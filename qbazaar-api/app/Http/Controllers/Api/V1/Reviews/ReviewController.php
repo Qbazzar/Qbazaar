@@ -14,7 +14,9 @@ use App\Http\Resources\Api\V1\Reviews\ReviewResource;
 use App\Models\Review;
 use App\Models\User;
 use App\Services\Orders\OrderQueries;
+use App\Services\Users\BlockedPairs;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -57,15 +59,26 @@ class ReviewController extends Controller
     /**
      * GET /api/v1/users/{user}/reviews — a seller's reviews, newest first.
      *
+     * Not found for a seller paired with the viewer by a block; reviews by such a person are left out.
+     *
      * @unauthenticated
      */
-    public function index(string $userId): AnonymousResourceCollection
+    public function index(Request $request, BlockedPairs $blocks, string $userId): AnonymousResourceCollection
     {
+        $viewer = $this->viewer($request);
+
+        if ($blocks->hides($viewer, $userId)) {
+            throw new DomainException(ErrorCode::USER_NOT_FOUND);
+        }
+
+        $hiddenReviewers = $blocks->hiddenFrom($viewer);
+
         // A review outlives a deleted ad or reviewer account, so both are
         // loaded with their soft-deleted rows. The id breaks ties between
         // reviews of the same second, so pages never overlap.
         $reviews = Review::query()
             ->where('seller_id', $userId)
+            ->when($hiddenReviewers !== [], fn ($query) => $query->whereNotIn('reviewer_id', $hiddenReviewers))
             ->with([
                 'reviewer' => fn ($query) => $query->withTrashed()->select(['id', 'full_name', 'avatar_url']),
                 'reviewer.avatarMedia',
