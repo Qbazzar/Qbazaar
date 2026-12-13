@@ -9,6 +9,8 @@ use App\Exceptions\ErrorCode;
 use App\Models\DeviceToken;
 use App\Models\RefreshToken;
 use App\Models\User;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -34,7 +36,10 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 class RefreshTokenService
 {
-    public function __construct(private readonly RefreshTokenHasher $hasher) {}
+    public function __construct(
+        private readonly RefreshTokenHasher $hasher,
+        private readonly RotatedTokenWindow $window,
+    ) {}
 
     /**
      * Issue a brand-new access+refresh token pair for the given user.
@@ -106,10 +111,13 @@ class RefreshTokenService
      * Algorithm:
      *  1. Look the row up by the ULID embedded in the token and verify its hash.
      *  2. Take a short Redis lock keyed on the matched row to serialise
-     *     concurrent refreshes from the same client.
+     *     concurrent refreshes from the same client. A held lock is waited
+     *     for briefly; if it stays held the caller gets a retryable error.
      *  3. In a DB transaction:
-     *      - If the matched row is already `used_at` set → REPLAY DETECTED.
-     *        Burn every refresh token for that user and abort.
+     *      - If the matched row is already `used_at` set, the same client may
+     *        get the pair its first request produced for a few seconds
+     *        (RotatedTokenWindow). Anything else is a REPLAY: burn every
+     *        refresh token for that user and abort.
      *      - If expired → abort with AUTH_TOKEN_EXPIRED.
      *      - If the owner can no longer sign in → abort with AUTH_002.
      *      - Otherwise mark it used, retire its access token and mint a new pair.
@@ -128,13 +136,16 @@ class RefreshTokenService
         }
 
         $lock = Cache::lock('refresh:' . $candidate->id, 5);
-
-        if (! $lock->get()) {
-            // Another request is already rotating this token — treat as replay-ish.
-            $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
-        }
+        $this->acquire($lock);
 
         try {
+            // The token may have been rotated while this request waited.
+            $candidate = RefreshToken::query()->find($candidate->id);
+
+            if ($candidate === null) {
+                $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
+            }
+
             // We split the "burn the family" path out of the transaction so the
             // bulk update can commit even when we then throw AUTH_TOKEN_INVALID
             // to the client. A rolled-back replay-detection would leave the
@@ -142,9 +153,7 @@ class RefreshTokenService
             [$replay, $expired, $userId] = $this->inspectCandidate($candidate);
 
             if ($replay) {
-                $this->burnEverySessionOf($userId);
-
-                $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
+                return $this->answerUsedToken($candidate, $userId, $deviceLabel);
             }
 
             if ($expired) {
@@ -158,39 +167,84 @@ class RefreshTokenService
                 $this->fail(ErrorCode::AUTH_ACCOUNT_SUSPENDED);
             }
 
-            return DB::transaction(function () use ($candidate, $user, $deviceFingerprint, $ip, $deviceLabel): array {
-                /** @var RefreshToken $fresh */
-                $fresh = RefreshToken::query()->lockForUpdate()->findOrFail($candidate->id);
-
-                // Re-check inside the lock to defeat concurrent rotations of
-                // the same token. The branches above ran outside the lock so
-                // we need to re-verify before mutating.
-                if ($fresh->isUsed() || $fresh->isExpired()) {
-                    $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
-                }
-
-                $fresh->forceFill(['used_at' => Carbon::now()])->save();
-
-                // The session moves to the new access token. Leaving the old one
-                // alive would list the device twice, and revoking that stale row
-                // would not reach the refresh token that keeps the device in.
-                PersonalAccessToken::query()->whereKey($fresh->personal_access_token_id)->delete();
-
-                [$tokens, $next] = $this->mint($user, $deviceFingerprint, $ip, $deviceLabel);
-
-                // The devices this session registered keep receiving pushes.
-                DeviceToken::query()
-                    ->where('refresh_token_id', $fresh->id)
-                    ->update(['refresh_token_id' => $next->id]);
-
-                return [
-                    'user' => $user,
-                    'tokens' => $tokens,
-                ];
-            });
+            return $this->rotateLive($candidate, $user, $deviceFingerprint, $ip, $deviceLabel);
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Waits briefly for a rotation of the same token that is already running.
+     * Failing at once would answer the second of two overlapping refreshes
+     * with an error the client reads as "signed out".
+     */
+    private function acquire(Lock $lock): void
+    {
+        try {
+            $lock->block((int) config('qbazaar.auth.refresh_lock_wait_seconds', 3));
+        } catch (LockTimeoutException) {
+            $this->fail(ErrorCode::AUTH_RATE_LIMITED, ['retry_after' => 1]);
+        }
+    }
+
+    /**
+     * @return array{user: User, tokens: TokenPair}
+     */
+    private function answerUsedToken(RefreshToken $used, string $userId, ?string $deviceLabel): array
+    {
+        $pair = $this->window->recall($used, $deviceLabel);
+
+        if ($pair === null) {
+            $this->burnEverySessionOf($userId);
+
+            $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
+        }
+
+        $user = $used->user()->first();
+
+        if ($user === null || ! $user->status->canLogin()) {
+            $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
+        }
+
+        return ['user' => $user, 'tokens' => $pair];
+    }
+
+    /**
+     * @return array{user: User, tokens: TokenPair}
+     */
+    private function rotateLive(RefreshToken $candidate, User $user, ?string $deviceFingerprint, ?string $ip, ?string $deviceLabel): array
+    {
+        [$tokens, $nextId] = DB::transaction(function () use ($candidate, $user, $deviceFingerprint, $ip, $deviceLabel): array {
+            /** @var RefreshToken $fresh */
+            $fresh = RefreshToken::query()->lockForUpdate()->findOrFail($candidate->id);
+
+            // Re-check inside the lock to defeat concurrent rotations of
+            // the same token. The branches above ran outside the lock so
+            // we need to re-verify before mutating.
+            if ($fresh->isUsed() || $fresh->isExpired()) {
+                $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
+            }
+
+            $fresh->forceFill(['used_at' => Carbon::now()])->save();
+
+            // The session moves to the new access token. Leaving the old one
+            // alive would list the device twice, and revoking that stale row
+            // would not reach the refresh token that keeps the device in.
+            PersonalAccessToken::query()->whereKey($fresh->personal_access_token_id)->delete();
+
+            [$tokens, $next] = $this->mint($user, $deviceFingerprint, $ip, $deviceLabel);
+
+            // The devices this session registered keep receiving pushes.
+            DeviceToken::query()
+                ->where('refresh_token_id', $fresh->id)
+                ->update(['refresh_token_id' => $next->id]);
+
+            return [$tokens, $next->id];
+        });
+
+        $this->window->remember($candidate->id, $nextId, $tokens);
+
+        return ['user' => $user, 'tokens' => $tokens];
     }
 
     /**
@@ -393,10 +447,12 @@ class RefreshTokenService
     }
 
     /**
+     * @param array<string, mixed>|null $details
+     *
      * @throws DomainException
      */
-    private function fail(ErrorCode $code): never
+    private function fail(ErrorCode $code, ?array $details = null): never
     {
-        throw new DomainException($code);
+        throw new DomainException($code, details: $details);
     }
 }

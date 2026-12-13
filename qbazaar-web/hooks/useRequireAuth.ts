@@ -28,6 +28,7 @@ export function useRequireAuth(): UseRequireAuthResult {
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   const isHydrated = useAuthStore((s) => s.isHydrated);
+  const sessionUnavailable = useAuthStore((s) => s.sessionUnavailable);
 
   const isAuthenticated = Boolean(user && accessToken);
 
@@ -35,10 +36,11 @@ export function useRequireAuth(): UseRequireAuthResult {
     // Wait for hydration before deciding — otherwise we'd kick the user out
     // every time they refresh the page.
     if (!isHydrated) return;
-    if (!isAuthenticated) {
+    // A passing refresh problem is not a sign-out; the bootstrap tries again.
+    if (!isAuthenticated && !sessionUnavailable) {
       router.replace(loginHref(currentLocationPath()));
     }
-  }, [isAuthenticated, isHydrated, pathname, router]);
+  }, [isAuthenticated, isHydrated, sessionUnavailable, pathname, router]);
 
   return {
     user,

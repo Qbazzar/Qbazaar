@@ -215,13 +215,20 @@ export async function logout(): Promise<void> {
 }
 
 /**
- * Hits the LOCAL route handler — it's the only thing that knows the
- * HTTP-only refresh-token cookie.
- *
- * Returns the new access token + refreshed user info. The new refresh token
- * never leaves the server.
+ * What a refresh found out. `anonymous` is a definite "no session" (no cookie,
+ * or the API refused it); `unavailable` is a passing problem (busy API, 5xx,
+ * network) where the cookie is most likely still good, so nobody should be
+ * signed out because of it.
  */
-export async function refresh(): Promise<{ token: Token; user?: never } | null> {
+export type RefreshOutcome =
+  | { status: 'ok'; token: Token }
+  | { status: 'anonymous' }
+  | { status: 'unavailable' };
+
+/** Waits before the second and third try of a refresh that hit a passing problem. */
+export const REFRESH_RETRY_DELAYS_MS = [400, 1200] as const;
+
+async function requestRefresh(): Promise<RefreshOutcome> {
   try {
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
@@ -229,12 +236,42 @@ export async function refresh(): Promise<{ token: Token; user?: never } | null> 
       headers: { Accept: 'application/json' },
     });
     // 204: anonymous visitor, no refresh cookie.
-    if (!res.ok || res.status === 204) return null;
-    const body = (await res.json()) as Partial<SuccessEnvelope<{ token: Token }>> | null;
-    return body?.data?.token ? { token: body.data.token } : null;
+    if (res.status === 204) return { status: 'anonymous' };
+    if (res.ok) {
+      const body = (await res.json()) as Partial<SuccessEnvelope<{ token: Token }>> | null;
+      return body?.data?.token ? { status: 'ok', token: body.data.token } : { status: 'unavailable' };
+    }
+    return res.status === 429 || res.status >= 500 ? { status: 'unavailable' } : { status: 'anonymous' };
   } catch {
-    return null;
+    return { status: 'unavailable' };
   }
+}
+
+async function refreshWithRetry(): Promise<RefreshOutcome> {
+  let outcome = await requestRefresh();
+  for (const delay of REFRESH_RETRY_DELAYS_MS) {
+    if (outcome.status !== 'unavailable') break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    outcome = await requestRefresh();
+  }
+  return outcome;
+}
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+/**
+ * Hits the LOCAL route handler — it's the only thing that knows the
+ * HTTP-only refresh-token cookie.
+ *
+ * Every caller (page-load bootstrap, the 401 interceptor) shares one request
+ * in flight: each refresh rotates the cookie, so two at once would race each
+ * other. The new refresh token never leaves the server.
+ */
+export function refresh(): Promise<RefreshOutcome> {
+  refreshInFlight ??= refreshWithRetry().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
 }
 
 // ── OTP ─────────────────────────────────────────────────────────────────────

@@ -23,6 +23,9 @@ export interface AuthState {
   isLoading: boolean;
   // True once `useAuth` has attempted hydration at least once.
   isHydrated: boolean;
+  // The session could not be restored because of a passing problem (busy API,
+  // network); the refresh cookie is untouched, so this is not a sign-out.
+  sessionUnavailable: boolean;
   setAuth: (params: { user: User; accessToken: string }) => void;
   setAccessToken: (accessToken: string | null) => void;
   setUser: (user: User | null) => void;
@@ -35,6 +38,7 @@ export interface AuthState {
   setPhoneVerified: (phoneVerified: boolean) => void;
   setLoading: (isLoading: boolean) => void;
   setHydrated: (isHydrated: boolean) => void;
+  setSessionUnavailable: (sessionUnavailable: boolean) => void;
   clearAuth: () => void;
 }
 
@@ -43,6 +47,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   isLoading: false,
   isHydrated: false,
+  sessionUnavailable: false,
   setAuth: ({ user, accessToken }) => set({ user, accessToken }),
   setAccessToken: (accessToken) => set({ accessToken }),
   setUser: (user) => set({ user }),
@@ -67,6 +72,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     ),
   setLoading: (isLoading) => set({ isLoading }),
   setHydrated: (isHydrated) => set({ isHydrated }),
+  setSessionUnavailable: (sessionUnavailable) => set({ sessionUnavailable }),
   clearAuth: () => {
     // Reset cross-cutting per-user caches so a future sign-in doesn't
     // surface the previous account's favorites.

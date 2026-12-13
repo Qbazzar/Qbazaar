@@ -141,4 +141,31 @@ describe('POST /api/auth/refresh', () => {
     expect(keyed['X-Web-Proxy-Key']).toBe('shared-key');
     expect(keyed['X-Web-Client-IP']).toBe('203.0.113.7');
   });
+
+  it.each([429, 500, 502, 503])('keeps the cookie when the API answers %i', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status })));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(status);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('keeps the cookie when the API cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(502);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('wipes the cookie on a definitive 401', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status: 401 })));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
 });

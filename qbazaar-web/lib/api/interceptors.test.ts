@@ -1,6 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/lib/api/types';
+import { refresh } from './auth';
 import { loadApiInstance } from './client';
 import { installAuthInterceptors } from './interceptors';
 import { registerClientNavigator } from '@/lib/navigation/client-navigator';
@@ -9,6 +10,7 @@ import { useAuthStore } from '@/store/auth';
 type RejectedHandler = (error: AxiosError) => Promise<unknown>;
 
 let onResponseError: RejectedHandler;
+let apiInstance: Awaited<ReturnType<typeof loadApiInstance>>;
 
 function apiError(status: number, code: string): AxiosError {
   const config = { headers: new AxiosHeaders(), url: '/api/v1/conversations' } as InternalAxiosRequestConfig;
@@ -25,6 +27,7 @@ function apiError(status: number, code: string): AxiosError {
 beforeAll(async () => {
   installAuthInterceptors();
   const api = await loadApiInstance();
+  apiInstance = api;
   const handlers = (
     api.interceptors.response as unknown as { handlers: { rejected: RejectedHandler }[] }
   ).handlers;
@@ -76,5 +79,79 @@ describe('phone verification interceptor', () => {
 
     expect(push).not.toHaveBeenCalled();
     expect(useAuthStore.getState().user?.phone_verified).toBe(true);
+  });
+});
+
+describe('401 refresh', () => {
+  const token = { access_token: 'AT2', token_type: 'Bearer', expires_in: 900 };
+
+  function stubFetch(...answers: Response[]) {
+    const fetchMock = vi.fn<typeof fetch>();
+    answers.forEach((answer) => fetchMock.mockResolvedValueOnce(answer));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/login');
+    useAuthStore.setState({ user: { id: 'u1' } as User, accessToken: 'AT', isHydrated: true });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('shares the refresh the page-load bootstrap already has in flight', async () => {
+    const fetchMock = stubFetch(Response.json({ success: true, data: { token } }));
+    const retry = vi.spyOn(apiInstance, 'request').mockResolvedValue({ status: 200 } as AxiosResponse);
+
+    const bootstrap = refresh();
+    const intercepted = onResponseError(apiError(401, 'AUTH_009'));
+    await Promise.all([bootstrap, intercepted]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().accessToken).toBe('AT2');
+  });
+
+  it('keeps the person signed in through a 503 and then a 200', async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubFetch(
+      new Response(null, { status: 503 }),
+      Response.json({ success: true, data: { token } }),
+    );
+    vi.spyOn(apiInstance, 'request').mockResolvedValue({ status: 200 } as AxiosResponse);
+
+    const handled = onResponseError(apiError(401, 'AUTH_009'));
+    await vi.runAllTimersAsync();
+    await handled;
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(useAuthStore.getState().user?.id).toBe('u1');
+    expect(useAuthStore.getState().accessToken).toBe('AT2');
+  });
+
+  it('does not sign out when the refresh stays unavailable', async () => {
+    vi.useFakeTimers();
+    stubFetch(new Response(null, { status: 503 }), new Response(null, { status: 429 }), new Response(null, { status: 503 }));
+    const error = apiError(401, 'AUTH_009');
+
+    const handled = expect(onResponseError(error)).rejects.toBe(error);
+    await vi.runAllTimersAsync();
+    await handled;
+
+    expect(useAuthStore.getState().user?.id).toBe('u1');
+  });
+
+  it('still signs out when the API says there is no session', async () => {
+    const fetchMock = stubFetch(Response.json({ success: false }, { status: 401 }));
+    const error = apiError(401, 'AUTH_009');
+
+    await expect(onResponseError(error)).rejects.toBe(error);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().user).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ beforeEach(() => {
     accessToken: null,
     isLoading: false,
     isHydrated: false,
+    sessionUnavailable: false,
   });
   vi.clearAllMocks();
 });
@@ -27,8 +28,9 @@ beforeEach(() => {
 describe('AuthBootstrap', () => {
   it('restores the session from the refresh cookie and marks hydrated', async () => {
     mockRefresh.mockResolvedValue({
+      status: 'ok',
       token: { access_token: 'AT', token_type: 'Bearer', expires_in: 900 },
-    } as never);
+    });
     mockGetProfile.mockResolvedValue({
       id: 'u1',
       full_name: 'Tester',
@@ -45,7 +47,7 @@ describe('AuthBootstrap', () => {
   });
 
   it('stays anonymous but still hydrates when there is no refresh token', async () => {
-    mockRefresh.mockResolvedValue(null);
+    mockRefresh.mockResolvedValue({ status: 'anonymous' });
 
     render(<AuthBootstrap />);
 
@@ -53,5 +55,28 @@ describe('AuthBootstrap', () => {
 
     expect(useAuthStore.getState().user).toBeNull();
     expect(mockGetProfile).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a passing refresh problem as a sign-out, and tries again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRefresh
+      .mockResolvedValueOnce({ status: 'unavailable' })
+      .mockResolvedValueOnce({
+        status: 'ok',
+        token: { access_token: 'AT', token_type: 'Bearer', expires_in: 900 },
+      });
+    mockGetProfile.mockResolvedValue({ id: 'u1', full_name: 'Tester', email: 't@example.com' } as never);
+
+    render(<AuthBootstrap />);
+
+    await waitFor(() => expect(useAuthStore.getState().isHydrated).toBe(true));
+    expect(useAuthStore.getState().sessionUnavailable).toBe(true);
+    expect(useAuthStore.getState().user).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    await waitFor(() => expect(useAuthStore.getState().user?.id).toBe('u1'));
+    expect(useAuthStore.getState().sessionUnavailable).toBe(false);
+    vi.useRealTimers();
   });
 });
