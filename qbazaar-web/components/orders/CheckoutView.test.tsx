@@ -83,6 +83,14 @@ describe('CheckoutView', () => {
     expect(within(trail).queryByRole('link', { name: 'My orders' })).not.toBeInTheDocument();
   });
 
+  it('draws the section headings without a divider while payments are off, as the design does', async () => {
+    vi.mocked(getCheckout).mockResolvedValue(buildCheckout({ order: buildOrder({ id: 'order-1' }) }));
+    renderWithClient(<CheckoutView orderId="order-1" />);
+
+    const heading = await screen.findByRole('heading', { name: 'Payment method' });
+    expect(heading.parentElement).not.toHaveClass('border-b');
+  });
+
   it('holds the subtitle line while the ad loads, so the summary does not jump', async () => {
     vi.mocked(getCheckout).mockResolvedValue(buildCheckout({ order: buildOrder({ id: 'order-1' }) }));
     vi.mocked(getAd).mockReturnValue(new Promise(() => {}));
