@@ -25,13 +25,15 @@ vi.mock('@/lib/api/account', () => ({
 import { setClientLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import AccountHubPage from './page';
 
-function renderHub() {
+function renderHub(payments = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AccountHubPage />
+      {withPayments(<AccountHubPage />, payments)}
     </QueryClientProvider>,
   );
 }
@@ -56,6 +58,21 @@ describe('AccountHubPage', () => {
       ['Email Message', '/account/email-messages'],
       ['Marketplace Info', '/account/marketplace'],
       ['Delete Account', '/account/data'],
+    ]);
+  });
+
+  it('has no Wallet and no Promotions row while payments are off', () => {
+    renderHub(false);
+    const hub = screen.getByRole('navigation', { name: t('account.nav.settings') });
+
+    expect(within(hub).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/account/profile',
+      '/account/reports',
+      '/account/security',
+      '/account/privacy',
+      '/account/email-messages',
+      '/account/marketplace',
+      '/account/data',
     ]);
   });
 

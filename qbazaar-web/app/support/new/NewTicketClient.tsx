@@ -25,6 +25,7 @@ import { Input, Select, Textarea } from '@/components/design-system/Input';
 import { PageShell } from '@/components/design-system/PageShell';
 import { StateIcon, StatePanel } from '@/components/design-system/StatePanel';
 import { fieldErrorText } from '@/components/auth/FieldError';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { Turnstile, type TurnstileHandle } from '@/components/auth/Turnstile';
 import { useCreateTicketMutation } from '@/lib/queries/support';
 import { ApiClientError } from '@/lib/api/auth';
@@ -76,6 +77,7 @@ const actionClass = 'h-[46px] rounded-qb-lg qb-tablet:h-11 qb-tablet:rounded-qb-
 
 export function NewTicketClient() {
   const isAuthenticated = useAuthStore((s) => Boolean(s.user && s.accessToken));
+  const paymentsEnabled = usePaymentsEnabled();
   const mutation = useCreateTicketMutation();
   const [anonResult, setAnonResult] = useState<SupportTicket | null>(null);
   const turnstile = useRef<TurnstileHandle>(null);
@@ -148,7 +150,7 @@ export function NewTicketClient() {
           <Field label={t('support.category_label')} required error={fieldErrorText(errors.category?.message)} className="gap-3">
             {(control) => (
               <Select {...control} className={singleLineControlClass} {...form.register('category')}>
-                {CATEGORIES.map((category) => (
+                {CATEGORIES.filter((category) => paymentsEnabled || category !== 'billing').map((category) => (
                   <option key={category} value={category}>
                     {t(`support.categories.${category}`)}
                   </option>

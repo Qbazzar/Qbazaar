@@ -5,10 +5,11 @@ import Link from 'next/link';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { LogOutIcon } from '@/components/design-system/icons';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
-import { SETTINGS_NAV, settingsSectionFor, type AccountNavItem } from './account-nav';
+import { settingsNav, settingsSectionFor, type AccountNavItem } from './account-nav';
 import { useSignOut } from './useSignOut';
 
 /**
@@ -20,6 +21,7 @@ import { useSignOut } from './useSignOut';
  */
 export function SettingsSidebar({ pathname }: { pathname: string }) {
   const { signOut, pending } = useSignOut();
+  const paymentsEnabled = usePaymentsEnabled();
   const [pressed, setPressed] = useState<{ from: string; item: AccountNavItem } | null>(null);
   // The shell outlives its routes, so a press left in place would light its row again on the way Back to where it was made.
   if (pressed && pressed.from !== pathname) setPressed(null);
@@ -28,7 +30,7 @@ export function SettingsSidebar({ pathname }: { pathname: string }) {
   return (
     <nav aria-label={t('account.nav.settings')}>
       <ul className="flex flex-col">
-        {SETTINGS_NAV.map((item) => (
+        {settingsNav(paymentsEnabled).map((item) => (
           <li key={item.href}>
             <SidebarLink item={item} active={item === current} onPress={() => setPressed({ from: pathname, item })} />
           </li>

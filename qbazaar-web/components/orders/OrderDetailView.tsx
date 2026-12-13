@@ -6,6 +6,7 @@ import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
 import { ArrowLeftIcon, InfoCircleIcon, ShieldAlertIcon } from '@/components/design-system/icons';
 import { Notice } from '@/components/design-system/Notice';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { OrderReviewPanel } from '@/components/reviews/OrderReviewPanel';
 import type { Order } from '@/lib/api/commerce-types';
 import { t } from '@/lib/i18n/messages';
@@ -56,7 +57,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   );
 }
 
-function nextStepKey(order: Order): string {
+function nextStepKey(order: Order, paymentsEnabled: boolean): string {
   const role = order.viewer_role;
   switch (order.status) {
     case 'created':
@@ -64,7 +65,7 @@ function nextStepKey(order: Order): string {
     case 'awaiting_handover':
       return `${role}_awaiting`;
     case 'completed':
-      if (role === 'seller') return 'seller_completed';
+      if (role === 'seller') return paymentsEnabled ? 'seller_completed' : 'seller_completed_cash';
       return orderActions(order).reportProblem ? 'buyer_completed' : 'buyer_completed_closed';
     case 'cancelled':
       return 'cancelled';
@@ -74,6 +75,7 @@ function nextStepKey(order: Order): string {
 }
 
 function OrderDetail({ order }: { order: Order }) {
+  const paymentsEnabled = usePaymentsEnabled();
   const number = orderNumber(order.id);
   const history = useOrderHistoryQuery(order.id);
 
@@ -101,7 +103,7 @@ function OrderDetail({ order }: { order: Order }) {
               <OrderTimeline order={order} />
               <OrderHistoryList history={history.data ?? []} viewerRole={order.viewer_role} />
               <Notice tone={order.status === 'disputed' ? 'danger' : 'brand'} icon={<InfoCircleIcon aria-hidden="true" />} role="status">
-                {t(`orders.detail.next.${nextStepKey(order)}`, {
+                {t(`orders.detail.next.${nextStepKey(order, paymentsEnabled)}`, {
                   date: order.report_problem_until ? formatDateTime(order.report_problem_until) : '',
                 })}
               </Notice>
@@ -118,7 +120,7 @@ function OrderDetail({ order }: { order: Order }) {
                 </p>
               ) : null}
               <OrderActionsBar order={order} />
-              {order.status === 'completed' && order.viewer_role === 'seller' ? (
+              {paymentsEnabled && order.status === 'completed' && order.viewer_role === 'seller' ? (
                 <Link href="/account/wallet" className={cn('self-start rounded-qb-xs text-qb-caption font-semibold text-qb-brand underline underline-offset-2', focusRing)}>
                   {t('orders.detail.wallet')}
                 </Link>
@@ -180,6 +182,7 @@ function DisputePanel({ order }: { order: Order }) {
 }
 
 function OrderSummaryPanel({ order }: { order: Order }) {
+  const paymentsEnabled = usePaymentsEnabled();
   const rows: Array<{ label: string; value: string }> = [
     {
       label: t('orders.detail.unit_price'),
@@ -217,7 +220,7 @@ function OrderSummaryPanel({ order }: { order: Order }) {
           <dt className="font-medium text-qb-ink-secondary">{t('orders.detail.total')}</dt>
           <dd className="text-qb-body font-semibold text-qb-ink">{formatMoney(order.total, order.currency)}</dd>
         </div>
-        {order.commission ? (
+        {paymentsEnabled && order.commission ? (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-qb-md bg-qb-fill p-3">
             <dt className="text-qb-ink-secondary">{t('orders.detail.commission', { rate: formatRate(order.commission.rate) })}</dt>
             <dd className="font-semibold text-qb-ink">{formatMoney(order.commission.amount, order.currency)}</dd>

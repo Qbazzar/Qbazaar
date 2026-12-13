@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { parseAsStringEnum, useQueryState } from 'nuqs';
 
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { buttonVariants } from '@/components/design-system/Button';
 import { EmptyState } from '@/components/design-system/EmptyState';
 import { focusRing } from '@/components/design-system/focus-ring';
@@ -34,23 +35,13 @@ const STATUSES: OrderStatus[] = ['created', 'awaiting_handover', 'completed', 'c
 export function OrdersListView() {
   const [role, setRole] = useQueryState('role', parseAsStringEnum<DealRole>(ROLES).withDefault('buyer'));
   const [status, setStatus] = useQueryState('status', parseAsStringEnum<OrderStatus>(STATUSES));
+  const paymentsEnabled = usePaymentsEnabled();
 
   return (
     <AccountPageFrame
       breadcrumb={[{ label: t('orders.list.title') }]}
       title={t('orders.list.title')}
-      actions={
-        <>
-          <Link href="/account/wallet/bank-accounts" className={cn(buttonVariants({ variant: 'outline' }), pageHeaderButton)}>
-            <CreditCardIcon aria-hidden="true" />
-            {t('orders.wallet.payment_method')}
-          </Link>
-          <Link href="/account/wallet/withdrawals" className={cn(buttonVariants({ variant: 'outline' }), pageHeaderButton)}>
-            <WalletWithdrawIcon aria-hidden="true" />
-            {t('orders.wallet.withdraw')}
-          </Link>
-        </>
-      }
+      actions={paymentsEnabled ? <PayoutLinks /> : undefined}
     >
       <Tabs value={role} onValueChange={(value) => void setRole(value as DealRole)}>
         <div className="flex flex-col gap-4 qb-tablet:flex-row qb-tablet:items-end qb-tablet:justify-between">
@@ -82,6 +73,21 @@ export function OrdersListView() {
         ))}
       </Tabs>
     </AccountPageFrame>
+  );
+}
+
+function PayoutLinks() {
+  return (
+    <>
+      <Link href="/account/wallet/bank-accounts" className={cn(buttonVariants({ variant: 'outline' }), pageHeaderButton)}>
+        <CreditCardIcon aria-hidden="true" />
+        {t('orders.wallet.payment_method')}
+      </Link>
+      <Link href="/account/wallet/withdrawals" className={cn(buttonVariants({ variant: 'outline' }), pageHeaderButton)}>
+        <WalletWithdrawIcon aria-hidden="true" />
+        {t('orders.wallet.withdraw')}
+      </Link>
+    </>
   );
 }
 

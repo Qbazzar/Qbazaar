@@ -30,14 +30,23 @@ export interface ErrorLink {
   label: string;
 }
 
-/** Where the user can fix an account-deletion refusal, when there is such a page. */
-export function apiErrorLink(err: unknown): ErrorLink | null {
+/** The deletion refusals about money on the account. */
+function isMoneyRefusal(err: ApiClientError): boolean {
+  return ['ACCOUNT_003', 'ACCOUNT_005', 'ACCOUNT_006'].includes(err.code);
+}
+
+/**
+ * Where the user can fix an account-deletion refusal. The wallet page exists only while payments are on;
+ * without it the balance is closed with support.
+ */
+export function apiErrorLink(err: unknown, paymentsEnabled: boolean): ErrorLink | null {
   if (!(err instanceof ApiClientError)) return null;
+  if (isMoneyRefusal(err)) {
+    return paymentsEnabled
+      ? { href: '/account/wallet', label: t('account.errors.link_wallet') }
+      : { href: '/support/new', label: t('account.errors.link_support') };
+  }
   switch (err.code) {
-    case 'ACCOUNT_003':
-    case 'ACCOUNT_005':
-    case 'ACCOUNT_006':
-      return { href: '/account/wallet', label: t('account.errors.link_wallet') };
     case 'ACCOUNT_004': {
       const orderId = detailValue(err, 'order_id');
       return {
@@ -55,8 +64,9 @@ export function apiErrorLink(err: unknown): ErrorLink | null {
  * message of a validation error, else the translated error code (with the
  * amount and currency the API sent), else the API's own message.
  */
-export function apiErrorMessage(err: unknown): string {
+export function apiErrorMessage(err: unknown, paymentsEnabled = true): string {
   if (!(err instanceof ApiClientError)) return t('auth.errors.unknown');
+  if (!paymentsEnabled && isMoneyRefusal(err)) return t('account.errors.balance_contact');
   const fieldMessage = err.details ? Object.values(err.details)[0]?.[0] : undefined;
   if (err.code === 'VALIDATION_FAILED' && typeof fieldMessage === 'string') return fieldMessage;
   const vars = messageVars(err);

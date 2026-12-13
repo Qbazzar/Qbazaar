@@ -11,6 +11,8 @@ import { useRouter } from 'next/navigation';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { ClockIcon } from '@/components/design-system/icons';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
+import { notificationTarget } from '@/lib/features';
 import { DynamicIcon } from '@/components/ui/dynamic-icon';
 import { useMarkNotificationReadMutation } from '@/lib/queries/notifications';
 import { formatRelativeTime } from '@/components/messaging/relative-time';
@@ -26,11 +28,13 @@ interface Props {
 export function NotificationRow({ notification: n, className }: Props) {
   const router = useRouter();
   const markRead = useMarkNotificationReadMutation();
+  const paymentsEnabled = usePaymentsEnabled();
   const unread = !n.read_at;
 
   const handleOpen = () => {
     if (unread) markRead.mutate(n.id);
-    if (n.cta_url) router.push(n.cta_url);
+    const target = notificationTarget(n.cta_url, paymentsEnabled);
+    if (target) router.push(target);
   };
 
   return (

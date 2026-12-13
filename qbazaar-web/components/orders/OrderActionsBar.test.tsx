@@ -20,6 +20,8 @@ import { buildOrder } from '@/lib/orders/test-fixtures';
 import { orderKeys } from '@/lib/queries/orders';
 import { userKeys } from '@/lib/queries/users';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import { OrderActionsBar } from './OrderActionsBar';
 import { renderWithClient } from './test-utils';
 
@@ -39,7 +41,7 @@ describe('OrderActionsBar', () => {
       commission: { rate: '5.00', amount: '77.50' },
     });
     vi.mocked(confirmHandover).mockResolvedValue({ ...order, status: 'completed' });
-    renderWithClient(<OrderActionsBar order={order} now={NOW} />);
+    renderWithClient(withPayments(<OrderActionsBar order={order} now={NOW} />));
 
     expect(screen.queryByRole('link', { name: 'Complete checkout' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Confirm handover' }));
@@ -51,6 +53,23 @@ describe('OrderActionsBar', () => {
 
     await waitFor(() => expect(confirmHandover).toHaveBeenCalledWith(order.id, expect.any(String)));
     expect(toast.success).toHaveBeenCalledWith('Handover confirmed. The order is completed.');
+  });
+
+  it('asks the seller to confirm the handover without a commission while payments are off', async () => {
+    const order = buildOrder({
+      status: 'awaiting_handover',
+      viewer_role: 'seller',
+      awaiting_handover_at: '2026-10-05T10:00:00Z',
+      commission: { rate: '5.00', amount: '77.50' },
+    });
+    renderWithClient(withPayments(<OrderActionsBar order={order} now={NOW} />, false));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm handover' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm the handover?' });
+
+    expect(dialog).toHaveTextContent('QAR 1,550.00');
+    expect(dialog).not.toHaveTextContent('77.50');
+    expect(dialog).not.toHaveTextContent(/commission/i);
   });
 
   it('lets the buyer report a problem inside the window, with a real reason', async () => {

@@ -17,6 +17,8 @@ import { setClientLocale } from '@/lib/i18n/locale';
 import { buildOrder } from '@/lib/orders/test-fixtures';
 import { useAuthStore } from '@/store/auth';
 
+import { withPayments } from '@/components/features/test-helpers';
+
 import { OrderDetailView } from './OrderDetailView';
 import { renderWithClient } from './test-utils';
 
@@ -149,5 +151,34 @@ describe('OrderDetailView receipt confirmation', () => {
 
     expect(await screen.findByText(/^The buyer confirmed receipt on /)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'I received it' })).toBeNull();
+  });
+});
+
+describe('OrderDetailView payments switch', () => {
+  const soldOrder = buildOrder({
+    status: 'completed',
+    viewer_role: 'seller',
+    completed_at: '2026-10-05T10:00:00Z',
+    commission: { rate: '5.00', amount: '77.50' },
+  });
+
+  it('shows the seller the commission and the wallet link while payments are on', async () => {
+    vi.mocked(getOrder).mockResolvedValue(soldOrder);
+    renderWithClient(withPayments(<OrderDetailView orderId={soldOrder.id} />, true));
+
+    expect(await screen.findByText(/QBazaar commission/)).toBeInTheDocument();
+    expect(screen.getByText('QAR 77.50')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to wallet' })).toHaveAttribute('href', '/account/wallet');
+  });
+
+  it('shows no commission, fee or wallet line while payments are off, and keeps the total', async () => {
+    vi.mocked(getOrder).mockResolvedValue(soldOrder);
+    renderWithClient(withPayments(<OrderDetailView orderId={soldOrder.id} />, false));
+
+    expect(await screen.findByText('Cash at handover')).toBeInTheDocument();
+    expect(screen.getAllByText('QAR 1,550.00').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/commission/i)).toBeNull();
+    expect(screen.queryByText('QAR 77.50')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Go to wallet' })).toBeNull();
   });
 });

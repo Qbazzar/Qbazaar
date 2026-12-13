@@ -55,8 +55,14 @@ if (firebaseConfig) {
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  const ctaUrl =
+  const rawUrl =
     (event.notification.data && event.notification.data.cta_url) || '/';
+  // The worker cannot know whether payments are on. Links into the wallet or
+  // paid promotion go through a page that sends them on, or to the
+  // notifications when those pages are off, so a delivered push never opens a 404.
+  const ctaUrl = /^(https?:\/\/[^/]+)?\/account\/(wallet|promotions|ads\/[^/?#]+\/promote)(?![^/?#])/.test(rawUrl)
+    ? '/account/link?to=' + encodeURIComponent(rawUrl.replace(/^https?:\/\/[^/]+/, ''))
+    : rawUrl;
 
   event.waitUntil(
     clients
