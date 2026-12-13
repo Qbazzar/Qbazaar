@@ -11,6 +11,7 @@ interface PageProps {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  await notFoundUnlessPayments();
   await resolveServerLocale();
   return { title: t('orders.promotion.page_title') };
 }
