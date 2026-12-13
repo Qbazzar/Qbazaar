@@ -165,9 +165,6 @@ class FavoriteController extends Controller
     /**
      * @throws DomainException
      */
-    /**
-     * @throws DomainException
-     */
     private function ensureVisible(BlockedPairs $blocks, User $user, Ad $ad): void
     {
         if ($blocks->hides($user, $ad->user_id)) {

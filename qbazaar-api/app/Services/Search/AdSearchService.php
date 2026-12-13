@@ -245,9 +245,10 @@ class AdSearchService
      * full search — Meilisearch's prefix matching is already typo-tolerant
      * so we don't need a dedicated suggestions index.
      *
+     * @param list<string> $excludeSellerIds sellers paired with the viewer by a block
      * @return list<string>
      */
-    public function suggest(string $query): array
+    public function suggest(string $query, array $excludeSellerIds = []): array
     {
         $query = trim($query);
         if ($query === '' || ! $this->usesMeilisearch()) {
@@ -259,6 +260,7 @@ class AdSearchService
                 'limit' => 10,
                 'attributesToRetrieve' => ['id', 'title'],
                 'attributesToHighlight' => [],
+                ...($excludeSellerIds === [] ? [] : ['filter' => $this->criteria->filter(['exclude_seller_ids' => $excludeSellerIds])]),
             ]);
         } catch (CommunicationException|GuzzleConnectException $e) {
             Log::warning('Search engine unavailable for suggestions', [

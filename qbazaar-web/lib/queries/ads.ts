@@ -12,6 +12,7 @@
  * consistent without manual cache surgery in callers.
  */
 import { adKeys } from './ads-keys';
+import { GUEST_VIEWER, guestCopy, quietUntilConfirmed, useViewerKey } from './viewer';
 import {
   useMutation,
   useQuery,
@@ -56,15 +57,19 @@ export function useAdsListQuery(
   params: ListAdsParams = {},
   { enabled = true }: { enabled?: boolean } = {},
 ): UseQueryResult<PaginatedResponse<AdSummary>, ApiClientError> {
-  return useQuery({
-    queryKey: adKeys.list(params),
+  const client = useQueryClient();
+  const viewer = useViewerKey();
+  const query = useQuery<PaginatedResponse<AdSummary>, ApiClientError>({
+    queryKey: adKeys.list(params, viewer),
     queryFn: () => listAds(params),
     enabled,
     staleTime: MINUTE,
     // The home feed paginates manually — keep the previous page visible
     // while the next page is in flight to avoid a flash of empty state.
     placeholderData: (prev) => prev,
+    ...guestCopy<PaginatedResponse<AdSummary>>(client, adKeys.list(params, GUEST_VIEWER), viewer),
   });
+  return quietUntilConfirmed(query);
 }
 
 /**
@@ -107,10 +112,15 @@ export function useMyAdsQuery(
 export function useSimilarAdsQuery(
   id: string | null | undefined,
 ): UseQueryResult<AdSummary[], ApiClientError> {
+  const viewer = useViewerKey();
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   return useQuery({
-    queryKey: adKeys.similar(id ?? ''),
+    queryKey: adKeys.similar(id ?? '', viewer),
     queryFn: () => getSimilarAds(id as string, getLocale()),
-    enabled: Boolean(id),
+    // Blocked sellers' ads are left out for the signed-in viewer, so wait for the session.
+    enabled: Boolean(id) && isHydrated,
+    // Only the viewer changes the key of the same ad; another ad's row is never carried over.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === id ? previous : undefined),
     staleTime: 5 * MINUTE,
   });
 }
@@ -123,10 +133,14 @@ export function useFeaturedAdsQuery(): UseQueryResult<
   AdSummary[],
   ApiClientError
 > {
+  const client = useQueryClient();
+  const viewer = useViewerKey();
   return useQuery({
-    queryKey: adKeys.featured(),
+    queryKey: adKeys.featured(viewer),
     queryFn: () => getFeaturedAds(),
     staleTime: 5 * MINUTE,
+    placeholderData: (previous) => previous,
+    ...guestCopy<AdSummary[]>(client, adKeys.featured(GUEST_VIEWER), viewer),
   });
 }
 
