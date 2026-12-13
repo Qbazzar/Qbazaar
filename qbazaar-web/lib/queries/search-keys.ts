@@ -6,6 +6,6 @@ export const searchKeys = {
   result: (params: SearchQueryParams, viewer: string) =>
     [...searchKeys.results(), params, viewer] as const,
   suggestions: () => [...searchKeys.all, 'suggestions'] as const,
-  suggestion: (q: string) => [...searchKeys.suggestions(), q] as const,
+  suggestion: (q: string, viewer: string) => [...searchKeys.suggestions(), q, viewer] as const,
   saved: () => [...searchKeys.all, 'saved'] as const,
 };

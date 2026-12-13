@@ -63,8 +63,9 @@ export function useSearchSuggestionsQuery(
   q: string,
 ): UseQueryResult<SearchSuggestion[], ApiClientError> {
   const trimmed = q.trim();
+  const viewer = useViewerKey();
   return useQuery({
-    queryKey: searchKeys.suggestion(trimmed),
+    queryKey: searchKeys.suggestion(trimmed, viewer),
     queryFn: () => getSuggestions(trimmed),
     enabled: trimmed.length >= 2,
     staleTime: 5 * MINUTE,
