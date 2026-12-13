@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { apiOrigin } from '@/lib/seo';
+import { apiOrigin, withDeadline } from '@/lib/seo';
 
 import type { SuccessEnvelope } from './types';
 
@@ -12,18 +12,21 @@ const API_TIMEOUT_MS = 10_000;
  * Resolves to `null` only when the API says the record does not exist; any
  * other failure, including no answer within API_TIMEOUT_MS, throws, so the
  * error boundary offers a retry instead of a false "not found". Responses
- * are cached for `revalidateSeconds`; the timeout signal opts the call out of
+ * are cached for `revalidateSeconds`; the abort signal opts the call out of
  * Next's per-request dedupe, so callers wrap it in React `cache()`.
  */
 export async function fetchPublicResource<T>(path: string, revalidateSeconds = 3600): Promise<T | null> {
-  const res = await fetch(`${apiOrigin()}${path}`, {
-    headers: { Accept: 'application/json' },
-    next: { revalidate: revalidateSeconds },
-    signal: AbortSignal.timeout(API_TIMEOUT_MS),
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`GET ${path} failed with status ${res.status}`);
+  // The deadline covers the body too: a stalled stream would otherwise outlive the header timeout.
+  return withDeadline(API_TIMEOUT_MS, async (signal) => {
+    const res = await fetch(`${apiOrigin()}${path}`, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate: revalidateSeconds },
+      signal,
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`GET ${path} failed with status ${res.status}`);
 
-  const envelope = (await res.json()) as SuccessEnvelope<T>;
-  return envelope.data ?? null;
+    const envelope = (await res.json()) as SuccessEnvelope<T>;
+    return envelope.data ?? null;
+  });
 }

@@ -8,6 +8,7 @@ use App\Enums\Language;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
+use App\Notifications\Concerns\HeldWhilePaymentsOff;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -22,7 +23,7 @@ use Illuminate\Notifications\Notification;
  */
 class AccountDeletionOnHoldNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable;
+    use DeliversOnNotificationsQueue, HeldWhilePaymentsOff, Queueable;
 
     /**
      * @param array<string, mixed> $details the guard's refusal details (amount for a debt)
@@ -37,9 +38,19 @@ class AccountDeletionOnHoldNotification extends Notification implements ShouldQu
      */
     public function via(mixed $notifiable): array
     {
+        if ($this->heldBack()) {
+            return [];
+        }
+
         $hasEmail = $notifiable instanceof User && $notifiable->email !== null && $notifiable->email !== '';
 
         return $hasEmail ? ['database', 'mail'] : ['database'];
+    }
+
+    /** Every reason but an open order points at the wallet or a debt, which are hidden while payments are off. */
+    protected function concernsMoney(): bool
+    {
+        return $this->reason !== ErrorCode::ACCOUNT_HAS_OPEN_ORDER;
     }
 
     public function toMail(mixed $notifiable): MailMessage

@@ -59,7 +59,7 @@ interface ApiOutcome<T> {
 const NO_ANSWER: ApiOutcome<never> = { json: null, status: null };
 
 function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
-  return withDeadline<ApiOutcome<T>>(options.timeoutMs ?? API_TIMEOUT_MS, NO_ANSWER, async (signal) => {
+  return withDeadline<ApiOutcome<T>>(options.timeoutMs ?? API_TIMEOUT_MS, async (signal) => {
     const res = await fetch(`${apiOrigin()}${path}`, {
       headers: { Accept: 'application/json', ...(options.language ? { 'Accept-Language': options.language } : {}) },
       ...(cachePolicy === 'no-store' ? { cache: 'no-store' as const } : { next: { revalidate: cachePolicy } }),
@@ -69,28 +69,38 @@ function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: 
     if (!res.ok) return { json: null, status: res.status, errorCode: await readErrorCode(res) };
 
     return { json: (await res.json()) as T, status: res.status };
-  });
+  }).catch(() => NO_ANSWER);
 }
 
 /**
- * Runs `read` and gives up with `fallback` after `timeoutMs`, or when it fails. The abort signal
- * alone is not enough: Next's patched fetch can wait on its cache lock without looking at it, so
- * the caller must stop waiting on its own clock.
+ * Runs `read`, which rejects with a DeadlineError when it has not finished after `timeoutMs`. The
+ * abort signal alone is not enough: Next's patched fetch can wait on its cache lock without
+ * looking at it, so the caller must stop waiting on its own clock. A result that arrives after
+ * the deadline is dropped quietly instead of surfacing as an unhandled rejection.
  */
-async function withDeadline<T>(timeoutMs: number, fallback: T, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function withDeadline<T>(timeoutMs: number, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<T>((resolve) => {
+  const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
-      resolve(fallback);
+      reject(new DeadlineError(timeoutMs));
     }, timeoutMs);
   });
+  const pending = read(controller.signal);
+  pending.catch(() => {});
 
   try {
-    return await Promise.race([read(controller.signal).catch(() => fallback), deadline]);
+    return await Promise.race([pending, deadline]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export class DeadlineError extends Error {
+  constructor(timeoutMs: number) {
+    super(`No answer within ${timeoutMs}ms`);
+    this.name = 'DeadlineError';
   }
 }
 

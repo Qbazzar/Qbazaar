@@ -55,6 +55,24 @@ describe('fetchApiJson deadline', () => {
     await expect(pending).resolves.toBeNull();
   });
 
+  it('returns null when fetch rejects because the request was aborted', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          }),
+      ),
+    );
+
+    const pending = fetchApiJson('/api/v1/ads', 60, { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(pending).resolves.toBeNull();
+  });
+
   it('aborts the request when the time is up', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));

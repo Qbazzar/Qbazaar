@@ -150,9 +150,20 @@ export function useFeaturedAdsQuery(): UseQueryResult<
 
 // ── Mutations ──────────────────────────────────────────────────────────────
 
-/** Puts the saved ad into every cached copy of it (one per viewer), so the page the seller opens next shows the new state. */
+/**
+ * Puts the saved ad into the current viewer's own copy only: the answer is the owner's view, with
+ * fields a guest or another account must not see. The other copies are marked stale, not fetched
+ * now, so they refresh the next time someone reads them.
+ */
 function storeAdCopy(qc: QueryClient, ad: Ad): void {
-  qc.setQueriesData<Ad>({ queryKey: adKeys.detail(ad.id) }, () => ad);
+  const viewer = useAuthStore.getState().user?.id ?? GUEST_VIEWER;
+  const ownKey = adKeys.viewerDetail(ad.id, viewer);
+  qc.setQueryData<Ad>(ownKey, ad);
+  qc.invalidateQueries({
+    queryKey: adKeys.detail(ad.id),
+    predicate: (query) => query.queryKey[3] !== viewer,
+    refetchType: 'none',
+  });
 }
 
 export function useCreateAdMutation(): UseMutationResult<
