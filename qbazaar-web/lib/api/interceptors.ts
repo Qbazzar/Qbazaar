@@ -23,6 +23,7 @@ import { refresh } from './auth';
 import {
   clearAuthNonReactive,
   getAccessToken,
+  getAuthGeneration,
   setAccessTokenNonReactive,
   setPhoneVerifiedNonReactive,
 } from '@/store/auth';
@@ -119,7 +120,14 @@ function addAuthInterceptors(api: AxiosInstance): void {
       original._retried = true;
       // `refresh()` is shared with the page-load bootstrap, so overlapping
       // callers wait for one request instead of rotating the cookie twice.
+      const generation = getAuthGeneration();
       const outcome = await refresh();
+
+      // The person signed out, or in as someone else, while it ran: the
+      // result is not theirs to use.
+      if (getAuthGeneration() !== generation) {
+        return Promise.reject(error);
+      }
 
       if (outcome.status === 'unavailable') {
         // A passing problem is not a sign-out: keep the session, fail this call.

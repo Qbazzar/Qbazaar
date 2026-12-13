@@ -67,7 +67,15 @@ describe('refresh()', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it.each([429, 500, 502, 503])('reports a passing problem after retrying a %i', async (status) => {
+  it('does not retry a 429 after a moment: the limit is per minute', async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubFetch(() => Promise.resolve(new Response(null, { status: 429 })));
+
+    expect(await settle(refresh())).toEqual({ status: 'unavailable' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([500, 502, 503])('reports a passing problem after retrying a %i', async (status) => {
     vi.useFakeTimers();
     const fetchMock = stubFetch(() => Promise.resolve(new Response(null, { status })));
 

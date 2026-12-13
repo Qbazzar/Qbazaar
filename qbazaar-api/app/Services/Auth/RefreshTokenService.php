@@ -15,8 +15,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
+use Throwable;
 
 /**
  * Centralises every operation on the refresh-token table.
@@ -153,7 +155,7 @@ class RefreshTokenService
             [$replay, $expired, $userId] = $this->inspectCandidate($candidate);
 
             if ($replay) {
-                return $this->answerUsedToken($candidate, $userId, $deviceLabel);
+                return $this->answerUsedToken($candidate, $userId, $deviceFingerprint);
             }
 
             if ($expired) {
@@ -190,9 +192,9 @@ class RefreshTokenService
     /**
      * @return array{user: User, tokens: TokenPair}
      */
-    private function answerUsedToken(RefreshToken $used, string $userId, ?string $deviceLabel): array
+    private function answerUsedToken(RefreshToken $used, string $userId, ?string $deviceFingerprint): array
     {
-        $pair = $this->window->recall($used, $deviceLabel);
+        $pair = $this->window->recall($used, $deviceFingerprint);
 
         if ($pair === null) {
             $this->burnEverySessionOf($userId);
@@ -214,14 +216,19 @@ class RefreshTokenService
      */
     private function rotateLive(RefreshToken $candidate, User $user, ?string $deviceFingerprint, ?string $ip, ?string $deviceLabel): array
     {
-        [$tokens, $nextId] = DB::transaction(function () use ($candidate, $user, $deviceFingerprint, $ip, $deviceLabel): array {
+        /** @var array{0: TokenPair, 1: string}|null $rotated */
+        $rotated = DB::transaction(function () use ($candidate, $user, $deviceFingerprint, $ip, $deviceLabel): ?array {
             /** @var RefreshToken $fresh */
             $fresh = RefreshToken::query()->lockForUpdate()->findOrFail($candidate->id);
 
             // Re-check inside the lock to defeat concurrent rotations of
             // the same token. The branches above ran outside the lock so
             // we need to re-verify before mutating.
-            if ($fresh->isUsed() || $fresh->isExpired()) {
+            if ($fresh->isUsed()) {
+                return null;
+            }
+
+            if ($fresh->isExpired()) {
                 $this->fail(ErrorCode::AUTH_TOKEN_INVALID);
             }
 
@@ -242,9 +249,29 @@ class RefreshTokenService
             return [$tokens, $next->id];
         });
 
-        $this->window->remember($candidate->id, $nextId, $tokens);
+        // Someone else rotated it after our check: it is a used token like any
+        // other, so the window decides instead of a bare 401 the web would
+        // read as "signed out".
+        if ($rotated === null) {
+            return $this->answerUsedToken($candidate, (string) $user->id, $deviceFingerprint);
+        }
+
+        [$tokens, $nextId] = $rotated;
+
+        $this->rememberRotation($candidate->id, $nextId, $tokens);
 
         return ['user' => $user, 'tokens' => $tokens];
+    }
+
+    // A failed cache write must not turn a finished rotation into a 500: the
+    // client would retry with a token that is already used.
+    private function rememberRotation(string $usedId, string $nextId, TokenPair $tokens): void
+    {
+        try {
+            $this->window->remember($usedId, $nextId, $tokens);
+        } catch (Throwable $e) {
+            Log::warning('Refresh reuse window not stored', ['exception' => $e::class]);
+        }
     }
 
     /**

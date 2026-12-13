@@ -199,6 +199,9 @@ export async function verifyNewDevice(
 
 export async function logout(): Promise<void> {
   try {
+    // A refresh still running would answer with a new cookie after ours is
+    // cleared, so let it finish first.
+    await settleRefresh();
     await api.post('/api/v1/auth/logout');
   } catch (err) {
     // Even if the backend call fails, we still want to clear our local cookie.
@@ -228,7 +231,13 @@ export type RefreshOutcome =
 /** Waits before the second and third try of a refresh that hit a passing problem. */
 export const REFRESH_RETRY_DELAYS_MS = [400, 1200] as const;
 
-async function requestRefresh(): Promise<RefreshOutcome> {
+interface Attempt {
+  outcome: RefreshOutcome;
+  /** False for answers a quick retry cannot improve (a per-minute limit). */
+  retry: boolean;
+}
+
+async function requestRefresh(): Promise<Attempt> {
   try {
     const res = await fetch('/api/auth/refresh', {
       method: 'POST',
@@ -236,25 +245,31 @@ async function requestRefresh(): Promise<RefreshOutcome> {
       headers: { Accept: 'application/json' },
     });
     // 204: anonymous visitor, no refresh cookie.
-    if (res.status === 204) return { status: 'anonymous' };
+    if (res.status === 204) return { outcome: { status: 'anonymous' }, retry: false };
     if (res.ok) {
       const body = (await res.json()) as Partial<SuccessEnvelope<{ token: Token }>> | null;
-      return body?.data?.token ? { status: 'ok', token: body.data.token } : { status: 'unavailable' };
+      return body?.data?.token
+        ? { outcome: { status: 'ok', token: body.data.token }, retry: false }
+        : { outcome: { status: 'unavailable' }, retry: true };
     }
-    return res.status === 429 || res.status >= 500 ? { status: 'unavailable' } : { status: 'anonymous' };
+    // The 429 limit is per minute: retrying after a second would only be refused again.
+    if (res.status === 429) return { outcome: { status: 'unavailable' }, retry: false };
+    return res.status >= 500
+      ? { outcome: { status: 'unavailable' }, retry: true }
+      : { outcome: { status: 'anonymous' }, retry: false };
   } catch {
-    return { status: 'unavailable' };
+    return { outcome: { status: 'unavailable' }, retry: true };
   }
 }
 
 async function refreshWithRetry(): Promise<RefreshOutcome> {
-  let outcome = await requestRefresh();
+  let attempt = await requestRefresh();
   for (const delay of REFRESH_RETRY_DELAYS_MS) {
-    if (outcome.status !== 'unavailable') break;
+    if (!attempt.retry) break;
     await new Promise((resolve) => setTimeout(resolve, delay));
-    outcome = await requestRefresh();
+    attempt = await requestRefresh();
   }
-  return outcome;
+  return attempt.outcome;
 }
 
 let refreshInFlight: Promise<RefreshOutcome> | null = null;
@@ -272,6 +287,11 @@ export function refresh(): Promise<RefreshOutcome> {
     refreshInFlight = null;
   });
   return refreshInFlight;
+}
+
+/** Resolves once a refresh that is already running has finished; starts none. */
+export async function settleRefresh(): Promise<void> {
+  await refreshInFlight?.catch(() => undefined);
 }
 
 // ── OTP ─────────────────────────────────────────────────────────────────────

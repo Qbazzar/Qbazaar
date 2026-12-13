@@ -8,8 +8,10 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\RefreshToken;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Support\Carbon;
+use JsonException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -56,7 +58,7 @@ class RotatedTokenWindow
      *
      * @throws DomainException AUTH_TOKEN_INVALID when the session was ended on purpose
      */
-    public function recall(RefreshToken $used, ?string $deviceLabel): ?TokenPair
+    public function recall(RefreshToken $used, ?string $deviceFingerprint): ?TokenPair
     {
         $entry = $this->read($used->id);
 
@@ -73,7 +75,7 @@ class RotatedTokenWindow
             }
 
             if (! $next->isUsed()) {
-                return $this->handBack($next, $entry, $deviceLabel);
+                return $this->handBack($next, $entry, $deviceFingerprint);
             }
 
             $entry = $this->read($next->id);
@@ -87,7 +89,7 @@ class RotatedTokenWindow
      *
      * @throws DomainException when the session's access token is gone
      */
-    private function handBack(RefreshToken $live, array $entry, ?string $deviceLabel): ?TokenPair
+    private function handBack(RefreshToken $live, array $entry, ?string $deviceFingerprint): ?TokenPair
     {
         /** @var PersonalAccessToken|null $access */
         $access = $live->personal_access_token_id === null
@@ -98,15 +100,19 @@ class RotatedTokenWindow
             throw new DomainException(ErrorCode::AUTH_TOKEN_INVALID);
         }
 
-        return $this->isAnotherClient($access, $deviceLabel) ? null : $this->toPair($entry);
+        return $this->isSameClient($live, $deviceFingerprint) ? $this->toPair($entry) : null;
     }
 
-    // The IP is left out on purpose: mobile networks change it between two tries.
-    private function isAnotherClient(PersonalAccessToken $access, ?string $deviceLabel): bool
+    // A fingerprint missing on either side is "another client": the old replay rule applies.
+    private function isSameClient(RefreshToken $live, ?string $deviceFingerprint): bool
     {
-        $stored = $access->getAttribute('device_label');
+        $stored = $live->device_fingerprint;
 
-        return is_string($stored) && $deviceLabel !== null && $stored !== $deviceLabel;
+        if ($stored === null || $stored === '' || $deviceFingerprint === null || $deviceFingerprint === '') {
+            return false;
+        }
+
+        return hash_equals($stored, $deviceFingerprint);
     }
 
     /**
@@ -120,8 +126,13 @@ class RotatedTokenWindow
             return null;
         }
 
-        /** @var array{next_id: string, access_token: string, refresh_token: string, expires_at: int} */
-        return json_decode($this->encrypter->decryptString($sealed), true, flags: JSON_THROW_ON_ERROR);
+        try {
+            /** @var array{next_id: string, access_token: string, refresh_token: string, expires_at: int} */
+            return json_decode($this->encrypter->decryptString($sealed), true, flags: JSON_THROW_ON_ERROR);
+        } catch (DecryptException|JsonException) {
+            // Cannot be proven, so nothing is handed back; the caller treats it as a miss.
+            return null;
+        }
     }
 
     /**

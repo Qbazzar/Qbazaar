@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Enums\UserStatus;
+use App\Exceptions\DomainException;
 use App\Models\RefreshToken;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Auth\RotatedTokenWindow;
 use App\Services\Auth\TokenPair;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -159,4 +161,99 @@ it('keeps the pair encrypted in the cache', function (): void {
     expect($stored)->toBeString()
         ->and($stored)->not->toContain($pair['refresh_token'])
         ->and($stored)->not->toContain($pair['access_token']);
+});
+
+it('revokes everything when the live successor has no fingerprint stored', function (): void {
+    $first = ($this->newSession)();
+    ($this->refreshWith)($first->refreshToken)->assertOk();
+    RefreshToken::query()->whereNull('used_at')->update(['device_fingerprint' => null]);
+
+    ($this->refreshWith)($first->refreshToken)->assertUnauthorized();
+
+    expect(($this->liveRows)())->toBe(0);
+});
+
+it('revokes everything when the repeated request has no fingerprint', function (): void {
+    $first = ($this->newSession)();
+    ($this->refreshWith)($first->refreshToken)->assertOk();
+
+    expect(fn () => $this->service->rotate($first->refreshToken, null))->toThrow(DomainException::class);
+
+    expect(($this->liveRows)())->toBe(0);
+});
+
+it('revokes everything for the same browser label but another device id', function (): void {
+    $first = ($this->newSession)();
+    ($this->refreshWith)($first->refreshToken, $this->chrome + ['X-Device-Id' => 'device-aaaaaaaaaaaaaaaa'])->assertOk();
+
+    ($this->refreshWith)($first->refreshToken, $this->chrome + ['X-Device-Id' => 'device-bbbbbbbbbbbbbbbb'])->assertUnauthorized();
+
+    expect(($this->liveRows)())->toBe(0);
+});
+
+it('gives the pair to the same device id coming from another address', function (): void {
+    $first = ($this->newSession)();
+    $headers = $this->chrome + ['X-Device-Id' => 'device-aaaaaaaaaaaaaaaa'];
+    $a = ($this->refreshWith)($first->refreshToken, $headers)->assertOk()->json('data.tokens');
+
+    $b = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+        ->postJson('/api/v1/auth/refresh', ['refresh_token' => $first->refreshToken], $headers)
+        ->assertOk()->json('data.tokens');
+
+    expect($b['refresh_token'])->toBe($a['refresh_token']);
+});
+
+it('hands nothing back after that one device was signed out inside the window', function (): void {
+    $other = ($this->newSession)();
+    $first = ($this->newSession)();
+    $rotated = ($this->refreshWith)($first->refreshToken)->assertOk()->json('data.tokens');
+
+    $this->service->revokeSession(PersonalAccessToken::findToken($rotated['access_token']));
+
+    ($this->refreshWith)($first->refreshToken)->assertUnauthorized();
+    ($this->refreshWith)($other->refreshToken)->assertOk();
+});
+
+it('hands nothing back to a deactivated or deleted account', function (): void {
+    $first = ($this->newSession)();
+    ($this->refreshWith)($first->refreshToken)->assertOk();
+    $this->user->forceFill(['status' => UserStatus::DEACTIVATED->value])->save();
+    ($this->refreshWith)($first->refreshToken)->assertUnauthorized();
+
+    $second = User::factory()->create();
+    $pair = $this->service->issue($second);
+    ($this->refreshWith)($pair->refreshToken)->assertOk();
+    $second->delete();
+    ($this->refreshWith)($pair->refreshToken)->assertUnauthorized();
+});
+
+it('stops following rotations after the chain limit', function (): void {
+    $first = ($this->newSession)();
+    $raw = $first->refreshToken;
+    foreach (range(1, 4) as $ignored) {
+        $raw = ($this->refreshWith)($raw)->assertOk()->json('data.tokens.refresh_token');
+    }
+
+    ($this->refreshWith)($first->refreshToken)->assertUnauthorized();
+
+    // Not a theft: the live session is not burnt.
+    expect(($this->liveRows)())->toBe(1);
+});
+
+it('still returns the new pair when the cache write fails', function (): void {
+    $first = ($this->newSession)();
+    $this->mock(RotatedTokenWindow::class, fn ($mock) => $mock->shouldReceive('remember')->andThrow(new RuntimeException('cache down')));
+
+    ($this->refreshWith)($first->refreshToken)->assertOk()->assertJsonStructure(['data' => ['tokens' => ['refresh_token']]]);
+});
+
+it('hands nothing back when the cached entry cannot be read', function (): void {
+    $first = ($this->newSession)();
+    $row = RefreshToken::query()->where('user_id', $this->user->id)->firstOrFail();
+    ($this->refreshWith)($first->refreshToken)->assertOk();
+    Cache::put('refresh:rotated:' . $row->id, 'not-a-sealed-value', 30);
+
+    ($this->refreshWith)($first->refreshToken)->assertUnauthorized();
+
+    expect(($this->liveRows)())->toBe(0);
 });

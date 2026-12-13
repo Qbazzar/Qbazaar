@@ -42,13 +42,24 @@ export interface AuthState {
   clearAuth: () => void;
 }
 
+// Bumped whenever the signed-in person changes (sign-in, sign-out). A refresh
+// that started before the change reads it first and drops its result if it moved.
+let authGeneration = 0;
+
+export function getAuthGeneration(): number {
+  return authGeneration;
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   accessToken: null,
   isLoading: false,
   isHydrated: false,
   sessionUnavailable: false,
-  setAuth: ({ user, accessToken }) => set({ user, accessToken }),
+  setAuth: ({ user, accessToken }) => {
+    authGeneration += 1;
+    set({ user, accessToken, sessionUnavailable: false });
+  },
   setAccessToken: (accessToken) => set({ accessToken }),
   setUser: (user) => set({ user }),
   setAvatarUrls: (urls) =>
@@ -79,7 +90,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     clearFavoritesNonReactive();
     // Unsent chat messages belong to the account that wrote them.
     useFailedMessagesStore.getState().clear();
-    set({ user: null, accessToken: null, isLoading: false });
+    authGeneration += 1;
+    set({ user: null, accessToken: null, isLoading: false, sessionUnavailable: false });
   },
 }));
 

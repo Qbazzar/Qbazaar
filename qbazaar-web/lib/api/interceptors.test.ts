@@ -154,4 +154,34 @@ describe('401 refresh', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().user).toBeNull();
   });
+
+  it('drops the result of a refresh that finishes after the person signed out', async () => {
+    let finish: (r: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (finish = resolve))));
+    const retry = vi.spyOn(apiInstance, 'request');
+    const error = apiError(401, 'AUTH_009');
+
+    const handled = expect(onResponseError(error)).rejects.toBe(error);
+    useAuthStore.getState().clearAuth();
+    finish(Response.json({ success: true, data: { token } }));
+    await handled;
+
+    expect(retry).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it('drops the result of a refresh that finishes after another person signed in', async () => {
+    let finish: (r: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (finish = resolve))));
+    const retry = vi.spyOn(apiInstance, 'request');
+    const error = apiError(401, 'AUTH_009');
+
+    const handled = expect(onResponseError(error)).rejects.toBe(error);
+    useAuthStore.getState().setAuth({ user: { id: 'u2' } as User, accessToken: 'BT' });
+    finish(Response.json({ success: true, data: { token } }));
+    await handled;
+
+    expect(retry).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBe('BT');
+  });
 });
