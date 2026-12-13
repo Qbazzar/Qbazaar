@@ -11,6 +11,7 @@
  *   mutations invalidate it surgically.
  */
 import { searchKeys } from './search-keys';
+import { GUEST_VIEWER, guestCopy, quietUntilConfirmed, useViewerKey } from './viewer';
 import {
   useMutation,
   useQuery,
@@ -44,14 +45,18 @@ const MINUTE = 60 * SECOND;
 export function useSearchQuery(
   params: SearchQueryParams,
 ): UseQueryResult<SearchResponse, ApiClientError> {
-  return useQuery({
-    queryKey: searchKeys.result(params),
+  const client = useQueryClient();
+  const viewer = useViewerKey();
+  const query = useQuery({
+    queryKey: searchKeys.result(params, viewer),
     queryFn: () => runSearch(params),
     staleTime: 30 * SECOND,
     // Keep the previous page on screen while the next page loads — otherwise
     // the grid flashes an empty state on every filter change.
     placeholderData: (prev) => prev,
+    ...guestCopy<SearchResponse>(client, searchKeys.result(params, GUEST_VIEWER), viewer),
   });
+  return quietUntilConfirmed(query);
 }
 
 export function useSearchSuggestionsQuery(
