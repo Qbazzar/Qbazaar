@@ -47,22 +47,22 @@ client-side sign-in guard. The tab title was not the not-found title (PR #364).
 The tests check what the person sees (not-found heading and title, no payment wording), and the 404 status for a
 visitor without a session on the deleted ad.
 
-### Bug 5: the right password is refused after register, forgot, reset and sign-in in one minute (fix: the reset-unlock PR, number to follow)
+### Bug 5: the right password is refused after a reset (fixed by PR #369, merged)
 
 Scenarios: A5 (first attempt), A10.
 Steps: register, ask for a reset link, reset the password (the page signs the member in), sign in with a wrong password,
 then with the right one, all inside one minute.
 Expected: the right password signs in.
 Actual: the API answers 429. The six calls are all counted on the one `throttle:auth` bucket, which allows five a minute per
-IP and account. The fix gives each auth action its own bucket and lifts the 15 minute lock when a reset succeeds.
+IP and account. What a member saw: a correct password was refused right after resetting it. PR #369 counts each auth action separately and lifts the 15 minute sign-in lock when a reset succeeds.
 A10 covers the real case behind it: five wrong passwords lock the member out, the emailed link resets the password, and
 the new password signs in straight away.
 
-### Bug 6: a sent chat photo stays broken until the chat is reopened (fix: branch fix/chat-photo-pending, PR number to follow)
+### Bug 6: a sent chat photo stays broken until the chat is reopened (fixed by PR #371, merged)
 
 Scenarios: D2 (flaky on the ar phone in run 49121114737).
 Steps: in a chat, attach a photo and send it; look at the thread without reloading.
-Expected: a loading box, then the photo appears by itself.
+Expected: a loading box, then the photo appears by itself. PR #371 shows a "Getting the photo ready" box (role status) until the preview exists, then the image, and adds the field `media.is_ready`.
 Actual: right after sending, the preview is still queued, so the message's `media.url` falls back to the signed original link. The media route answers 404 for that link until the metadata is stripped or a preview exists. The `<img>` asks once and stays broken until the thread is fetched again. Evidence: the first attempt's screenshot shows the broken image with its alt text.
 D2 now sends the photo and waits for it to appear without a reload and without reopening the chat, and fails if a broken image is ever visible. The run records every failed image request to `/api/v1/media/` in `debug/<scenario>__api-failures.json`; a 404 there is evidence, not a failure by itself.
 
