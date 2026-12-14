@@ -15,12 +15,14 @@
  * - Screen readers hear each incoming message from a separate live region,
  *   not from the thread itself, so loading older messages stays silent.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheckIcon } from '@/components/design-system/icons';
-import { useMessagesQuery, useSendMessageMutation } from '@/lib/queries/messaging';
+import { refreshPhotoLinks, useMessagesQuery, useSendMessageMutation } from '@/lib/queries/messaging';
 import { useFailedMessagesStore, type FailedMessage } from '@/store/failed-messages';
 import { useAuth } from '@/hooks/useAuth';
 import { MessageBubble } from './MessageBubble';
+import { pendingPhotoKey, usePendingPhotoRefresh } from './usePendingPhotoRefresh';
 import { DealCardForMessage, isDealMessage } from '@/components/orders/DealCardForMessage';
 import { dayBucketKey, formatDaySeparator } from './relative-time';
 import { Button } from '@/components/design-system/Button';
@@ -107,6 +109,10 @@ export function MessageList({ conversationId }: Props) {
     lastSeenCountRef.current = currentCount;
   }, [messages, user?.id]);
 
+  const qc = useQueryClient();
+  const refreshPhotos = useCallback(() => refreshPhotoLinks(qc, conversationId), [qc, conversationId]);
+  usePendingPhotoRefresh(pendingPhotoKey(messages), refreshPhotos);
+
   const incoming = useIncomingAnnouncement(conversationId, messages, user?.id);
 
   if (isLoading) {
@@ -179,6 +185,7 @@ export function MessageList({ conversationId }: Props) {
                 isMine={isMine}
                 showAvatar={showAvatar}
                 isLastInOwnStreak={isLastInOwnStreak}
+                onRefreshPhoto={refreshPhotos}
               />
             )}
           </div>

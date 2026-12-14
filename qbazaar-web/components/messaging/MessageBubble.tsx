@@ -10,6 +10,7 @@
 import { Avatar } from '@/components/design-system/Avatar';
 import type { Message } from '@/lib/api/types';
 import { ChatBubble } from './ChatBubble';
+import { ChatPhoto } from './ChatPhoto';
 import { formatClockTime } from './relative-time';
 import { t } from '@/lib/i18n/messages';
 
@@ -19,6 +20,8 @@ interface Props {
   showAvatar: boolean;
   isLastInOwnStreak: boolean;
   /** Set on a message that could not be sent: the bubble then offers Retry and Delete. */
+  /** Fetches the thread again for a fresh photo link. */
+  onRefreshPhoto?: () => Promise<void>;
   failure?: { onRetry: () => void; onDiscard: () => void; refusedReason?: string };
 }
 
@@ -28,6 +31,7 @@ export function MessageBubble({
   showAvatar,
   isLastInOwnStreak,
   failure,
+  onRefreshPhoto,
 }: Props) {
   const time = formatClockTime(message.created_at);
   // Temporary client-side ids start with "temp-" — show a subtle muted state
@@ -65,16 +69,7 @@ export function MessageBubble({
       }
     >
       {message.type === 'image' && message.media ? (
-        <a href={message.media.original_url ?? message.media.url} target="_blank" rel="noopener noreferrer" className="block">
-          {/* Signed, short-lived URL from the API: plain img, so the optimiser never caches it. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={message.media.url}
-            alt={t('messaging.photo_alt')}
-            loading="lazy"
-            className="h-[150px] w-[200px] rounded-[14px] border border-qb-line object-cover"
-          />
-        </a>
+        <ChatPhoto media={message.media} onRefreshLink={onRefreshPhoto} />
       ) : null}
       {message.type === 'image' && !message.body ? null : message.body}
     </ChatBubble>

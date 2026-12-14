@@ -2369,6 +2369,8 @@
     "discard_unsent": "حذف",
     "photo_too_large": "الصورة كبيرة جداً (الحد الأقصى 12 ميغابايت)",
     "photo_alt": "صورة",
+    "photo_pending": "جاري تجهيز الصورة",
+    "photo_failed": "تعذّر تحميل الصورة، اضغط للمحاولة مرة أخرى",
     "group_label": "الرسائل",
     "search_placeholder": "بحث",
     "search_label": "ابحث في المحادثات بالاسم",
