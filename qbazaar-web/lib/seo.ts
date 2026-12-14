@@ -87,10 +87,10 @@ export async function withDeadline<T>(timeoutMs: number, read: (signal: AbortSig
       reject(new DeadlineError(timeoutMs));
     }, timeoutMs);
   });
-  const pending = read(controller.signal);
-  pending.catch(() => {});
 
   try {
+    const pending = read(controller.signal);
+    pending.catch(() => {});
     return await Promise.race([pending, deadline]);
   } finally {
     clearTimeout(timer);

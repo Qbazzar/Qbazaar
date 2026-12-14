@@ -23,7 +23,7 @@ function paymentsSwitchedTo(bool $on): void
 
 function orderNotice(OrderNotice $notice): OrderActivityNotification
 {
-    return new OrderActivityNotification($notice, Order::factory()->make());
+    return new OrderActivityNotification($notice, Order::factory()->make(['ad_id' => null]));
 }
 
 describe('the commission-due order notice', function (): void {
