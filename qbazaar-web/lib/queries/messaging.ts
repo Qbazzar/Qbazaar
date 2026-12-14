@@ -354,6 +354,31 @@ export function appendIncomingMessageToCache(
   });
 }
 
+/**
+ * Fetches the newest page again and swaps in the fresh `media` of messages we
+ * already hold. Nothing else is replaced, so optimistic rows and older pages
+ * stay as they are; a photo's signed link and `is_ready` are all that move.
+ */
+export async function refreshPhotoLinks(
+  qc: ReturnType<typeof useQueryClient>,
+  conversationId: string,
+): Promise<void> {
+  const latest = await getMessages(conversationId, { limit: MESSAGES_PAGE_SIZE });
+  const fresh = new Map(latest.data.flatMap((m) => (m.media ? [[m.id, m.media] as const] : [])));
+  if (fresh.size === 0) return;
+  qc.setQueryData<InfiniteData<GetMessagesResponse>>(messagingKeys.messages(conversationId), (prev) => {
+    if (!prev) return prev;
+    const pages = prev.pages.map((page) => ({
+      ...page,
+      data: page.data.map((m) => {
+        const media = fresh.get(m.id);
+        return media ? { ...m, media } : m;
+      }),
+    }));
+    return { ...prev, pages };
+  });
+}
+
 /** Hides the selected conversations, then refetches the inbox. */
 export function useHideConversationsMutation(): UseMutationResult<void, ApiClientError, readonly string[]> {
   const qc = useQueryClient();

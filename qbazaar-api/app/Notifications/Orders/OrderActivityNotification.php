@@ -8,6 +8,7 @@ use App\Enums\NotificationTopic;
 use App\Enums\OrderNotice;
 use App\Models\Order;
 use App\Notifications\ActivityNotification;
+use App\Notifications\Concerns\HeldWhilePaymentsOff;
 
 /**
  * Tells a buyer or a seller what happened to their order. Orders grow out
@@ -15,6 +16,8 @@ use App\Notifications\ActivityNotification;
  */
 class OrderActivityNotification extends ActivityNotification
 {
+    use HeldWhilePaymentsOff;
+
     /**
      * @param int|null $rating the stars of a REVIEW_RECEIVED notice, carried so the queued job reads no relation
      */
@@ -23,6 +26,20 @@ class OrderActivityNotification extends ActivityNotification
         public readonly Order $order,
         public readonly ?int $rating = null,
     ) {}
+
+    /**
+     * @return array<int, string>
+     */
+    public function via(mixed $notifiable): array
+    {
+        return $this->heldBack() ? [] : parent::via($notifiable);
+    }
+
+    /** Only the commission notice talks about money; the other order notices stay on. */
+    protected function concernsMoney(): bool
+    {
+        return $this->notice === OrderNotice::COMMISSION_DUE;
+    }
 
     protected function topic(): NotificationTopic
     {
