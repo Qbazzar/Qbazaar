@@ -7,6 +7,7 @@ namespace App\Services\Auth;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Support\IdentifierNormalizer;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -81,6 +82,6 @@ class LoginAttemptLimiter
 
     private function key(string $identifier): string
     {
-        return $this->scope . ':' . hash('sha256', mb_strtolower(trim($identifier)));
+        return $this->scope . ':' . hash('sha256', IdentifierNormalizer::normalize($identifier));
     }
 }

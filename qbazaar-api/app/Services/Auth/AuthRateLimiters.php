@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Auth;
 
+use App\Support\IdentifierNormalizer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -43,7 +44,7 @@ final class AuthRateLimiters
      */
     private static function inbox(Request $request): string
     {
-        $email = self::inputString($request, 'email') ?: mb_strtolower(trim((string) $request->user()?->email));
+        $email = self::inputString($request, 'email') ?: IdentifierNormalizer::normalize((string) $request->user()?->email);
 
         return $email !== '' ? $email : 'ip:' . $request->ip();
     }
@@ -98,6 +99,6 @@ final class AuthRateLimiters
     {
         $value = $request->input($field);
 
-        return is_string($value) ? mb_strtolower(trim($value)) : '';
+        return is_string($value) ? IdentifierNormalizer::normalize($value) : '';
     }
 }
