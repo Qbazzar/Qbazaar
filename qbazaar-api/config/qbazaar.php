@@ -87,7 +87,9 @@ return [
         ],
 
         // Keyed by account, token or inbox; the per-IP ceilings are loose
-        // because carrier NAT puts many users behind one address.
+        // because carrier NAT puts many users behind one address. The
+        // per-account minute count is separate for each auth endpoint, the
+        // per-IP one is shared by all of them.
         'rate_limits' => [
             'attempts_per_minute' => 5,
             'attempts_per_minute_per_ip' => 30,
