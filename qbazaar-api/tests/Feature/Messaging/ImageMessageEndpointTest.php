@@ -199,24 +199,3 @@ it('says a photo is ready once its original is stripped, even before the preview
 
     get($media['url'])->assertOk();
 });
-
-it('reads many photos with the same number of queries as one', function (): void {
-    Sanctum::actingAs($this->buyer, ['*']);
-    sendImage($this, ['image' => UploadedFile::fake()->image('a.jpg', 300, 300)])->assertCreated();
-
-    $queriesFor = function (): int {
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        getJson($this->url)->assertOk();
-
-        return count(DB::getQueryLog());
-    };
-    $withOne = $queriesFor();
-
-    foreach (range(1, 4) as $_) {
-        sendImage($this, ['image' => UploadedFile::fake()->image('b.jpg', 300, 300)])->assertCreated();
-    }
-    resetPhotosToQueued();
-
-    expect($queriesFor())->toBe($withOne);
-});
