@@ -8431,7 +8431,7 @@ components:
 
     ChatImage:
       type: object
-      required: [id, url, original_url, mime_type, size_bytes]
+      required: [id, url, original_url, is_ready, mime_type, size_bytes]
       properties:
         id: { type: integer }
         url:
@@ -8449,6 +8449,12 @@ components:
             Expiring signed link to the original upload, without its metadata
             (EXIF, GPS...). Null until the server has stripped it, usually
             seconds after upload: open `url` meanwhile.
+        is_ready:
+          type: boolean
+          description: |
+            True when `url` opens now: the preview exists or the original is
+            stripped of its metadata. False while `url` would answer 404; show
+            a placeholder and fetch the messages again a moment later.
         mime_type: { type: string, enum: [image/jpeg, image/png, image/webp] }
         size_bytes: { type: integer, minimum: 0 }
 

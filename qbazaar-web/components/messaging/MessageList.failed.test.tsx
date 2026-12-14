@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
 
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1', full_name: 'Sara', avatar_thumb_url: null } }) }));
 vi.mock('@/lib/queries/messaging', () => ({
   useMessagesQuery: () => ({
@@ -14,6 +15,7 @@ vi.mock('@/lib/queries/messaging', () => ({
     fetchNextPage: vi.fn(),
   }),
   useSendMessageMutation: () => ({ mutate }),
+  refreshPhotoLinks: vi.fn(),
 }));
 vi.mock('@/components/orders/DealCardForMessage', () => ({ DealCardForMessage: () => null, isDealMessage: () => false }));
 

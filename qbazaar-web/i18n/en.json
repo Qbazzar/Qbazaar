@@ -2261,6 +2261,8 @@
     "discard_unsent": "Delete",
     "photo_too_large": "The photo is too large (max 12 MB)",
     "photo_alt": "Photo",
+    "photo_pending": "Getting the photo ready",
+    "photo_failed": "Could not load the photo, tap to try again",
     "group_label": "Message",
     "search_placeholder": "Search",
     "search_label": "Search conversations by name",

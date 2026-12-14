@@ -62,6 +62,17 @@ class MediaStorage
         );
     }
 
+    /**
+     * Whether the link {@see signedConversionUrl()} hands out for this
+     * conversion can be opened yet: the conversion exists, or the original
+     * it falls back to is stripped of camera metadata. The same rule
+     * MediaOriginalController applies before it answers 404.
+     */
+    public function isConversionServable(Media $media, string $conversion): bool
+    {
+        return $media->hasGeneratedConversion($conversion) || PhotoMetadata::isStripped($media);
+    }
+
     public function presignedOriginalUrl(Media $media): string
     {
         return $media->getTemporaryUrl(
