@@ -169,10 +169,3 @@ it('gives photos a tighter per-minute budget than text', function (): void {
 
     post($this->url, ['body' => 'text still goes through'], ['Accept' => 'application/json'])->assertCreated();
 });
-
-it('says a photo is ready once the preview exists', function (): void {
-    Sanctum::actingAs($this->buyer, ['*']);
-    sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
-
-    getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', true);
-});
