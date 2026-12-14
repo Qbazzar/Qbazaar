@@ -33,6 +33,7 @@ use App\Services\Settings\IntegrationConfigApplier;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Users\FollowTableSellerFollowers;
 use App\Services\Users\SellerFollowers;
+use App\Support\IdentifierNormalizer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
@@ -199,11 +200,11 @@ class AppServiceProvider extends ServiceProvider
         $email = $request->input('email');
 
         if (is_string($email) && $email !== '') {
-            return mb_strtolower(trim($email));
+            return IdentifierNormalizer::normalize($email);
         }
 
         $phone = $request->input('phone');
 
-        return is_string($phone) ? $phone : '';
+        return is_string($phone) ? IdentifierNormalizer::normalize($phone) : '';
     }
 }

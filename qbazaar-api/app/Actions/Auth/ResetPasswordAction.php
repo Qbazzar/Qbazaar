@@ -7,6 +7,7 @@ namespace App\Actions\Auth;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\LoginAttemptLimiter;
 use App\Services\Auth\RefreshTokenService;
 use Illuminate\Auth\Events\PasswordReset;
@@ -36,6 +37,7 @@ class ResetPasswordAction
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
         private readonly LoginAttemptLimiter $loginAttempts,
+        private readonly AccountFinder $accounts,
     ) {}
 
     /**
@@ -43,9 +45,13 @@ class ResetPasswordAction
      */
     public function execute(string $email, string $token, string $password): void
     {
-        $status = Password::broker()->reset(
+        $account = $this->accounts->byEmail($email);
+
+        // The broker's own lookup goes by collation, so it only ever gets the
+        // stored address; anything else answers like an unknown account.
+        $status = $account === null ? Password::INVALID_USER : Password::broker()->reset(
             [
-                'email' => $email,
+                'email' => $account->email,
                 'token' => $token,
                 'password' => $password,
                 'password_confirmation' => $password,

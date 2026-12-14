@@ -9,10 +9,9 @@ use App\Support\IdentifierNormalizer;
 
 /**
  * Resolves an account from a typed email or phone on the signed-out paths.
- * The database compares text by its collation, which treats some different
- * strings as equal, so the indexed query only narrows the row and the stored
- * value must still equal the typed one after the same normalisation (so a
- * stored mixed-case address keeps working).
+ * The indexed query only narrows the row; the stored value must still equal
+ * the typed one after the same normalisation (so a stored mixed-case address
+ * keeps working).
  */
 class AccountFinder
 {

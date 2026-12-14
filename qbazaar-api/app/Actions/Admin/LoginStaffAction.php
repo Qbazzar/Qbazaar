@@ -9,12 +9,13 @@ use App\Models\User;
 use App\Services\Admin\TwoFactor\PendingTwoFactorLogin;
 use App\Services\Admin\TwoFactor\StaffTwoFactorService;
 use App\Services\Admin\TwoFactor\TrustedBrowser;
+use App\Services\Auth\AccountFinder;
+use App\Support\IdentifierNormalizer;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -32,6 +33,7 @@ class LoginStaffAction
         private readonly StaffTwoFactorService $twoFactor,
         private readonly TrustedBrowser $trustedBrowser,
         private readonly PendingTwoFactorLogin $pending,
+        private readonly AccountFinder $accounts,
     ) {}
 
     /**
@@ -48,8 +50,12 @@ class LoginStaffAction
             throw new LogicException('Staff login requires the session-based web guard.');
         }
 
-        $credentials = ['email' => Str::lower($email), 'password' => $password];
-        $user = $guard->validate($credentials) ? $guard->getLastAttempted() : null;
+        $credentials = ['email' => IdentifierNormalizer::normalize($email), 'password' => $password];
+        $user = $this->accounts->byEmail($email);
+
+        if ($user !== null && ! $guard->getProvider()->validateCredentials($user, $credentials)) {
+            $user = null;
+        }
 
         if (! $user instanceof User || ! $user->isStaff() || ! $user->status->canLogin()) {
             RateLimiter::hit($throttleKey, (int) config('qbazaar.admin.login_lockout_seconds'));
@@ -88,6 +94,6 @@ class LoginStaffAction
 
     private function throttleKey(string $email, string $ip): string
     {
-        return 'admin-login:' . Str::transliterate(Str::lower($email)) . '|' . $ip;
+        return 'admin-login:' . IdentifierNormalizer::normalize($email) . '|' . $ip;
     }
 }

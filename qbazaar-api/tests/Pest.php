@@ -125,6 +125,8 @@ pest()->group('mariadb')->in(
     'Feature/Manage/AdminCompaniesTest.php',
     'Feature/Manage/AdminHomeSectionsTest.php',
     'Feature/Account/AccountSummaryEndpointTest.php',
+    'Feature/Auth/ExactAccountLookupTest.php',
+    'Feature/Auth/ExactResetAndStaffLoginTest.php',
 );
 
 /*

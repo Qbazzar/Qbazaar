@@ -33,14 +33,14 @@ use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class);
 
-// What the database collation reads as the real address or number.
-const EXACT_LOOKALIKE_EMAILS = [
-    'accent' => 'lógin@example.qa',
-    'zero-width character' => "lo\u{200B}gin@example.qa",
-    'full-width letter' => "\u{FF4C}ogin@example.qa",
+// Alternate spellings of the stored values.
+const EXACT_ALT_EMAILS = [
+    'variant 1' => 'lógin@example.qa',
+    'variant 2' => "lo\u{200B}gin@example.qa",
+    'variant 3' => "\u{FF4C}ogin@example.qa",
 ];
 
-const EXACT_LOOKALIKE_PHONE = "+\u{FF19}\u{FF17}\u{FF14}55222333";
+const EXACT_ALT_PHONE = "+\u{FF19}\u{FF17}\u{FF14}55222333";
 
 function exactDevice(): DeviceContext
 {
@@ -70,20 +70,20 @@ beforeEach(function (): void {
 });
 
 describe('password sign-in', function (): void {
-    it('answers a look-alike email exactly like an unknown one', function (string $typed): void {
+    it('answers an alternate email spelling exactly like an unknown one', function (string $typed): void {
         $unknown = postJson('/api/v1/auth/login', ['identifier' => 'nobody@example.qa', 'password' => 'Str0ng!Pass']);
-        $lookalike = postJson('/api/v1/auth/login', ['identifier' => $typed, 'password' => 'Str0ng!Pass']);
+        $variant = postJson('/api/v1/auth/login', ['identifier' => $typed, 'password' => 'Str0ng!Pass']);
 
-        expect($lookalike->getStatusCode())->toBe($unknown->getStatusCode())
-            ->and($lookalike->json('error.code'))->toBe('AUTH_001')
-            ->and($lookalike->json('data'))->toBeNull();
+        expect($variant->getStatusCode())->toBe($unknown->getStatusCode())
+            ->and($variant->json('error.code'))->toBe('AUTH_001')
+            ->and($variant->json('data'))->toBeNull();
         expect($this->user->tokens()->count())->toBe(0);
-    })->with(EXACT_LOOKALIKE_EMAILS);
+    })->with(EXACT_ALT_EMAILS);
 
-    it('answers a look-alike phone exactly like an unknown one', function (): void {
-        $lookalike = postJson('/api/v1/auth/login', ['identifier' => EXACT_LOOKALIKE_PHONE, 'password' => 'Str0ng!Pass']);
+    it('answers an alternate phone spelling exactly like an unknown one', function (): void {
+        $variant = postJson('/api/v1/auth/login', ['identifier' => EXACT_ALT_PHONE, 'password' => 'Str0ng!Pass']);
 
-        $lookalike->assertStatus(401)->assertJsonPath('error.code', 'AUTH_001');
+        $variant->assertStatus(401)->assertJsonPath('error.code', 'AUTH_001');
         expect($this->user->tokens()->count())->toBe(0);
     });
 
@@ -98,14 +98,14 @@ describe('password sign-in', function (): void {
         $result = $login->execute('login@example.qa', 'Str0ng!Pass', exactDevice());
 
         expect($result->user->is($this->user))->toBeTrue();
-    })->with(EXACT_LOOKALIKE_EMAILS);
+    })->with(EXACT_ALT_EMAILS);
 
     it('still signs in a mixed-case email', function (): void {
         postJson('/api/v1/auth/login', ['identifier' => ' Login@Example.QA ', 'password' => 'Str0ng!Pass'])->assertOk();
         postJson('/api/v1/auth/login', ['identifier' => '+97455222333', 'password' => 'Str0ng!Pass'])->assertOk();
     });
 
-    // SQLite compares text bytewise, so only the MariaDB column can hold and match such a row.
+    // SQLite compares text bytewise; only the MariaDB collation matches such a row.
     it('still signs in a stored mixed-case email', function (): void {
         DB::table('users')->where('id', $this->user->id)->update(['email' => 'Login@Example.qa']);
 
@@ -124,7 +124,7 @@ describe('keys and lookups share one normaliser', function (): void {
         expect(exactErrorCode(fn () => $limiter->ensureNotLockedOut('login@example.qa')))->toBe(ErrorCode::AUTH_RATE_LIMITED);
     });
 
-    it('keeps a look-alike on its own lock', function (): void {
+    it('keeps an alternate spelling on its own lock', function (): void {
         $limiter = app(LoginAttemptLimiter::class);
 
         foreach (range(1, (int) config('qbazaar.auth.max_login_attempts')) as $ignored) {
@@ -141,17 +141,17 @@ describe('keys and lookups share one normaliser', function (): void {
             ->and($finder->byPhone('+97455222333')?->is($this->user))->toBeTrue()
             ->and($finder->byIdentifier('+97455222333')?->is($this->user))->toBeTrue()
             ->and($finder->byEmail('lógin@example.qa'))->toBeNull()
-            ->and($finder->byPhone(EXACT_LOOKALIKE_PHONE))->toBeNull()
-            ->and($finder->byIdentifier(EXACT_LOOKALIKE_PHONE))->toBeNull();
+            ->and($finder->byPhone(EXACT_ALT_PHONE))->toBeNull()
+            ->and($finder->byIdentifier(EXACT_ALT_PHONE))->toBeNull();
     });
 });
 
 describe('email code', function (): void {
-    it('mails nothing to the real member for a look-alike address', function (string $typed): void {
+    it('mails nothing to the real member for an alternate spelling', function (string $typed): void {
         app(SendEmailSignInCodeAction::class)->execute($typed);
 
         Notification::assertNotSentTo($this->user, EmailSignInCodeNotification::class);
-    })->with(EXACT_LOOKALIKE_EMAILS);
+    })->with(EXACT_ALT_EMAILS);
 
     it('mails a mixed-case address to the member', function (): void {
         app(SendEmailSignInCodeAction::class)->execute('Login@Example.qa');
@@ -159,16 +159,16 @@ describe('email code', function (): void {
         Notification::assertSentTo($this->user, EmailSignInCodeNotification::class);
     });
 
-    it('treats a look-alike as an unknown address and opens no session', function (string $typed): void {
+    it('treats an alternate spelling as an unknown address and opens no session', function (string $typed): void {
         $code = app(OtpService::class)->issue($typed, OtpPurpose::EMAIL_SIGN_IN)->rawCode;
 
         $error = exactErrorCode(fn () => app(VerifyEmailSignInCodeAction::class)->execute($typed, $code, null, exactDevice()));
 
         expect($error)->toBe(ErrorCode::AUTH_REGISTRATION_REQUIRED)
             ->and($this->user->tokens()->count())->toBe(0);
-    })->with(EXACT_LOOKALIKE_EMAILS);
+    })->with(EXACT_ALT_EMAILS);
 
-    it('does not spend the real code attempts or burn it for a look-alike', function (): void {
+    it('does not spend the real code attempts or burn it for an alternate spelling', function (): void {
         $code = app(OtpService::class)->issue('login@example.qa', OtpPurpose::EMAIL_SIGN_IN)->rawCode;
 
         foreach (range(1, 6) as $ignored) {
@@ -183,25 +183,25 @@ describe('email code', function (): void {
         expect($result->user->is($this->user))->toBeTrue();
     });
 
-    it('ends a look-alike sign-up in a clean answer', function (): void {
+    it('ends a sign-up with an alternate spelling in a clean answer', function (): void {
         $typed = 'lógin@example.qa';
         $code = app(OtpService::class)->issue($typed, OtpPurpose::EMAIL_SIGN_IN)->rawCode;
         $details = ['full_name' => 'Other Person', 'phone' => '+97455999888', 'account_type' => 'private'];
 
         $error = exactErrorCode(fn () => app(VerifyEmailSignInCodeAction::class)->execute($typed, $code, $details, exactDevice()));
 
-        // The unique index only folds the two on MariaDB; SQLite keeps them apart.
+        // Only the MariaDB unique index treats the two as one value.
         expect($error)->toBe(DB::getDriverName() === 'mysql' ? ErrorCode::AUTH_EMAIL_EXISTS : null)
             ->and($this->user->fresh()->email)->toBe('login@example.qa');
     });
 });
 
 describe('password reset link', function (): void {
-    it('sends nothing to the real member for a look-alike address', function (string $typed): void {
+    it('sends nothing to the real member for an alternate spelling', function (string $typed): void {
         app(SendPasswordResetLinkAction::class)->execute($typed);
 
         Notification::assertNothingSent();
-    })->with(EXACT_LOOKALIKE_EMAILS);
+    })->with(EXACT_ALT_EMAILS);
 
     it('still mails a mixed-case address', function (): void {
         app(SendPasswordResetLinkAction::class)->execute('Login@Example.qa');
@@ -211,8 +211,8 @@ describe('password reset link', function (): void {
 });
 
 describe('phone code', function (): void {
-    it('does not reach the real member for a look-alike number', function (): void {
-        app(SendOtpAction::class)->execute(EXACT_LOOKALIKE_PHONE);
+    it('does not reach the real member for an alternate phone spelling', function (): void {
+        app(SendOtpAction::class)->execute(EXACT_ALT_PHONE);
 
         Notification::assertNotSentTo($this->user, OtpNotification::class);
     });
@@ -233,7 +233,7 @@ describe('social sign-in', function (): void {
         $this->verifier = $verifier;
     });
 
-    it('does not link or sign in the real account for a look-alike address', function (string $typed): void {
+    it('does not link or sign in the real account for an alternate spelling', function (string $typed): void {
         $this->verifier->email = $typed;
 
         $response = postJson('/api/v1/auth/social/google', ['id_token' => 'any']);
@@ -241,9 +241,9 @@ describe('social sign-in', function (): void {
         expect($response->getStatusCode())->toBeLessThan(500)
             ->and(SocialAccount::query()->where('user_id', $this->user->id)->exists())->toBeFalse()
             ->and($response->json('data.user.id'))->not->toBe($this->user->id);
-    })->with(EXACT_LOOKALIKE_EMAILS);
+    })->with(EXACT_ALT_EMAILS);
 
-    it('answers a look-alike sign-up with the already-exists error where the index folds it', function (): void {
+    it('answers a sign-up with an alternate spelling with the already-exists error where the index folds it', function (): void {
         $this->verifier->email = 'lógin@example.qa';
 
         $response = postJson('/api/v1/auth/social/google', [
