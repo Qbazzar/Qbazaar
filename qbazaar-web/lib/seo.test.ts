@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchApiData, fetchApiJson, fetchApiPage, fetchApiRecord } from './seo';
+import { DeadlineError, fetchApiData, fetchApiJson, fetchApiPage, fetchApiRecord, withDeadline } from './seo';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -48,6 +48,24 @@ describe('fetchApiJson deadline', () => {
     vi.useFakeTimers();
     const stuck = { ok: true, json: () => new Promise(() => {}) } as unknown as Response;
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(stuck));
+
+    const pending = fetchApiJson('/api/v1/ads', 60, { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(pending).resolves.toBeNull();
+  });
+
+  it('returns null when fetch rejects because the request was aborted', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          }),
+      ),
+    );
 
     const pending = fetchApiJson('/api/v1/ads', 60, { timeoutMs: 1000 });
     await vi.advanceTimersByTimeAsync(1000);
@@ -176,5 +194,31 @@ describe('fetchApiRecord', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 1 } })));
 
     await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: { id: 1 }, missing: false });
+  });
+});
+
+describe('withDeadline', () => {
+  it('rejects with the error of a read that throws at once, and leaves no timer behind', async () => {
+    vi.useFakeTimers();
+
+    await expect(
+      withDeadline(1000, () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rejects with a DeadlineError and drops a late failure quietly', async () => {
+    vi.useFakeTimers();
+    let fail: (error: Error) => void = () => {};
+    const pending = withDeadline(1000, () => new Promise<never>((_, reject) => (fail = reject)));
+    const assertion = expect(pending).rejects.toBeInstanceOf(DeadlineError);
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
+
+    fail(new Error('late'));
+    await vi.advanceTimersByTimeAsync(0);
   });
 });
