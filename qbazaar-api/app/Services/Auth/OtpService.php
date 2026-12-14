@@ -169,7 +169,7 @@ class OtpService
      * this recipient may count, so a look-alike never shares a code, an
      * attempt budget or a send count with the real one.
      *
-     * @param  Builder<OtpCode>  $query
+     * @param Builder<OtpCode> $query
      * @return Collection<int, OtpCode>
      */
     private function exactRows(Builder $query, string $recipient): Collection
