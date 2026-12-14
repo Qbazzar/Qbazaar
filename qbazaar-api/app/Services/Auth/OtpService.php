@@ -90,13 +90,12 @@ class OtpService
         bool $consume = true,
     ): void {
         $failure = DB::transaction(function () use ($recipient, $code, $purpose, $consume): ?ErrorCode {
-            $row = $this->exactRows(
-                $this->queryFor($recipient, $purpose)
-                    ->whereNull('used_at')
-                    ->latest('created_at')
-                    ->lockForUpdate(),
-                $recipient,
-            )->first();
+            $query = $this->queryFor($recipient, $purpose)
+                ->whereNull('used_at')
+                ->latest('created_at')
+                ->lockForUpdate();
+
+            $row = $this->exactRows($query, $recipient)->first();
 
             if ($row === null) {
                 return ErrorCode::AUTH_OTP_INVALID;
@@ -135,10 +134,11 @@ class OtpService
      */
     public function activeRowFor(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): ?OtpCode
     {
-        return $this->exactRows(
-            $this->queryFor($recipient, $purpose)->whereNull('used_at')->latest('created_at'),
-            $recipient,
-        )->first();
+        $query = $this->queryFor($recipient, $purpose)
+            ->whereNull('used_at')
+            ->latest('created_at');
+
+        return $this->exactRows($query, $recipient)->first();
     }
 
     /**
@@ -146,8 +146,8 @@ class OtpService
      */
     public function expireAllFor(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): void
     {
-        $ids = $this->exactRows($this->queryFor($recipient, $purpose)->whereNull('used_at'), $recipient)
-            ->modelKeys();
+        $query = $this->queryFor($recipient, $purpose)->whereNull('used_at');
+        $ids = $this->exactRows($query, $recipient)->modelKeys();
 
         OtpCode::query()->whereKey($ids)->update(['used_at' => Carbon::now()]);
     }
@@ -158,10 +158,9 @@ class OtpService
      */
     public function countLastHour(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): int
     {
-        return $this->exactRows(
-            $this->queryFor($recipient, $purpose)->where('created_at', '>=', Carbon::now()->subHour()),
-            $recipient,
-        )->count();
+        $query = $this->queryFor($recipient, $purpose)->where('created_at', '>=', Carbon::now()->subHour());
+
+        return $this->exactRows($query, $recipient)->count();
     }
 
     /**
@@ -175,7 +174,9 @@ class OtpService
      */
     private function exactRows(Builder $query, string $recipient): Collection
     {
-        return $query->get()->filter(fn (OtpCode $row): bool => $row->recipient === $recipient)->values();
+        $rows = $query->get();
+
+        return $rows->filter(fn (OtpCode $row): bool => $row->recipient === $recipient)->values();
     }
 
     /**
