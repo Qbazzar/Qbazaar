@@ -48,7 +48,7 @@ function sendImage(object $test, array $fields): TestResponse
 /** Puts every stored photo back into the state right after upload, before the queue ran. */
 function resetPhotosToQueued(): void
 {
-    Message::query()->get()->each(static fn (Message $message) => $message->image()?->forceFill(['generated_conversions' => [], PhotoMetadata::COLUMN => null])->save());
+    Message::query()->with('media')->get()->each(static fn (Message $message) => $message->image()?->forceFill(['generated_conversions' => [], PhotoMetadata::COLUMN => null])->save());
 }
 
 it('stores a photo with a server-generated name and returns signed media links', function (): void {
