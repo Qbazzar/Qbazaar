@@ -229,6 +229,9 @@ scenario(
     const member = await ctx.actor('member', null);
     const page = member.page;
 
+    // The sign-in count is five tries a minute for one account; the lock after five wrong passwords lasts fifteen minutes.
+    // Both protections are shown: the minute count answers first, the lock once that minute is over.
+    const firstTryAt = Date.now();
     await ctx.step('Five wrong passwords are refused, one after the other', async () => {
       await member.goto('/login');
       for (let attempt = 1; attempt <= 5; attempt += 1) {
@@ -236,7 +239,15 @@ scenario(
         await expect(page.getByText(ctx.tr('auth.errors.AUTH_001')).first()).toBeVisible();
       }
     });
-    await ctx.step('The right password is now refused too: the member is locked out and the page says so', async () => {
+    await ctx.step('A sixth try at once is refused with the "try again later" message', async () => {
+      await submitSignInForm(member, person.email, person.password);
+      await expect(page.getByText(ctx.tr('auth.errors.RATE_LIMIT_EXCEEDED')).first()).toBeVisible();
+      await member.shot('too many tries in one minute');
+    });
+    await ctx.step('After the minute the right password is still refused: the member is locked out and the page says so', async () => {
+      // Waits on the clock since the first try, not a blind sleep: the minute count restarts 60 seconds after it.
+      const minuteOverAt = firstTryAt + 65_000;
+      await page.waitForTimeout(Math.max(0, minuteOverAt - Date.now()));
       await submitSignInForm(member, person.email, person.password);
       await expect(page.getByText(ctx.tr('auth.errors.AUTH_006')).first()).toBeVisible();
       await member.shot('locked out after five wrong passwords');
