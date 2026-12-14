@@ -88,4 +88,42 @@ describe('what the ad mutations save', () => {
 
     await pageShows(client, saved, () => result.current.mutateAsync({ id: 'a', payload: {} }));
   });
+
+  it('keeps the owner-only answer out of the guest copy on the device', async () => {
+    const guestAd = { id: 'a', status: 'active' } as Ad;
+    const saved = { id: 'a', status: 'sold', rejection_reason: 'owner only' } as unknown as Ad;
+    vi.mocked(markSold).mockResolvedValue(saved);
+    const client = new QueryClient();
+    client.setQueryData(adKeys.viewerDetail('a', 'guest'), guestAd);
+    useAuthStore.setState({ user: { id: 'u1' } as User, accessToken: 't' });
+    const { result } = renderHook(() => useMarkSoldMutation(), { wrapper: wrapperFor(client) });
+
+    await act(() => result.current.mutateAsync('a'));
+
+    expect(client.getQueryData(adKeys.viewerDetail('a', 'u1'))).toEqual(saved);
+    expect(client.getQueryData(adKeys.viewerDetail('a', 'guest'))).toEqual(guestAd);
+    expect(client.getQueryState(adKeys.viewerDetail('a', 'guest'))?.isInvalidated).toBe(true);
+  });
+
+  it('stores the answer under the viewer who started it, even after a sign-out', async () => {
+    let finish: (ad: Ad) => void = () => {};
+    vi.mocked(markSold).mockReturnValue(new Promise<Ad>((resolve) => (finish = resolve)));
+    const saved = { id: 'a', status: 'sold', rejection_reason: 'owner only' } as unknown as Ad;
+    const client = new QueryClient();
+    useAuthStore.setState({ user: { id: 'u1' } as User, accessToken: 't' });
+    const { result } = renderHook(() => useMarkSoldMutation(), { wrapper: wrapperFor(client) });
+
+    let running: Promise<unknown> = Promise.resolve();
+    act(() => {
+      running = result.current.mutateAsync('a');
+    });
+    act(() => useAuthStore.setState({ user: null, accessToken: null }));
+    await act(async () => {
+      finish(saved);
+      await running;
+    });
+
+    expect(client.getQueryData(adKeys.viewerDetail('a', 'u1'))).toEqual(saved);
+    expect(client.getQueryData(adKeys.viewerDetail('a', 'guest'))).toBeUndefined();
+  });
 });

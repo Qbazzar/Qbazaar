@@ -981,6 +981,8 @@ export interface ChatImage {
   url: string;
   /** Null until the API has stripped the photo's metadata; `url` stands in meanwhile. */
   original_url: string | null;
+  /** False while `url` would still answer 404; absent in older cached answers, which count as ready. */
+  is_ready?: boolean;
   mime_type: string;
   size_bytes: number;
 }

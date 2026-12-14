@@ -61,6 +61,7 @@ class MediaOriginalController extends Controller
         return response()->file($path, ['Cache-Control' => 'private, max-age=3600']);
     }
 
+    // Not MediaStorage::isConversionServable(): ad photos pick the largest of several stand-ins, chat photos only have the preview.
     private function standIn(Media $media, MediaStorage $storage): Response
     {
         $conversion = collect(self::STAND_INS[$media->collection_name] ?? [])

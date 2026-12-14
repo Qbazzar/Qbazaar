@@ -89,7 +89,9 @@ class MessageResource extends JsonResource
 
     /**
      * Both links expire; `url` is the downsized preview once the queued
-     * conversion finished, the original until then.
+     * conversion finished, the original until then. `is_ready` tells the
+     * client whether that link opens yet, so it shows a placeholder instead
+     * of a 404.
      *
      * @return array<string, mixed>
      */
@@ -102,6 +104,7 @@ class MessageResource extends JsonResource
             'url' => $storage->signedConversionUrl($image, Message::IMAGE_PREVIEW),
             // Null until the original is known to carry no camera metadata.
             'original_url' => PhotoMetadata::isStripped($image) ? $storage->signedOriginalUrl($image) : null,
+            'is_ready' => $storage->isConversionServable($image, Message::IMAGE_PREVIEW),
             'mime_type' => $image->mime_type,
             'size_bytes' => (int) $image->size,
         ];

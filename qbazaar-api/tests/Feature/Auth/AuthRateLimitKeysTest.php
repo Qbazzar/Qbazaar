@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -41,6 +42,37 @@ describe('sign-in attempts', function (): void {
         postJson('/api/v1/auth/login', ['identifier' => 'FIRST@example.qa', 'password' => 'wrong'])
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
+    });
+
+    it('keeps recovery and sign-up requests from using up sign-in tries', function (): void {
+        User::factory()->create(['email' => 'member@example.qa', 'password' => Hash::make('Str0ng!Pass')]);
+        $account = ['email' => 'member@example.qa'];
+
+        for ($i = 0; $i < 5; $i++) {
+            postJson('/api/v1/auth/forgot-password', $account);
+            postJson('/api/v1/auth/reset-password', [...$account, 'token' => 'bad', 'password' => 'New!Pass5678', 'password_confirmation' => 'New!Pass5678']);
+            postJson('/api/v1/auth/register', [...$account, 'password' => 'x']);
+        }
+
+        postJson('/api/v1/auth/login', ['identifier' => 'member@example.qa', 'password' => 'Str0ng!Pass'])->assertOk();
+    });
+
+    it('still stops the sixth sign-in of one account within a minute', function (): void {
+        foreach (range(1, 5) as $ignored) {
+            postJson('/api/v1/auth/login', ['identifier' => 'six@example.qa', 'password' => 'wrong'])->assertStatus(401);
+        }
+
+        postJson('/api/v1/auth/login', ['identifier' => 'six@example.qa', 'password' => 'wrong'])->assertStatus(429);
+    });
+
+    it('counts different endpoints against the one address ceiling', function (): void {
+        config(['qbazaar.auth.rate_limits.attempts_per_minute_per_ip' => 2]);
+
+        postJson('/api/v1/auth/login', ['identifier' => 'a@example.qa', 'password' => 'wrong'])->assertStatus(401);
+        postJson('/api/v1/auth/forgot-password', ['email' => 'b@example.qa']);
+
+        postJson('/api/v1/auth/reset-password', ['email' => 'c@example.qa', 'token' => 'bad', 'password' => 'New!Pass5678', 'password_confirmation' => 'New!Pass5678'])
+            ->assertStatus(429);
     });
 
     it('still caps one address trying many accounts', function (): void {

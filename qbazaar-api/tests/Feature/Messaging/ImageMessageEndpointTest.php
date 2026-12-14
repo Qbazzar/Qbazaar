@@ -7,8 +7,10 @@ use App\Events\Messaging\MessageSent;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\Media\PhotoMetadata;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -41,6 +43,12 @@ beforeEach(function (): void {
 function sendImage(object $test, array $fields): TestResponse
 {
     return post($test->url, ['type' => 'image', ...$fields], ['Accept' => 'application/json']);
+}
+
+/** Puts every stored photo back into the state right after upload, before the queue ran. */
+function resetPhotosToQueued(): void
+{
+    Message::query()->with('media')->get()->each(static fn (Message $message) => $message->image()?->forceFill(['generated_conversions' => [], PhotoMetadata::COLUMN => null])->save());
 }
 
 it('stores a photo with a server-generated name and returns signed media links', function (): void {
@@ -160,4 +168,54 @@ it('gives photos a tighter per-minute budget than text', function (): void {
     sendImage($this, ['image' => UploadedFile::fake()->image('3.jpg')])->assertStatus(429);
 
     post($this->url, ['body' => 'text still goes through'], ['Accept' => 'application/json'])->assertCreated();
+});
+
+it('says a photo is ready once the preview exists', function (): void {
+    Sanctum::actingAs($this->buyer, ['*']);
+    sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
+
+    getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', true);
+});
+
+it('says a photo is not ready while neither the preview nor the stripped original can be served', function (): void {
+    Sanctum::actingAs($this->buyer, ['*']);
+    sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
+    resetPhotosToQueued();
+
+    $media = getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', false)->json('data.0.media');
+
+    expect($media['original_url'])->toBeNull();
+    get($media['url'])->assertNotFound();
+});
+
+it('says a photo is ready once its original is stripped, even before the preview', function (): void {
+    Sanctum::actingAs($this->buyer, ['*']);
+    sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
+    resetPhotosToQueued();
+    PhotoMetadata::markStripped(Message::query()->sole()->image());
+
+    $media = getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', true)->json('data.0.media');
+
+    get($media['url'])->assertOk();
+});
+
+it('reads many photos with the same number of queries as one', function (): void {
+    Sanctum::actingAs($this->buyer, ['*']);
+    sendImage($this, ['image' => UploadedFile::fake()->image('a.jpg', 300, 300)])->assertCreated();
+
+    $queriesFor = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        getJson($this->url)->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    $withOne = $queriesFor();
+
+    foreach (range(1, 4) as $_) {
+        sendImage($this, ['image' => UploadedFile::fake()->image('b.jpg', 300, 300)])->assertCreated();
+    }
+    resetPhotosToQueued();
+
+    expect($queriesFor())->toBe($withOne);
 });
