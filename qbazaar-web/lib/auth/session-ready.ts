@@ -20,7 +20,6 @@ export function isSignedInNow(): boolean {
  */
 export function onSessionSettled(onSettled: (known: boolean) => void, timeoutMs = SESSION_WAIT_MS): () => void {
   let unsubscribe = () => {};
-  let timer: ReturnType<typeof setTimeout> | undefined;
   const finish = (known: boolean) => {
     unsubscribe();
     clearTimeout(timer);
@@ -29,7 +28,7 @@ export function onSessionSettled(onSettled: (known: boolean) => void, timeoutMs 
   unsubscribe = useAuthStore.subscribe((state) => {
     if (state.isHydrated) finish(true);
   });
-  timer = setTimeout(() => finish(false), timeoutMs);
+  const timer = setTimeout(() => finish(false), timeoutMs);
   return () => {
     unsubscribe();
     clearTimeout(timer);
