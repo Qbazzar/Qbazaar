@@ -13,7 +13,7 @@ import { toast } from '@/lib/toast';
 import { Button } from '@/components/design-system/Button';
 import { BlockIcon, LoaderCircleIcon } from '@/components/design-system/icons';
 import { Modal } from '@/components/design-system/Modal';
-import { useAuth } from '@/hooks/useAuth';
+import { useSessionGate } from '@/hooks/useSessionGate';
 import { t } from '@/lib/i18n/messages';
 import { blockUser } from '@/lib/api/users';
 import { refreshAfterBlockChange } from '@/lib/queries/block-refresh';
@@ -42,7 +42,7 @@ export interface BlockUserButtonProps {
 export function BlockUserButton({ userId, userName, onBlocked, className }: BlockUserButtonProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { isAuthenticated, isHydrated } = useAuth();
+  const whenSessionKnown = useSessionGate();
   const [open, setOpen] = useState(false);
 
   const mutation = useMutation({
@@ -59,14 +59,14 @@ export function BlockUserButton({ userId, userName, onBlocked, className }: Bloc
     },
   });
 
-  const openDialog = () => {
-    if (!isHydrated) return;
-    if (!isAuthenticated) {
-      router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
-      return;
-    }
-    setOpen(true);
-  };
+  const openDialog = () =>
+    whenSessionKnown((isMember) => {
+      if (!isMember) {
+        router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
+        return;
+      }
+      setOpen(true);
+    });
 
   return (
     <>

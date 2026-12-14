@@ -79,6 +79,24 @@ export function OtpInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const focusBox = useCallback((index: number) => {
+    const clamped = Math.max(0, Math.min(index, length - 1));
+    inputsRef.current[clamped]?.focus();
+    inputsRef.current[clamped]?.select();
+  }, [length]);
+
+  // Disabled boxes drop the focus. When they come back (a refused code, cleared
+  // in the same render) the focus returns, so the next digits are not typed into nothing.
+  const wasDisabled = useRef(disabled);
+  useEffect(() => {
+    const reenabled = wasDisabled.current && !disabled;
+    wasDisabled.current = disabled;
+    if (!reenabled) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const firstEmpty = digits.findIndex((d) => d === '');
+    focusBox(firstEmpty === -1 ? 0 : firstEmpty);
+  }, [disabled, digits, focusBox]);
+
   const updateAt = useCallback(
     (index: number, digit: string) => {
       const next = [...digits];
@@ -87,12 +105,6 @@ export function OtpInput({
     },
     [digits, onChange],
   );
-
-  const focusBox = useCallback((index: number) => {
-    const clamped = Math.max(0, Math.min(index, length - 1));
-    inputsRef.current[clamped]?.focus();
-    inputsRef.current[clamped]?.select();
-  }, [length]);
 
   const handleChange = (index: number, raw: string) => {
     // The input might receive a paste-like multi-char value (mobile autofill).

@@ -9,7 +9,40 @@ function ControlledOtp() {
   return <OtpInput value={value} onChange={setValue} />;
 }
 
+function RefusableOtp() {
+  const [value, setValue] = useState('123456');
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <OtpInput value={value} onChange={setValue} disabled={busy} />
+      <button type="button" onClick={() => setBusy(true)}>lock</button>
+      <button
+        type="button"
+        onClick={() => {
+          setValue('');
+          setBusy(false);
+        }}
+      >
+        refuse
+      </button>
+    </>
+  );
+}
+
 describe('OtpInput', () => {
+  it('takes the focus back on the first box when it is enabled again after a refused code', () => {
+    render(<RefusableOtp />);
+    screen.getAllByRole('textbox')[5].focus();
+
+    fireEvent.click(screen.getByText('lock'));
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.click(screen.getByText('refuse'));
+
+    const boxes = screen.getAllByRole('textbox');
+    expect(boxes[0]).toHaveValue('');
+    expect(document.activeElement).toBe(boxes[0]);
+  });
+
   it('shows the design zero in empty boxes without giving the inputs a placeholder', () => {
     const { container } = render(<ControlledOtp />);
 

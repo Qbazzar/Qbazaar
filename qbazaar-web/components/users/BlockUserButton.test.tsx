@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,6 +50,43 @@ describe('BlockUserButton', () => {
     const here = `${window.location.pathname}${window.location.search}`;
     expect(push).toHaveBeenCalledWith(`/login?from=${encodeURIComponent(here)}`);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the dialog once when pressed before the session is restored', async () => {
+    useAuthStore.setState({ user: null, accessToken: null, isHydrated: false });
+    renderButton();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    act(() => useAuthStore.setState({ user: { id: 'buyer' } as User, accessToken: 'AT', isHydrated: true }));
+
+    expect(await screen.findAllByRole('dialog')).toHaveLength(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('sends a guest who pressed early to login with the return address', async () => {
+    useAuthStore.setState({ user: null, accessToken: null, isHydrated: false });
+    renderButton();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    act(() => useAuthStore.setState({ isHydrated: true }));
+
+    const here = `${window.location.pathname}${window.location.search}`;
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(`/login?from=${encodeURIComponent(here)}`);
+  });
+
+  it('does nothing if the button is gone when the session arrives', async () => {
+    useAuthStore.setState({ user: null, accessToken: null, isHydrated: false });
+    const { unmount } = renderButton();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    unmount();
+    act(() => useAuthStore.setState({ isHydrated: true }));
+
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('asks first, with "Block User" next to "Cancel"', async () => {

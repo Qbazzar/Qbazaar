@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from '@/lib/toast';
 import { z } from 'zod';
@@ -33,6 +33,8 @@ import { AuthErrorCode } from '@/lib/api/types';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
+import { useSessionGate } from '@/hooks/useSessionGate';
+import { isSessionKnown, isSignedInNow } from '@/lib/auth/session-ready';
 import type { MakeSupportTicketRequest, SupportTicket, SupportTicketCategory } from '@/lib/api/types';
 
 const CATEGORIES: readonly SupportTicketCategory[] = [
@@ -75,15 +77,24 @@ const controlClass = 'rounded-qb-lg placeholder:text-qb-caption';
 const singleLineControlClass = cn(controlClass, 'h-11');
 const actionClass = 'h-[46px] rounded-qb-lg qb-tablet:h-11 qb-tablet:rounded-qb-sm';
 
+/**
+ * Picked when the form is checked, from the session as it is then. Until the
+ * session is known the email stays optional: a member is not shown an error
+ * for a field that goes away.
+ */
+const sessionResolver: Resolver<FormInput, unknown, FormOutput> = (values, context, options) =>
+  zodResolver(isSessionKnown() && !isSignedInNow() ? guestSchema : baseSchema)(values, context, options);
+
 export function NewTicketClient() {
   const isAuthenticated = useAuthStore((s) => Boolean(s.user && s.accessToken));
   const paymentsEnabled = usePaymentsEnabled();
   const mutation = useCreateTicketMutation();
   const [anonResult, setAnonResult] = useState<SupportTicket | null>(null);
   const turnstile = useRef<TurnstileHandle>(null);
+  const whenSessionKnown = useSessionGate();
 
   const form = useForm<FormInput, unknown, FormOutput>({
-    resolver: zodResolver(isAuthenticated ? baseSchema : guestSchema),
+    resolver: sessionResolver,
     mode: 'onBlur',
     defaultValues: {
       subject: '',
@@ -93,26 +104,37 @@ export function NewTicketClient() {
     },
   });
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  // A member who arrives as the page opens would otherwise be held to the guest rules.
+  useEffect(() => {
+    if (isAuthenticated) form.clearErrors('email');
+  }, [isAuthenticated, form]);
+
+  const sendTicket = form.handleSubmit(async (values) => {
     if (mutation.isPending) return;
+    const isMember = isSignedInNow();
     const payload: MakeSupportTicketRequest = {
       subject: values.subject,
       category: values.category,
       body: values.body,
     };
-    if (!isAuthenticated && values.email) payload.email = values.email;
+    if (!isMember && values.email) payload.email = values.email;
 
     try {
       const turnstileToken = await turnstile.current?.getToken();
       const ticket = await mutation.mutateAsync({ payload, turnstileToken });
       // Signed-in users are sent to /account/support/{id} by the mutation hook.
-      if (!isAuthenticated) setAnonResult(ticket);
+      if (!isMember) setAnonResult(ticket);
     } catch (err) {
       handleError(err, form);
     } finally {
       turnstile.current?.reset();
     }
   });
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    whenSessionKnown(() => void sendTicket());
+  };
 
   const breadcrumb = [
     { label: t('home.breadcrumb'), href: '/' },

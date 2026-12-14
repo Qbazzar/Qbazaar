@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mutateAsync = vi.fn();
@@ -20,7 +20,7 @@ const ticket = { id: '01m48b0qnwrvz1kbzws8tqxrzm' } as SupportTicket;
 
 beforeEach(() => {
   setClientLocale('en');
-  useAuthStore.setState({ user: null, accessToken: null });
+  useAuthStore.setState({ user: null, accessToken: null, isHydrated: true });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -102,6 +102,27 @@ describe('NewTicketClient', () => {
         turnstileToken: undefined,
       }),
     );
+  });
+
+  it('sends one request with no email when a member submits before the session is restored', async () => {
+    useAuthStore.setState({ isHydrated: false });
+    mutateAsync.mockResolvedValue(ticket);
+    render(<NewTicketClient />);
+
+    fill('Subject', 'Cannot publish my ad');
+    fill('Issue details', 'The publish button does nothing on step three.');
+    submit();
+    submit();
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    act(() => useAuthStore.setState({ user: { id: 'u1' } as User, accessToken: 'AT', isHydrated: true }));
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(mutateAsync).toHaveBeenCalledWith({
+      payload: { subject: 'Cannot publish my ad', category: 'general', body: 'The publish button does nothing on step three.' },
+      turnstileToken: undefined,
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows server-side field errors next to the field', async () => {
