@@ -141,4 +141,111 @@ describe('POST /api/auth/refresh', () => {
     expect(keyed['X-Web-Proxy-Key']).toBe('shared-key');
     expect(keyed['X-Web-Client-IP']).toBe('203.0.113.7');
   });
+
+  it.each([429, 500, 502, 503])('keeps the cookie when the API answers %i', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status })));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(status);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('keeps the cookie when the API cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(502);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('wipes the cookie on a definitive 401', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status: 401 })));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+
+  it('forwards the browser device id to the API, from whatever address the request comes', async () => {
+    const fetchSpy = upstreamOk();
+    vi.stubGlobal('fetch', fetchSpy);
+    const deviceId = 'a1b2c3d4-e5f6-4789-a012-3456789abcde';
+    const from = (ip: string) => ({ 'sec-fetch-site': 'same-origin', 'x-forwarded-for': ip });
+
+    await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=${deviceId}`, from('203.0.113.7')));
+    await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=${deviceId}`, from('2001:db8::7')));
+
+    const sent = fetchSpy.mock.calls.map((call) => (call[1]?.headers as Record<string, string>)['X-Device-Id']);
+    expect(sent).toEqual([deviceId, deviceId]);
+  });
+
+  it('sends no device id without the cookie, and sets the cookie with the new refresh cookie', async () => {
+    const fetchSpy = upstreamOk();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect((fetchSpy.mock.calls[0][1]?.headers as Record<string, string>)['X-Device-Id']).toBeUndefined();
+    const created = res.cookies.get('qb_device_id');
+    expect(created?.value).toMatch(/^[A-Za-z0-9._:-]{16,128}$/);
+    expect(res.headers.getSetCookie().some((line) => line.startsWith('qb_refresh_token='))).toBe(true);
+  });
+
+  it('gives the device cookie its attributes and keeps an existing one', async () => {
+    vi.stubGlobal('fetch', upstreamOk());
+
+    const created = await POST(requestWith(`qb_refresh_token=${RT1}`));
+    const line = created.headers.getSetCookie().find((l) => l.startsWith('qb_device_id=')) ?? '';
+    expect(line).toMatch(/HttpOnly/i);
+    expect(line).toMatch(/SameSite=lax/i);
+    expect(line).toMatch(/Path=\//);
+    expect(line).toMatch(/Max-Age=34560000/);
+
+    const kept = await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=a1b2c3d4-e5f6-4789-a012-3456789abcde`));
+    expect(kept.cookies.get('qb_device_id')).toBeUndefined();
+  });
+
+  it('ignores a device cookie that is not shaped like an id', async () => {
+    const fetchSpy = upstreamOk();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=short`));
+
+    expect((fetchSpy.mock.calls[0][1]?.headers as Record<string, string>)['X-Device-Id']).toBeUndefined();
+    expect(res.cookies.get('qb_device_id')?.value).not.toBe('short');
+  });
+
+  it('gives the API call a time limit, and a call given up on keeps the cookie', async () => {
+    const fetchSpy = vi.fn().mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(fetchSpy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(res.status).toBe(502);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('answers a body that times out while being read like any passing problem, cookie untouched', async () => {
+    const broken = { ok: true, status: 200, json: () => Promise.reject(new DOMException('timed out', 'TimeoutError')) };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(broken));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(502);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('marks the device cookie Secure in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubGlobal('fetch', upstreamOk());
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+    const line = res.headers.getSetCookie().find((l) => l.startsWith('qb_device_id=')) ?? '';
+
+    expect(line).toMatch(/;\s*Secure/i);
+  });
 });

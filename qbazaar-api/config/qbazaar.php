@@ -56,6 +56,12 @@ return [
         'full_name_max_length' => 80,
         'access_token_ttl_minutes' => 15,
         'refresh_token_ttl_days' => 30,
+        // How long a rotated refresh token still answers with the same new pair
+        // for the same client, so overlapping refreshes do not sign anyone out.
+        // 0 turns it off.
+        'refresh_reuse_window_seconds' => 30,
+        // How long a refresh waits for another one on the same token to finish.
+        'refresh_lock_wait_seconds' => 3,
         // How stale a session's last_used_at may get before a request rewrites it.
         'token_last_used_write_minutes' => 5,
         'max_login_attempts' => 5,
@@ -81,7 +87,9 @@ return [
         ],
 
         // Keyed by account, token or inbox; the per-IP ceilings are loose
-        // because carrier NAT puts many users behind one address.
+        // because carrier NAT puts many users behind one address. The
+        // per-account minute count is separate for each auth endpoint, the
+        // per-IP one is shared by all of them.
         'rate_limits' => [
             'attempts_per_minute' => 5,
             'attempts_per_minute_per_ip' => 30,

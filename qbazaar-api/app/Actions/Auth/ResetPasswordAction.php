@@ -7,6 +7,7 @@ namespace App\Actions\Auth;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Services\Auth\LoginAttemptLimiter;
 use App\Services\Auth\RefreshTokenService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Password;
  *  - Sets the new password (hashed via User::$casts).
  *  - Burns ALL refresh tokens for the user (forces re-login on every device).
  *  - Burns Sanctum personal access tokens too (same reason).
+ *  - Lifts the failed-sign-in lock: the emailed link proves the mailbox, so a
+ *    member who locked themselves out can sign in with the new password at
+ *    once. Only a valid token reaches this, a failed reset clears nothing.
  *  - Fires Auth\Events\PasswordReset so observers (Wave 3 activity log) can
  *    log it.
  *
@@ -31,6 +35,7 @@ class ResetPasswordAction
 {
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
+        private readonly LoginAttemptLimiter $loginAttempts,
     ) {}
 
     /**
@@ -59,6 +64,9 @@ class ResetPasswordAction
 
                 // Pushes must stop when sessions are burned — drop FCM tokens too.
                 $user->deviceTokens()->delete();
+
+                $this->loginAttempts->clearForUser($user);
+                LoginAttemptLimiter::forStepUp()->clear($user->id);
 
                 Event::dispatch(new PasswordReset($user));
             },

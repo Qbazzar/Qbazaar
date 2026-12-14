@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { Breadcrumb } from '@/components/design-system/Breadcrumb';
+import { cardHover } from '@/components/design-system/card-hover';
+import { usePaymentsEnabled } from '@/components/features/FeaturesProvider';
 import { Button, buttonVariants } from '@/components/design-system/Button';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
@@ -62,6 +64,7 @@ function productCrumb(ad: { id: string | null; title: string } | undefined) {
 export function CheckoutView({ orderId }: { orderId: string }) {
   const router = useRouter();
   const { user } = useRequireAuth();
+  const paymentsEnabled = usePaymentsEnabled();
   const query = useCheckoutQuery(orderId);
   const [placed, setPlaced] = useState(false);
   const orderHref = `/account/orders/${encodeURIComponent(orderId)}`;
@@ -76,9 +79,15 @@ export function CheckoutView({ orderId }: { orderId: string }) {
             productCrumb(query.data?.order.ad),
             { label: t('orders.checkout.title') },
           ]}
-          className="hidden text-qb-caption qb-tablet:block qb-desktop:text-qb-h5"
+          className="hidden text-qb-h5 qb-tablet:block"
         />
-        <h1 className="font-qb text-qb-h2 font-semibold tracking-normal text-qb-ink qb-tablet:mt-5 qb-tablet:text-[32px] qb-desktop:sr-only">
+        <h1
+          className={cn(
+            'font-qb text-[24px] font-semibold tracking-normal text-qb-ink qb-desktop:sr-only',
+            // checkout.html shows the title only up to 600 px and the trail above; the title stays for screen readers.
+            paymentsEnabled ? 'qb-tablet:mt-5 qb-tablet:text-[32px]' : 'qb-tablet:sr-only',
+          )}
+        >
           {t('orders.checkout.title')}
         </h1>
         <div className="mt-6 qb-desktop:mt-[62px]">
@@ -144,6 +153,7 @@ function defaultChoice(checkout: Checkout): AddressChoice {
 }
 
 function CheckoutForm({ checkout, onPlaced }: { checkout: Checkout; onPlaced: () => void }) {
+  const paymentsEnabled = usePaymentsEnabled();
   const { user } = useAuth();
   const { order } = checkout;
   // The order (openapi Order.ad) carries only the ad's id and title; its photo and seller come from the ad.
@@ -256,7 +266,7 @@ function CheckoutForm({ checkout, onPlaced }: { checkout: Checkout; onPlaced: ()
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-6 qb-tablet:flex-row qb-tablet:items-start qb-desktop:gap-[33px]">
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <CheckoutPanel title={t('orders.checkout.fulfillment_title')} titleId="checkout-fulfillment">
+        <CheckoutPanel title={t('orders.checkout.fulfillment_title')} titleId="checkout-fulfillment" plainHeading={!paymentsEnabled}>
           <div role="radiogroup" aria-labelledby="checkout-fulfillment" className={optionGrid}>
             {checkout.fulfillment_options.map((option) => (
               <OptionTile
@@ -293,7 +303,7 @@ function CheckoutForm({ checkout, onPlaced }: { checkout: Checkout; onPlaced: ()
           />
         ) : null}
 
-        <CheckoutPanel title={t('orders.checkout.payment_title')} titleId="checkout-payment">
+        <CheckoutPanel title={t('orders.checkout.payment_title')} titleId="checkout-payment" plainHeading={!paymentsEnabled}>
           <div role="radiogroup" aria-labelledby="checkout-payment" className={optionGrid}>
             {checkout.payment_methods.map((method) => (
               <OptionTile
@@ -301,6 +311,7 @@ function CheckoutForm({ checkout, onPlaced }: { checkout: Checkout; onPlaced: ()
                 name="payment_method"
                 value={method}
                 defaultChecked
+                className={paymentsEnabled ? undefined : cardHover}
                 icon={<CashIcon />}
                 label={t('orders.common.cash')}
                 srDescription={t('orders.checkout.cash_hint')}

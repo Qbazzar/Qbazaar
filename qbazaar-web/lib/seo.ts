@@ -44,19 +44,86 @@ interface ApiFetchOptions {
  * route.
  */
 export async function fetchApiJson<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions = {}): Promise<T | null> {
-  try {
+  return (await fetchApiOutcome<T>(path, cachePolicy, options)).json;
+}
+
+/** What a server fetch came back with: the body when it worked, and the status when the API answered. */
+interface ApiOutcome<T> {
+  json: T | null;
+  /** `null` when there was no answer at all (network failure, timeout). */
+  status: number | null;
+  /** The API's own error code of a 404 (`AD_001`), absent for a 404 from a router or proxy. */
+  errorCode?: string;
+}
+
+const NO_ANSWER: ApiOutcome<never> = { json: null, status: null };
+
+function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
+  return withDeadline<ApiOutcome<T>>(options.timeoutMs ?? API_TIMEOUT_MS, NO_ANSWER, async (signal) => {
     const res = await fetch(`${apiOrigin()}${path}`, {
       headers: { Accept: 'application/json', ...(options.language ? { 'Accept-Language': options.language } : {}) },
       ...(cachePolicy === 'no-store' ? { cache: 'no-store' as const } : { next: { revalidate: cachePolicy } }),
-      signal: AbortSignal.timeout(options.timeoutMs ?? API_TIMEOUT_MS),
+      signal,
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) return { json: null, status: res.status, errorCode: await readErrorCode(res) };
 
-    return (await res.json()) as T;
-  } catch {
-    return null;
+    return { json: (await res.json()) as T, status: res.status };
+  });
+}
+
+/**
+ * Runs `read` and gives up with `fallback` after `timeoutMs`, or when it fails. The abort signal
+ * alone is not enough: Next's patched fetch can wait on its cache lock without looking at it, so
+ * the caller must stop waiting on its own clock.
+ */
+async function withDeadline<T>(timeoutMs: number, fallback: T, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<T>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(fallback);
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([read(controller.signal).catch(() => fallback), deadline]);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function readErrorCode(res: Response): Promise<string | undefined> {
+  if (res.status !== 404) return undefined;
+  try {
+    const body = (await res.json()) as { error?: { code?: unknown } };
+    return typeof body.error?.code === 'string' ? body.error.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A record read for a detail page: `missing` is true only when the API answered 404 with its own "no such record" code. */
+export interface ApiRecord<T> {
+  data: T | null;
+  missing: boolean;
+}
+
+/**
+ * Like `fetchApiData`, but tells "the API says it does not exist" from "the read failed", so a
+ * page can answer 404 for the first and keep rendering through the second.
+ */
+export async function fetchApiRecord<T>(
+  path: string,
+  notFoundCode: string,
+  revalidateSeconds = 3600,
+  options: ApiFetchOptions = {},
+): Promise<ApiRecord<T>> {
+  const { json, status, errorCode } = await fetchApiOutcome<{ data?: T }>(path, revalidateSeconds, options);
+
+  // A bare 404 (unknown route, a proxy during a deploy) says nothing about this record.
+  return { data: json?.data ?? null, missing: status === 404 && errorCode === notFoundCode };
 }
 
 /** `fetchApiJson` unwrapped from the `{ success, data }` envelope. */

@@ -31,6 +31,34 @@ export function refreshCookieOptions(maxAge: number | 'session' = REFRESH_COOKIE
   };
 }
 
+/**
+ * A random id for this browser, set beside the refresh cookie and forwarded to
+ * the API on refresh only. It gives overlapping refreshes of one browser the
+ * same device fingerprint even when they leave from different addresses.
+ * It identifies the browser, not the account, so sign-out leaves it alone.
+ */
+export const DEVICE_COOKIE_NAME = 'qb_device_id';
+
+// The same shape the API accepts in X-Device-Id.
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
+
+// Browsers cap cookie lifetime at 400 days anyway.
+const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
+
+export function deviceCookieOptions() {
+  return refreshCookieOptions(DEVICE_COOKIE_MAX_AGE);
+}
+
+export function newDeviceId(): string {
+  return crypto.randomUUID();
+}
+
+/** The browser's device id, or undefined when absent or not shaped like one. */
+export function readDeviceId(req: NextRequest): string | undefined {
+  const value = req.cookies.get(DEVICE_COOKIE_NAME)?.value;
+  return value && DEVICE_ID_PATTERN.test(value) ? value : undefined;
+}
+
 export function readRefreshCookie(req: NextRequest): string | undefined {
   return req.cookies.get(REFRESH_COOKIE_NAME)?.value;
 }

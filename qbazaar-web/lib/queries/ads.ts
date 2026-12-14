@@ -12,11 +12,13 @@
  * consistent without manual cache surgery in callers.
  */
 import { adKeys } from './ads-keys';
+import { retryUnlessNotFound } from './retry';
 import { GUEST_VIEWER, guestCopy, quietUntilConfirmed, useViewerKey } from './viewer';
 import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
@@ -83,14 +85,16 @@ export function useAdQuery(
   initialData?: Ad,
 ): UseQueryResult<Ad, ApiClientError> {
   const isHydrated = useAuthStore((state) => state.isHydrated);
+  const viewer = useViewerKey();
 
   return useQuery({
-    queryKey: adKeys.detail(id ?? ''),
+    queryKey: adKeys.viewerDetail(id ?? '', viewer),
     queryFn: () => getAd(id as string, getLocale()),
     enabled: Boolean(id) && isHydrated,
     staleTime: MINUTE,
     initialData,
     initialDataUpdatedAt: 0,
+    retry: retryUnlessNotFound,
   });
 }
 
@@ -146,6 +150,11 @@ export function useFeaturedAdsQuery(): UseQueryResult<
 
 // ── Mutations ──────────────────────────────────────────────────────────────
 
+/** Puts the saved ad into every cached copy of it (one per viewer), so the page the seller opens next shows the new state. */
+function storeAdCopy(qc: QueryClient, ad: Ad): void {
+  qc.setQueriesData<Ad>({ queryKey: adKeys.detail(ad.id) }, () => ad);
+}
+
 export function useCreateAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
@@ -155,7 +164,7 @@ export function useCreateAdMutation(): UseMutationResult<
   return useMutation({
     mutationFn: ({ payload, idempotencyKey }) => createAd(payload, idempotencyKey),
     onSuccess: (ad) => {
-      qc.setQueryData(adKeys.detail(ad.id), ad);
+      storeAdCopy(qc, ad);
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
   });
@@ -170,7 +179,7 @@ export function useUpdateAdMutation(): UseMutationResult<
   return useMutation({
     mutationFn: ({ id, payload }) => updateAd(id, payload),
     onSuccess: (ad) => {
-      qc.setQueryData(adKeys.detail(ad.id), ad);
+      storeAdCopy(qc, ad);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
@@ -211,7 +220,7 @@ export function usePublishAdMutation(): UseMutationResult<
     mutationFn: ({ id, acceptedTerms, idempotencyKey }: PublishAdVariables) =>
       publishAd(id, { acceptedTerms, idempotencyKey }),
     onSuccess: (ad) => {
-      qc.setQueryData(adKeys.detail(ad.id), ad);
+      storeAdCopy(qc, ad);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
@@ -227,7 +236,7 @@ export function useMarkSoldMutation(): UseMutationResult<
   return useMutation({
     mutationFn: (id: string) => markSold(id),
     onSuccess: (ad) => {
-      qc.setQueryData(adKeys.detail(ad.id), ad);
+      storeAdCopy(qc, ad);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
@@ -243,7 +252,7 @@ export function useReserveAdMutation(): UseMutationResult<
   return useMutation({
     mutationFn: ({ id, reserved }) => setAdReserved(id, reserved),
     onSuccess: (ad) => {
-      qc.setQueryData(adKeys.detail(ad.id), ad);
+      storeAdCopy(qc, ad);
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
   });
@@ -258,7 +267,7 @@ export function useRenewAdMutation(): UseMutationResult<
   return useMutation({
     mutationFn: (id: string) => renewAd(id),
     onSuccess: (ad) => {
-      qc.setQueryData(adKeys.detail(ad.id), ad);
+      storeAdCopy(qc, ad);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },

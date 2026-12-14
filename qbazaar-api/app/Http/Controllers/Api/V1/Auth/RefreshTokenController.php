@@ -20,7 +20,8 @@ class RefreshTokenController extends Controller
      * Rotate refresh token
      *
      * Rotates the presented refresh token. The old one is marked used (replay
-     * detection kicks in if anyone tries to reuse it later) and a brand-new
+     * detection kicks in if anyone tries to reuse it later, except for a short
+     * window in which the same client repeating the call gets the same pair) and a brand-new
      * access + refresh pair is minted and returned.
      *
      * Failures (expired / invalid / replay) raise a DomainException carrying
@@ -40,6 +41,20 @@ class RefreshTokenController extends Controller
      *     }
      *   }
      * }
+     *
+     * @response 429 scenario="Another refresh of the same token is still running, or too many tries" {
+     *   "success": false,
+     *   "error": {
+     *     "code": "AUTH_006",
+     *     "message_key": "errors.auth.rate.limited",
+     *     "message": "Too many auth requests. Please try again later.",
+     *     "details": { "retry_after": 1 }
+     *   }
+     * }
+     *
+     * A 429 is temporary: the refresh token is untouched and still valid, so the
+     * client must keep its session and try again only after `retry_after`
+     * seconds, not straight away.
      *
      * @response 401 scenario="Invalid or expired token" {
      *   "success": false,
