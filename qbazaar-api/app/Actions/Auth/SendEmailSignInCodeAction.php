@@ -6,10 +6,11 @@ namespace App\Actions\Auth;
 
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
-use App\Models\User;
 use App\Notifications\EmailSignInCodeNotification;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\OtpIssueResult;
 use App\Services\Auth\ThrottledOtpIssuer;
+use App\Support\IdentifierNormalizer;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -21,6 +22,7 @@ class SendEmailSignInCodeAction
 {
     public function __construct(
         private readonly ThrottledOtpIssuer $issuer,
+        private readonly AccountFinder $accounts,
     ) {}
 
     /**
@@ -28,12 +30,11 @@ class SendEmailSignInCodeAction
      */
     public function execute(string $email): OtpIssueResult
     {
-        $email = strtolower($email);
+        $email = IdentifierNormalizer::normalize($email);
 
         $result = $this->issuer->issue($email, OtpPurpose::EMAIL_SIGN_IN);
 
-        /** @var User|null $user */
-        $user = User::query()->where('email', $email)->first();
+        $user = $this->accounts->byEmail($email);
 
         $notification = new EmailSignInCodeNotification(
             code: $result->rawCode,

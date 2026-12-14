@@ -9,10 +9,12 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
 use App\Services\Auth\SignInResult;
 use App\Services\Auth\Social\SocialIdentity;
 use App\Services\Auth\Social\SocialTokenVerifier;
+use App\Support\IdentifierNormalizer;
 
 /**
  * Google / Apple sign-in with an id_token. The provider subject is matched
@@ -24,6 +26,7 @@ class SocialSignInAction
 {
     public function __construct(
         private readonly SocialTokenVerifier $verifier,
+        private readonly AccountFinder $accounts,
         private readonly RegisterUserAction $registerUser,
         private readonly CompleteSignInAction $completeSignIn,
         private readonly ConfirmEmailOwnershipAction $confirmEmailOwnership,
@@ -46,7 +49,7 @@ class SocialSignInAction
             ->first();
 
         /** @var User|null $user */
-        $user = $account->user ?? User::query()->where('email', $identity->email)->first();
+        $user = $account->user ?? $this->accounts->byEmail($identity->email);
 
         if ($user === null) {
             return $this->signUp($identity, $registration, $device);
@@ -56,7 +59,7 @@ class SocialSignInAction
             $this->link($user, $identity);
         }
 
-        if ($user->email === $identity->email) {
+        if (IdentifierNormalizer::normalize($user->email) === IdentifierNormalizer::normalize($identity->email)) {
             $this->confirmEmailOwnership->execute($user);
         }
 

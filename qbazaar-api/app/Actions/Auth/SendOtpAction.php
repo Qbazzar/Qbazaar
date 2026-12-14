@@ -6,11 +6,12 @@ namespace App\Actions\Auth;
 
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
-use App\Models\User;
 use App\Notifications\Channels\SmsChannel;
 use App\Notifications\OtpNotification;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\OtpIssueResult;
 use App\Services\Auth\ThrottledOtpIssuer;
+use App\Support\IdentifierNormalizer;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -22,6 +23,7 @@ class SendOtpAction
 {
     public function __construct(
         private readonly ThrottledOtpIssuer $issuer,
+        private readonly AccountFinder $accounts,
     ) {}
 
     /**
@@ -29,12 +31,13 @@ class SendOtpAction
      */
     public function execute(string $phone, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): OtpIssueResult
     {
+        $phone = IdentifierNormalizer::normalize($phone);
+
         $result = $this->issuer->issue($phone, $purpose);
 
         // A registered owner only changes the SMS locale; delivery always goes
         // to the phone number itself.
-        /** @var User|null $user */
-        $user = User::query()->where('phone', $phone)->first();
+        $user = $this->accounts->byPhone($phone);
 
         $notification = new OtpNotification(
             phone: $phone,

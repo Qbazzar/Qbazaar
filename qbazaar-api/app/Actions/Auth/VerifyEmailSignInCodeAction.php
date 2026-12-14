@@ -8,9 +8,11 @@ use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
 use App\Services\Auth\OtpService;
 use App\Services\Auth\SignInResult;
+use App\Support\IdentifierNormalizer;
 
 /**
  * Proves the email code, then signs the owner in, or signs them up when no
@@ -25,6 +27,7 @@ class VerifyEmailSignInCodeAction
 {
     public function __construct(
         private readonly OtpService $otpService,
+        private readonly AccountFinder $accounts,
         private readonly RegisterUserAction $registerUser,
         private readonly CompleteSignInAction $completeSignIn,
         private readonly ConfirmEmailOwnershipAction $confirmEmailOwnership,
@@ -37,10 +40,9 @@ class VerifyEmailSignInCodeAction
      */
     public function execute(string $email, string $code, ?array $registration, DeviceContext $device): SignInResult
     {
-        $email = strtolower($email);
+        $email = IdentifierNormalizer::normalize($email);
 
-        /** @var User|null $user */
-        $user = User::query()->where('email', $email)->first();
+        $user = $this->accounts->byEmail($email);
 
         if ($user === null && $registration === null) {
             $this->otpService->verify($email, $code, OtpPurpose::EMAIL_SIGN_IN, consume: false);

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Auth;
 
-use App\Models\User;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\OtpService;
+use App\Support\IdentifierNormalizer;
 
 /**
  * Verifies a presented OTP and — if a User row matches the phone — flips
@@ -21,14 +22,16 @@ class VerifyOtpAction
 {
     public function __construct(
         private readonly OtpService $otpService,
+        private readonly AccountFinder $accounts,
     ) {}
 
     public function execute(string $phone, string $code): VerifyOtpResult
     {
+        $phone = IdentifierNormalizer::normalize($phone);
+
         $this->otpService->verify($phone, $code);
 
-        /** @var User|null $user */
-        $user = User::query()->where('phone', $phone)->first();
+        $user = $this->accounts->byPhone($phone);
 
         if ($user !== null && ! $user->phone_verified) {
             $user->forceFill(['phone_verified' => true])->save();

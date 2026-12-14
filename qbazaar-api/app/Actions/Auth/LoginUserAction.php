@@ -6,7 +6,7 @@ namespace App\Actions\Auth;
 
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
-use App\Models\User;
+use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
 use App\Services\Auth\LoginAttemptLimiter;
 use App\Services\Auth\SignInResult;
@@ -20,6 +20,7 @@ class LoginUserAction
 {
     public function __construct(
         private readonly LoginAttemptLimiter $loginAttempts,
+        private readonly AccountFinder $accounts,
         private readonly CompleteSignInAction $completeSignIn,
     ) {}
 
@@ -30,7 +31,7 @@ class LoginUserAction
     {
         $this->loginAttempts->ensureNotLockedOut($identifier);
 
-        $user = $this->lookup($identifier);
+        $user = $this->accounts->byIdentifier($identifier);
 
         if ($user === null || ! $user->passwordMatches($password)) {
             $this->loginAttempts->recordFailure($identifier);
@@ -41,19 +42,5 @@ class LoginUserAction
         $this->loginAttempts->clear($identifier);
 
         return $this->completeSignIn->execute($user, $device);
-    }
-
-    /**
-     * Phone numbers must be presented in the canonical +974XXXXXXXX shape.
-     */
-    private function lookup(string $identifier): ?User
-    {
-        $column = str_starts_with($identifier, '+') ? 'phone' : 'email';
-        $value = $column === 'email' ? strtolower($identifier) : $identifier;
-
-        /** @var User|null $user */
-        $user = User::query()->where($column, $value)->first();
-
-        return $user;
     }
 }
