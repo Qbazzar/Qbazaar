@@ -72,6 +72,9 @@ describe('ChatPhoto', () => {
     await act(async () => {
       fireEvent.error(screen.getByRole('img'));
     });
+    await act(async () => {
+      fireEvent.error(screen.getByRole('img'));
+    });
 
     expect(screen.getByRole('button', { name: t('messaging.photo_failed') })).toBeInTheDocument();
   });

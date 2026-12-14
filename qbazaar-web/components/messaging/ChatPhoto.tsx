@@ -28,8 +28,6 @@ export function ChatPhoto({ media, onRefreshLink }: Props) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const refreshedRef = useRef(false);
-  const urlRef = useRef(media.url);
-  urlRef.current = media.url;
 
   if (!isPhotoReady(media)) {
     return <div role="status" aria-label={t('messaging.photo_pending')} className={cn(box, 'animate-pulse bg-qb-fill motion-reduce:animate-none')} />;
@@ -41,15 +39,14 @@ export function ChatPhoto({ media, onRefreshLink }: Props) {
       return;
     }
     refreshedRef.current = true;
-    const before = media.url;
     try {
       await onRefreshLink();
     } catch {
       setFailed(true);
       return;
     }
-    // A new link re-renders the image by itself; the same one would never reload.
-    if (urlRef.current === before) setFailed(true);
+    // Remounting loads whatever link the cache holds now; if it fails again, the retry state follows.
+    setAttempt((n) => n + 1);
   };
 
   const retry = () => {
