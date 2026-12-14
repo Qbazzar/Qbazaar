@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
@@ -48,7 +47,7 @@ function sendImage(object $test, array $fields): TestResponse
 /** Puts every stored photo back into the state right after upload, before the queue ran. */
 function resetPhotosToQueued(): void
 {
-    Media::query()->update(['generated_conversions' => '[]', PhotoMetadata::COLUMN => null]);
+    Message::query()->get()->each(static fn (Message $message) => $message->image()?->forceFill(['generated_conversions' => [], PhotoMetadata::COLUMN => null])->save());
 }
 
 it('stores a photo with a server-generated name and returns signed media links', function (): void {
