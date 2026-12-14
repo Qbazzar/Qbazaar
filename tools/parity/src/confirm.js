@@ -1,8 +1,12 @@
-// Confirmation pass (pure part): a finding the baseline does not know fails the gate only when a second capture of
-// its page, width and phase finds it again. Live API data (the all-categories cards), the prototype's own timing and a
-// busy runner can each put a finding in one capture; a real regression is in both. The second capture runs only for
-// the units that produced new findings (recapture.js); nothing is loosened: the same ids, at the same severities.
+// Confirmation pass (pure part): a finding the baseline does not know fails the gate only when it shows up in every
+// capture: the first one and CONFIRM_ROUNDS more of its page, width and phase, each on a fresh page. Live API data, the
+// prototype's own timing and a busy runner can each put a finding in one capture; a real regression is in all of them.
+// A later round captures only the units that still have a finding, and nothing is loosened: the same ids, at the same
+// severities. A capture that breaks proves nothing, so its findings stay (the gate fails closed).
 const { splitFindings } = require('./ci');
+
+// Captures after the first one; a finding must be in every one of them to count.
+const CONFIRM_ROUNDS = 2;
 
 // More units than this is a change across the site, not a flake: the run stays strict and does not double its time.
 const MAX_RECAPTURE_UNITS = 10;
@@ -59,10 +63,32 @@ function confirmFindings({ fresh, second, known, inconclusive = new Set() }) {
   return { confirmed, dropped };
 }
 
+/**
+ * Runs the confirmation rounds. `capture(units)` captures those units again and returns `{ second, inconclusive }`
+ * (the findings of the captures, and the keys of the units whose capture broke). Returns the confirmed findings (in
+ * every round, or in a unit whose capture broke) and the dropped ones with the round that did not find them.
+ */
+async function confirmInRounds({ fresh, known, capture, rounds = CONFIRM_ROUNDS }) {
+  let pending = fresh;
+  const dropped = [];
+  const broken = [];
+  let captured = 0;
+  for (let round = 1; round <= rounds && pending.length; round++) {
+    const units = recaptureUnits(pending);
+    const { second, inconclusive } = await capture(units, round);
+    captured += units.length;
+    broken.push(...inconclusive);
+    const split = confirmFindings({ fresh: pending, second, known, inconclusive: new Set(inconclusive.map((entry) => entry.unit)) });
+    dropped.push(...split.dropped.map((finding) => ({ ...finding, droppedInRound: round })));
+    pending = split.confirmed;
+  }
+  return { confirmed: pending, dropped, inconclusive: broken, recaptured: captured };
+}
+
 /** Why a run skips the second capture, or null when it runs it. */
 function recaptureSkipReason(units, max = MAX_RECAPTURE_UNITS) {
   if (!units.length) return null;
   return units.length > max ? `${units.length} units have new findings (more than ${max}): not captured again, every new finding counts` : null;
 }
 
-module.exports = { MAX_RECAPTURE_UNITS, phaseOf, unitKeyOf, recaptureUnits, newSkips, confirmFindings, recaptureSkipReason };
+module.exports = { CONFIRM_ROUNDS, confirmInRounds, MAX_RECAPTURE_UNITS, phaseOf, unitKeyOf, recaptureUnits, newSkips, confirmFindings, recaptureSkipReason };

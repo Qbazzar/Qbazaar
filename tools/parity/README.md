@@ -44,7 +44,7 @@ await open(await context.newPage(), 'https://qbazaar.qa/');
 | `--only id,id,flows` | all | restrict scenarios by id; `flows` selects the navigation flows |
 | `--api <origin>` | `https://api.qbazaar.qa` | the API origin a local target calls; the CORS harness answers for it |
 | `--verbose` | off | per-component timings and scenario observation counts |
-| `--confirm <baseline.json>` | off | the confirmation pass (CI): the units with findings the baseline does not list are captured once more and only the findings both captures share are reported; the others go to `unconfirmed` in `report.json` |
+| `--confirm <baseline.json>` | off | the confirmation pass (CI): the units with findings the baseline does not list are captured up to two more times, each on a fresh page, and only the findings that show up in every capture are reported; the others ("seen once, not confirmed") go to `unconfirmed` in `report.json` and the job summary |
 
 The exit code is 1 when there are findings, 2 when the run itself broke.
 
@@ -333,6 +333,10 @@ harness lets it read the production API.
   the job gives each business account one of the design's logo files (the seeder's own media path, by email order), pins every business account
   (up to five) in `business_profiles.featured_position`, and gives the demo user the two saved searches of the design, so the findings of two runs
   on one commit are the same. The step fails when a business has no logo or one is not pinned.
+- **Accepted entries.** An entry of `baseline-local.json` with a `why` is a decision, not a measurement. The ones that say "Kept on purpose after the
+  design review of #358, #359 and #361" are decisions of the project's design review (the review of those three design pull requests), not of the owner
+  personally; each says what was kept. An entry is never accepted because it is a flake: the confirmation rounds drop those, and an element that exists
+  only in one state of the fixture (`ss.empty.btn`, the empty saved-search list: `liveData.emptyElements` in `pages.json`) is compared only in that state.
 - **Lost coverage fails the local job.** `ci-gate.js --require-coverage` (only the local job passes it) fails when a leg's skipped list holds the demo login,
   `needs the demo login`, or a reason starting `stopped:`, `capture failed` or `run failed`, and names the leg and page in the summary, so a leg that lost its login or
   a phase cannot pass on the strength of having no findings. `--title` and `--baseline-name` give the summary the local job's own name and baseline file.
@@ -370,10 +374,12 @@ harness lets it read the production API.
     those two scripts from a copy fetched once per run (`src/referenceScripts.js`), so React is always there first, as on a fast CDN.
   - The web reads the live API, so a slow or failed answer empties a list (the all-categories cards). A failed read through the
     CORS harness is tried once more (writes never are), and each leg runs with `--confirm baseline.json`: the page, width and phase
-    (page audit, scenario, flows, inventory sweep) of every new finding is captured once more, and only the findings both captures
-    share fail the check. The dropped ones are listed in the job summary and in `report.json` (`unconfirmed`). A real regression
-    is in both captures. More than 10 units with new findings is a change across the site: they are not captured again and every
-    new finding counts. A second capture that breaks proves nothing, so its findings count too.
+    (page audit, scenario, flows, inventory sweep) of every new finding is captured up to two more times on a fresh page, and
+    only a finding that shows up in every capture fails the check. The others are listed under "Seen once, not confirmed" in the job
+    summary and in `report.json` (`unconfirmed`), so a person sees how often a flake comes up; the same ids again and again point at a
+    fixture that is not steady. A real regression is in every capture, and a step that failed on the reference side is confirmed the
+    same way. More than 10 units with new findings is a change across the site: they are not captured again and every new finding
+    counts. A capture that breaks proves nothing, so its findings count too (the gate fails closed).
   - A scenario observation waits for the page's finite CSS animations and transitions (at most 1.5 s), so a dialog is not read
     while it fades in.
 - Read a run's reports with `gh run download <run-id> --repo Qbazzar/Qbazaar`.

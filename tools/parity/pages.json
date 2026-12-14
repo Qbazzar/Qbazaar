@@ -29,7 +29,7 @@
     { "id": "wishlist", "reference": "wishlist.html", "route": "/account/favorites", "login": true,
       "liveData": { "items": "main article", "elements": ["wishlist.card", "wishlist.clear"], "what": "saved ads on the demo account" } },
     { "id": "saved-search", "reference": "saved-search.html", "route": "/account/saved-searches", "login": true,
-      "liveData": { "items": "main article", "elements": ["ss.viewResult", "ss.notif.on", "ss.notif.track", "ss.notif.knob"], "what": "saved searches on the demo account" } },
+      "liveData": { "items": "main article", "elements": ["ss.viewResult", "ss.notif.on", "ss.notif.track", "ss.notif.knob"], "emptyElements": ["ss.empty.btn"], "what": "saved searches on the demo account" } },
     { "id": "sales-overview", "reference": "sales-overview.html", "route": "/account/orders", "login": true },
     { "id": "payment-method", "reference": "payment-method.html", "route": "/account/wallet/bank-accounts", "login": true },
     { "id": "buy-now", "reference": "buy-now.html", "route": "/ads/{ad}/buy", "login": true },

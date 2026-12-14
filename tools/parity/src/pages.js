@@ -43,6 +43,17 @@ function liveDataRule(pageId, elementId) {
   return page && page.liveData && page.liveData.elements.includes(elementId) ? page.liveData : null;
 }
 
+/**
+ * Inventory elements that exist only in the empty state of a list (pages.json liveData.emptyElements): the "Browse Ads"
+ * button of an empty saved-search list. Returns the page's rule when it names this element, else null.
+ */
+function emptyStateRule(pageId, elementId) {
+  const page = pagesFile.pages.find((p) => p.id === pageId);
+  return page && page.liveData && (page.liveData.emptyElements || []).includes(elementId) ? page.liveData : null;
+}
+
+const emptyStateReason = (rule) => `the target page lists ${rule.what}, so its empty-state element is not on the page (compared only when the list is empty, live data not a design difference)`;
+
 /** True when the target page shows none of the items a live-data element needs (an empty result or account list). */
 async function lacksLiveData(page, rule) {
   return !(await page.evaluate((items) => Boolean(document.querySelector(items)), rule.items).catch(() => true));
@@ -67,7 +78,9 @@ async function liveDataTexts(page, pageId) {
  */
 async function liveDataSkipReason(page, pageId, elementId) {
   const rule = liveDataRule(pageId, elementId);
-  return rule && (await lacksLiveData(page, rule)) ? liveDataReason(rule) : null;
+  if (rule) return (await lacksLiveData(page, rule)) ? liveDataReason(rule) : null;
+  const empty = emptyStateRule(pageId, elementId);
+  return empty && !(await lacksLiveData(page, empty)) ? emptyStateReason(empty) : null;
 }
 
-module.exports = { selectPages, referenceOnly, writeSkipReason, liveDataRule, liveDataSkipReason, liveDataTexts, ids };
+module.exports = { selectPages, referenceOnly, writeSkipReason, liveDataRule, emptyStateRule, liveDataSkipReason, liveDataTexts, ids };

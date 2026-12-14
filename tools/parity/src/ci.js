@@ -152,7 +152,7 @@ function confirmationLines(reports) {
   const strict = passes.map((pass) => pass.skippedReason).filter(Boolean);
   return [
     `Confirmation pass: ${sum('fresh')} new findings in ${sum('units')} units; ${sum('recaptured')} units captured again, `
-      + `${sum('dropped')} findings not reproduced (dropped).`
+      + `${sum('dropped')} findings seen once, not confirmed (dropped).`
       + (inconclusive.length ? ` ${inconclusive.length} second captures broke, so their findings count: ${inconclusive.map((i) => i.unit).join(', ')}.` : '')
       + (strict.length ? ` Not captured again: ${strict.join('; ')}.` : ''),
     '',
@@ -162,10 +162,11 @@ function confirmationLines(reports) {
 function unconfirmedLines(unconfirmed) {
   if (!unconfirmed.length) return [];
   return [
-    '### Not reproduced on a second capture (dropped: they do not fail the check)',
+    '### Seen once, not confirmed (dropped: they do not fail the check)',
     '',
-    'Each leg captures the page, width and phase of a new finding once more; these were not there the second time (live API data, '
-      + 'the prototype\'s load order, a busy runner). A real regression is in both captures and stays under "New findings".',
+    'Each leg captures the page, width and phase of a new finding up to two more times on a fresh page; these were not in every capture '
+      + '(live API data, the prototype\'s load order, a busy runner). A real regression is in all of them and stays under "New findings". '
+      + 'How often they come up is worth a look: the same ids again and again point at a fixture that is not steady.',
     '',
     table(FINDING_HEADERS, unconfirmed.slice(0, TABLE_ROWS).map(findingRow)),
     unconfirmed.length > TABLE_ROWS ? `\n… and ${unconfirmed.length - TABLE_ROWS} more in the \`parity-report\` artifact.` : '',
