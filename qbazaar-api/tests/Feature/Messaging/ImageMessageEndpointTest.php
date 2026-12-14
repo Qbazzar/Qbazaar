@@ -46,6 +46,12 @@ function sendImage(object $test, array $fields): TestResponse
     return post($test->url, ['type' => 'image', ...$fields], ['Accept' => 'application/json']);
 }
 
+/** Puts every stored photo back into the state right after upload, before the queue ran. */
+function resetPhotosToQueued(): void
+{
+    Media::query()->update(['generated_conversions' => '[]', PhotoMetadata::COLUMN => null]);
+}
+
 it('stores a photo with a server-generated name and returns signed media links', function (): void {
     Event::fake([MessageSent::class]);
     Sanctum::actingAs($this->buyer, ['*']);
@@ -164,12 +170,6 @@ it('gives photos a tighter per-minute budget than text', function (): void {
 
     post($this->url, ['body' => 'text still goes through'], ['Accept' => 'application/json'])->assertCreated();
 });
-
-/** Puts every stored photo back into the state right after upload, before the queue ran. */
-function resetPhotosToQueued(): void
-{
-    Media::query()->update(['generated_conversions' => '[]', PhotoMetadata::COLUMN => null]);
-}
 
 it('says a photo is ready once the preview exists', function (): void {
     Sanctum::actingAs($this->buyer, ['*']);
