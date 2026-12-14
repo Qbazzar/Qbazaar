@@ -32,10 +32,9 @@ function RefusableOtp() {
 describe('OtpInput', () => {
   it('takes the focus back on the first box when it is enabled again after a refused code', () => {
     render(<RefusableOtp />);
-    screen.getAllByRole('textbox')[5].focus();
+    expect(document.activeElement).toBe(document.body);
 
     fireEvent.click(screen.getByText('lock'));
-    (document.activeElement as HTMLElement).blur();
     fireEvent.click(screen.getByText('refuse'));
 
     const boxes = screen.getAllByRole('textbox');
