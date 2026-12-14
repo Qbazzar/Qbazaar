@@ -8,6 +8,7 @@ use App\Enums\NotificationTopic;
 use App\Enums\PromotionNotice;
 use App\Models\AdPromotion;
 use App\Notifications\ActivityNotification;
+use App\Notifications\Concerns\HeldWhilePaymentsOff;
 use App\Services\Payments\PaymentsSwitch;
 
 /**
@@ -16,6 +17,8 @@ use App\Services\Payments\PaymentsSwitch;
  */
 class PromotionActivityNotification extends ActivityNotification
 {
+    use HeldWhilePaymentsOff;
+
     /**
      * The ad title is captured when the notice is created: the ad may be
      * gone by the time the queued notification is delivered.
@@ -27,13 +30,17 @@ class PromotionActivityNotification extends ActivityNotification
     ) {}
 
     /**
-     * Checked at send time so a notice queued before the switch went off is dropped.
-     *
      * @return array<int, string>
      */
     public function via(mixed $notifiable): array
     {
-        return app(PaymentsSwitch::class)->enabled() ? parent::via($notifiable) : [];
+        return $this->heldBack() ? [] : parent::via($notifiable);
+    }
+
+    /** Promotions are paid, so every notice is held while payments are off. */
+    protected function concernsMoney(): bool
+    {
+        return true;
     }
 
     protected function topic(): NotificationTopic

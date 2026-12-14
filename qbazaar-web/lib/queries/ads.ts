@@ -150,15 +150,18 @@ export function useFeaturedAdsQuery(): UseQueryResult<
 
 // ── Mutations ──────────────────────────────────────────────────────────────
 
+/** Read when a mutation starts, so a sign-out before the answer arrives cannot move the copy under another viewer. */
+function currentViewer(): string {
+  return useAuthStore.getState().user?.id ?? GUEST_VIEWER;
+}
+
 /**
- * Puts the saved ad into the current viewer's own copy only: the answer is the owner's view, with
+ * Puts the saved ad into the starting viewer's own copy only: the answer is the owner's view, with
  * fields a guest or another account must not see. The other copies are marked stale, not fetched
  * now, so they refresh the next time someone reads them.
  */
-function storeAdCopy(qc: QueryClient, ad: Ad): void {
-  const viewer = useAuthStore.getState().user?.id ?? GUEST_VIEWER;
-  const ownKey = adKeys.viewerDetail(ad.id, viewer);
-  qc.setQueryData<Ad>(ownKey, ad);
+function storeAdCopy(qc: QueryClient, ad: Ad, viewer: string): void {
+  qc.setQueryData<Ad>(adKeys.viewerDetail(ad.id, viewer), ad);
   qc.invalidateQueries({
     queryKey: adKeys.detail(ad.id),
     predicate: (query) => query.queryKey[3] !== viewer,
@@ -169,13 +172,15 @@ function storeAdCopy(qc: QueryClient, ad: Ad): void {
 export function useCreateAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
-  { payload: CreateAdRequest; idempotencyKey?: string }
+  { payload: CreateAdRequest; idempotencyKey?: string },
+  string
 > {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ payload, idempotencyKey }) => createAd(payload, idempotencyKey),
-    onSuccess: (ad) => {
-      storeAdCopy(qc, ad);
+    onMutate: currentViewer,
+    onSuccess: (ad, _variables, viewer) => {
+      storeAdCopy(qc, ad, viewer);
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
   });
@@ -184,13 +189,15 @@ export function useCreateAdMutation(): UseMutationResult<
 export function useUpdateAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
-  { id: string; payload: UpdateAdRequest }
+  { id: string; payload: UpdateAdRequest },
+  string
 > {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }) => updateAd(id, payload),
-    onSuccess: (ad) => {
-      storeAdCopy(qc, ad);
+    onMutate: currentViewer,
+    onSuccess: (ad, _variables, viewer) => {
+      storeAdCopy(qc, ad, viewer);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
@@ -224,14 +231,16 @@ export interface PublishAdVariables {
 export function usePublishAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
-  PublishAdVariables
+  PublishAdVariables,
+  string
 > {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, acceptedTerms, idempotencyKey }: PublishAdVariables) =>
       publishAd(id, { acceptedTerms, idempotencyKey }),
-    onSuccess: (ad) => {
-      storeAdCopy(qc, ad);
+    onMutate: currentViewer,
+    onSuccess: (ad, _variables, viewer) => {
+      storeAdCopy(qc, ad, viewer);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
@@ -241,13 +250,15 @@ export function usePublishAdMutation(): UseMutationResult<
 export function useMarkSoldMutation(): UseMutationResult<
   Ad,
   ApiClientError,
+  string,
   string
 > {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => markSold(id),
-    onSuccess: (ad) => {
-      storeAdCopy(qc, ad);
+    onMutate: currentViewer,
+    onSuccess: (ad, _variables, viewer) => {
+      storeAdCopy(qc, ad, viewer);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
@@ -257,13 +268,15 @@ export function useMarkSoldMutation(): UseMutationResult<
 export function useReserveAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
-  { id: string; reserved: boolean }
+  { id: string; reserved: boolean },
+  string
 > {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reserved }) => setAdReserved(id, reserved),
-    onSuccess: (ad) => {
-      storeAdCopy(qc, ad);
+    onMutate: currentViewer,
+    onSuccess: (ad, _variables, viewer) => {
+      storeAdCopy(qc, ad, viewer);
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },
   });
@@ -272,13 +285,15 @@ export function useReserveAdMutation(): UseMutationResult<
 export function useRenewAdMutation(): UseMutationResult<
   Ad,
   ApiClientError,
+  string,
   string
 > {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => renewAd(id),
-    onSuccess: (ad) => {
-      storeAdCopy(qc, ad);
+    onMutate: currentViewer,
+    onSuccess: (ad, _variables, viewer) => {
+      storeAdCopy(qc, ad, viewer);
       qc.invalidateQueries({ queryKey: adKeys.lists() });
       qc.invalidateQueries({ queryKey: adKeys.myLists() });
     },

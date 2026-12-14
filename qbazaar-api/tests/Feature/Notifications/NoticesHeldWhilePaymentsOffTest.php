@@ -2,13 +2,24 @@
 
 declare(strict_types=1);
 
+use App\Enums\FinanceNotice;
 use App\Enums\OrderNotice;
+use App\Enums\PromotionNotice;
 use App\Exceptions\ErrorCode;
+use App\Models\AdPromotion;
 use App\Models\Order;
 use App\Models\User;
 use App\Notifications\Account\AccountDeletionOnHoldNotification;
+use App\Notifications\Finance\WalletActivityNotification;
 use App\Notifications\Orders\OrderActivityNotification;
+use App\Notifications\Promotions\PromotionActivityNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -85,5 +96,71 @@ describe('the account-deletion on-hold notice', function (): void {
 
         expect($notice->shouldSend($user, 'mail'))->toBeTrue()
             ->and($notice->via($user))->toContain('database');
+    });
+});
+
+describe('the wallet and promotion notices', function (): void {
+    /**
+     * @return array<string, Closure(): Illuminate\Notifications\Notification>
+     */
+    function moneyNotices(): array
+    {
+        return [
+            'wallet' => fn () => new WalletActivityNotification(FinanceNotice::WITHDRAWAL_PAID, 'rec-1', ['amount' => '5.00']),
+            'promotion' => fn () => new PromotionActivityNotification(PromotionNotice::ACTIVATED, AdPromotion::factory()->make(['ad_id' => null]), 'Blue bike'),
+        ];
+    }
+
+    it('are sent while payments are on', function (string $name): void {
+        paymentsSwitchedTo(true);
+        $user = User::factory()->create();
+        $notice = moneyNotices()[$name]();
+
+        expect($notice->shouldSend($user, 'mail'))->toBeTrue()
+            ->and($notice->via($user))->toContain('database');
+    })->with(['wallet', 'promotion']);
+
+    it('are dropped while payments are off', function (string $name): void {
+        paymentsSwitchedTo(false);
+        $user = User::factory()->create();
+        $notice = moneyNotices()[$name]();
+
+        expect($notice->shouldSend($user, 'mail'))->toBeFalse()
+            ->and($notice->via($user))->toBe([]);
+    })->with(['wallet', 'promotion']);
+});
+
+describe('a notice queued while payments were on', function (): void {
+    /**
+     * Runs the queued jobs the way a worker does, after the switch was flipped.
+     */
+    function deliverQueuedAfterSwitching(Illuminate\Notifications\Notification $notice, User $user, bool $paymentsOn): void
+    {
+        Queue::fake();
+        Mail::fake();
+        paymentsSwitchedTo(true);
+        Notification::send($user, $notice);
+        paymentsSwitchedTo($paymentsOn);
+
+        Queue::pushed(SendQueuedNotifications::class)
+            ->each(fn (SendQueuedNotifications $job) => $job->handle(app(ChannelManager::class)));
+    }
+
+    it('is delivered when payments are still on', function (): void {
+        $user = User::factory()->create();
+
+        deliverQueuedAfterSwitching(new WalletActivityNotification(FinanceNotice::WITHDRAWAL_PAID, 'rec-1', ['amount' => '5.00']), $user, true);
+
+        expect(DB::table('notifications')->count())->toBe(1);
+    });
+
+    it('is not delivered once payments are off', function (): void {
+        $user = User::factory()->create();
+
+        deliverQueuedAfterSwitching(new WalletActivityNotification(FinanceNotice::WITHDRAWAL_PAID, 'rec-1', ['amount' => '5.00']), $user, false);
+
+        expect(DB::table('notifications')->count())->toBe(0);
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
     });
 });

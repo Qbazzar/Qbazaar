@@ -72,6 +72,13 @@ function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: 
   }).catch(() => NO_ANSWER);
 }
 
+export class DeadlineError extends Error {
+  constructor(timeoutMs: number) {
+    super(`No answer within ${timeoutMs}ms`);
+    this.name = 'DeadlineError';
+  }
+}
+
 /**
  * Runs `read`, which rejects with a DeadlineError when it has not finished after `timeoutMs`. The
  * abort signal alone is not enough: Next's patched fetch can wait on its cache lock without
@@ -94,13 +101,6 @@ export async function withDeadline<T>(timeoutMs: number, read: (signal: AbortSig
     return await Promise.race([pending, deadline]);
   } finally {
     clearTimeout(timer);
-  }
-}
-
-export class DeadlineError extends Error {
-  constructor(timeoutMs: number) {
-    super(`No answer within ${timeoutMs}ms`);
-    this.name = 'DeadlineError';
   }
 }
 
