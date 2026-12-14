@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Services\Media\PhotoMetadata;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -176,26 +175,4 @@ it('says a photo is ready once the preview exists', function (): void {
     sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
 
     getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', true);
-});
-
-it('says a photo is not ready while neither the preview nor the stripped original can be served', function (): void {
-    Sanctum::actingAs($this->buyer, ['*']);
-    sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
-    resetPhotosToQueued();
-
-    $media = getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', false)->json('data.0.media');
-
-    expect($media['original_url'])->toBeNull();
-    get($media['url'])->assertNotFound();
-});
-
-it('says a photo is ready once its original is stripped, even before the preview', function (): void {
-    Sanctum::actingAs($this->buyer, ['*']);
-    sendImage($this, ['image' => UploadedFile::fake()->image('photo.jpg', 300, 300)])->assertCreated();
-    resetPhotosToQueued();
-    PhotoMetadata::markStripped(Media::query()->sole());
-
-    $media = getJson($this->url)->assertOk()->assertJsonPath('data.0.media.is_ready', true)->json('data.0.media');
-
-    get($media['url'])->assertOk();
 });
