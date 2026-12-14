@@ -165,8 +165,9 @@ jobs:
           business="$(q "SELECT id FROM users WHERE email = 'seller@demo.qbazaar.qa'")"
           ad="$(q "SELECT id FROM ads WHERE user_id = '$private' AND status = 'active' ORDER BY (title LIKE '%M3%') DESC, published_at DESC LIMIT 1")"
           demo="$(q "SELECT id FROM users WHERE email = '$DEMO_EMAIL'")"
-          # /checkout/{order} opens only for the order's buyer. The seeded orders go to random members, so when the demo
-          # user has none waiting for checkout, one that waits is handed to her (a fixture of this throwaway database).
+          # /checkout/{order} opens only for the order's buyer. The seeded orders go to random members and carry random ids,
+          # so the order that waits and whose ad title sorts first is handed to the demo user: the same ad (and breadcrumb)
+          # on every run (a fixture of this throwaway database).
           # The seeder gives a member saved searches by chance. The design's account page lists two (BMW 320d and 330e,
           # manifest.json saved_searches), so the demo user gets exactly those in this throwaway database.
           q "DELETE FROM saved_searches WHERE user_id = '$demo'"
@@ -198,8 +199,8 @@ jobs:
           { [ "$expected" -ge 3 ] && [ "$pinned" -eq "$expected" ]; } || { echo "::error::$pinned of $businesses business accounts are pinned"; exit 1; }
           echo "Featured companies:"
           q "SELECT bp.featured_position, u.email, u.avatar_url FROM business_profiles bp JOIN users u ON u.id = bp.user_id WHERE bp.featured_position IS NOT NULL ORDER BY bp.featured_position"
-          q "UPDATE orders SET buyer_id = '$demo' WHERE status = 'created' AND seller_id <> '$demo' AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created') AS own) ORDER BY created_at DESC LIMIT 1"
-          order="$(q "SELECT id FROM orders WHERE buyer_id = '$demo' AND status = 'created' ORDER BY created_at DESC LIMIT 1")"
+          q "UPDATE orders SET buyer_id = '$demo' WHERE id = (SELECT id FROM (SELECT o.id FROM orders o JOIN ads a ON a.id = o.ad_id WHERE o.status = 'created' AND o.seller_id <> '$demo' ORDER BY a.title, o.created_at, o.id LIMIT 1) AS pick)"
+          order="$(q "SELECT o.id FROM orders o JOIN ads a ON a.id = o.ad_id WHERE o.buyer_id = '$demo' AND o.status = 'created' ORDER BY a.title, o.created_at, o.id LIMIT 1")"
           printf '{"ad":"%s","privateSeller":"%s","businessSeller":"%s","order":"%s"}\n' "$ad" "$private" "$business" "$order" > "$RUNNER_TEMP/parity-ids.json"
           cat "$RUNNER_TEMP/parity-ids.json"
           for entry in "ad=$ad" "private seller=$private" "business seller=$business" "demo order=$order"; do
