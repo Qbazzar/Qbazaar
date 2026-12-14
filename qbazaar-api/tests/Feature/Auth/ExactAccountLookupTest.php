@@ -105,12 +105,12 @@ describe('password sign-in', function (): void {
         postJson('/api/v1/auth/login', ['identifier' => '+97455222333', 'password' => 'Str0ng!Pass'])->assertOk();
     });
 
-    // SQLite compares text bytewise; only the MariaDB collation matches such a row.
+    // Needs the MySQL driver.
     it('still signs in a stored mixed-case email', function (): void {
         DB::table('users')->where('id', $this->user->id)->update(['email' => 'Login@Example.qa']);
 
         postJson('/api/v1/auth/login', ['identifier' => 'login@example.qa', 'password' => 'Str0ng!Pass'])->assertOk();
-    })->skip(fn (): bool => DB::getDriverName() !== 'mysql', 'Only the MariaDB collation matches a stored mixed-case address.');
+    })->skip(fn (): bool => DB::getDriverName() !== 'mysql', 'Needs the MySQL driver.');
 });
 
 describe('keys and lookups share one normaliser', function (): void {
@@ -190,7 +190,7 @@ describe('email code', function (): void {
 
         $error = exactErrorCode(fn () => app(VerifyEmailSignInCodeAction::class)->execute($typed, $code, $details, exactDevice()));
 
-        // Only the MariaDB unique index treats the two as one value.
+        // Needs the MySQL driver for the two to count as one value.
         expect($error)->toBe(DB::getDriverName() === 'mysql' ? ErrorCode::AUTH_EMAIL_EXISTS : null)
             ->and($this->user->fresh()->email)->toBe('login@example.qa');
     });
@@ -243,7 +243,7 @@ describe('social sign-in', function (): void {
             ->and($response->json('data.user.id'))->not->toBe($this->user->id);
     })->with(EXACT_ALT_EMAILS);
 
-    it('answers a sign-up with an alternate spelling with the already-exists error where the index folds it', function (): void {
+    it('answers a sign-up with an alternate spelling with the already-exists error on the MySQL driver', function (): void {
         $this->verifier->email = 'lógin@example.qa';
 
         $response = postJson('/api/v1/auth/social/google', [

@@ -94,7 +94,7 @@ class LoginStaffAction
 
     private function throttleKey(string $email, string $ip): string
     {
-        // The limiter folds accented letters in a raw key, so the address is hashed first.
+        // Hashed so the key is the same for every spelling of the address.
         return 'admin-login:' . hash('sha256', IdentifierNormalizer::normalize($email)) . '|' . $ip;
     }
 }

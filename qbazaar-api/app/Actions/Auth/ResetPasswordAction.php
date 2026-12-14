@@ -47,8 +47,8 @@ class ResetPasswordAction
     {
         $account = $this->accounts->byEmail($email);
 
-        // The broker's own lookup goes by collation, so it only ever gets the
-        // stored address; anything else answers like an unknown account.
+        // The broker only ever gets the stored address; anything else
+        // answers like an unknown account.
         $status = $account === null ? Password::INVALID_USER : Password::broker()->reset(
             [
                 'email' => $account->email,

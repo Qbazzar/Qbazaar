@@ -21,8 +21,8 @@ class SendPasswordResetLinkAction
 
     public function execute(string $email): void
     {
-        // The broker matches by column collation, so it is only ever asked
-        // for the stored address of an exactly matching account.
+        // The broker only ever gets the stored address of an exactly
+        // matching account.
         $user = $this->accounts->byEmail($email);
 
         if ($user === null) {

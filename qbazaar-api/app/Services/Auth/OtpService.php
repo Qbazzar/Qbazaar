@@ -147,7 +147,7 @@ class OtpService
     public function expireAllFor(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): void
     {
         DB::transaction(function () use ($recipient, $purpose): void {
-            $query = $this->queryFor($recipient, $purpose)->whereNull('used_at')->lockForUpdate();
+            $query = $this->queryFor($recipient, $purpose)->whereNull('used_at')->orderBy('id')->lockForUpdate();
             $ids = $this->exactRows($query, $recipient)->modelKeys();
 
             OtpCode::query()->whereKey($ids)->update(['used_at' => Carbon::now()]);
@@ -166,10 +166,8 @@ class OtpService
     }
 
     /**
-     * The indexed query narrows the rows by the column collation, which
-     * treats some different strings as equal; only rows stored for exactly
-     * this recipient may count, so another spelling never shares a code, an
-     * attempt budget or a send count with the real one.
+     * The indexed query narrows the rows; only rows stored for exactly this
+     * recipient count.
      *
      * @param Builder<OtpCode> $query
      * @return Collection<int, OtpCode>

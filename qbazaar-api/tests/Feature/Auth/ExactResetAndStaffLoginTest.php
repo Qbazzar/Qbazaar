@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\Password;
 
 uses(RefreshDatabase::class);
 
+function exactStaffVariant(): string
+{
+    return "st\u{E1}ff@qbazaar.qa";
+}
+
 function exactResetAnswer(string $email, string $token): array
 {
     try {
@@ -26,6 +31,11 @@ function exactResetAnswer(string $email, string $token): array
     return [null, null];
 }
 
+dataset('exact reset variants', [
+    'variant 1' => "r\u{E9}set@example.qa",
+    'variant 2' => "res\u{E9}t@example.qa",
+]);
+
 describe('password reset', function (): void {
     beforeEach(function (): void {
         Cache::flush();
@@ -36,16 +46,13 @@ describe('password reset', function (): void {
         $this->token = Password::broker()->createToken($this->user);
     });
 
-    it('answers an alternate spelling like an unknown address and changes nothing', function (): void {
+    it('answers an alternate spelling like an unknown address and changes nothing', function (string $typed): void {
         $unknown = exactResetAnswer('nobody@example.qa', $this->token);
-        $variant = exactResetAnswer('rés@example.qa', $this->token);
-        $accent = exactResetAnswer('réset@example.qa', $this->token);
 
         expect($unknown[0])->not->toBeNull()
-            ->and($variant)->toBe($unknown)
-            ->and($accent)->toBe($unknown)
+            ->and(exactResetAnswer($typed, $this->token))->toBe($unknown)
             ->and(Hash::check('Old!Pass1234', $this->user->fresh()->password))->toBeTrue();
-    });
+    })->with('exact reset variants');
 
     it('resets for a mixed-case address and lifts the lock', function (): void {
         $limiter = app(LoginAttemptLimiter::class);
@@ -75,7 +82,7 @@ describe('admin sign-in', function (): void {
 
     it('answers an alternate spelling like a wrong password and signs nobody in', function (): void {
         $unknown = $this->post('/admin/login', ['email' => 'nobody@qbazaar.qa', 'password' => 'correct-horse']);
-        $variant = $this->post('/admin/login', ['email' => 'stáff@qbazaar.qa', 'password' => 'correct-horse']);
+        $variant = $this->post('/admin/login', ['email' => exactStaffVariant(), 'password' => 'correct-horse']);
 
         $variant->assertSessionHasErrors(['email' => __('auth.failed')]);
         expect($variant->getStatusCode())->toBe($unknown->getStatusCode());
@@ -84,7 +91,7 @@ describe('admin sign-in', function (): void {
 
     it('does not add failed attempts against the real address', function (): void {
         foreach (range(1, 5) as $ignored) {
-            $this->post('/admin/login', ['email' => 'stáff@qbazaar.qa', 'password' => 'wrong']);
+            $this->post('/admin/login', ['email' => exactStaffVariant(), 'password' => 'wrong']);
         }
 
         $this->post('/admin/login', ['email' => 'Staff@Qbazaar.qa', 'password' => 'correct-horse'])
