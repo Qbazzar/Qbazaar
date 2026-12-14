@@ -33,4 +33,43 @@ describe('fetchPublicResource', () => {
 
     await expect(fetchPublicResource('/api/v1/pages/terms')).rejects.toThrow('GET /api/v1/pages/terms failed with status 503');
   });
+
+  it('throws when fetch never answers, even though it ignores the abort signal', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+
+    const pending = fetchPublicResource('/api/v1/pages/terms');
+    const assertion = expect(pending).rejects.toThrow('No answer within 10000ms');
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await assertion;
+    vi.useRealTimers();
+  });
+
+  it('throws when the body never finishes', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue({ status: 200, ok: true, json: () => new Promise(() => {}) });
+
+    const pending = fetchPublicResource('/api/v1/pages/terms');
+    const assertion = expect(pending).rejects.toThrow('No answer within');
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await assertion;
+    vi.useRealTimers();
+  });
+
+  it('does not leave an unhandled rejection when the late request fails', async () => {
+    vi.useFakeTimers();
+    let fail: (e: Error) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+
+    const pending = fetchPublicResource('/api/v1/pages/terms');
+    const assertion = expect(pending).rejects.toThrow('No answer within');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await assertion;
+
+    fail(new Error('late'));
+    await vi.advanceTimersByTimeAsync(0);
+    vi.useRealTimers();
+  });
 });

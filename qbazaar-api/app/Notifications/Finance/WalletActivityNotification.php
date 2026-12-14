@@ -9,6 +9,7 @@ use App\Enums\Language;
 use App\Models\User;
 use App\Notifications\Channels\PushChannel;
 use App\Notifications\Concerns\DeliversOnNotificationsQueue;
+use App\Notifications\Concerns\HeldWhilePaymentsOff;
 use App\Notifications\Concerns\SendsPush;
 use App\Services\Payments\PaymentsSwitch;
 use Illuminate\Bus\Queueable;
@@ -23,7 +24,7 @@ use Illuminate\Notifications\Notification;
  */
 class WalletActivityNotification extends Notification implements ShouldQueue
 {
-    use DeliversOnNotificationsQueue, Queueable, SendsPush;
+    use DeliversOnNotificationsQueue, HeldWhilePaymentsOff, Queueable, SendsPush;
 
     /**
      * @param array{amount: string, reason?: string|null, reference?: string|null} $params
@@ -39,8 +40,7 @@ class WalletActivityNotification extends Notification implements ShouldQueue
      */
     public function via(mixed $notifiable): array
     {
-        // Checked again here so a notice queued before the switch went off is dropped too.
-        if (! app(PaymentsSwitch::class)->enabled()) {
+        if ($this->heldBack()) {
             return [];
         }
 
@@ -51,6 +51,12 @@ class WalletActivityNotification extends Notification implements ShouldQueue
         }
 
         return $channels;
+    }
+
+    /** Every money notice is about a screen that is hidden while payments are off. */
+    protected function concernsMoney(): bool
+    {
+        return true;
     }
 
     public function toMail(mixed $notifiable): MailMessage
