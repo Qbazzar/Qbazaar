@@ -66,9 +66,9 @@ function acceptedSection(accepted) {
 function unconfirmedSection(unconfirmed) {
   if (!unconfirmed || !unconfirmed.length) return '';
   const rows = unconfirmed.map((f) => [f.severity, f.category, f.page, f.viewport, f.component, f.property || '', cell(f.ref), cell(f.target), f.id]);
-  return `## Not reproduced (dropped)
+  return `## Seen once, not confirmed (dropped)
 
-New findings that a second capture of their page, width and phase did not find again: live data or timing, not the code. They are not counted above.
+New findings that were not in every one of up to two more captures of their page, width and phase: live data or timing, not the code. They are not counted above.
 
 ${table(['sev', 'category', 'page', 'vp', 'component', 'property', 'reference', 'target', 'id'], rows)}`;
 }

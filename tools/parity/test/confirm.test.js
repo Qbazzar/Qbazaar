@@ -2,7 +2,7 @@
 // and the dropped ones in the reports and the job summary.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { phaseOf, unitKeyOf, recaptureUnits, newSkips, confirmFindings, recaptureSkipReason, MAX_RECAPTURE_UNITS } = require('../src/confirm');
+const { phaseOf, unitKeyOf, recaptureUnits, newSkips, confirmFindings, confirmInRounds, recaptureSkipReason, MAX_RECAPTURE_UNITS, CONFIRM_ROUNDS } = require('../src/confirm');
 const { judgeGate } = require('../src/ci');
 const { buildMarkdown } = require('../src/report');
 const { merge } = require('../scripts/merge-reports');
@@ -80,15 +80,15 @@ test('the gate passes on findings a second capture dropped and lists them in the
   }) }]);
   assert.equal(verdict.passed, true);
   assert.equal(verdict.dropped, 1);
-  assert.match(verdict.markdown, /Confirmation pass: 1 new findings in 1 units; 1 units captured again, 1 findings not reproduced \(dropped\)\./);
-  assert.match(verdict.markdown, /Not reproduced on a second capture/);
+  assert.match(verdict.markdown, /Confirmation pass: 1 new findings in 1 units; 1 units captured again, 1 findings seen once, not confirmed \(dropped\)\./);
+  assert.match(verdict.markdown, /Seen once, not confirmed/);
   assert.match(verdict.markdown, /\| category \| en \| 1440 \| ca\.h1 \| font-size \| high \| 44px \| 16px \| flaky1 \|/);
   const reproduced = judgeGate([{ id: 'en-1440', report: legReport([finding('keep01')], {
     unconfirmed: [], confirmation: { fresh: 1, units: 1, recaptured: 1, inconclusive: [{ unit: 'page|category|1440', reason: 'capture failed' }], dropped: 0, skippedReason: null },
   }) }]);
   assert.equal(reproduced.passed, false);
   assert.match(reproduced.markdown, /1 second captures broke, so their findings count: page\|category\|1440/);
-  assert.doesNotMatch(judgeGate([{ id: 'en-1440', report: legReport([]) }]).markdown, /Confirmation pass|Not reproduced/);
+  assert.doesNotMatch(judgeGate([{ id: 'en-1440', report: legReport([]) }]).markdown, /Confirmation pass|Seen once/);
 });
 
 test('the merged report and report.md keep the dropped findings', () => {
@@ -96,7 +96,55 @@ test('the merged report and report.md keep the dropped findings', () => {
   const merged = merge([leg([finding('flaky1')]), leg([finding('flaky1'), finding('flaky2')]), leg(undefined)]);
   assert.deepEqual(merged.unconfirmed.map((f) => f.id), ['flaky1', 'flaky2']);
   const markdown = buildMarkdown({ ...merged, meta: { ...merged.meta, target: 't', reference: 'r', finishedAt: 'now' } });
-  assert.match(markdown, /## Not reproduced \(dropped\)/);
+  assert.match(markdown, /## Seen once, not confirmed \(dropped\)/);
   assert.match(markdown, /flaky2/);
-  assert.doesNotMatch(buildMarkdown({ ...leg([]), meta: { ...leg([]).meta, target: 't', reference: 'r', finishedAt: 'now' } }), /Not reproduced/);
+  assert.doesNotMatch(buildMarkdown({ ...leg([]), meta: { ...leg([]).meta, target: 't', reference: 'r', finishedAt: 'now' } }), /Seen once/);
+});
+
+// A fake capture: each round returns the findings the page "shows" in that round.
+const capturing = (...roundsOfFindings) => {
+  const calls = [];
+  const capture = async (units, round) => {
+    calls.push(units.map((u) => u.key));
+    const shown = roundsOfFindings[round - 1];
+    if (shown instanceof Error) return { second: [], inconclusive: units.map((u) => ({ unit: u.key, reason: shown.message })) };
+    return { second: shown, inconclusive: [] };
+  };
+  return { capture, calls };
+};
+
+test('a finding counts only when it shows up in every capture', async () => {
+  const fresh = [finding('real01'), finding('once01', { component: 'ca.aside' }), finding('twice1', { component: 'ca.list' })];
+  const run = capturing([finding('real01'), finding('twice1', { component: 'ca.list' })], [finding('real01')]);
+  const result = await confirmInRounds({ fresh, known, capture: run.capture });
+  assert.equal(CONFIRM_ROUNDS, 2);
+  assert.deepEqual(result.confirmed.map((f) => f.id), ['real01']);
+  assert.deepEqual(result.dropped.map((f) => [f.id, f.droppedInRound]), [['once01', 1], ['twice1', 2]]);
+  assert.equal(run.calls.length, 2);
+});
+
+test('a finding gone in the first recapture is not captured a third time, and nothing new means no capture at all', async () => {
+  const run = capturing([]);
+  const result = await confirmInRounds({ fresh: [finding('once01')], known, capture: run.capture });
+  assert.deepEqual(result.confirmed, []);
+  assert.equal(run.calls.length, 1);
+  const idle = capturing();
+  assert.deepEqual((await confirmInRounds({ fresh: [], known, capture: idle.capture })).confirmed, []);
+  assert.equal(idle.calls.length, 0);
+});
+
+test('a confirmation capture that breaks fails closed: the finding stays', async () => {
+  const run = capturing(new Error('capture failed'), new Error('capture failed'));
+  const result = await confirmInRounds({ fresh: [finding('real01')], known, capture: run.capture });
+  assert.deepEqual(result.confirmed.map((f) => f.id), ['real01']);
+  assert.equal(result.inconclusive.length, 2);
+  assert.deepEqual(result.dropped, []);
+});
+
+test('a step that failed on the reference side is confirmed the same way', async () => {
+  const stepFailed = finding('refstep', { component: 'scenario:account-security-modals', state: 'scenario:account-security-modals', property: 'step-failed', page: 'account', severity: 'low' });
+  const gone = await confirmInRounds({ fresh: [stepFailed], known, capture: capturing([]).capture });
+  assert.deepEqual(gone.dropped.map((f) => f.id), ['refstep']);
+  const stays = await confirmInRounds({ fresh: [stepFailed], known, capture: capturing([stepFailed], [stepFailed]).capture });
+  assert.deepEqual(stays.confirmed.map((f) => f.id), ['refstep']);
 });

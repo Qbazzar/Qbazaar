@@ -9,7 +9,7 @@ const { pairDescendants, referenceOnlyText, withKeptCopy } = require('../src/mat
 const { compareKeyframes } = require('../src/motion');
 const { arabicFontRule, flagRule } = require('../src/accepted');
 const { namesAnotherControl, routeMatches, CATEGORY_PAGES } = require('../src/flows');
-const { selectPages, referenceOnly, writeSkipReason, liveDataRule } = require('../src/pages');
+const { selectPages, referenceOnly, writeSkipReason, liveDataRule, emptyStateRule } = require('../src/pages');
 const { loadScenarios } = require('../scenarios');
 const { copyOf } = require('../src/scenarios');
 const { languageList } = require('../scenarios/dsl');
@@ -396,6 +396,10 @@ test('auth steps that send a code or a mail run only against a local web and API
   assert.equal(liveDataRule('saved-search', 'ss.notif.on').items, 'main article');
   assert.equal(liveDataRule('saved-search', 'ss.crumb.home'), null);
   assert.equal(liveDataRule('index', 'ca.list.card'), null);
+  // The empty-state button is compared only when the list is empty, never as a live-data element.
+  assert.equal(emptyStateRule('saved-search', 'ss.empty.btn').items, 'main article');
+  assert.equal(liveDataRule('saved-search', 'ss.empty.btn'), null);
+  assert.equal(emptyStateRule('saved-search', 'ss.notif.on'), null);
 });
 
 // The page audit's missing cards: the category's ad card is a liveData element, skipped only while the list is empty.
