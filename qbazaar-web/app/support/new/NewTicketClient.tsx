@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEarlyTypingRegister } from '@/hooks/useEarlyTyping';
 import { toast } from '@/lib/toast';
 import { z } from 'zod';
 
@@ -103,6 +104,7 @@ export function NewTicketClient() {
       email: '',
     },
   });
+  const register = useEarlyTypingRegister(form);
 
   // A member who arrives as the page opens would otherwise be held to the guest rules.
   useEffect(() => {
@@ -164,14 +166,14 @@ export function NewTicketClient() {
                 className={singleLineControlClass}
                 maxLength={160}
                 placeholder={t('support.subject_placeholder')}
-                {...form.register('subject')}
+                {...register('subject')}
               />
             )}
           </Field>
 
           <Field label={t('support.category_label')} required error={fieldErrorText(errors.category?.message)} className="gap-3">
             {(control) => (
-              <Select {...control} className={singleLineControlClass} {...form.register('category')}>
+              <Select {...control} className={singleLineControlClass} {...register('category')}>
                 {CATEGORIES.filter((category) => paymentsEnabled || category !== 'billing').map((category) => (
                   <option key={category} value={category}>
                     {t(`support.categories.${category}`)}
@@ -189,7 +191,7 @@ export function NewTicketClient() {
                 rows={6}
                 maxLength={4000}
                 placeholder={t('support.body_placeholder')}
-                {...form.register('body')}
+                {...register('body')}
               />
             )}
           </Field>
@@ -211,7 +213,7 @@ export function NewTicketClient() {
                   autoComplete="email"
                   dir="ltr"
                   placeholder={t('support.email_placeholder')}
-                  {...form.register('email')}
+                  {...register('email')}
                 />
               )}
             </Field>
