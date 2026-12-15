@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,20 @@ describe('FavoriteButton', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'false');
     fail(new Error('network'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Unsave' })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('saves once, as a member, when pressed before the session is restored', async () => {
+    vi.mocked(toggleFavorite).mockResolvedValue(undefined as never);
+    useAuthStore.setState({ user: null, accessToken: null, isHydrated: false });
+    render(<FavoriteButton adId="ad-1" />, { wrapper });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(toggleFavorite).not.toHaveBeenCalled();
+    act(() => useAuthStore.setState({ user: { id: 'u' } as User, accessToken: 't', isHydrated: true }));
+
+    await waitFor(() => expect(toggleFavorite).toHaveBeenCalledTimes(1));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('sends a guest to the login page with the page to return to', async () => {

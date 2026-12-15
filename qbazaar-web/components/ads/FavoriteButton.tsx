@@ -18,7 +18,7 @@ import { toast } from '@/lib/toast';
 import { HeartIcon } from '@/components/design-system/icons';
 import { useFavoritesStore } from '@/store/favorites';
 import { useToggleFavoriteMutation } from '@/lib/queries/favorites';
-import { useAuthStore } from '@/store/auth';
+import { useSessionGate } from '@/hooks/useSessionGate';
 import { ApiClientError } from '@/lib/api/auth';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
@@ -63,8 +63,7 @@ export function FavoriteButton({
   // wins, so an unsave on the wishlist shows at once and a rollback is visible.
   const favorited = storeKnown ? storeHasId : initialFavorited;
 
-  const isAuthenticated = useAuthStore((s) => Boolean(s.user && s.accessToken));
-  const isHydrated = useAuthStore((s) => s.isHydrated);
+  const whenSessionKnown = useSessionGate();
   const toggleMutation = useToggleFavoriteMutation();
 
   const labelKey = favorited
@@ -80,29 +79,30 @@ export function FavoriteButton({
       event.preventDefault();
       event.stopPropagation();
 
-      // Wait for auth hydration so we don't bounce a logged-in user to /login
-      // just because the access token hasn't rehydrated yet.
-      if (isHydrated && !isAuthenticated) {
-        toast.info(t('favorites.sign_in_required'));
-        router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
-        return;
-      }
-
-      toggleMutation.mutate(adId, {
-        onError: (err) => {
-          const code = err instanceof ApiClientError ? err.code : '';
-          if (code === 'FAVORITE_AD_NOT_FOUND') {
-            toast.error(t('favorites.errors.ad_not_found'));
-            return;
-          }
-          toast.error(
-            translateMaybeKey(`favorites.errors.${code.toLowerCase()}`) ||
-              t('common.error'),
-          );
-        },
+      // Wait for the session so a logged-in user is not bounced to /login
+      // (or sent as a guest) just because the token has not come back yet.
+      whenSessionKnown((isMember) => {
+        if (!isMember) {
+          toast.info(t('favorites.sign_in_required'));
+          router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
+          return;
+        }
+        toggleMutation.mutate(adId, {
+          onError: (err) => {
+            const code = err instanceof ApiClientError ? err.code : '';
+            if (code === 'FAVORITE_AD_NOT_FOUND') {
+              toast.error(t('favorites.errors.ad_not_found'));
+              return;
+            }
+            toast.error(
+              translateMaybeKey(`favorites.errors.${code.toLowerCase()}`) ||
+                t('common.error'),
+            );
+          },
+        });
       });
     };
-  }, [adId, isAuthenticated, isHydrated, router, toggleMutation]);
+  }, [adId, router, toggleMutation, whenSessionKnown]);
 
   return (
     <button

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,6 +52,18 @@ describe('ReportButton', () => {
     const here = `${window.location.pathname}${window.location.search}`;
     expect(push).toHaveBeenCalledWith(`/login?from=${encodeURIComponent(here)}`);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the report dialog when pressed before the session is restored', async () => {
+    useAuthStore.setState({ user: null, accessToken: null, isHydrated: false });
+    renderButton();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Report Ad' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => useAuthStore.setState({ user: { id: 'buyer' } as User, accessToken: 'AT', isHydrated: true }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('opens "Report this ad" with the five reasons of the reference', async () => {
