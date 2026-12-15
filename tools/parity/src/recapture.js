@@ -1,5 +1,5 @@
 // Confirmation pass (runner): captures again the units that produced findings the baseline does not know, and keeps
-// only the findings both captures share (confirm.js). The dropped ones go to report.json under "unconfirmed".
+// only the findings every capture shares (confirm.js). The dropped ones go to report.json under "unconfirmed".
 const fs = require('fs');
 const { auditPage } = require('./audit');
 const { auditRtl } = require('./rtl');
@@ -10,7 +10,7 @@ const { selectPages } = require('./pages');
 const { ensureBrowser } = require('./browser');
 const { Findings } = require('./findings');
 const { readBaseline, splitFindings } = require('./ci');
-const { recaptureUnits, newSkips, confirmFindings, recaptureSkipReason } = require('./confirm');
+const { recaptureUnits, newSkips, confirmInRounds, recaptureSkipReason, CONFIRM_ROUNDS } = require('./confirm');
 const { loadScenarios } = require('../scenarios');
 
 const UNIT_RUNNERS = {
@@ -75,24 +75,23 @@ async function confirmNewFindings(env, skipped, baselineFile) {
     if (summary.skippedReason) console.log(`confirmation: ${summary.skippedReason}`);
     return { findings: all, unconfirmed: [], summary };
   }
-  const second = [];
-  const inconclusive = new Set();
-  for (const unit of units) {
-    process.stdout.write(`confirm ${unit.key} (${unit.ids.length} new) ... `);
-    const result = await recaptureUnit(env, unit, skipped);
-    second.push(...result.findings);
-    summary.recaptured += 1;
-    if (result.broken) {
-      inconclusive.add(unit.key);
-      summary.inconclusive.push({ unit: unit.key, reason: result.broken });
+  const capture = async (roundUnits, round) => {
+    const second = [];
+    const inconclusive = [];
+    for (const unit of roundUnits) {
+      process.stdout.write(`confirm round ${round} ${unit.key} (${unit.ids.length} still new) ... `);
+      const result = await recaptureUnit(env, unit, skipped);
+      second.push(...result.findings);
+      if (result.broken) inconclusive.push({ unit: unit.key, reason: result.broken });
+      console.log(result.broken ? `inconclusive (${result.broken})` : 'done');
     }
-    console.log(result.broken ? `inconclusive (${result.broken})` : 'done');
-  }
-  const { dropped } = confirmFindings({ fresh, second, known, inconclusive });
-  const droppedIds = new Set(dropped.map((finding) => finding.id));
-  summary.dropped = dropped.length;
-  console.log(`confirmation: ${fresh.length} new findings, ${fresh.length - dropped.length} reproduced, ${dropped.length} not reproduced (dropped)`);
-  return { findings: all.filter((finding) => !droppedIds.has(finding.id)), unconfirmed: dropped, summary };
+    return { second, inconclusive };
+  };
+  const result = await confirmInRounds({ fresh, known, capture });
+  const droppedIds = new Set(result.dropped.map((finding) => finding.id));
+  Object.assign(summary, { recaptured: result.recaptured, inconclusive: result.inconclusive, dropped: result.dropped.length, rounds: CONFIRM_ROUNDS });
+  console.log(`confirmation: ${fresh.length} new findings, ${result.confirmed.length} in every capture, ${result.dropped.length} seen once or not in every capture (dropped)`);
+  return { findings: all.filter((finding) => !droppedIds.has(finding.id)), unconfirmed: result.dropped, summary };
 }
 
 module.exports = { confirmNewFindings, recaptureUnit };

@@ -37,6 +37,42 @@ test('the gate summary says when the signed-in pages were skipped for want of th
   assert.doesNotMatch(judgeGate([{ id: 'en-1440', report: report([]) }]).markdown, /skipped\*\*/);
 });
 
+test('a job that requires coverage fails when a leg lost the login or a phase, and names the pages', () => {
+  const lose = (skipped) => judgeGate([{ id: 'en-1440', report: report([], skipped) }, { id: 'ar', report: report([]) }], { requireCoverage: true });
+  const cases = [
+    [{ what: 'demo login', reason: 'QB_DEMO_EMAIL / QB_DEMO_PASSWORD are set but the login did not leave /login' }, 'demo login'],
+    [{ what: 'account', reason: NEEDS_LOGIN }, 'account'],
+    [{ what: 'flows', reason: 'stopped: browser closed' }, 'flows'],
+    [{ what: 'wallet @1440', reason: 'capture failed: timeout' }, 'wallet @1440'],
+    [{ what: 'scenario account-edit-name-modal @1440', reason: 'run failed: no element' }, 'scenario account-edit-name-modal'],
+  ];
+  for (const [skip, name] of cases) {
+    const verdict = lose([skip]);
+    assert.equal(verdict.passed, false, skip.reason);
+    assert.deepEqual(verdict.lost.map((l) => l.leg), ['en-1440']);
+    assert.match(verdict.markdown, /Coverage lost \(fails the check\)/);
+    assert.ok(verdict.markdown.includes(name), name);
+  }
+  assert.equal(lose([{ what: 'x', reason: 'warning: a click changes nothing' }, { what: 'y', reason: 'the target page shows no saved ads (live data)' }]).passed, true);
+});
+
+test('coverage is not judged unless the job asks for it, so the production gate keeps its rules', () => {
+  const lost = report([], [{ what: 'account', reason: NEEDS_LOGIN }, { what: 'flows', reason: 'stopped: x' }]);
+  assert.equal(judgeGate([{ id: 'en-1440', report: lost }], { demoAccount: true }).passed, true);
+  assert.equal(judgeGate([{ id: 'en-1440', report: lost }]).passed, true);
+});
+
+test('the summary carries the title and the baseline file the job names', () => {
+  const baseline = { parity: { measuredOn: { run: '1', head: 'abcdef0123456789' }, findings: { aaaaaaaaaaaa: { severity: 'high', what: 'x' } } } };
+  const local = judgeGate([{ id: 'en-1440', report: report([finding]) }], { baseline, title: 'Parity · local stack', baselineFile: 'tools/parity/baseline-local.json' });
+  assert.match(local.markdown, /^## Parity · local stack/);
+  assert.match(local.markdown, /baseline-local\.json/);
+  assert.doesNotMatch(local.markdown, /Web · Parity gate|baseline\.json`/);
+  const production = judgeGate([{ id: 'en-1440', report: report([finding]) }], { baseline });
+  assert.match(production.markdown, /^## Web · Parity gate/);
+  assert.match(production.markdown, /tools\/parity\/baseline\.json/);
+});
+
 const baselineOf = (findings) => ({ parity: { measuredOn: { run: '1', head: 'abcdef0123456789' }, findings } });
 
 test('a finding the baseline lists is reported but passes; a new one or a worse one fails', () => {

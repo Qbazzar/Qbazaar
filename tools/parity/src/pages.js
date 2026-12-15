@@ -1,7 +1,13 @@
 // Loads pages.json and resolves routes, viewports and login needs for a run.
+const fs = require('fs');
 const pagesFile = require('../pages.json');
 
 const ALL_VIEWPORTS = [1440, 744, 390];
+
+// pages.json names the production sample ad and sellers. A run against a local API seeds its own rows, so the job
+// that boots one writes their ids to a JSON file and points QB_PARITY_IDS at it; those ids win.
+const idsFile = process.env.QB_PARITY_IDS;
+const ids = idsFile ? { ...pagesFile.ids, ...JSON.parse(fs.readFileSync(idsFile, 'utf8')) } : pagesFile.ids;
 
 function resolveRoute(route, ids) {
   return route.replace(/\{(\w+)\}/g, (_, key) => ids[key]);
@@ -12,7 +18,7 @@ function selectPages(config) {
     .filter((p) => !config.pages || config.pages.includes(p.id))
     .map((p) => ({
       ...p,
-      route: resolveRoute(p.route, pagesFile.ids),
+      route: resolveRoute(p.route, ids),
       aliases: p.aliases || [],
       viewports: (p.viewports || ALL_VIEWPORTS).filter((w) => config.viewports.some((v) => v.width === w)),
     }));
@@ -36,6 +42,17 @@ function liveDataRule(pageId, elementId) {
   const page = pagesFile.pages.find((p) => p.id === pageId);
   return page && page.liveData && page.liveData.elements.includes(elementId) ? page.liveData : null;
 }
+
+/**
+ * Inventory elements that exist only in the empty state of a list (pages.json liveData.emptyElements): the "Browse Ads"
+ * button of an empty saved-search list. Returns the page's rule when it names this element, else null.
+ */
+function emptyStateRule(pageId, elementId) {
+  const page = pagesFile.pages.find((p) => p.id === pageId);
+  return page && page.liveData && (page.liveData.emptyElements || []).includes(elementId) ? page.liveData : null;
+}
+
+const emptyStateReason = (rule) => `the target page lists ${rule.what}, so its empty-state element is not on the page (compared only when the list is empty, live data not a design difference)`;
 
 /** True when the target page shows none of the items a live-data element needs (an empty result or account list). */
 async function lacksLiveData(page, rule) {
@@ -61,7 +78,9 @@ async function liveDataTexts(page, pageId) {
  */
 async function liveDataSkipReason(page, pageId, elementId) {
   const rule = liveDataRule(pageId, elementId);
-  return rule && (await lacksLiveData(page, rule)) ? liveDataReason(rule) : null;
+  if (rule) return (await lacksLiveData(page, rule)) ? liveDataReason(rule) : null;
+  const empty = emptyStateRule(pageId, elementId);
+  return empty && !(await lacksLiveData(page, empty)) ? emptyStateReason(empty) : null;
 }
 
-module.exports = { selectPages, referenceOnly, writeSkipReason, liveDataRule, liveDataSkipReason, liveDataTexts, ids: pagesFile.ids };
+module.exports = { selectPages, referenceOnly, writeSkipReason, liveDataRule, emptyStateRule, liveDataSkipReason, liveDataTexts, ids };

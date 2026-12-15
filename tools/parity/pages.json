@@ -2,7 +2,8 @@
   "ids": {
     "ad": "01m4edcmd846zpsr94e2jet5ma",
     "privateSeller": "01m4ecc3jmtf34yvyky9barj1z",
-    "businessSeller": "01m4ecc3jafmmk99mz9q5qc13f"
+    "businessSeller": "01m4ecc3jafmmk99mz9q5qc13f",
+    "order": ""
   },
   "pages": [
     { "id": "index", "reference": "index.html", "route": "/" },
@@ -28,11 +29,14 @@
     { "id": "wishlist", "reference": "wishlist.html", "route": "/account/favorites", "login": true,
       "liveData": { "items": "main article", "elements": ["wishlist.card", "wishlist.clear"], "what": "saved ads on the demo account" } },
     { "id": "saved-search", "reference": "saved-search.html", "route": "/account/saved-searches", "login": true,
-      "liveData": { "items": "main article", "elements": ["ss.viewResult", "ss.notif.on", "ss.notif.track", "ss.notif.knob"], "what": "saved searches on the demo account" } },
+      "liveData": { "items": "main article", "elements": ["ss.viewResult", "ss.notif.on", "ss.notif.track", "ss.notif.knob"], "emptyElements": ["ss.empty.btn"], "what": "saved searches on the demo account" } },
     { "id": "sales-overview", "reference": "sales-overview.html", "route": "/account/orders", "login": true },
     { "id": "payment-method", "reference": "payment-method.html", "route": "/account/wallet/bank-accounts", "login": true },
     { "id": "buy-now", "reference": "buy-now.html", "route": "/ads/{ad}/buy", "login": true },
     { "id": "offer", "reference": "offer.html", "route": "/ads/{ad}/offer", "login": true },
+    { "id": "users", "reference": "users.html", "route": "/account/following", "aliases": ["/account/followers"], "login": true },
+    { "id": "checkout", "reference": "checkout.html", "route": "/checkout/{order}", "login": true,
+      "writes": "needs an order id, which only the orders a local API seeds provide" },
     { "id": "enter-number", "reference": "enter-number.html", "route": "/verify-otp" },
     { "id": "login", "reference": "login.html", "route": "/login" },
     { "id": "signup", "reference": "signup.html", "route": "/register" },
@@ -43,10 +47,8 @@
     { "id": "new-password", "reference": "new-password.html", "route": "/reset-password?email=reviewer%40example.com&token=preview" }
   ],
   "referenceOnly": [
-    { "reference": "users.html", "note": "Followers / following list: no Next.js route yet (FE-16.6)" },
     { "reference": "premium.html", "note": "Premium subscription: not planned in M3" },
     { "reference": "financing.html", "note": "Flexible financing: not planned in M3, prototype-only page" },
-    { "reference": "checkout.html", "note": "Needs an order id (/checkout/[orderId]); creating an order writes data, so it is checked only against a local target" },
     { "reference": "preview.html", "note": "Step 2 of the /post-ad wizard; covered by the post-ad-wizard scenario" },
     { "reference": "publish.html", "note": "Step 3 of the /post-ad wizard; covered by the post-ad-wizard scenario" },
     { "reference": "auth.html", "note": "Legacy page that redirects to login.html" },
