@@ -1,4 +1,5 @@
 import { account } from '../lib/accounts';
+import { serverChatLine } from '../lib/i18n';
 import {
   afterReload,
   amountText,
@@ -430,6 +431,22 @@ scenario(
       });
       await expect(buyer.page.getByRole('link', { name: ctx.tr('orders.card.checkout') })).toHaveCount(0);
       await buyer.shot('rejection seen by the buyer');
+    });
+
+    await ctx.step('The line the server writes into the chat is in the language of the page, not of the saved account language', async () => {
+      // Both accounts have English saved, so in the Arabic run a wrong (account) language would show the English line.
+      const other = ctx.locale === 'ar' ? 'en' : 'ar';
+      if (ctx.locale === 'ar') {
+        expect(account(BUYER).language, 'the buyer has another language saved than the page').toBe('en');
+        expect(account('c_seller_biz').language, 'the seller has another language saved than the page').toBe('en');
+      }
+      const line = serverChatLine(ctx.locale, 'purchase_request', 'rejected');
+      const wrong = serverChatLine(other, 'purchase_request', 'rejected');
+      for (const [label, person] of [['seller', seller], ['buyer', buyer]] as const) {
+        await expect(person.page.getByText(line, { exact: true }).first(), `the ${label} sees "${line}" in the chat`).toBeVisible();
+        await expect(person.page.getByText(wrong, { exact: true }), `the ${label} sees no line in the other language`).toHaveCount(0);
+      }
+      await buyer.shot('chat line in the page language');
     });
   },
 );

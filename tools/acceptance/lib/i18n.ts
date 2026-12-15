@@ -45,3 +45,17 @@ export function trPattern(locale: Locale, key: string): RegExp {
   const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{\w+\\\}/g, '.+?');
   return new RegExp(escaped, 'i');
 }
+
+const API_LANG_DIR = process.env.ACCEPTANCE_API_LANG_DIR ?? path.resolve(__dirname, '../../../qbazaar-api/lang');
+
+/**
+ * A line the SERVER writes into a chat (lang/<locale>/chat.php), e.g. `serverChatLine('en', 'purchase_request', 'rejected')`.
+ * Only plain lines without placeholders are supported.
+ */
+export function serverChatLine(locale: Locale, group: string, name: string): string {
+  const source = fs.readFileSync(path.join(API_LANG_DIR, locale, 'chat.php'), 'utf8');
+  const block = source.match(new RegExp(`'${group}'\\s*=>\\s*\\[([\\s\\S]*?)\\]`));
+  const line = block?.[1].match(new RegExp(`'${name}'\\s*=>\\s*'([^']*)'`));
+  if (!line) throw new Error(`No server chat line ${group}.${name} in lang/${locale}/chat.php`);
+  return line[1];
+}

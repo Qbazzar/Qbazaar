@@ -202,8 +202,11 @@ export async function gotoSignedIn(who: Actor, pathName: string): Promise<void> 
   await who.goto(pathName);
 }
 
-/** A date and a time as the order pages print them ("Jun 2, 2026, 3:30 PM"; Arabic uses Latin digits too). */
-export const DATE_AND_TIME = /\d{4}.*\d{1,2}:\d{2}/;
+/**
+ * A date and a time as the order pages print them: "Jun 2, 2026, 3:30 PM" (Arabic: "2 يونيو 2026، 3:30 م", Latin digits).
+ * It needs a month word with a day, a four-digit year and a clock time, so a stray number cannot satisfy it.
+ */
+export const DATE_AND_TIME = /(?:[^\d\s,،]{3,}\.?\s+\d{1,2}|\d{1,2}\s+[^\d\s,،]{3,})[,،]?\s+\d{4}[^\d]{1,6}\d{1,2}:\d{2}/;
 
 /** A message with a `{date}` slot as a pattern that only a real date and time can fill. */
 export function messageWithDate(text: string): RegExp {

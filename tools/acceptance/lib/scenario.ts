@@ -54,10 +54,10 @@ const VIEWPORTS = {
   phone: { width: 390, height: 844 },
 } as const;
 
-/** Small files: the video is scaled down, the screenshots keep the full size. */
+/** Big enough to read the text in the video; the screenshots keep the full size. */
 const VIDEO_SIZE = {
-  desktop: { width: 800, height: 500 },
-  phone: { width: 360, height: 780 },
+  desktop: { width: 1280, height: 800 },
+  phone: { width: 390, height: 844 },
 } as const;
 
 /** One person on one screen: a browser context with a video, plus an API client for setting data up. */

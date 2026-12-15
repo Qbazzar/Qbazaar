@@ -272,5 +272,10 @@ export async function expectResultsRendered(page: Page, emptyText: string): Prom
   await page.waitForLoadState('networkidle');
   const main = page.locator('main');
   await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
-  await expect(main.locator('ul[aria-label] a[href^="/ads/"]').first().or(main.getByText(emptyText).first())).toBeVisible();
+  // Not `.or()`: a page with no results still lists recommended ads, so both sides match and strict mode throws.
+  await expect(async () => {
+    const cards = await main.locator('ul[aria-label] a[href^="/ads/"]').count();
+    const emptyShown = await main.getByText(emptyText).first().isVisible();
+    expect(cards > 0 || emptyShown, 'a result list or the empty notice is on screen').toBe(true);
+  }).toPass({ timeout: 15_000 });
 }

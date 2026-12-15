@@ -612,11 +612,13 @@ scenario(
         await blockerScreen.goto(searchPage);
         await expectResultsRendered(blockerScreen.page, emptyText);
         await expect(adLink(blockerScreen)).toHaveCount(0);
+        expect(await blockerScreen.page.content(), 'nothing of the blocked ad is in the page, even hidden').not.toContain(blockedAd.id);
       });
       await ctx.step('The blocker finds none of the blocked member ads in the category page', async () => {
         await blockerScreen.goto(categoryPage);
         await expectResultsRendered(blockerScreen.page, emptyText);
         await expect(adLink(blockerScreen)).toHaveCount(0);
+        expect(await blockerScreen.page.content(), 'nothing of the blocked ad is in the page, even hidden').not.toContain(blockedAd.id);
       });
       await ctx.step('The blocked member does not see the blocker either', async () => {
         await blockedScreen.goto(`/u/${blocker.id}`);
