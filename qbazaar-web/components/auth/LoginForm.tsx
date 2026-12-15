@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEarlyTypingRef, useEarlyTypingRegister } from '@/hooks/useEarlyTyping';
 import { toast } from '@/lib/toast';
 
 import { Button } from '@/components/design-system/Button';
@@ -35,12 +36,14 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
   const completeSignIn = useCompleteSignIn();
   // Unticked as in login.html: the sign-in then ends when the browser closes.
   const [remember, setRemember] = useState(false);
+  const adoptRemember = useEarlyTypingRef(useCallback((typed: string | boolean) => setRemember(typed === true), []));
 
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { identifier: '', password: '' },
     mode: 'onBlur',
   });
+  const register = useEarlyTypingRegister(form);
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
@@ -90,7 +93,7 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
               dir="ltr"
               className={cn(authInputClass, 'rtl:placeholder:text-right')}
               placeholder={t('auth.login.identifier_placeholder')}
-              {...form.register('identifier')}
+              {...register('identifier')}
             />
           )}
         </Field>
@@ -107,7 +110,7 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
               {...control}
               autoComplete="current-password"
               placeholder={t('auth.login.password_placeholder')}
-              {...form.register('password')}
+              {...register('password')}
             />
           )}
         </Field>
@@ -117,6 +120,7 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
             <input
               type="checkbox"
               name="remember"
+              ref={adoptRemember}
               checked={remember}
               onChange={(event) => setRemember(event.target.checked)}
               className={cn('size-[18px] shrink-0 cursor-pointer accent-qb-brand', focusRing)}

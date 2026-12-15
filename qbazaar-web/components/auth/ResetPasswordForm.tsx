@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEarlyTypingRegister } from '@/hooks/useEarlyTyping';
 import { toast } from '@/lib/toast';
 
 import { Button, buttonVariants } from '@/components/design-system/Button';
@@ -44,6 +45,7 @@ export function ResetPasswordForm() {
     },
     mode: 'onBlur',
   });
+  const register = useEarlyTypingRegister(form);
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
@@ -111,8 +113,8 @@ export function ResetPasswordForm() {
       <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col">
         {/* email + token are query-driven; we still register them so RHF posts
             the full ResetPasswordRequest shape and validates them via Zod. */}
-        <input type="hidden" {...form.register('email')} />
-        <input type="hidden" {...form.register('token')} />
+        <input type="hidden" {...register('email')} />
+        <input type="hidden" {...register('token')} />
 
         <Field
           label={t('auth.reset_password.password_label')}
@@ -126,7 +128,7 @@ export function ResetPasswordForm() {
               {...control}
               autoComplete="new-password"
               placeholder={t('auth.reset_password.password_placeholder')}
-              {...form.register('password')}
+              {...register('password')}
             />
           )}
         </Field>
@@ -143,7 +145,7 @@ export function ResetPasswordForm() {
               {...control}
               autoComplete="new-password"
               placeholder={t('auth.reset_password.password_confirmation_placeholder')}
-              {...form.register('password_confirmation')}
+              {...register('password_confirmation')}
             />
           )}
         </Field>

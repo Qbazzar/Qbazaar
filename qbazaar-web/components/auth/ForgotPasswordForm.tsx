@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEarlyTypingRegister } from '@/hooks/useEarlyTyping';
 import { toast } from '@/lib/toast';
 
 import { Button } from '@/components/design-system/Button';
@@ -40,6 +41,7 @@ export function ForgotPasswordForm() {
     defaultValues: { email: '' },
     mode: 'onBlur',
   });
+  const register = useEarlyTypingRegister(form);
 
   const send = async (values: ForgotPasswordInput) => {
     try {
@@ -130,7 +132,7 @@ export function ForgotPasswordForm() {
                   dir="ltr"
                   className={cn(authInputClass, 'rtl:placeholder:text-right')}
                   placeholder={t('auth.forgot_password.email_placeholder')}
-                  {...form.register('email')}
+                  {...register('email')}
                 />
               )}
             </Field>
