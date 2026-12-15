@@ -72,15 +72,23 @@ export async function submitSignInForm(actor: Actor, identifier: string, passwor
   await actor.page.getByRole('button', { name: actor.tr('auth.login.submit'), exact: true }).click();
 }
 
-/** Types a six digit code into the six boxes (focus selects a box, so typing also replaces a wrong code). */
+/** The six code boxes of the page. */
+function codeBoxes(actor: Actor) {
+  return actor.page.getByRole('group', { name: actor.tr('auth.verify_otp.code_label') }).locator('input');
+}
+
+/** A refused code (wrong, expired, used) empties the boxes, so the next code can be typed at once (PR #373). */
+export async function expectCodeBoxesEmpty(actor: Actor): Promise<void> {
+  const inputs = codeBoxes(actor);
+  for (let index = 0; index < 6; index += 1) await expect(inputs.nth(index)).toHaveValue('');
+}
+
+/** Types a six digit code into the six boxes, which must be enabled and empty: the page submits at the sixth digit. */
 export async function typeCode(actor: Actor, code: string): Promise<void> {
-  const boxes = actor.page.getByRole('group', { name: actor.tr('auth.verify_otp.code_label') });
-  await expect(boxes).toBeVisible();
-  const inputs = boxes.locator('input');
-  // The boxes are disabled while the page sends the previous code; typing into them then loses digits.
+  await expect(actor.page.getByRole('group', { name: actor.tr('auth.verify_otp.code_label') })).toBeVisible();
+  const inputs = codeBoxes(actor);
   for (let index = 0; index < 6; index += 1) await expect(inputs.nth(index)).toBeEnabled();
-  // The page submits as soon as six digits are in the boxes, so typing over an old full code would send mixed codes; empty them first.
-  for (let index = 0; index < 6; index += 1) await inputs.nth(index).fill('');
+  await expectCodeBoxesEmpty(actor);
   await inputs.first().click();
   await actor.page.keyboard.type(code);
 }

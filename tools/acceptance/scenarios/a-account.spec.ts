@@ -1,5 +1,6 @@
 import { account, apiAs } from '../lib/accounts';
 import {
+  expectCodeBoxesEmpty,
   expireActiveCode,
   freshPerson,
   localDigits,
@@ -136,12 +137,14 @@ scenario(
     await ctx.step('A wrong code is refused with a clear message', async () => {
       await typeCode(member, wrongCodeFor(firstCode));
       await expect(refusal('auth.errors.AUTH_005')).toBeVisible();
+      await expectCodeBoxesEmpty(member);
       await member.shot('wrong code refused');
     });
     await ctx.step('The right code is refused once it has expired', async () => {
       expireActiveCode(person.phone);
       await typeCode(member, firstCode);
       await expect(refusal('auth.errors.AUTH_004')).toBeVisible();
+      await expectCodeBoxesEmpty(member);
       await member.shot('expired code refused');
     });
 

@@ -125,12 +125,10 @@ export async function reloadUntilVisible(page: Page, target: () => Locator): Pro
   }).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
 }
 
-/** Clicks the trigger until the dialog is up: a click before the page is ready to react is ignored by the product. */
+/** One press, like a person: a press before the session is restored waits and then opens the dialog (PR #373), so there is no retry here. */
 export async function openDialogBy(trigger: Locator, dialogTitle: Locator): Promise<void> {
-  await expect(async () => {
-    if (!(await dialogTitle.isVisible())) await trigger.click();
-    await expect(dialogTitle).toBeVisible({ timeout: 3_000 });
-  }).toPass({ timeout: 30_000, intervals: [500, 1_000, 2_000] });
+  await trigger.click();
+  await expect(dialogTitle).toBeVisible();
 }
 
 export type ReportDecision = 'dismiss' | 'resolve' | 'action';

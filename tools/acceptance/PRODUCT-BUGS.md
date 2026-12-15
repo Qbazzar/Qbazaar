@@ -66,13 +66,13 @@ Expected: a loading box, then the photo appears by itself. PR #371 shows a "Gett
 Actual: right after sending, the preview is still queued, so the message's `media.url` falls back to the signed original link. The media route answers 404 for that link until the metadata is stripped or a preview exists. The `<img>` asks once and stays broken until the thread is fetched again. Evidence: the first attempt's screenshot shows the broken image with its alt text.
 D2 now sends the photo and waits for it to appear without a reload and without reopening the chat, and fails if a broken image is ever visible. The run records every failed image request to `/api/v1/media/` in `debug/<scenario>__api-failures.json`; a 404 there is evidence, not a failure by itself.
 
-### Bug 7: a button pressed in the first moment after a page opens does nothing, and says nothing (fix: branch fix/early-clicks, PR number to follow)
+### Bug 7: a button pressed in the first moment after a page opens does nothing, and says nothing (fixed by PR #373, merged)
 
 Scenarios: E4 and E5 (English), both attempts, in run 49257926699.
 Steps: open a page while signed in and press a button at once (for example the report or support button), before the page has finished restoring the session.
 Expected: the press works, or the page tells the person to try again.
 Actual: the press is lost without any message. The person sees nothing happen and has to press again.
-The tests press as soon as the button is visible, like a person would, and do not wait to hide this.
+PR #373 makes a press before the session is restored wait and then run once (block, report, favourite, support form), and a refused code now empties the code boxes. The tests press once, like a person, with no retry.
 
 ## Test mistakes that looked like product problems
 
