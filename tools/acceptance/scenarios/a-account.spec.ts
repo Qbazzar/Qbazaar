@@ -30,9 +30,10 @@ scenario(
     const user = await ctx.actor('member', 'a_user');
 
     await ctx.step('Open the sign-in page and sign in', () => user.signIn());
-    await ctx.step('The member is signed in: the account page opens', async () => {
+    await ctx.step('The member is signed in: the account page opens and shows the member\'s own name', async () => {
       await user.goto('/account');
       await expect(user.page).toHaveURL(/\/account/);
+      await expect(user.page.getByText(user.who!.name, { exact: true }).filter({ visible: true }).first()).toBeVisible();
       await user.shot('account page after sign-in');
     });
   },
@@ -116,8 +117,8 @@ scenario(
   {
     id: 'A4',
     axis: 'A',
-    titleEn: 'Wrong, expired and used codes are refused; a new code can be requested',
-    titleAr: 'الرمز الخاطئ والمنتهي والمستخدم يُرفض، ويمكن طلب رمز جديد',
+    titleEn: 'Wrong, expired and used codes are refused; a new code can be requested (expiry is made by moving the code time back in the database)',
+    titleAr: 'الرمز الخاطئ والمنتهي والمستخدم يُرفض، ويمكن طلب رمز جديد (الانتهاء يتم بإرجاع وقت الرمز في قاعدة البيانات)',
   },
   async (ctx) => {
     const person = freshPerson('codes');
@@ -140,7 +141,7 @@ scenario(
       await expectCodeBoxesEmpty(member);
       await member.shot('wrong code refused');
     });
-    await ctx.step('The right code is refused once it has expired', async () => {
+    await ctx.step('Move the code time back in the database: the right code is refused as expired', async () => {
       expireActiveCode(person.phone);
       await typeCode(member, firstCode);
       await expect(refusal('auth.errors.AUTH_004')).toBeVisible();
@@ -399,6 +400,8 @@ scenario(
       await member.page.locator('input[name="password"]').fill(member.who!.password);
       await member.page.getByRole('button', { name: 'دخول' }).click();
       await expect(member.page).toHaveURL(/\/admin\/login/);
+      // The staff screen answers in the server language, so either wording of the generic "auth.failed" counts.
+      await expect(member.page.locator('#email-error')).toHaveText(/These credentials do not match our records\.|بيانات الاعتماد المُدخلة غير صحيحة/);
       await member.shot('member refused at staff sign-in');
     });
     await ctx.step('Staff pages stay closed to that member', async () => {

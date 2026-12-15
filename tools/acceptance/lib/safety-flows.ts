@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { account, apiAs, type ApiResult } from './accounts';
 import { signInAdmin } from './admin';
 import { sql } from './stack';
+import { openConversation, typeAndSend } from './messaging-flows';
 import type { Actor } from './scenario';
 import type { Locale } from './i18n';
 
@@ -164,7 +165,112 @@ export async function startConversation(buyerKey: string, adId: string): Promise
   return unwrap<{ id: string }>(result).id;
 }
 
-/** True when the API refused with a 4xx (not a success, not a crash). */
-export function isRefusal(result: ApiResult): boolean {
-  return result.status >= 400 && result.status < 500;
+/**
+ * The exact refusals of the API (qbazaar-api/app/Exceptions/ErrorCode.php, status groups at lines 288-360):
+ * a block is MSG_001 (403, line 89; a deal that already exists answers USER_006, line 47), a hidden member is
+ * USER_001 (404, line 42), a hidden ad is AD_001 (404, line 65), a chat that is not the reporter's is REPORT_003
+ * (422, line 119) and a report about oneself is REPORT_001 (422, line 117).
+ */
+export const REFUSED = {
+  blocked: { status: 403, code: 'MSG_001' },
+  memberHidden: { status: 404, code: 'USER_001' },
+  adHidden: { status: 404, code: 'AD_001' },
+  notYourChat: { status: 422, code: 'REPORT_003' },
+  ownReport: { status: 422, code: 'REPORT_001' },
+} as const;
+
+export interface Expected {
+  status: number;
+  code?: string;
+}
+
+/** The answer must be exactly this status and error code: a validation error (422, VALIDATION_FAILED) never passes for a block. */
+export function expectRefusal(result: ApiResult, expected: Expected, what: string): void {
+  const actual = { status: result.status, code: errorCode(result) };
+  expect(actual, `${what} answered ${actual.status} ${actual.code ?? ''}`.trim()).toEqual(expected);
+}
+
+/** The control of a refusal: the same call is accepted when nothing stands in the way. */
+export function expectAccepted(result: ApiResult, what: string): void {
+  expect(result.status, `${what} answered ${errorCode(result) ?? result.status}`).toBeLessThan(300);
+}
+
+/** What the screen's own request got from the API. */
+export interface ScreenAnswer {
+  status: number;
+  code?: string;
+}
+
+/** Runs `act` on the screen and reads the answer of the POST it sends to `…${pathEnd}`. */
+export async function answerOf(page: Page, pathEnd: string, act: () => Promise<void>): Promise<ScreenAnswer> {
+  const [response] = await Promise.all([
+    page.waitForResponse((reply) => reply.request().method() === 'POST' && new URL(reply.url()).pathname.endsWith(pathEnd)),
+    act(),
+  ]);
+  const body = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
+  return { status: response.status(), code: body?.error?.code };
+}
+
+export function expectAnswer(answer: ScreenAnswer, expected: Expected, what: string): void {
+  expect(answer, `${what} answered ${answer.status} ${answer.code ?? ''}`.trim()).toEqual(expected);
+}
+
+/** An alert on the page that says `text` (the refusal as the person reads it). */
+export function alertSaying(page: Page, text: string): Locator {
+  return page.getByRole('alert').filter({ hasText: text });
+}
+
+/** Types a message in the open chat of `person` and returns what the API answered. */
+export async function sendInChat(person: Actor, conversationId: string, text: string): Promise<ScreenAnswer> {
+  await openConversation(person, conversationId);
+  return answerOf(person.page, `/conversations/${conversationId}/messages`, () => typeAndSend(person, text));
+}
+
+/** Where the offer form stops: `start` is the chat it opens first, `offer` the offer itself. */
+export type OfferStage = 'start' | 'offer';
+
+/** Fills the "Make an offer" page of an ad and sends it; returns the answer of the request of `stage`. */
+export async function offerOnScreen(person: Actor, adId: string, stage: OfferStage): Promise<ScreenAnswer> {
+  await person.goto(`/ads/${adId}/offer`);
+  await person.page.getByLabel(person.tr('orders.deal.your_offer')).fill('800');
+  const send = person.page.getByRole('button', { name: person.tr('orders.deal.send_offer') });
+  return answerOf(person.page, stage === 'start' ? '/conversations' : '/offers', () => send.click());
+}
+
+/** Sends the "Buy now" request of an ad from its page and returns what the API answered. */
+export async function requestOnScreen(person: Actor, adId: string): Promise<ScreenAnswer> {
+  await person.goto(`/ads/${adId}/buy`);
+  const send = person.page.getByRole('button', { name: person.tr('orders.deal.send_request') });
+  return answerOf(person.page, `/ads/${adId}/purchase-requests`, () => send.click());
+}
+
+/** Sets the ad up so the offer and buy pages let a buyer through (live offering, price, one piece, not reserved). */
+export function makeDealable(adId: string): void {
+  sql(
+    `UPDATE ads SET ad_type = 'offering', price_type = 'negotiable', quantity = 1, reserved_at = NULL,
+       price = IF(price IS NULL OR price <= 0, 1000, price) WHERE id = '${adId}'`,
+  );
+}
+
+/** Takes back the control offer of a buyer, so a second run starts clean. */
+export async function withdrawOpenOffers(buyerKey: string, adId: string): Promise<void> {
+  const rows = sql(`SELECT id FROM offers WHERE ad_id = '${adId}' AND buyer_id = '${account(buyerKey).id}' AND status = 'pending'`);
+  for (const [id] of rows) expectAccepted(await apiAs(buyerKey).post(`/offers/${id}/withdraw`), 'withdrawing the control offer');
+}
+
+/** Cancels the control purchase request of a buyer. */
+export async function cancelOpenRequests(buyerKey: string, adId: string): Promise<void> {
+  const rows = sql(`SELECT id FROM purchase_requests WHERE ad_id = '${adId}' AND buyer_id = '${account(buyerKey).id}' AND status = 'pending'`);
+  for (const [id] of rows) expectAccepted(await apiAs(buyerKey).post(`/purchase-requests/${id}/cancel`), 'cancelling the control request');
+}
+
+/**
+ * Waits until a result list (search or category) has finished loading: nothing is busy and either the cards or
+ * the empty notice is on screen, so "the ad is not there" is read from a rendered list, not an empty first paint.
+ */
+export async function expectResultsRendered(page: Page, emptyText: string): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  const main = page.locator('main');
+  await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(main.locator('ul[aria-label] a[href^="/ads/"]').first().or(main.getByText(emptyText).first())).toBeVisible();
 }

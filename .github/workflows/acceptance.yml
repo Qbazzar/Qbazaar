@@ -10,11 +10,12 @@ name: Acceptance · recorded run
 # and database, and the tests refuse to start unless every origin is local (tools/acceptance/lib/env.ts). The
 # accounts are created in the throwaway database with passwords generated at run time and masked in the log.
 #
-# Same approach as parity-local.yml (branch ci/parity-local-signed-in): once its .github/actions/web-serve is in
-# main this job can use that action instead of the inline web steps below.
+# The shared .github/actions/web-serve action is not used on purpose: it builds the web against the production API
+# origin and installs tools/parity, while this run needs a build that names the local API (checked below).
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'tools/acceptance/**'
       - '.github/workflows/acceptance.yml'
@@ -33,8 +34,10 @@ env:
 jobs:
   acceptance:
     name: Acceptance · recorded run
+    # A draft pull request does not start the run; a manual run always does.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
 
     services:
       mariadb:
@@ -231,13 +234,12 @@ jobs:
           cat "$RUNNER_TEMP/next-start.log"
           exit 1
 
-      # The lock file is committed once it exists. Until then the install writes one, which is uploaded below.
       - name: Install the acceptance run
         working-directory: tools/acceptance
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: |
-          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npm ci --no-audit --no-fund
           # Chrome comes with the runner; only the encoder that records the videos is fetched.
           npx playwright install ffmpeg
 
@@ -269,15 +271,7 @@ jobs:
           name: acceptance-recorded-run-${{ github.run_id }}
           path: acceptance-evidence
           if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the generated lock file
-        if: always() && hashFiles('tools/acceptance/package-lock.json') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: acceptance-lockfile-${{ github.run_id }}
-          path: tools/acceptance/package-lock.json
-          retention-days: 7
+          retention-days: 14
 
       # Evidence for a failure: the stack's own logs (no password is ever written to them).
       - name: Show the stack logs

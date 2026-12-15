@@ -202,6 +202,15 @@ export async function gotoSignedIn(who: Actor, pathName: string): Promise<void> 
   await who.goto(pathName);
 }
 
+/** A date and a time as the order pages print them ("Jun 2, 2026, 3:30 PM"; Arabic uses Latin digits too). */
+export const DATE_AND_TIME = /\d{4}.*\d{1,2}:\d{2}/;
+
+/** A message with a `{date}` slot as a pattern that only a real date and time can fill. */
+export function messageWithDate(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(escaped.replace('\\{date\\}', DATE_AND_TIME.source));
+}
+
 /** Runs `check` again after a reload until it passes: the other side's action arrives without a live connection. */
 export async function afterReload(who: Actor, check: () => Promise<void>, timeoutMs = 60_000): Promise<void> {
   await expect(async () => {

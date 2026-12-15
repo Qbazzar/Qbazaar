@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { FullConfig, FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
+import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from '@playwright/test/reporter';
 
 /**
  * Writes evidence/results.json: one entry per scenario run with its axis, Arabic and English title, result,
@@ -20,6 +20,10 @@ interface Entry {
   result: Result;
   retries: number;
   flaky: boolean;
+  /** Passed, but only after at least one failed attempt. */
+  passedOnRetry: boolean;
+  /** One entry per attempt, in order; null when that attempt had no error. */
+  attemptErrors: Array<string | null>;
   durationMs: number;
   videos: string[];
   screenshots: string[];
@@ -60,9 +64,12 @@ function classify(test: TestCase, result: TestResult): Result {
 
 export default class EvidenceReporter implements Reporter {
   private readonly entries = new Map<string, Entry>();
+  private readonly attemptErrors = new Map<string, Array<string | null>>();
+  private readonly expected = new Map<string, string>();
   private secrets: string[] = [];
 
-  onBegin(_config: FullConfig): void {
+  onBegin(_config: FullConfig, suite: Suite): void {
+    for (const test of suite.allTests()) this.expected.set(test.id, test.title);
     this.secrets = passwords();
     fs.mkdirSync(evidenceDir, { recursive: true });
   }
@@ -83,6 +90,9 @@ export default class EvidenceReporter implements Reporter {
     const bug = annotation(test, 'known-bug');
     const [summary, note] = bug.split(' | ');
     const device = annotation(test, 'device');
+    const errors = this.attemptErrors.get(test.id) ?? [];
+    errors[result.retry] = result.error ? this.scrub(result.error.message ?? '').slice(0, 2000) : null;
+    this.attemptErrors.set(test.id, errors);
     this.entries.set(test.id, {
       scenario: annotation(test, 'scenario'),
       axis: annotation(test, 'axis'),
@@ -93,6 +103,8 @@ export default class EvidenceReporter implements Reporter {
       result: classify(test, result),
       retries: result.retry,
       flaky: test.outcome() === 'flaky',
+      passedOnRetry: test.outcome() === 'flaky',
+      attemptErrors: Array.from(errors, (error) => error ?? null),
       durationMs: result.duration,
       videos: this.attachments(result, 'video:'),
       screenshots: this.attachments(result, 'screenshot:'),
@@ -103,9 +115,10 @@ export default class EvidenceReporter implements Reporter {
     });
   }
 
-  onEnd(result: FullResult): void {
+  onEnd(result: FullResult): { status: 'failed' } | undefined {
     const entries = [...this.entries.values()].sort((a, b) => a.scenario.localeCompare(b.scenario, 'en', { numeric: true }));
     const counts = (kind: Result) => entries.filter((entry) => entry.result === kind).length;
+    const missing = [...this.expected].filter(([id]) => !this.entries.has(id)).map(([, title]) => title);
     const document = {
       generatedAt: new Date().toISOString(),
       runStatus: result.status,
@@ -116,11 +129,17 @@ export default class EvidenceReporter implements Reporter {
         knownFailing: counts('known-failing'),
         fixedButMarkedKnownFailing: counts('fixed-but-marked-known-failing'),
         skipped: counts('skipped'),
+        passedOnRetry: entries.filter((entry) => entry.passedOnRetry).length,
+        expected: this.expected.size,
+        ran: entries.length,
+        missing,
         retried: entries.filter((entry) => entry.retries > 0).length,
         sessionLostEvents: entries.reduce((sum, entry) => sum + entry.sessionLost, 0),
       },
       scenarios: entries,
     };
     fs.writeFileSync(path.join(evidenceDir, 'results.json'), `${JSON.stringify(document, null, 2)}\n`);
+    // A test that was expected but left no result (crash, worker lost, stopped early) must never pass as a green run.
+    return missing.length > 0 ? { status: 'failed' } : undefined;
   }
 }

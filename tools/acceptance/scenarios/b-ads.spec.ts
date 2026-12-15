@@ -55,16 +55,18 @@ scenario(
       await publishFromForm(seller);
       await seller.shot('under-review');
     });
-    await ctx.step('The ad is in My ads, with its photo and an in-review (or active) badge', async () => {
+    await ctx.step('The ad is in My ads, with its photo and an "in review" badge', async () => {
       await openMyAds(seller);
       const row = myAdRow(seller, title);
       await expect(row).toHaveCount(1);
-      await expect(row).toContainText(statusPattern(seller, 'pending', 'active'));
+      await expect(row).toContainText(statusPattern(seller, 'pending'));
       await expect(row.locator('img').first()).toBeVisible();
       await seller.shot('my-ads');
     });
-    await ctx.step('The seller owns exactly one such ad', async () => {
-      expect((await ownAds('b1_seller')).filter((ad) => ad.title === title)).toHaveLength(1);
+    await ctx.step('The seller owns exactly one such ad, and the API says it is waiting for review', async () => {
+      const mine = (await ownAds('b1_seller')).filter((ad) => ad.title === title);
+      expect(mine).toHaveLength(1);
+      expect(mine[0].status).toBe('pending');
     });
   },
 );
@@ -105,8 +107,8 @@ scenario(
       await addPhotos(seller, 2);
       await publishFromForm(seller);
     });
-    await ctx.step('It is no longer a draft, and there is still one ad with this title', async () => {
-      await expect.poll(async () => (await findOwnAd('b2_seller', title))?.status).toMatch(/pending|active/);
+    await ctx.step('It is waiting for review, not a draft any more, and there is still one ad with this title', async () => {
+      await expect.poll(async () => (await findOwnAd('b2_seller', title))?.status).toBe('pending');
       expect((await ownAds('b2_seller')).filter((ad) => ad.title === title)).toHaveLength(1);
     });
   },
@@ -335,13 +337,14 @@ scenario(
       await seller.page.getByRole('button', { name: seller.tr('post_ad.actions.confirm_publish') }).dblclick();
       await expect(reviewHeading(seller)).toBeVisible();
     });
-    await ctx.step('Reload the screen: still one ad in the API list', async () => {
+    await ctx.step('Reload the screen and open My ads: once the list is drawn, the ad is there exactly once', async () => {
       await seller.page.reload();
-      await expect.poll(async () => (await ownAds('b8_seller')).filter((ad) => ad.title === title).length).toBe(1);
-    });
-    await ctx.step('My ads shows the ad exactly once', async () => {
       await openMyAds(seller);
+      await expect(myAdRow(seller, title).first()).toBeVisible();
       await expect(myAdRow(seller, title)).toHaveCount(1);
+    });
+    await ctx.step('The API list, read after the screen is drawn, also holds the ad exactly once', async () => {
+      expect((await ownAds('b8_seller')).filter((ad) => ad.title === title)).toHaveLength(1);
       await seller.shot('one-ad-only');
     });
   },
@@ -379,12 +382,17 @@ scenario(
       await chooseCategory(seller, await categoryPath(seller.locale));
       await chooseCategory(seller, await otherCategoryPath(seller.locale));
     });
-    await ctx.step('The form still works: the typed title stayed and the other fields accept input', async () => {
+    await ctx.step('The form still works: the new category is shown, the typed title stayed and the old errors are gone', async () => {
+      const newPath = await otherCategoryPath(seller.locale);
+      await expect(seller.page.locator('#post-ad-categoryId')).toHaveText(newPath.join(' > '));
       await expect(seller.page.locator('#post-ad-title')).toHaveValue(title);
       await seller.page.locator('#post-ad-description').fill(`${title}. Typed after the category change.`);
       await seller.page.locator('#post-ad-price').fill('123');
       await chooseFirstOption(seller.page, seller.page.locator('#post-ad-locationId'));
-      await expect(seller.page.locator('#post-ad-price')).toHaveValue(/123|١٢٣/);
+      for (const key of ['title_required', 'title_min', 'category_required', 'description_required', 'price_required', 'location_required']) {
+        await expect(seller.page.getByText(seller.tr(`post_ad.errors.${key}`))).toHaveCount(0);
+      }
+      await expect(seller.page.getByText(seller.tr('post_ad.errors.photos_required')).first()).toBeVisible();
       await seller.shot('form-after-category-change');
     });
   },

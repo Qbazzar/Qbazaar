@@ -78,7 +78,10 @@ export class Actor {
       // Photos are plain image requests to the media route; they are listed on whichever local host the signed link names.
       const isMedia = isLocalUrl(url) && new URL(url).pathname.startsWith('/api/v1/media/');
       if (response.status() < 400 || !(isApi || isWebAuth || isMedia)) return;
-      this.failedResponses.push({ status: response.status(), path: new URL(url).pathname, at: new Date().toISOString() });
+      const pathName = new URL(url).pathname;
+      this.failedResponses.push({ status: response.status(), path: pathName, at: new Date().toISOString() });
+      // A photo link answers 404/5xx while its preview is still being made (bug 6); that stays evidence only.
+      if (response.status() >= 500 && isApi && !pathName.startsWith('/api/v1/media/')) this.serverErrors.push(`${response.status()} ${pathName}`);
     });
     // A request that never got an answer (reset, aborted, refused) has status 0; images are included on purpose.
     page.on('requestfailed', (request) => {
@@ -102,6 +105,9 @@ export class Actor {
   markSignedOut(): void {
     this.signedIn = false;
   }
+
+  /** 5xx answers of the API (the media route excluded): the API itself broke, which fails the scenario. */
+  readonly serverErrors: string[] = [];
 
   readonly failedResponses: Array<{ status: number; path: string; at: string }> = [];
 
@@ -221,6 +227,10 @@ export class ScenarioContext {
     });
   }
 
+  serverErrors(): string[] {
+    return this.actors.flatMap((actor) => actor.serverErrors.map((item) => `${actor.name}: ${item}`));
+  }
+
   async shot(actor: Actor, name: string): Promise<void> {
     const dir = path.join(EVIDENCE_DIR, 'screenshots');
     fs.mkdirSync(dir, { recursive: true });
@@ -321,6 +331,7 @@ export function scenario(meta: ScenarioMeta, body: (ctx: ScenarioContext) => Pro
       try {
         await body(ctx);
         expect(ctx.violations, 'the scenario must never reach production').toEqual([]);
+        expect(ctx.serverErrors(), 'the API must never answer with a server error (5xx)').toEqual([]);
       } catch (error) {
         await ctx.captureFailure();
         throw error;

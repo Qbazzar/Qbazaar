@@ -26,3 +26,14 @@ F language and layout. A scenario is declared with `scenario({ id, axis, titleEn
 (`lib/scenario.ts`). A scenario that fails because the product is wrong is not bent: it is marked with `knownBug`
 (a plain summary and the heading of `PRODUCT-BUGS.md`), runs as an expected failure, and is reported as
 `known-failing`. When the bug is fixed the run turns red until the mark is removed.
+The same rule is written in `PRODUCT-BUGS.md`.
+
+## What fails a run
+
+- A failed scenario, or a known-bug scenario that now passes (remove the mark).
+- An answer of 5xx from the API during a scenario. The media route `/api/v1/media/` is the one exception: it answers
+  404 for a photo whose preview is still being made (bug 6), which stays evidence in `debug/` only.
+- A scenario that was expected but left no result (`totals.expected`, `totals.ran` and `totals.missing` in
+  `results.json`).
+- A scenario that passed only on a retry is not red, but it is counted (`totals.passedOnRetry`) and the error of every
+  attempt is listed (`attemptErrors`) in `results.json` and in the job summary.

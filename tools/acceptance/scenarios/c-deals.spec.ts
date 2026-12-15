@@ -7,9 +7,11 @@ import {
   dealAtCheckout,
   dealAwaitingHandover,
   dealCompleted,
+  DATE_AND_TIME,
   dialogOf,
   gotoSignedIn,
   expectCashOnly,
+  messageWithDate,
   openChat,
   openOrder,
   openOrderFromList,
@@ -201,14 +203,16 @@ scenario(
         await expect(person.page.getByText(ctx.tr('orders.detail.step.placed')).first()).toBeVisible();
         await expect(person.page.getByText(ctx.tr('orders.detail.step.checked_out')).first()).toBeVisible();
         await expect(person.page.getByText(ctx.tr('orders.status.order.awaiting_handover')).first()).toBeVisible();
+        await expect(person.page.locator('ol time').first()).toHaveText(DATE_AND_TIME);
       });
       await ctx.step(`${label} sees the history with who did what and when`, async () => {
         const history = person.page.locator('section[aria-labelledby="order-history"]');
         await expect(history).toBeVisible();
         await expect(history.getByText(ctx.tr('orders.detail.history.title')).first()).toBeVisible();
-        await expect(history.getByText(ctx.tr('orders.detail.history.actor.you')).first()).toBeVisible();
-        await expect(history.getByText(ctx.tr(`orders.detail.history.actor.${other}`)).first()).toBeVisible();
-        await expect(history.getByText(/\d{4}|\d{1,2}:\d{2}/).first()).toBeVisible();
+        for (const actor of ['you', other]) {
+          const meta = ctx.tr('orders.detail.history.meta', { actor: ctx.tr(`orders.detail.history.actor.${actor}`) });
+          await expect(history.getByText(messageWithDate(meta)).first(), `a history line by "${actor}" with its date and time`).toBeVisible();
+        }
         await person.shot('stages and history');
       });
     }
@@ -258,17 +262,24 @@ scenario(
     const orderId = (await dealCompleted(ad, BUYER)).orderId as string;
     const { buyer, seller } = await signInBoth(ctx, 'c_seller3');
 
+    const buyerDone = messageWithDate(ctx.tr('orders.detail.receipt.buyer_done'));
+    const sellerDone = messageWithDate(ctx.tr('orders.detail.receipt.seller_done'));
+
     await openOrderOf(ctx, buyer, orderId, 'The buyer');
     await ctx.step('The buyer confirms that the item was received', async () => {
-      await buyer.page.getByRole('button', { name: ctx.tr('orders.detail.receipt.action') }).click();
-      await expect(buyer.page.getByText(ctx.trPattern('orders.detail.receipt.buyer_done')).first()).toBeVisible();
-      await expect(buyer.page.getByText(ctx.tr('orders.status.order.completed')).first()).toBeVisible();
+      const confirm = buyer.page.getByRole('button', { name: ctx.tr('orders.detail.receipt.action') });
+      await expect(confirm).toBeVisible();
+      await expect(buyer.page.getByText(buyerDone)).toHaveCount(0);
+      await confirm.click();
+      await expect(buyer.page.getByText(buyerDone).first()).toBeVisible();
+      await expect(confirm).toHaveCount(0);
+      await expect(buyer.page.getByText(ctx.tr('orders.detail.history.buyer_received')).first()).toBeVisible();
       await buyer.shot('receipt confirmed');
     });
 
     await openOrderOf(ctx, seller, orderId, 'The seller');
     await ctx.step('The seller sees that the buyer confirmed receipt', async () => {
-      await expect(seller.page.getByText(ctx.trPattern('orders.detail.receipt.seller_done')).first()).toBeVisible();
+      await expect(seller.page.getByText(sellerDone).first()).toBeVisible();
       await expect(seller.page.getByText(ctx.tr('orders.status.order.completed')).first()).toBeVisible();
       await seller.shot('receipt seen by seller');
     });
@@ -427,14 +438,26 @@ scenario(
   {
     id: 'C10',
     axis: 'C',
-    titleEn: 'With payments switched off, no electronic payment option appears anywhere: cash only',
-    titleAr: 'والدفع الإلكتروني متوقف، لا يظهر أي خيار دفع إلكتروني في أي مكان: نقداً فقط',
+    titleEn: 'With payments switched off, no electronic payment option appears on the home, listing, ad, request, checkout, order, account and messages pages: cash only',
+    titleAr: 'والدفع الإلكتروني متوقف، لا يظهر أي خيار دفع إلكتروني في الصفحة الرئيسية وقوائم الإعلانات وصفحة الإعلان والطلب وإتمام الطلب والطلبات والحساب والرسائل: نقداً فقط',
     variants: ALL_VARIANTS,
   },
   async (ctx) => {
     const ad = await createLiveAd('c_seller5', 'Cash only', 450);
     const guest = await ctx.actor('visitor', null);
     const { buyer, seller } = await signInBoth(ctx, 'c_seller5');
+
+    await ctx.step('The home, listing and categories pages offer no electronic payment', async () => {
+      for (const [label, path] of [
+        ['home page', '/'],
+        ['all ads', '/ads'],
+        ['categories', '/categories'],
+      ] as const) {
+        await guest.goto(path);
+        await expectCashOnly(guest.page, label);
+      }
+      await guest.shot('listing pages');
+    });
 
     await ctx.step('The ad page offers no electronic payment', async () => {
       await guest.goto(`/ads/${ad.id}`);
@@ -488,6 +511,7 @@ scenario(
         ['sales', seller, '/account/orders?role=seller'],
         ['seller ads', seller, '/account/ads'],
         ['seller account', seller, '/account'],
+        ['messages', buyer, '/account/messages'],
       ] as const) {
         await gotoSignedIn(person, path);
         await expectCashOnly(person.page, label);

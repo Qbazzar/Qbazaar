@@ -1,8 +1,9 @@
 # Product bugs found by the acceptance run
 
-Each entry says what to do, what should happen and what happens. A scenario that fails because of a product bug stays
-red in the run until the fix is merged; the bug is never hidden by bending the test. No product code was changed by
-the acceptance run.
+Each entry says what to do, what should happen and what happens. A scenario that fails because of a product bug is
+marked with `knownBug` and reported as `known-failing` until the fix is merged; the bug is never hidden by bending the
+test. When the bug is fixed the run turns red until the mark is removed. No product code was changed by the acceptance
+run.
 
 ## Real bugs
 
@@ -73,6 +74,14 @@ Steps: open a page while signed in and press a button at once (for example the r
 Expected: the press works, or the page tells the person to try again.
 Actual: the press is lost without any message. The person sees nothing happen and has to press again.
 PR #373 makes a press before the session is restored wait and then run once (block, report, favourite, support form), and a refused code now empties the code boxes. The tests press once, like a person, with no retry.
+
+### Bug 8: sign-in text typed while the page was still loading was lost (being fixed)
+
+Scenarios: none yet; found by typing early in the sign-in scenarios.
+Steps: open `/login` and start typing the email and password at once, before the page has finished loading.
+Expected: what was typed stays in the boxes.
+Actual: the page took over `/login` when it finished loading and wiped what was typed, so the person had to type again.
+Status: being fixed on branch `fix/early-typing`. PR number: to be filled in.
 
 ## Test mistakes that looked like product problems
 

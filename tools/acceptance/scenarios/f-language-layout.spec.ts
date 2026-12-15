@@ -110,15 +110,15 @@ scenario(
     await ctx.step('The header is mirrored: the logo is on the right and the tools on the left', async () => {
       await visitor.goto('/');
       const logo = visitor.page.locator('header').getByRole('link', { name: ctx.tr('brand.name') }).first();
-      const tools = visitor.page.locator('header').getByRole('link', { name: ctx.tr('account.nav.notifications') }).first();
+      // The header holds a desktop and a phone copy of the bell; only the one on screen counts.
+      const tools = visitor.page.locator('header').getByRole('link', { name: ctx.tr('account.nav.notifications') }).locator('visible=true').first();
       await expect(logo).toBeVisible();
+      await expect(tools).toBeVisible();
       const width = visitor.page.viewportSize()!.width;
       const logoBox = (await logo.boundingBox())!;
       expect(logoBox.x + logoBox.width / 2, 'the logo sits in the right half').toBeGreaterThan(width / 2);
-      if (await tools.isVisible()) {
-        const toolsBox = (await tools.boundingBox())!;
-        expect(toolsBox.x + toolsBox.width / 2, 'the tools sit in the left half').toBeLessThan(width / 2);
-      }
+      const toolsBox = (await tools.boundingBox())!;
+      expect(toolsBox.x + toolsBox.width / 2, 'the tools sit in the left half').toBeLessThan(width / 2);
     });
   },
 );

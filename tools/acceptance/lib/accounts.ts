@@ -10,6 +10,7 @@ export interface Account {
   name: string;
   language: 'en' | 'ar';
   email: string;
+  // SMS goes to the log driver only (SMS_DRIVER=log); these numbers never reach a provider.
   phone: string;
   /** Random per run, masked in the CI log. Never put it in a screenshot, a title or an assertion message. */
   password: string;

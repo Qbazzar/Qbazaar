@@ -173,6 +173,12 @@ export async function expectRowEventually(person: Actor, path: string, rows: () 
   }).toPass({ timeout: 60_000, intervals: [1_500, 3_000, 5_000] });
 }
 
+/** Opens a notifications list and waits until it has rendered: the "select all" box only exists once the list has loaded. */
+export async function openNotifications(person: Actor, path: string): Promise<void> {
+  await person.goto(path);
+  await expect(person.page.getByRole('checkbox', { name: person.tr('notifications.select_all') })).toBeVisible();
+}
+
 /** A notification card of the notifications page that mentions the ad. */
 export function notificationAbout(person: Actor, adTitle: string): Locator {
   return person.page.locator('article').filter({ hasText: adTitle });

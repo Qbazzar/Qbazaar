@@ -4,20 +4,31 @@ import { signInAdmin } from '../lib/admin';
 import { expect, scenario, type Actor, type ScenarioContext } from '../lib/scenario';
 import {
   adOwnedBy,
+  alertSaying,
+  cancelOpenRequests,
   decideReport,
   ensureUnblocked,
   errorCode,
+  expectAccepted,
+  expectAnswer,
+  expectRefusal,
+  expectResultsRendered,
   fileReport,
-  isRefusal,
+  makeDealable,
+  offerOnScreen,
   openDialogBy,
   pickAdToReport,
   pickUserToReport,
   randomSuffix,
+  REFUSED,
   reloadUntilVisible,
   reportByReference,
   reportsOf,
+  requestOnScreen,
+  sendInChat,
   startConversation,
   unwrap,
+  withdrawOpenOffers,
 } from '../lib/safety-flows';
 
 // Axis E: reports, support and blocking. Staff work on the Arabic admin screens of the API (desktop only).
@@ -249,6 +260,8 @@ scenario(
       await form.locator('select[name="status"]').selectOption('closed');
       await form.locator('textarea[name="reason"]').fill(closing);
       await form.getByRole('button', { name: 'تحديث الحالة' }).click();
+      // The page is rendered again by the server after the save: its history lists the change and the written reason.
+      await expect(agent.page.locator('section[aria-labelledby="side-history-title"]')).toContainText(closing);
       await expect(agent.page.locator('form[action$="/status"] select[name="status"]')).toHaveValue('closed');
       await agent.shot('ticket closed with a reason');
     });
@@ -271,10 +284,13 @@ scenario(
     titleAr: 'الحظر متبادل وكامل: لا رسائل ولا عروض ولا طلبات ولا ملف شخصي ولا إعلانات',
   },
   async (ctx) => {
+    const tag = randomSuffix();
     const blocker = account('e_blocker');
     const blocked = account('e_blocked');
     const blockedAd = adOwnedBy('e_blocked');
     const blockerAd = adOwnedBy('e_blocker');
+    makeDealable(blockedAd.id);
+    makeDealable(blockerAd.id);
 
     await ensureUnblocked('e_blocker', 'e_blocked');
     const conversationId = await startConversation('e_blocker', blockedAd.id);
@@ -282,9 +298,31 @@ scenario(
     try {
       const blockerScreen = await ctx.actor('blocker', 'e_blocker');
       const blockedScreen = await ctx.actor('blocked person', 'e_blocked');
+      await blockerScreen.signIn();
+      await blockedScreen.signIn();
+
+      // The same actions that are refused below, done first: a refusal after the block is then a block, not a bad request.
+      await ctx.step('Before the block, chat, offers, requests and profiles work in both directions', async () => {
+        expectAnswer(await sendInChat(blockerScreen, conversationId, `Before, from the blocker ${tag}`), { status: 201 }, 'blocker message');
+        expectAnswer(await sendInChat(blockedScreen, conversationId, `Before, from the other side ${tag}`), { status: 201 }, 'other side message');
+
+        expectAnswer(await offerOnScreen(blockerScreen, blockedAd.id, 'offer'), { status: 201 }, 'blocker offer');
+        await withdrawOpenOffers('e_blocker', blockedAd.id);
+        expectAnswer(await offerOnScreen(blockedScreen, blockerAd.id, 'offer'), { status: 201 }, 'other side offer');
+        await withdrawOpenOffers('e_blocked', blockerAd.id);
+
+        expectAnswer(await requestOnScreen(blockerScreen, blockedAd.id), { status: 201 }, 'blocker purchase request');
+        await cancelOpenRequests('e_blocker', blockedAd.id);
+        expectAnswer(await requestOnScreen(blockedScreen, blockerAd.id), { status: 201 }, 'other side purchase request');
+        await cancelOpenRequests('e_blocked', blockerAd.id);
+
+        expectAccepted(await apiAs('e_blocked').get(`/users/${blocker.id}/public-profile`), 'profile of the blocker');
+        expectAccepted(await apiAs('e_blocker').get(`/users/${blocked.id}/ads`), 'ads of the blocked member');
+        await blockedScreen.goto(`/u/${blocker.id}`);
+        await expect(blockedScreen.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
+      });
 
       await ctx.step('The blocker opens the profile of the other member', async () => {
-        await blockerScreen.signIn();
         await blockerScreen.goto(`/u/${blocked.id}`);
         await expect(blockerScreen.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
       });
@@ -299,32 +337,41 @@ scenario(
       });
 
       await ctx.step('Nobody can write in the existing conversation, in either direction', async () => {
-        const fromBlocker = await apiAs('e_blocker').post(`/conversations/${conversationId}/messages`, { body: 'Are you there?' });
-        const fromBlocked = await apiAs('e_blocked').post(`/conversations/${conversationId}/messages`, { body: 'Hello' });
-        expect(isRefusal(fromBlocker), `blocker message answered ${fromBlocker.status}`).toBe(true);
-        expect(isRefusal(fromBlocked), `blocked member message answered ${fromBlocked.status}`).toBe(true);
-        expect(errorCode(fromBlocker)).toMatch(/MSG_001|USER_006/);
+        const refusal = ctx.tr('messaging.refused.MSG_001');
+        const fromBlocker = await sendInChat(blockerScreen, conversationId, `After, from the blocker ${tag}`);
+        expectAnswer(fromBlocker, REFUSED.blocked, 'blocker message');
+        await expect(alertSaying(blockerScreen.page, refusal)).toBeVisible();
+        const fromBlocked = await sendInChat(blockedScreen, conversationId, `After, from the other side ${tag}`);
+        expectAnswer(fromBlocked, REFUSED.blocked, 'blocked member message');
+        await expect(alertSaying(blockedScreen.page, refusal)).toBeVisible();
+        await blockedScreen.shot('message refused after the block');
       });
 
-      await ctx.step('The blocker cannot make an offer or a purchase request to the blocked seller', async () => {
-        const offer = await apiAs('e_blocker').post(`/conversations/${conversationId}/offers`, { amount: 100 });
-        const request = await apiAs('e_blocker').post(`/ads/${blockedAd.id}/purchase-requests`, { quantity: 1 });
-        expect(isRefusal(offer), `offer answered ${offer.status}`).toBe(true);
-        expect(isRefusal(request), `purchase request answered ${request.status}`).toBe(true);
+      await ctx.step('Neither side can make an offer to the other', async () => {
+        const refusal = ctx.tr('orders.errors.MSG_001');
+        expectAnswer(await offerOnScreen(blockerScreen, blockedAd.id, 'start'), REFUSED.blocked, 'blocker offer');
+        await expect(alertSaying(blockerScreen.page, refusal)).toBeVisible();
+        expectAnswer(await offerOnScreen(blockedScreen, blockerAd.id, 'start'), REFUSED.blocked, 'blocked member offer');
+        await expect(alertSaying(blockedScreen.page, refusal)).toBeVisible();
       });
 
-      await ctx.step('The blocked member cannot start a conversation or send a purchase request to the blocker', async () => {
-        const chat = await apiAs('e_blocked').post('/conversations', { ad_id: blockerAd.id });
-        const request = await apiAs('e_blocked').post(`/ads/${blockerAd.id}/purchase-requests`, { quantity: 1 });
-        expect(isRefusal(chat), `new conversation answered ${chat.status}`).toBe(true);
-        expect(isRefusal(request), `purchase request answered ${request.status}`).toBe(true);
+      await ctx.step('Neither side can send a purchase request to the other', async () => {
+        const refusal = ctx.tr('orders.errors.AD_001');
+        expectAnswer(await requestOnScreen(blockerScreen, blockedAd.id), REFUSED.adHidden, 'blocker purchase request');
+        await expect(alertSaying(blockerScreen.page, refusal)).toBeVisible();
+        expectAnswer(await requestOnScreen(blockedScreen, blockerAd.id), REFUSED.adHidden, 'blocked member purchase request');
+        await expect(alertSaying(blockedScreen.page, refusal)).toBeVisible();
       });
 
-      await ctx.step('The server also hides the profile and the ads of each other from the pair', async () => {
-        const profile = await apiAs('e_blocker').get(`/users/${blocked.id}/public-profile`);
-        const ads = await apiAs('e_blocked').get(`/users/${blocker.id}/ads`);
-        expect(profile.status).toBe(404);
-        expect(ads.status).toBe(404);
+      await ctx.step('The profile of each is gone for the other, and the server agrees', async () => {
+        await blockerScreen.goto(`/u/${blocked.id}`);
+        await expect(PROFILE_GONE(ctx, blockerScreen)).toBeVisible();
+        await blockedScreen.goto(`/u/${blocker.id}`);
+        await expect(PROFILE_GONE(ctx, blockedScreen)).toBeVisible();
+        expectRefusal(await apiAs('e_blocker').get(`/users/${blocked.id}/public-profile`), REFUSED.memberHidden, 'profile of the blocked member');
+        expectRefusal(await apiAs('e_blocked').get(`/users/${blocker.id}/public-profile`), REFUSED.memberHidden, 'profile of the blocker');
+        expectRefusal(await apiAs('e_blocker').get(`/users/${blocked.id}/ads`), REFUSED.memberHidden, 'ads of the blocked member');
+        expectRefusal(await apiAs('e_blocked').get(`/users/${blocker.id}/ads`), REFUSED.memberHidden, 'ads of the blocker');
       });
     } finally {
       await ensureUnblocked('e_blocker', 'e_blocked');
@@ -355,13 +402,17 @@ scenario(
       await blockerScreen.signIn();
       await blockedScreen.signIn();
 
+      await ctx.step('Before the block, the member is visible and the chat works', async () => {
+        expectAccepted(await apiAs('e_blocker').get(`/users/${blocked.id}/public-profile`), 'profile before the block');
+        expectAccepted(await apiAs('e_blocker').post(`/conversations/${conversationId}/messages`, { body: 'Before the block' }), 'message before the block');
+      });
+
       await ctx.step('While blocked, the member is hidden from the API and the chat is closed', async () => {
-        const blockResult = await apiAs('e_blocker').post(`/users/${blocked.id}/block`);
-        expect(blockResult.status).toBeLessThan(300);
+        expectAccepted(await apiAs('e_blocker').post(`/users/${blocked.id}/block`), 'blocking');
         const profile = await apiAs('e_blocker').get(`/users/${blocked.id}/public-profile`);
-        expect(profile.status).toBe(404);
+        expectRefusal(profile, REFUSED.memberHidden, 'profile of the blocked member');
         const message = await apiAs('e_blocker').post(`/conversations/${conversationId}/messages`, { body: 'Blocked' });
-        expect(isRefusal(message)).toBe(true);
+        expectRefusal(message, REFUSED.blocked, 'message to the blocked member');
       });
 
       await ctx.step('The block is lifted', async () => {
@@ -398,8 +449,8 @@ scenario(
   {
     id: 'E7',
     axis: 'E',
-    titleEn: 'A user, a conversation and a message can be reported; a stranger cannot report a chat',
-    titleAr: 'يمكن التبليغ عن مستخدم أو محادثة أو رسالة، ولا يستطيع غريب التبليغ عن محادثة',
+    titleEn: 'A user is reported on screen; chat and message reports and their refusals are checked through the API',
+    titleAr: 'التبليغ عن مستخدم من الشاشة، والتحقق عبر الـAPI من بلاغات المحادثة والرسالة ومن رفضها',
   },
   async (ctx) => {
     const member = await ctx.actor('reporter', 'e_reporter');
@@ -444,17 +495,17 @@ scenario(
 
     await ctx.step('A member who is not part of the chat cannot report it', async () => {
       const before = (await reportsOf('e_blocker', ctx.locale)).length;
+      // The same bodies the participant sent above and got 201 for, so only the person differs.
       const chat = await apiAs('e_blocker').post('/reports', { target_type: 'conversation', target_id: conversationId, category: 'fraud' });
-      const message = await apiAs('e_blocker').post('/reports', { target_type: 'message', target_id: messageId, category: 'fraud' });
-      expect(isRefusal(chat), `stranger chat report answered ${chat.status}`).toBe(true);
-      expect(isRefusal(message), `stranger message report answered ${message.status}`).toBe(true);
+      const message = await apiAs('e_blocker').post('/reports', { target_type: 'message', target_id: messageId, category: 'offensive' });
+      expectRefusal(chat, REFUSED.notYourChat, 'stranger chat report');
+      expectRefusal(message, REFUSED.notYourChat, 'stranger message report');
       expect((await reportsOf('e_blocker', ctx.locale)).length).toBe(before);
     });
 
     await ctx.step('Nobody can report themselves', async () => {
-      const own = await apiAs('e_reporter').post('/reports', { target_type: 'user', target_id: account('e_reporter').id, category: 'spam' });
-      expect(isRefusal(own)).toBe(true);
-      expect(errorCode(own)).toBe('REPORT_001');
+      const own = await apiAs('e_reporter').post('/reports', { target_type: 'user', target_id: account('e_reporter').id, category: 'fraud' });
+      expectRefusal(own, REFUSED.ownReport, 'report about oneself');
     });
   },
 );
@@ -517,6 +568,12 @@ scenario(
     const blockedAd = adOwnedBy('e_blocked');
     const blockerAd = adOwnedBy('e_blocker');
     const category = sql(`SELECT c.slug FROM categories c JOIN ads a ON a.category_id = c.id WHERE a.id = '${blockedAd.id}'`)[0]?.[0];
+    if (!category) throw new Error(`The ad ${blockedAd.id} has no category, so the category page cannot be checked`);
+    const searchPage = `/search?q=${encodeURIComponent(blockedAd.title)}`;
+    // The keyword narrows the category to a list of cards (a parent category would show its overview instead).
+    const categoryPage = `/c/${category}?q=${encodeURIComponent(blockedAd.title)}`;
+    const adLink = (screen: Actor) => screen.page.locator(`a[href="/ads/${blockedAd.id}"]`);
+    const emptyText = ctx.tr('ads.empty.no_ads');
 
     await ensureUnblocked('e_blocker', 'e_blocked');
     try {
@@ -524,8 +581,23 @@ scenario(
       const blockedScreen = await ctx.actor('blocked person', 'e_blocked');
       await blockerScreen.signIn();
       await blockedScreen.signIn();
-      const blockedCall = await apiAs('e_blocker').post(`/users/${blocked.id}/block`);
-      expect(blockedCall.status, 'blocking through the server').toBeLessThan(300);
+
+      await ctx.step('Before the block, the ad is in the search and in the category page and the pages open', async () => {
+        await blockerScreen.goto(searchPage);
+        await expectResultsRendered(blockerScreen.page, emptyText);
+        await expect(adLink(blockerScreen).first()).toBeVisible();
+        await blockerScreen.goto(categoryPage);
+        await expectResultsRendered(blockerScreen.page, emptyText);
+        await expect(adLink(blockerScreen).first()).toBeVisible();
+        await blockerScreen.goto(`/ads/${blockedAd.id}`);
+        await expect(blockerScreen.page.getByRole('button', { name: ctx.tr('ads.detail.report_ad'), exact: true }).first()).toBeVisible();
+        await blockerScreen.goto(`/u/${blocked.id}`);
+        await expect(blockerScreen.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
+        await blockedScreen.goto(`/u/${blocker.id}`);
+        await expect(blockedScreen.page.getByRole('button', { name: ctx.tr('users.block.button'), exact: true })).toBeVisible();
+      });
+
+      expectAccepted(await apiAs('e_blocker').post(`/users/${blocked.id}/block`), 'blocking through the server');
 
       await ctx.step('The blocker no longer sees the profile of the blocked member', async () => {
         await blockerScreen.goto(`/u/${blocked.id}`);
@@ -537,14 +609,14 @@ scenario(
         await expect(AD_GONE(ctx, blockerScreen)).toBeVisible();
       });
       await ctx.step('The blocker finds none of the blocked member ads in search', async () => {
-        await blockerScreen.goto(`/search?q=${encodeURIComponent(blockedAd.title)}`);
-        await expect(blockerScreen.page.locator('main')).toBeVisible();
-        await expect(blockerScreen.page.locator(`a[href="/ads/${blockedAd.id}"]`)).toHaveCount(0);
+        await blockerScreen.goto(searchPage);
+        await expectResultsRendered(blockerScreen.page, emptyText);
+        await expect(adLink(blockerScreen)).toHaveCount(0);
       });
       await ctx.step('The blocker finds none of the blocked member ads in the category page', async () => {
-        await blockerScreen.goto(`/c/${category}`);
-        await expect(blockerScreen.page.locator('main')).toBeVisible();
-        await expect(blockerScreen.page.locator(`a[href="/ads/${blockedAd.id}"]`)).toHaveCount(0);
+        await blockerScreen.goto(categoryPage);
+        await expectResultsRendered(blockerScreen.page, emptyText);
+        await expect(adLink(blockerScreen)).toHaveCount(0);
       });
       await ctx.step('The blocked member does not see the blocker either', async () => {
         await blockedScreen.goto(`/u/${blocker.id}`);

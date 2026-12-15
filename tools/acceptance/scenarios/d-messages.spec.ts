@@ -15,6 +15,7 @@ import {
   messageBodies,
   notificationAbout,
   openConversation,
+  openNotifications,
   sendMessage,
   startConversation,
   thread,
@@ -329,9 +330,10 @@ scenario(
       await expect(seller.page.getByText(ad.title).first()).toBeVisible();
     });
     await ctx.step('That notification is read now: it is no longer in the unread list', async () => {
-      await seller.goto('/account/notifications?tab=unread');
-      await expect(seller.page.getByRole('heading', { name: seller.tr('notifications.page_title') }).first()).toBeVisible();
+      await openNotifications(seller, '/account/notifications?tab=unread');
       await expect(notificationAbout(seller, ad.title)).toHaveCount(0);
+      await openNotifications(seller, '/account/notifications');
+      await expect(notificationAbout(seller, ad.title).first()).toBeVisible();
     });
 
     await ctx.step('The buyer has an unread message in the inbox, and opening it shows the answer', async () => {
@@ -352,8 +354,10 @@ scenario(
       await expect(buyer.page.getByRole('heading', { name: ad.title }).first()).toBeVisible();
     });
     await ctx.step('The price drop is read now: it is no longer in the unread list', async () => {
-      await buyer.goto('/account/notifications?tab=unread');
+      await openNotifications(buyer, '/account/notifications?tab=unread');
       await expect(notificationAbout(buyer, ad.title)).toHaveCount(0);
+      await openNotifications(buyer, '/account/notifications');
+      await expect(notificationAbout(buyer, ad.title).first()).toBeVisible();
     });
   },
 );
@@ -417,7 +421,9 @@ scenario(
   },
   async (ctx) => {
     const ad = await createActiveAd(SELLER);
+    const kept = await createActiveAd(SELLER);
     await favourite(BUYER, ad.id);
+    await favourite(BUYER, kept.id);
     const conversationId = await startConversation(BUYER, ad.id);
     const earlier = `Before the ad was removed ${uniqueToken()}`;
     await sendMessage(BUYER, conversationId, earlier);
@@ -426,15 +432,13 @@ scenario(
     await buyer.signIn();
 
     await ctx.step('The seller deletes the ad', () => deleteAd(SELLER, ad.id));
-    await ctx.step('The saved ads page still opens, and the ad is gone or clearly marked unavailable', async () => {
+    await ctx.step('The saved ads page still opens and no longer lists the deleted ad', async () => {
       await buyer.goto('/account/favorites');
       await expect(buyer.page.getByRole('heading', { name: buyer.tr('favorites.wishlist_title') }).first()).toBeVisible();
+      // The list has rendered once the ad that was kept shows; the API leaves deleted ads out of the saved list.
+      await expect(buyer.page.getByRole('link', { name: kept.title }).first()).toBeVisible();
+      await expect(buyer.page.getByRole('link', { name: ad.title })).toHaveCount(0);
       await expect(buyer.page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
-      const link = buyer.page.getByRole('link', { name: ad.title });
-      if ((await link.count()) > 0) {
-        const card = buyer.page.locator('article').filter({ has: link });
-        await expect(card.getByText(buyer.tr('ads.availability.unavailable'), { exact: true })).toBeVisible();
-      }
       await buyer.shot('saved ads after the ad was deleted');
     });
     await ctx.step('The chat still opens, keeps the earlier messages and says the ad is no longer available', async () => {
