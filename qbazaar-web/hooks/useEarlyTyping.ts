@@ -33,8 +33,8 @@ function readTyped(el: Element): Typed | undefined {
  */
 function readChosen(select: HTMLSelectElement): string | undefined {
   const options = Array.from(select.options);
-  const shownAtFirst = options.find((option) => option.defaultSelected) ?? options[0];
-  return select.selectedOptions[0] === shownAtFirst ? undefined : select.value;
+  const shownAtFirst = options.find((option) => option.hasAttribute('selected')) ?? options[0];
+  return options[select.selectedIndex] === shownAtFirst ? undefined : select.value;
 }
 
 /** Reads once per element: later renders hand the same element over again. */

@@ -100,7 +100,7 @@ describe('a list that the page itself preselected', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledWith({ plan: 'b' }, expect.anything()));
   });
 
-  it('keeps a later option the visitor picked before the page finished loading', async () => {
+  it('keeps the first option when the visitor picked it over the preselected one', async () => {
     const onSend = vi.fn();
     await hydrateAfterTyping(<PlanForm onSend={onSend} />, (page) => typeInto(page, 'select', 'a'));
 
