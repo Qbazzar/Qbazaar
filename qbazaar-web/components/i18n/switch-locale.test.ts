@@ -4,7 +4,8 @@ const patchAccountLanguage = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/account', () => ({ patchAccountLanguage }));
 
 import { useAuthStore } from '@/store/auth';
-import { switchLocale } from './switch-locale';
+import { resetLocaleSwitch, switchLocale } from './switch-locale';
+import { IMPERSONATION_KEY } from '@/lib/auth/impersonation';
 
 const reload = vi.fn();
 const signIn = () => useAuthStore.setState({ accessToken: 'AT' });
@@ -13,6 +14,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('location', { reload });
   useAuthStore.setState({ accessToken: null });
+  resetLocaleSwitch();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -62,5 +65,45 @@ describe('switching the page language', () => {
 
     expect(patchAccountLanguage).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not change the saved language of a member while staff are signed in as that member', async () => {
+    signIn();
+    sessionStorage.setItem(IMPERSONATION_KEY, 'Some Member');
+
+    switchLocale('en');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(patchAccountLanguage).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('still saves and reloads when the browser blocks its storage', async () => {
+    signIn();
+    patchAccountLanguage.mockResolvedValue(undefined);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    switchLocale('en');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(patchAccountLanguage).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('ignores a second switch while the first one is still saving', async () => {
+    signIn();
+    patchAccountLanguage.mockReturnValue(new Promise(() => undefined));
+
+    switchLocale('en');
+    switchLocale('ar');
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(patchAccountLanguage).toHaveBeenCalledTimes(1);
+    expect(patchAccountLanguage).toHaveBeenCalledWith('en', expect.any(Number));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(document.cookie).toContain('NEXT_LOCALE=en');
   });
 });

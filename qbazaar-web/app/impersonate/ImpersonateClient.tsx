@@ -21,6 +21,7 @@ import { Card } from '@/components/design-system/Card';
 import { AlertCircleIcon, LoaderCircleIcon } from '@/components/design-system/icons';
 import { StateIcon } from '@/components/design-system/StatePanel';
 import { getAccountProfile } from '@/lib/api/account';
+import { IMPERSONATION_KEY } from '@/lib/auth/impersonation';
 import { setAccessTokenNonReactive, useAuthStore } from '@/store/auth';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -56,7 +57,7 @@ export function ImpersonateClient() {
         if (cancelled) return;
 
         useAuthStore.getState().setAuth({ user, accessToken: access });
-        sessionStorage.setItem('qb_impersonating', name || '1');
+        sessionStorage.setItem(IMPERSONATION_KEY, name || '1');
 
         router.replace('/account');
       } catch {
