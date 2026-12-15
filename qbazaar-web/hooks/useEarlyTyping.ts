@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef } from 'react';
-import type { FieldValues, Path, PathValue, RegisterOptions, UseFormRegister, UseFormSetValue } from 'react-hook-form';
+import type { FieldValues, Path, PathValue, UseFormRegister, UseFormSetValue } from 'react-hook-form';
 
 type Typed = string | boolean;
 type Seen = WeakSet<Element>;
@@ -48,8 +48,8 @@ export function useEarlyTypingRegister<T extends FieldValues>({
 }): UseFormRegister<T> {
   const seen = useRef<Seen>(new WeakSet());
 
-  return useCallback(
-    ((name: Path<T>, options?: RegisterOptions<T, Path<T>>) => {
+  return useCallback<UseFormRegister<T>>(
+    (name, options) => {
       const field = register(name, options);
       return {
         ...field,
@@ -59,7 +59,7 @@ export function useEarlyTypingRegister<T extends FieldValues>({
           if (typed !== undefined) setValue(name, typed as PathValue<T, Path<T>>);
         },
       };
-    }) as UseFormRegister<T>,
+    },
     [register, setValue],
   );
 }
@@ -71,7 +71,7 @@ export function useEarlyTypingRegister<T extends FieldValues>({
 export function useEarlyTypingRef(adopt: (typed: Typed) => void): (el: Element | null) => void {
   const seen = useRef<Seen>(new WeakSet());
 
-  return useCallback(
+  return useCallback<UseFormRegister<T>>(
     (el) => {
       const typed = takeTyped(seen.current, el);
       if (typed !== undefined) adopt(typed);
