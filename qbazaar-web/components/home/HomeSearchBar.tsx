@@ -7,6 +7,7 @@
  * location suggestions open in the same card. Submitting routes to
  * `/search`. Phones show the keyword field only, as in the design.
  */
+import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
 import { useId, useMemo, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -164,6 +165,8 @@ export function HomeSearchBar() {
   const [locating, setLocating] = useState(false);
   const [categoriesWanted, setCategoriesWanted] = useState(false);
   const locationRef = useRef<HTMLInputElement>(null);
+  const adoptKeyword = useEarlyTypedText(setQ);
+  const adoptLocation = useEarlyTypedText(setLocation);
   const errorId = useId();
   // Shares the cached tree with the "Find places" collage below.
   const { data: cities } = useQatarLocationsQuery(useRenderedQatarPlaces());
@@ -211,6 +214,8 @@ export function HomeSearchBar() {
       {/* The form is the reference's rounded white bar, 28 px under the title and centred; the error line sits under it. */}
       <form
         role="search"
+        action="/search"
+        method="get"
         onSubmit={submit}
         className="mx-auto mt-7 flex w-full max-w-[1000px] items-stretch gap-0 rounded-qb-xl border border-qb-line bg-qb-surface/97 py-1.5 ps-1 pe-1.5 shadow-qb-card has-[input:focus-visible,[role=combobox]:focus-visible]:border-qb-brand qb-tablet:ps-2.5 qb-desktop:flex-wrap qb-desktop:p-2"
       >
@@ -218,6 +223,8 @@ export function HomeSearchBar() {
           <Icon icon={SearchIcon} size={22} className="shrink text-qb-icon-faint" />
           <input
             type="search"
+            name="q"
+            ref={adoptKeyword}
             className={input}
             placeholder={t('home.search.keyword', 'ابحث')}
             aria-label={t('home.search.keyword', 'ابحث')}
@@ -250,7 +257,10 @@ export function HomeSearchBar() {
           {/* The reference's pin sits beside a short "Location" word, so it keeps its 20 px wherever the field has room. */}
           <Icon icon={LocationPinIcon} className={cn(fieldIcon, 'qb-desktop:shrink-0')} />
           <AutocompleteInput
-            ref={locationRef}
+            ref={(el) => {
+              locationRef.current = el;
+              adoptLocation(el);
+            }}
             // The reference's "Location" is plain text beside the pin, without an input's 2 px side padding. Like
             // that text, the field is as wide as its word and never narrower, so on a tablet the pin gives way first;
             // browsers that cannot size a field to its text keep the full-width field.

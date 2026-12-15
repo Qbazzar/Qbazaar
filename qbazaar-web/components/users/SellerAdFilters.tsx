@@ -1,7 +1,8 @@
 'use client';
 
+import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
 import { Dialog } from '@base-ui/react/dialog';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
@@ -90,6 +91,8 @@ function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFilter
     setRangeError(false);
   };
 
+  const adoptKeyword = useEarlyTypedText(useCallback((q: string) => setDraft((current) => ({ ...current, q })), []));
+
   const apply = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const priceMin = parseSellerPrice(draft.price_min);
@@ -119,6 +122,7 @@ function SellerAdFiltersForm({ values, onApply, onReset, title }: SellerAdFilter
             <Icon icon={SearchIcon} size={16} className="text-qb-icon-faint" />
             <input
               type="text"
+              ref={adoptKeyword}
               enterKeyHint="search"
               autoComplete="off"
               aria-labelledby={`${id}-search`}
@@ -217,11 +221,13 @@ interface PriceInputProps {
 }
 
 function PriceInput({ label, placeholder, value, invalid, errorId, onChange }: PriceInputProps) {
+  const adoptPrice = useEarlyTypedText((text) => onChange(sellerPriceText(text)));
   return (
     <span className={cn('flex min-w-0 flex-1 rounded-qb-md', focusWithin)}>
       <input
         type="text"
         inputMode="decimal"
+        ref={adoptPrice}
         autoComplete="off"
         aria-label={label}
         aria-invalid={invalid || undefined}

@@ -14,6 +14,7 @@ const SKIPPED_INPUT_TYPES = new Set(['hidden', 'file', 'submit', 'button', 'rese
  */
 function readTyped(el: Element): Typed | undefined {
   const tag = el.tagName;
+  if (tag === 'SELECT') return readChosen(el as HTMLSelectElement);
   if (tag !== 'INPUT' && tag !== 'TEXTAREA') return undefined;
   const field = el as HTMLInputElement | HTMLTextAreaElement;
   const type = (field as HTMLInputElement).type;
@@ -24,6 +25,15 @@ function readTyped(el: Element): Typed | undefined {
     return type === 'radio' ? input.value : true;
   }
   return field.value === '' ? undefined : field.value;
+}
+
+/**
+ * A choice made in a list before React took over. An untouched list shows its first option, which says
+ * nothing about what the person wants, so only a later option the page did not preselect counts.
+ */
+function readChosen(select: HTMLSelectElement): string | undefined {
+  const chosen = select.options[select.selectedIndex];
+  return select.selectedIndex > 0 && chosen && !chosen.defaultSelected ? select.value : undefined;
 }
 
 /** Reads once per element: later renders hand the same element over again. */
@@ -38,6 +48,7 @@ function takeTyped(seen: Seen, el: Element | null): Typed | undefined {
  * is first registered, which wipes text typed (or filled in by the browser's
  * password manager) before React took over. This `register` keeps that text
  * and hands it to the form as the field's value; it replaces `form.register`.
+ * The text goes in as it is: it does not pass through `setValueAs` or `valueAsNumber`.
  */
 export function useEarlyTypingRegister<T extends FieldValues>({
   register,
@@ -78,4 +89,10 @@ export function useEarlyTypingRef(adopt: (typed: Typed) => void): (el: Element |
     },
     [adopt],
   );
+}
+
+/** `useEarlyTypingRef` for a text field whose state is a plain string. */
+export function useEarlyTypedText(setText: (text: string) => void): (el: Element | null) => void {
+  const adopt = useCallback((typed: Typed) => setText(String(typed)), [setText]);
+  return useEarlyTypingRef(adopt);
 }

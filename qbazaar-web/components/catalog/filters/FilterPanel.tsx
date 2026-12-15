@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
+import { useCallback, useId, useState, type FormEvent } from 'react';
 
 import { Button } from '@/components/design-system/Button';
 import { focusRing } from '@/components/design-system/focus-ring';
@@ -87,6 +88,7 @@ export function FilterPanel({ variant, groups, values, onApply, onReset, onRemov
     setDraft(values);
   }
   const patch = (next: Partial<FilterValues>) => setDraft((current) => ({ ...current, ...next }));
+  const adoptKeyword = useEarlyTypedText(useCallback((keyword: string) => setDraft((current) => ({ ...current, keyword })), []));
 
   const activeCount = countActiveFilters(values, { keyword: keywordIsFilter });
   const invalid = hasInvalidRange(draft);
@@ -111,6 +113,7 @@ export function FilterPanel({ variant, groups, values, onApply, onReset, onRemov
             {(headingId) => (
               <Input
                 type="search"
+                ref={adoptKeyword}
                 aria-labelledby={headingId}
                 startIcon={<Icon icon={SearchIcon} />}
                 placeholder={t('catalog.filters.keyword_placeholder', 'ابحث…')}

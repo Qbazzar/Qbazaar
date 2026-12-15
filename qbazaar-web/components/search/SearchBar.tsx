@@ -11,6 +11,7 @@
  * The panel closes on outside-click, blur, or Escape. We deliberately don't
  * remount the panel on every keystroke — TanStack Query handles the cache.
  */
+import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CloseIcon, SearchIcon } from '@/components/design-system/icons';
@@ -50,6 +51,7 @@ export function SearchBar({
   const [highlighted, setHighlighted] = useState(-1);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const adoptTyped = useEarlyTypedText(setValue);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -135,6 +137,8 @@ export function SearchBar({
     <form
       ref={containerRef as unknown as React.RefObject<HTMLFormElement>}
       role="search"
+      action="/search"
+      method="get"
       onSubmit={(event) => {
         event.preventDefault();
         goToSearch(value);
@@ -150,8 +154,12 @@ export function SearchBar({
       >
         <SearchIcon className="text-ink-500 size-4 shrink-0" aria-hidden />
         <input
-          ref={inputRef}
+          ref={(el) => {
+            inputRef.current = el;
+            adoptTyped(el);
+          }}
           type="text"
+          name="q"
           autoFocus={autoFocus}
           value={value}
           onChange={(event) => {
