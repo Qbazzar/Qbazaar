@@ -449,8 +449,8 @@ scenario(
   {
     id: 'E7',
     axis: 'E',
-    titleEn: 'A user is reported on screen; chat and message reports and their refusals are checked through the API',
-    titleAr: 'التبليغ عن مستخدم من الشاشة، والتحقق عبر الـAPI من بلاغات المحادثة والرسالة ومن رفضها',
+    titleEn: 'A user is reported on screen; the server accepts chat and message reports only from the people in the chat',
+    titleAr: 'التبليغ عن مستخدم من الشاشة، والخادم لا يقبل بلاغات المحادثة والرسائل إلا من أطرافها',
   },
   async (ctx) => {
     const member = await ctx.actor('reporter', 'e_reporter');
