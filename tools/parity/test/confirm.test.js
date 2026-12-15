@@ -2,7 +2,7 @@
 // and the dropped ones in the reports and the job summary.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { phaseOf, unitKeyOf, recaptureUnits, newSkips, confirmFindings, confirmInRounds, recaptureSkipReason, MAX_RECAPTURE_UNITS, CONFIRM_ROUNDS } = require('../src/confirm');
+const { phaseOf, unitKeyOf, recaptureUnits, newSkips, confirmFindings, confirmInRounds, recaptureSkipReason, MAX_RECAPTURE_UNITS, CONFIRM_ROUNDS, WHOLE_PAGE_FINDINGS } = require('../src/confirm');
 const { judgeGate } = require('../src/ci');
 const { buildMarkdown } = require('../src/report');
 const { merge } = require('../scripts/merge-reports');
@@ -147,4 +147,29 @@ test('a step that failed on the reference side is confirmed the same way', async
   assert.deepEqual(gone.dropped.map((f) => f.id), ['refstep']);
   const stays = await confirmInRounds({ fresh: [stepFailed], known, capture: capturing([stepFailed], [stepFailed]).capture });
   assert.deepEqual(stays.confirmed.map((f) => f.id), ['refstep']);
+});
+
+// A whole page of findings that differs in each capture: a page captured in a broken state both times.
+const wholePage = (prefix, count = WHOLE_PAGE_FINDINGS) => Array.from({ length: count }, (_, i) => finding(`${prefix}${String(i).padStart(3, '0')}`, { component: `pc.card~${i}` }));
+
+test('a unit broken in both captures, with different ids, fails: its findings stay', async () => {
+  const first = wholePage('first');
+  const result = await confirmInRounds({ fresh: first, known, capture: capturing(wholePage('other'), wholePage('another')).capture });
+  assert.equal(result.confirmed.length, first.length);
+  assert.deepEqual(result.dropped, []);
+  assert.deepEqual(result.unstable, ['page|category|1440']);
+});
+
+test('a whole page that was broken once and fine the second time is dropped, as is a small difference between two captures', async () => {
+  const once = await confirmInRounds({ fresh: wholePage('first'), known, capture: capturing([]).capture });
+  assert.equal(once.dropped.length, WHOLE_PAGE_FINDINGS);
+  assert.deepEqual(once.unstable, []);
+  const small = await confirmInRounds({ fresh: wholePage('first', WHOLE_PAGE_FINDINGS - 1), known, capture: capturing(wholePage('other', WHOLE_PAGE_FINDINGS - 1)).capture });
+  assert.equal(small.dropped.length, WHOLE_PAGE_FINDINGS - 1);
+});
+
+test('the summary names the units that were broken in both captures', () => {
+  const verdict = judgeGate([{ id: 'en-1440', report: legReport(wholePage('first'), { confirmation: { fresh: 20, units: 1, recaptured: 1, inconclusive: [], unstable: ['page|category|1440'], dropped: 0, skippedReason: null } }) }]);
+  assert.equal(verdict.passed, false);
+  assert.match(verdict.markdown, /Broken in both captures .* page\|category\|1440/);
 });

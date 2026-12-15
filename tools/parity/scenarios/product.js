@@ -81,7 +81,7 @@ module.exports = [
     login: true,
     steps: [
       click(REPORT),
-      click({ ref: 'div[style*="z-index: 90"] button:text-is("Submit Report")', target: '[role=dialog] button:text-is("Submit report")' }),
+      click({ ref: 'div[style*="z-index: 90"] button:text-is("Submit Report")', target: '[role=dialog] button:text-is("Submit Report")' }),
       observe('toast', TOAST, { text: true, crop: true }),
       observe('modal-closed', MODAL, { text: 'skip', styles: false }),
     ],

@@ -7,8 +7,8 @@
   "parity": {
     "task": "FE-16.17",
     "measuredOn": {
-      "run": "49111808481",
-      "head": "b90751437d2635d398e9e2b7e3400b38007aa020"
+      "run": "49644447757",
+      "head": "b2c85c27694fa90515a7b8ac4b9ea369ecb3c012"
     },
     "findings": {
       "1c75931ff9a8": {"severity":"medium","what":"account 1440 en header pixel-mismatch"},
@@ -148,7 +148,6 @@
       "dbdfa37c01dd": {"severity":"medium","what":"checkout 390 en text:cash border-width"},
       "9aa1fa80a2da": {"severity":"medium","what":"checkout 390 en text:cash padding"},
       "e00fcb949b26": {"severity":"low","what":"checkout 390 en text:cash transition"},
-      "62c23751a30f": {"severity":"high","what":"checkout 390 en text:checkout font-size"},
       "acf07103307c": {"severity":"medium","what":"checkout 390 en text:checkout line-height"},
       "0808f8f3736d": {"severity":"medium","what":"checkout 390 en text:checkout margin"},
       "4b74fbb9a1be": {"severity":"high","what":"checkout 390 en text:payment method border-color"},
@@ -185,10 +184,6 @@
       "daac9b053b97": {"severity":"medium","what":"checkout 744 en text:cash border-width"},
       "9b112d82714e": {"severity":"medium","what":"checkout 744 en text:cash padding"},
       "2698ba839a70": {"severity":"low","what":"checkout 744 en text:cash transition"},
-      "35c7d2fc63c0": {"severity":"high","what":"checkout 744 en text:checkout font-size"},
-      "32d4a1e5d783": {"severity":"medium","what":"checkout 744 en text:checkout line-height"},
-      "a982126129cd": {"severity":"high","what":"checkout 744 en text:home font-size"},
-      "28befbc5c785": {"severity":"medium","what":"checkout 744 en text:home line-height"},
       "7dbfb1cabcd8": {"severity":"low","what":"checkout 744 en text:home transition"},
       "2a76389bed51": {"severity":"high","what":"checkout 744 en text:payment method border-color"},
       "989330755342": {"severity":"low","what":"checkout 744 en text:payment method border-style"},

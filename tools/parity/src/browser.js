@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const { buildConfig } = require('./config');
 const { createProxyHandler } = require('./proxy');
 const { serveReferenceScripts } = require('./referenceScripts');
+const { watchContext } = require('./netlog');
 
 const FREEZE_CSS = '*{caret-color:transparent !important}';
 
@@ -48,6 +49,7 @@ async function newContext(browser, config, { width, height }, { side, storageSta
   } else {
     await serveReferenceScripts(context);
   }
+  watchContext(context, side);
   await context.addInitScript((css) => {
     const style = document.createElement('style');
     style.textContent = css;
