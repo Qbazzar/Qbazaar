@@ -70,3 +70,40 @@ describe('text typed before the page finished loading', () => {
     await waitFor(() => expect(saved.field.value).toBe('Saved name'));
   });
 });
+
+interface Plan {
+  plan: string;
+}
+
+function PlanForm({ onSend }: { onSend: (values: Plan) => void }) {
+  const form = useForm<Plan>({ defaultValues: { plan: 'b' } });
+  const register = useEarlyTypingRegister(form);
+  return (
+    <form onSubmit={form.handleSubmit(onSend)}>
+      <select aria-label="Plan" defaultValue="c" {...register('plan')}>
+        <option value="a">A</option>
+        <option value="b">B</option>
+        <option value="c">C</option>
+      </select>
+      <button type="submit">Send</button>
+    </form>
+  );
+}
+
+describe('a list that the page itself preselected', () => {
+  it('is not mistaken for a choice the visitor made, so the form keeps its own default', async () => {
+    const onSend = vi.fn();
+    await hydrateAfterTyping(<PlanForm onSend={onSend} />, () => {});
+
+    expect((screen.getByLabelText('Plan') as HTMLSelectElement).value).toBe('b');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith({ plan: 'b' }, expect.anything()));
+  });
+
+  it('keeps a later option the visitor picked before the page finished loading', async () => {
+    const onSend = vi.fn();
+    await hydrateAfterTyping(<PlanForm onSend={onSend} />, (page) => typeInto(page, 'select', 'a'));
+
+    expect((screen.getByLabelText('Plan') as HTMLSelectElement).value).toBe('a');
+  });
+});

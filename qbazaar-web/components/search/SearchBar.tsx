@@ -52,6 +52,13 @@ export function SearchBar({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const adoptTyped = useEarlyTypedText(setValue);
+  const setInputRef = useCallback(
+    (el: HTMLInputElement | null) => {
+      inputRef.current = el;
+      adoptTyped(el);
+    },
+    [adoptTyped],
+  );
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -154,12 +161,10 @@ export function SearchBar({
       >
         <SearchIcon className="text-ink-500 size-4 shrink-0" aria-hidden />
         <input
-          ref={(el) => {
-            inputRef.current = el;
-            adoptTyped(el);
-          }}
+          ref={setInputRef}
           type="text"
           name="q"
+          autoComplete="off"
           autoFocus={autoFocus}
           value={value}
           onChange={(event) => {

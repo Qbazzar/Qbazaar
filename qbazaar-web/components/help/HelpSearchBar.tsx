@@ -6,7 +6,7 @@
  * `/help/search?q=…` so results stay shareable.
  */
 import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -41,6 +41,13 @@ export function HelpSearchBar({ initialQuery = '', hideSuggestions = false, clas
   const [open, setOpen] = useState(false);
   const [syncedQuery, setSyncedQuery] = useState(initialQuery);
   const adoptTyped = useEarlyTypedText(setValue);
+  const setInputRef = useCallback(
+    (el: HTMLInputElement | null) => {
+      inputRef.current = el;
+      adoptTyped(el);
+    },
+    [adoptTyped],
+  );
 
   // Back/forward on the results page changes the query under a mounted field.
   if (initialQuery !== syncedQuery) {
@@ -115,10 +122,7 @@ export function HelpSearchBar({ initialQuery = '', hideSuggestions = false, clas
           {t('help.search_label')}
         </label>
         <input
-          ref={(el) => {
-            inputRef.current = el;
-            adoptTyped(el);
-          }}
+          ref={setInputRef}
           id={inputId}
           type="search"
           name="q"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { FieldValues, Path, PathValue, UseFormRegister, UseFormSetValue } from 'react-hook-form';
 
 type Typed = string | boolean;
@@ -28,12 +28,13 @@ function readTyped(el: Element): Typed | undefined {
 }
 
 /**
- * A choice made in a list before React took over. An untouched list shows its first option, which says
- * nothing about what the person wants, so only a later option the page did not preselect counts.
+ * A choice made in a list before React took over. An untouched list shows the option the page preselected,
+ * or else its first one, and that says nothing about what the person wants; only another option counts.
  */
 function readChosen(select: HTMLSelectElement): string | undefined {
-  const chosen = select.options[select.selectedIndex];
-  return select.selectedIndex > 0 && chosen && !chosen.defaultSelected ? select.value : undefined;
+  const options = Array.from(select.options);
+  const shownAtFirst = options.find((option) => option.defaultSelected) ?? options[0];
+  return select.selectedOptions[0] === shownAtFirst ? undefined : select.value;
 }
 
 /** Reads once per element: later renders hand the same element over again. */
@@ -93,6 +94,11 @@ export function useEarlyTypingRef(adopt: (typed: Typed) => void): (el: Element |
 
 /** `useEarlyTypingRef` for a text field whose state is a plain string. */
 export function useEarlyTypedText(setText: (text: string) => void): (el: Element | null) => void {
-  const adopt = useCallback((typed: Typed) => setText(String(typed)), [setText]);
+  // Kept in a ref so the returned ref callback stays the same and React does not re-attach it on every render.
+  const latest = useRef(setText);
+  useEffect(() => {
+    latest.current = setText;
+  }, [setText]);
+  const adopt = useCallback((typed: Typed) => latest.current(String(typed)), []);
   return useEarlyTypingRef(adopt);
 }

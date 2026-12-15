@@ -99,4 +99,18 @@ describe('Enter pressed before the page has finished loading', () => {
     expect(form.getAttribute('method')).toBe('get');
     expect(form.querySelector('input[name=q]')).not.toBeNull();
   });
+
+  it.each([
+    ['home search', <HomeSearchBar key="h" />],
+    ['search bar', <SearchBar key="s" />],
+    ['help search', <HelpSearchBar key="p" />],
+    ['category search', <CategoryIndex key="c" page={1} />],
+  ])('the %s tells the browser not to show its own list of earlier searches', (_name, ui) => {
+    const page = document.createElement('div');
+    page.innerHTML = renderToString(ui);
+
+    const fields = page.querySelectorAll('form[role=search] input[type=search], form[role=search] input[type=text]');
+    expect(fields.length).toBeGreaterThan(0);
+    fields.forEach((field) => expect(field.getAttribute('autocomplete')).toBe('off'));
+  });
 });
