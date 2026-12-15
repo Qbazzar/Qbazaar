@@ -71,8 +71,8 @@ export function useEarlyTypingRegister<T extends FieldValues>({
 export function useEarlyTypingRef(adopt: (typed: Typed) => void): (el: Element | null) => void {
   const seen = useRef<Seen>(new WeakSet());
 
-  return useCallback<UseFormRegister<T>>(
-    (el) => {
+  return useCallback(
+    (el: Element | null) => {
       const typed = takeTyped(seen.current, el);
       if (typed !== undefined) adopt(typed);
     },
