@@ -9,6 +9,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\OtpCode;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -89,12 +90,12 @@ class OtpService
         bool $consume = true,
     ): void {
         $failure = DB::transaction(function () use ($recipient, $code, $purpose, $consume): ?ErrorCode {
-            /** @var OtpCode|null $row */
-            $row = $this->queryFor($recipient, $purpose)
+            $query = $this->queryFor($recipient, $purpose)
                 ->whereNull('used_at')
                 ->latest('created_at')
-                ->lockForUpdate()
-                ->first();
+                ->lockForUpdate();
+
+            $row = $this->exactRows($query, $recipient)->first();
 
             if ($row === null) {
                 return ErrorCode::AUTH_OTP_INVALID;
@@ -133,13 +134,11 @@ class OtpService
      */
     public function activeRowFor(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): ?OtpCode
     {
-        /** @var OtpCode|null $row */
-        $row = $this->queryFor($recipient, $purpose)
+        $query = $this->queryFor($recipient, $purpose)
             ->whereNull('used_at')
-            ->latest('created_at')
-            ->first();
+            ->latest('created_at');
 
-        return $row;
+        return $this->exactRows($query, $recipient)->first();
     }
 
     /**
@@ -147,9 +146,12 @@ class OtpService
      */
     public function expireAllFor(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): void
     {
-        $this->queryFor($recipient, $purpose)
-            ->whereNull('used_at')
-            ->update(['used_at' => Carbon::now()]);
+        DB::transaction(function () use ($recipient, $purpose): void {
+            $query = $this->queryFor($recipient, $purpose)->whereNull('used_at')->orderBy('id')->lockForUpdate();
+            $ids = $this->exactRows($query, $recipient)->modelKeys();
+
+            OtpCode::query()->whereKey($ids)->update(['used_at' => Carbon::now()]);
+        });
     }
 
     /**
@@ -158,9 +160,23 @@ class OtpService
      */
     public function countLastHour(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): int
     {
-        return $this->queryFor($recipient, $purpose)
-            ->where('created_at', '>=', Carbon::now()->subHour())
-            ->count();
+        $query = $this->queryFor($recipient, $purpose)->where('created_at', '>=', Carbon::now()->subHour());
+
+        return $this->exactRows($query, $recipient)->count();
+    }
+
+    /**
+     * The indexed query narrows the rows; only rows stored for exactly this
+     * recipient count.
+     *
+     * @param Builder<OtpCode> $query
+     * @return Collection<int, OtpCode>
+     */
+    private function exactRows(Builder $query, string $recipient): Collection
+    {
+        $rows = $query->get();
+
+        return $rows->filter(fn (OtpCode $row): bool => $row->recipient === $recipient)->values();
     }
 
     /**

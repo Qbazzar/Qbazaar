@@ -14,6 +14,7 @@ import { Button } from '@/components/design-system/Button';
 import { useLoadWhenIdle } from '@/components/design-system/use-load-when-idle';
 import { WarningTriangleIcon } from '@/components/design-system/icons';
 import { useAuth } from '@/hooks/useAuth';
+import { useSessionGate } from '@/hooks/useSessionGate';
 import { t } from '@/lib/i18n/messages';
 import { currentLocationPath } from '@/lib/navigation/safe-return-to';
 import { cn } from '@/lib/utils';
@@ -33,20 +34,23 @@ interface ReportButtonProps {
 
 export function ReportButton({ target_type, target_id, label, className }: ReportButtonProps) {
   const router = useRouter();
-  const { isAuthenticated, isHydrated } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const whenSessionKnown = useSessionGate();
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [reported, setReported] = useState(false);
   const loaded = useLoadWhenIdle(loadDialog, isAuthenticated && !reported);
 
   const onClick = () => {
-    if (reported || !isHydrated) return;
-    if (!isAuthenticated) {
-      router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
-      return;
-    }
-    setRequested(true);
-    setOpen(true);
+    if (reported) return;
+    whenSessionKnown((isMember) => {
+      if (!isMember) {
+        router.push(`/login?from=${encodeURIComponent(currentLocationPath())}`);
+        return;
+      }
+      setRequested(true);
+      setOpen(true);
+    });
   };
 
   return (

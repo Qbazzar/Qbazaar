@@ -21,6 +21,7 @@ import {
 import type { ApiClientError } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
 import { useAuthStore } from '@/store/auth';
+import { isSignedInNow } from '@/lib/auth/session-ready';
 import { AuthErrorCode } from '@/lib/api/types';
 import type {
   MakeSupportTicketRequest,
@@ -85,7 +86,6 @@ export function useCreateTicketMutation(): UseMutationResult<
 > {
   const qc = useQueryClient();
   const router = useRouter();
-  const isAuthenticated = useAuthStore((s) => Boolean(s.user && s.accessToken));
 
   return useMutation<SupportTicket, ApiClientError, CreateTicketVariables>({
     mutationFn: ({ payload, turnstileToken }) => createTicket(payload, turnstileToken),
@@ -95,7 +95,8 @@ export function useCreateTicketMutation(): UseMutationResult<
       );
       // Invalidate the authenticated list so the new row appears.
       qc.invalidateQueries({ queryKey: supportKeys.lists() });
-      if (isAuthenticated) {
+      // Read now, not at render: the press may have waited for the session.
+      if (isSignedInNow()) {
         router.push(`/account/support/${ticket.id}`);
       }
     },
