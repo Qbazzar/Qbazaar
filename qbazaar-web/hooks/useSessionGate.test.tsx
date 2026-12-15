@@ -102,4 +102,18 @@ describe('useSessionGate', () => {
 
     expect(action).toHaveBeenCalledTimes(1);
   });
+
+  it('reports an action that fails without breaking the session restore, and can be pressed again', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useSessionGate());
+
+    result.current(() => {
+      throw new Error('action failed');
+    });
+    expect(() => act(() => useAuthStore.setState(member))).not.toThrow();
+    expect(() => vi.runOnlyPendingTimers()).toThrow('action failed');
+    result.current(action);
+
+    expect(action).toHaveBeenCalledTimes(1);
+  });
 });

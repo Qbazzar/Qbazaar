@@ -16,14 +16,22 @@ export function isSignedInNow(): boolean {
 /**
  * Calls `onSettled(true)` when the bootstrap has finished (a member, a guest
  * or a failed restore all count), or `onSettled(false)` once `timeoutMs` is up.
- * Never calls it synchronously; returns a cancel that leaves nothing behind.
+ * Never calls it before returning; the cancel it returns leaves nothing behind.
  */
 export function onSessionSettled(onSettled: (known: boolean) => void, timeoutMs = SESSION_WAIT_MS): () => void {
   let unsubscribe = () => {};
   const finish = (known: boolean) => {
     unsubscribe();
     clearTimeout(timer);
-    onSettled(known);
+    try {
+      onSettled(known);
+    } catch (error) {
+      // This runs inside the bootstrap's own store update: report the error
+      // as an uncaught one instead of breaking the session restore.
+      setTimeout(() => {
+        throw error;
+      });
+    }
   };
   unsubscribe = useAuthStore.subscribe((state) => {
     if (state.isHydrated) finish(true);

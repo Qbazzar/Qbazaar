@@ -17,7 +17,8 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
   verifyOtp: vi.fn(),
 }));
 
-import { sendOtp, verifyOtp } from '@/lib/api/auth';
+import { ApiClientError, sendOtp, verifyOtp } from '@/lib/api/auth';
+import { AuthErrorCode } from '@/lib/api/types';
 import { setClientLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { VerifyOtpForm } from './VerifyOtpForm';
@@ -78,5 +79,39 @@ describe('VerifyOtpForm on the code screen', () => {
     fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.send') }));
 
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-otp-box="0"]')));
+  });
+
+  const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[data-otp-box]'));
+  const typedCode = () => boxes().map((box) => box.value).join('');
+  const typeCode = (code: string) =>
+    code.split('').forEach((digit, index) => fireEvent.change(boxes()[index], { target: { value: digit } }));
+
+  it('clears a wrong code, keeps the message, and sends the retyped code once and whole', async () => {
+    vi.mocked(verifyOtp).mockRejectedValueOnce(
+      new ApiClientError({ status: 422, code: AuthErrorCode.OtpInvalid, messageKey: 'auth.otp_invalid', message: 'x' }),
+    );
+    vi.mocked(verifyOtp).mockResolvedValueOnce({} as never);
+    renderForm();
+    await waitFor(() => expect(sendOtp).toHaveBeenCalled());
+
+    typeCode('111111');
+    expect(await screen.findByText(t('auth.errors.AUTH_005'))).toBeInTheDocument();
+    await waitFor(() => expect(boxes()[0]).toBeEnabled());
+    expect(typedCode()).toBe('');
+
+    typeCode('222222');
+    await waitFor(() => expect(verifyOtp).toHaveBeenCalledTimes(2));
+    expect(verifyOtp).toHaveBeenLastCalledWith({ phone: '+97455123456', code: '222222' });
+  });
+
+  it('keeps the code when it could not be checked, so it can be sent again', async () => {
+    vi.mocked(verifyOtp).mockRejectedValueOnce(new Error('network'));
+    renderForm();
+    await waitFor(() => expect(sendOtp).toHaveBeenCalled());
+
+    typeCode('123456');
+
+    expect(await screen.findByText(t('auth.errors.unknown'))).toBeInTheDocument();
+    expect(typedCode()).toBe('123456');
   });
 });

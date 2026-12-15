@@ -4,16 +4,24 @@ import { ApiClientError } from '@/lib/api/auth';
 import { AuthErrorCode } from '@/lib/api/types';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
 
+/** The code itself was turned down, unlike a network, server or rate-limit error. */
+function isCodeRefused(err: unknown): boolean {
+  if (!(err instanceof ApiClientError)) return false;
+  if (err.code === AuthErrorCode.OtpExpired || err.code === AuthErrorCode.OtpInvalid) return true;
+  return err.code === AuthErrorCode.ValidationFailed && Boolean(err.details?.code?.length);
+}
+
 /**
- * Maps a rejected 6-digit code to the field error (and a toast). The boxes
- * are always cleared: a full code left behind would be sent again by the
- * first digit of a retype, and the rest of the digits would be lost.
+ * Maps a failed 6-digit code to the field error (and a toast). A refused code
+ * is cleared: left behind, it would be sent again by the first digit of a
+ * retype, and the rest of the digits would be lost. A code that was never
+ * checked stays, so the person can send it again.
  */
 export function handleCodeError(
   err: unknown,
   hooks: { setError: (msg: string) => void; clearCode: () => void },
 ) {
-  hooks.clearCode();
+  if (isCodeRefused(err)) hooks.clearCode();
   if (err instanceof ApiClientError) {
     if (err.code === AuthErrorCode.OtpExpired) {
       const msg = t('auth.errors.AUTH_004');
