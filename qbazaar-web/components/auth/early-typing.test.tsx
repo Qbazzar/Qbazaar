@@ -143,6 +143,24 @@ describe('typing before the page has finished loading', () => {
     );
   });
 
+  it('the support form keeps a category that was chosen first', async () => {
+    mutateAsync.mockResolvedValue({ id: 'ticket-1' });
+    await hydrateAfterTyping(<NewTicketClient />, (page) => {
+      typeInto(page, 'input[name=subject]', 'Cannot publish my ad');
+      typeInto(page, 'textarea[name=body]', 'The publish button does nothing on step three.');
+      typeInto(page, 'input[name=email]', 'guest@example.qa');
+      typeInto(page, 'select[name=category]', 'technical');
+    });
+
+    press('Submit');
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ payload: expect.objectContaining({ category: 'technical' }) }),
+      ),
+    );
+  });
+
   it('the support form sends the subject, details and e-mail that were typed first', async () => {
     mutateAsync.mockResolvedValue({ id: 'ticket-1' });
     await hydrateAfterTyping(<NewTicketClient />, (page) => {

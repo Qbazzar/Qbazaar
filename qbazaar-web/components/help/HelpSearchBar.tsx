@@ -5,7 +5,8 @@
  * with debounced article suggestions under it. Submitting opens
  * `/help/search?q=…` so results stay shareable.
  */
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -39,6 +40,14 @@ export function HelpSearchBar({ initialQuery = '', hideSuggestions = false, clas
   const [debounced, setDebounced] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [syncedQuery, setSyncedQuery] = useState(initialQuery);
+  const adoptTyped = useEarlyTypedText(setValue);
+  const setInputRef = useCallback(
+    (el: HTMLInputElement | null) => {
+      inputRef.current = el;
+      adoptTyped(el);
+    },
+    [adoptTyped],
+  );
 
   // Back/forward on the results page changes the query under a mounted field.
   if (initialQuery !== syncedQuery) {
@@ -99,6 +108,8 @@ export function HelpSearchBar({ initialQuery = '', hideSuggestions = false, clas
       <form
         role="search"
         aria-label={t('help.search_label')}
+        action="/help/search"
+        method="get"
         onSubmit={submit}
         className={cn(
           'flex h-11 items-center gap-2.5 rounded-qb-xl border border-qb-line bg-qb-surface ps-4 pe-1.5 shadow-qb-card transition-colors',
@@ -111,9 +122,10 @@ export function HelpSearchBar({ initialQuery = '', hideSuggestions = false, clas
           {t('help.search_label')}
         </label>
         <input
-          ref={inputRef}
+          ref={setInputRef}
           id={inputId}
           type="search"
+          name="q"
           value={value}
           onChange={(event) => {
             setValue(event.target.value);

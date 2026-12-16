@@ -22,7 +22,7 @@ export async function hydrateAfterTyping(ui: ReactElement, typeInto: (page: HTML
 
 /** Puts text into a field of the server-rendered page, as typing or a password manager would. */
 export function typeInto(page: HTMLElement, selector: string, text: string) {
-  const field = page.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+  const field = page.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector);
   if (!field) throw new Error(`No field matches ${selector}`);
   field.value = text;
 }
