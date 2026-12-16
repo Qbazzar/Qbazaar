@@ -443,7 +443,7 @@ scenario(
       const line = serverChatLine(ctx.locale, 'purchase_request', 'rejected');
       const wrong = serverChatLine(other, 'purchase_request', 'rejected');
       for (const [label, person] of [['seller', seller], ['buyer', buyer]] as const) {
-        await expect(person.page.getByText(line, { exact: true }).first(), `the ${label} sees "${line}" in the chat`).toBeVisible();
+        await expect(person.page.getByText(line, { exact: true }).filter({ visible: true }).first(), `the ${label} sees "${line}" in the chat`).toBeVisible();
         await expect(person.page.getByText(wrong, { exact: true }), `the ${label} sees no line in the other language`).toHaveCount(0);
       }
       await buyer.shot('chat line in the page language');

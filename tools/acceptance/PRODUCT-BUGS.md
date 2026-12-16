@@ -75,22 +75,23 @@ Expected: the press works, or the page tells the person to try again.
 Actual: the press is lost without any message. The person sees nothing happen and has to press again.
 PR #373 makes a press before the session is restored wait and then run once (block, report, favourite, support form), and a refused code now empties the code boxes. The tests press once, like a person, with no retry.
 
-### Bug 8: sign-in text typed while the page was still loading was lost (fixed by PR #374)
+### Bug 8: sign-in text typed while the page was still loading was lost (fixed by PR #374, merged)
 
 Scenarios: B1 (Arabic) and D2 (English) were flaky in trial run 49649340492: the sign-in stayed on /login.
 Steps: open `/login` and start typing the email and password at once, before the page has finished loading.
 Expected: what was typed stays in the boxes.
 Actual: the page took over `/login` when it finished loading and wiped what was typed, so the person had to type again.
-Fixed by PR #374 (main SHA to follow from the coordinator); until it is on main the sign-in scenarios can still be flaky.
+PR #374 keeps what was typed before the page took over, on every public form. PR #377 does the same for the search boxes.
 
-### Bug 9: lines the server writes into a chat followed the account's saved language, not the language of the page (being fixed)
+### Bug 9: lines the server writes into a chat followed the account's saved language, not the language of the page (fixed by PR #376, merged)
 
 Scenario: C9 (Arabic run), seen in its video.
 Steps: with the website in Arabic and an account whose saved language is English, the seller rejects a purchase request.
 Expected: the chat line ("تم رفض طلب الشراء") is in the language of the page, for both sides.
 Actual: the line came in the account's saved language (English), mixed into an Arabic page.
 Where: lang/en/chat.php and lang/ar/chat.php, `purchase_request.rejected`.
-Status: being fixed on branch `fix/page-language`. PR number: to be filled in. C9 has a step that checks this and fails until the fix is on main.
+PR #376 sends the page language with every API call and saves it on the account when a signed-in member switches. C9 has a step
+that checks the line on both sides.
 
 ## Test mistakes that looked like product problems
 

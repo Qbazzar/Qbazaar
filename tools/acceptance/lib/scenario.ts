@@ -205,6 +205,8 @@ export class ScenarioContext {
     const context = await this.browser.newContext({
       viewport,
       locale: locale === 'ar' ? 'ar-QA' : 'en-US',
+      // A member in Qatar: chat times follow the device, order dates are always in Qatar time.
+      timezoneId: 'Asia/Qatar',
       isMobile: device === 'phone',
       hasTouch: device === 'phone',
       recordVideo: { dir: this.info.outputPath(`video-${name}`), size: VIDEO_SIZE[device] },
