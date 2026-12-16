@@ -1,5 +1,6 @@
 'use client';
 
+import { useEarlyTypedText } from '@/hooks/useEarlyTyping';
 import { useState, type FormEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -65,6 +66,7 @@ export function CategoryIndex({ page: requestedPage }: { page: number }) {
   const pathname = usePathname();
   const { data, isLoading, isError, refetch } = useMainCategoriesQuery();
   const [query, setQuery] = useState('');
+  const adoptQuery = useEarlyTypedText(setQuery);
 
   const categories = data ?? [];
   const totalPages = Math.max(1, Math.ceil(categories.length / PAGE_SIZE));
@@ -88,6 +90,8 @@ export function CategoryIndex({ page: requestedPage }: { page: number }) {
         {/* The reference boxes the form and leaves the input bare inside it; the box shows the keyboard focus. */}
         <form
           role="search"
+          action="/search"
+          method="get"
           onSubmit={submit}
           className="mt-7 flex items-center gap-3 rounded-[14px] border border-qb-line bg-qb-surface p-1.5 ps-[18px] shadow-(--shadow-qb-search-box) has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-qb-brand-active has-[input:focus-visible]:outline-solid"
         >
@@ -95,6 +99,8 @@ export function CategoryIndex({ page: requestedPage }: { page: number }) {
           <input
             id="category-search"
             type="search"
+            name="q"
+            ref={adoptQuery}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('catalog.index.search_placeholder', 'ابحث في الأقسام...')}

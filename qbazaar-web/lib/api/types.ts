@@ -957,6 +957,8 @@ export interface Message {
   conversation_id: string;
   sender_id: string;
   body: string;
+  /** Set on system lines, which the API words itself; the `body` is in the language of the request. */
+  message_key?: string | null;
   type: MessageType;
   read_at: string | null;
   created_at: string;

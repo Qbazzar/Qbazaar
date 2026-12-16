@@ -1,4 +1,5 @@
 import type { AxiosInstance, AxiosRequestConfig, CreateAxiosDefaults } from 'axios';
+import { addPageLanguage } from './page-language';
 
 /**
  * Settings of the shared axios instance every call to the API goes through.
@@ -32,6 +33,8 @@ export function loadApiInstance(): Promise<AxiosInstance> {
   instanceLoad ??= import('axios').then(
     ({ default: axios }) => {
       const instance = axios.create(API_DEFAULTS);
+      // Here, not in the auth interceptors: those install in an effect, after the first calls.
+      instance.interceptors.request.use(addPageLanguage);
       createdInstance = instance;
       for (const setup of pendingSetups.splice(0)) setup(instance);
       return instance;

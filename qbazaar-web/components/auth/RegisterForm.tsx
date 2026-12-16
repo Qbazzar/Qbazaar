@@ -1,10 +1,11 @@
 'use client';
 
-import { useId, useRef, type FormEvent } from 'react';
+import { useCallback, useId, useRef, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEarlyTypingRef, useEarlyTypingRegister } from '@/hooks/useEarlyTyping';
 import { toast } from '@/lib/toast';
 
 import { Button } from '@/components/design-system/Button';
@@ -15,6 +16,7 @@ import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { Input } from '@/components/design-system/Input';
 import { cn } from '@/lib/utils';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
+import { getLocale } from '@/lib/i18n/locale';
 import { registerSchema, type RegisterInput } from '@/lib/validation/auth';
 import { ApiClientError, register as apiRegister } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/auth';
@@ -24,7 +26,7 @@ import { safeReturnTo } from '@/lib/navigation/safe-return-to';
 import { AuthFooter, authInputClass, authLinkClass, authSubmitClass } from './AuthFooter';
 import { FieldError, fieldErrorText } from './FieldError';
 import { PasswordInput } from './PasswordInput';
-import { PhoneNumberFields } from './PhoneNumberFields';
+import { PhoneNumberFields, localDigitsOf, toQatarPhone } from './PhoneNumberFields';
 import { Turnstile, type TurnstileHandle } from './Turnstile';
 
 const ACCOUNT_TYPES = [
@@ -55,11 +57,18 @@ export function RegisterForm() {
       phone: '',
       password: '',
       account_type: 'private',
-      language: 'ar',
+      language: getLocale(),
       accepted_terms: false as unknown as true,
     },
     mode: 'onBlur',
   });
+  const register = useEarlyTypingRegister(form);
+  const adoptPhone = useEarlyTypingRef(
+    useCallback(
+      (typed: string | boolean) => form.setValue('phone', toQatarPhone(localDigitsOf(String(typed)))),
+      [form.setValue],
+    ),
+  );
 
   // handleSubmit runs inside the event, so the Turnstile ref is never read while rendering.
   const onSubmit = (event: FormEvent<HTMLFormElement>) =>
@@ -97,7 +106,7 @@ export function RegisterForm() {
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-qb-brand-active',
               )}
             >
-              <input type="radio" value={value} className="size-[18px] shrink-0 accent-qb-brand" {...form.register('account_type')} />
+              <input type="radio" value={value} className="size-[18px] shrink-0 accent-qb-brand" {...register('account_type')} />
               {t(labelKey)}
             </label>
           ))}
@@ -121,7 +130,7 @@ export function RegisterForm() {
               autoComplete="name"
               className={authInputClass}
               placeholder={t('auth.register.full_name_placeholder')}
-              {...form.register('full_name')}
+              {...register('full_name')}
             />
           )}
         </Field>
@@ -140,7 +149,7 @@ export function RegisterForm() {
               dir="ltr"
               className={cn(authInputClass, 'rtl:placeholder:text-right')}
               placeholder={t('auth.register.email_placeholder')}
-              {...form.register('email')}
+              {...register('email')}
             />
           )}
         </Field>
@@ -150,7 +159,10 @@ export function RegisterForm() {
           name="phone"
           render={({ field }) => (
             <PhoneNumberFields
-              inputRef={field.ref}
+              inputRef={(el) => {
+                field.ref(el);
+                adoptPhone(el);
+              }}
               name={field.name}
               value={field.value}
               onChange={field.onChange}
@@ -173,7 +185,7 @@ export function RegisterForm() {
               {...control}
               autoComplete="new-password"
               placeholder={t('auth.register.password_placeholder')}
-              {...form.register('password')}
+              {...register('password')}
             />
           )}
         </Field>
@@ -186,7 +198,7 @@ export function RegisterForm() {
             className="mt-[3px] size-[17px] shrink-0 accent-qb-ink"
             aria-invalid={errors.accepted_terms ? true : undefined}
             aria-describedby={errors.accepted_terms ? 'terms-error' : undefined}
-            {...form.register('accepted_terms')}
+            {...register('accepted_terms')}
           />
           <span>
             {t('auth.register.terms_prefix')}{' '}

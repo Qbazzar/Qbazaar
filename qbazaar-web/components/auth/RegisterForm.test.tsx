@@ -17,6 +17,7 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
 import { toast } from '@/lib/toast';
 
 import { ApiClientError, register } from '@/lib/api/auth';
+import { setClientLocale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { useAuthStore } from '@/store/auth';
 import { RegisterForm } from './RegisterForm';
@@ -93,6 +94,18 @@ describe('RegisterForm', () => {
       undefined,
     );
     expect(useAuthStore.getState().accessToken).toBe('AT');
+  });
+
+  it.each(['ar', 'en'] as const)('saves the language of the page the visitor signs up on (%s)', async (pageLanguage) => {
+    setClientLocale(pageLanguage);
+    mockRegister.mockResolvedValue(created);
+    render(<RegisterForm />);
+
+    fillForm();
+
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled());
+    expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({ language: pageLanguage }), undefined);
+    setClientLocale('ar');
   });
 
   it('keeps the page the visitor started from, so confirming the phone lands them back there', async () => {

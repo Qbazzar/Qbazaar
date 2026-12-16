@@ -352,6 +352,8 @@ export function appendIncomingMessageToCache(
     };
     return { ...prev, pages };
   });
+  // A system line arrives worded in the recipient's saved language, which may not be the page's.
+  if (message.message_key) qc.invalidateQueries({ queryKey });
 }
 
 /**

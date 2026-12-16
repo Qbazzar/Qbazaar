@@ -9,7 +9,7 @@ vi.mock('@/lib/api/messaging', async (importOriginal) => ({
 import { getMessages, type GetMessagesResponse } from '@/lib/api/messaging';
 import type { Message } from '@/lib/api/types';
 
-import { messagingKeys, refreshPhotoLinks } from './messaging';
+import { appendIncomingMessageToCache, messagingKeys, refreshPhotoLinks } from './messaging';
 
 const photo = (id: string, url: string, isReady: boolean) =>
   ({ id, type: 'image', body: id, media: { id, url, original_url: null, is_ready: isReady, mime_type: 'image/jpeg', size_bytes: 1 } }) as Message;
@@ -37,5 +37,30 @@ describe('refreshPhotoLinks', () => {
     expect(data.pages[0].data[0]).toMatchObject({ body: 'caption', media: { url: 'new-url', is_ready: true } });
     expect(data.pages[0].data[1].id).toBe('temp-1');
     expect(data.pages[1].data).toEqual([older]);
+  });
+});
+
+describe('a chat line pushed live', () => {
+  const held = (qc: QueryClient) =>
+    qc.setQueryData(messagingKeys.messages('c1'), { pages: [{ data: [], meta: { has_more: false } }], pageParams: [undefined] } as never);
+
+  it('is read again from the API when the server worded it itself, so it follows the page language', () => {
+    const qc = new QueryClient();
+    held(qc);
+    const refetch = vi.spyOn(qc, 'invalidateQueries');
+
+    appendIncomingMessageToCache(qc, { id: 'm1', conversation_id: 'c1', body: 'Buy request declined', message_key: 'chat.buy_request.rejected' } as Message);
+
+    expect(refetch).toHaveBeenCalledWith({ queryKey: messagingKeys.messages('c1') });
+  });
+
+  it('is not read again when it is an ordinary written message', () => {
+    const qc = new QueryClient();
+    held(qc);
+    const refetch = vi.spyOn(qc, 'invalidateQueries');
+
+    appendIncomingMessageToCache(qc, { id: 'm2', conversation_id: 'c1', body: 'hello', message_key: null } as Message);
+
+    expect(refetch).not.toHaveBeenCalled();
   });
 });

@@ -26,6 +26,7 @@ import type {
   DeleteAccountRequest,
   EmailPreferences,
   ErrorEnvelope,
+  Language,
   OtpSendResponseData,
   PrivacySettings,
   ReauthCodeResponse,
@@ -100,6 +101,11 @@ export async function updateAccountProfile(
   } catch (err) {
     throw toApiClientError(err);
   }
+}
+
+/** Saves only the language on the account, so e-mails, SMS and push notices follow the page. */
+export async function patchAccountLanguage(language: Language, timeoutMs: number): Promise<void> {
+  await api.patch('/api/v1/account/profile', { language }, { timeout: timeoutMs });
 }
 
 // ── Step-up proof ──────────────────────────────────────────────────────────
