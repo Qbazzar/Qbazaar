@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/design-system/Button';
 import { logout } from '@/lib/api/auth';
+import { IMPERSONATION_KEY } from '@/lib/auth/impersonation';
 import { clearAuthNonReactive } from '@/store/auth';
 import { t } from '@/lib/i18n/messages';
 
@@ -16,13 +17,13 @@ export function ImpersonationBanner() {
   const [name, setName] = useState<string | null>(null);
 
   useEffect(() => {
-    setName(sessionStorage.getItem('qb_impersonating'));
+    setName(sessionStorage.getItem(IMPERSONATION_KEY));
   }, []);
 
   if (!name) return null;
 
   const onExit = async () => {
-    sessionStorage.removeItem('qb_impersonating');
+    sessionStorage.removeItem(IMPERSONATION_KEY);
     try {
       await logout();
     } catch {

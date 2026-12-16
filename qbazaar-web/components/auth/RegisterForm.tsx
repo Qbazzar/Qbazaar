@@ -16,6 +16,7 @@ import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { Input } from '@/components/design-system/Input';
 import { cn } from '@/lib/utils';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
+import { getLocale } from '@/lib/i18n/locale';
 import { registerSchema, type RegisterInput } from '@/lib/validation/auth';
 import { ApiClientError, register as apiRegister } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/auth';
@@ -56,7 +57,7 @@ export function RegisterForm() {
       phone: '',
       password: '',
       account_type: 'private',
-      language: 'ar',
+      language: getLocale(),
       accepted_terms: false as unknown as true,
     },
     mode: 'onBlur',
