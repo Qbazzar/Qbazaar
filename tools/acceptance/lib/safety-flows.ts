@@ -98,9 +98,9 @@ export function adOwnedBy(ownerKey: string): PickedRow {
   return { id: donor[0], title: donor[1] };
 }
 
-/** The caller's own reports, newest first, with the status label in `locale`. */
+/** The caller's own reports, newest first, with the status label in `locale` (`lang` wins over the account's saved language). */
 export async function reportsOf(key: string, locale: Locale): Promise<ReportRow[]> {
-  const result = await apiAs(key).request<{ data: ReportRow[] }>('GET', '/account/reports', undefined, { 'Accept-Language': locale });
+  const result = await apiAs(key).request<{ data: ReportRow[] }>('GET', `/account/reports?lang=${locale}`, undefined, { 'Accept-Language': locale });
   expect(result.status).toBe(200);
   return result.body.data;
 }

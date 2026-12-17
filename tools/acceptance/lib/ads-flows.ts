@@ -2,6 +2,7 @@ import { expect, request, type Locator, type Page } from '@playwright/test';
 
 import { account } from './accounts';
 import { API_URL } from './env';
+import type { Locale } from './i18n';
 import { gradientPng } from './messaging-flows';
 import type { Actor } from './scenario';
 import { sql } from './stack';
@@ -152,13 +153,15 @@ export interface OwnAd {
 }
 
 /** The seller's own ads (the same list the My ads screen reads), optionally of one status. */
-export async function ownAds(sellerKey: string, status?: string): Promise<OwnAd[]> {
-  const reply = ok(await call(sellerKey, 'GET', `/account/ads?per_page=100${status ? `&status=${status}` : ''}`), 'listing own ads');
+/** `locale` asks for the labels in that language, as the website does; without it they follow the account. */
+export async function ownAds(sellerKey: string, status?: string, locale?: Locale): Promise<OwnAd[]> {
+  const query = `per_page=100${status ? `&status=${status}` : ''}${locale ? `&lang=${locale}` : ''}`;
+  const reply = ok(await call(sellerKey, 'GET', `/account/ads?${query}`), 'listing own ads');
   return reply.body.data as OwnAd[];
 }
 
-export async function findOwnAd(sellerKey: string, title: string): Promise<OwnAd | undefined> {
-  return (await ownAds(sellerKey)).find((ad) => ad.title === title);
+export async function findOwnAd(sellerKey: string, title: string, locale?: Locale): Promise<OwnAd | undefined> {
+  return (await ownAds(sellerKey, undefined, locale)).find((ad) => ad.title === title);
 }
 
 export async function createDraft(sellerKey: string, title: string, price = 500): Promise<string> {

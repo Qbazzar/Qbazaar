@@ -169,7 +169,8 @@ scenario(
     await buyer.signIn();
     await openConversation(buyer, conversationId);
 
-    const sendEndpoint = '**/api/v1/conversations/*/messages';
+    // Matches with or without a query string: the website adds `?lang=` to every call.
+    const sendEndpoint = /\/api\/v1\/conversations\/[^/?]+\/messages(\?|$)/;
     await ctx.step('The connection to the server drops while the buyer sends a message', async () => {
       await buyer.page.route(sendEndpoint, (route) =>
         route.request().method() === 'POST' ? route.abort('connectionfailed') : route.fallback(),

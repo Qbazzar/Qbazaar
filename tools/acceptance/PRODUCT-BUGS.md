@@ -97,6 +97,10 @@ that checks the line on both sides.
 
 - A5 (retry): the mail log reader decoded quoted-printable a second time. Laravel's log mailer already decodes it, so a
   token starting with two digits (`token=12ab…`) became a control character. Fixed in lib/auth-flows.ts.
+- B3, E2, E3 (Arabic, run 49785929419): the run asked the server for the expected labels in the account's saved
+  language (English), so it expected the old, wrong behaviour of bug 9. It now asks in the language of the page.
+- D3 (run 49785929419): the send was cut off by an address pattern without a query string; after PR #376 every call
+  carries `?lang=`, so nothing was cut and the message was sent. The pattern now allows a query string.
 
 ## By design (not bugs)
 

@@ -142,7 +142,9 @@ scenario(
       await openMyAds(owner);
       const row = myAdRow(owner, ad.title);
       await expect(row).toContainText(statusPattern(owner, 'rejected'));
-      const reason = (await findOwnAd('b3_seller', ad.title))?.status_reason?.label ?? '';
+      // The reason in the language of the page, as the website asks for it.
+      const reason = (await findOwnAd('b3_seller', ad.title, ctx.locale))?.status_reason?.label ?? '';
+      expect(reason, 'the server gives a reason in the page language').toBeTruthy();
       await expect(row).toContainText(reason);
       await expect(row).not.toContainText(STAFF_NOTE);
       await owner.shot('owner-sees-reason');
