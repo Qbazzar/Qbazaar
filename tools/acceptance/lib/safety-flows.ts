@@ -83,14 +83,14 @@ export function pickUserToReport(reporterKey: string): PickedRow {
   return { id: row[0], title: row[1] };
 }
 
-/**
- * An active ad that belongs to `ownerKey`. The first call hands the account one of the demo ads (a fixture of this
- * throwaway database); later calls return the same ad, so the data of a scenario is stable and independent.
- */
 /** An ad nobody has agreed on yet: the server refuses new offers on an ad with an accepted offer or an order. */
 const NO_DEAL_YET = `NOT EXISTS (SELECT 1 FROM offers o WHERE o.ad_id = ads.id AND o.status = 'accepted')
   AND NOT EXISTS (SELECT 1 FROM orders r WHERE r.ad_id = ads.id)`;
 
+/**
+ * An active ad of `ownerKey` that nobody has agreed on yet. The first call hands the account one of the demo ads
+ * (a fixture of this throwaway database); later calls return the same ad until a deal is made on it.
+ */
 export function adOwnedBy(ownerKey: string): PickedRow {
   const owner = account(ownerKey).id;
   const own = sql(`SELECT id, title FROM ads WHERE user_id = '${owner}' AND status = 'active' AND deleted_at IS NULL AND ${NO_DEAL_YET} LIMIT 1`)[0];
