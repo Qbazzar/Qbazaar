@@ -101,6 +101,10 @@ that checks the line on both sides.
   language (English), so it expected the old, wrong behaviour of bug 9. It now asks in the language of the page.
 - D3 (run 49785929419): the send was cut off by an address pattern without a query string; after PR #376 every call
   carries `?lang=`, so nothing was cut and the message was sent. The pattern now allows a query string.
+- E5 (run 50095869486): the account was handed a random demo ad that already had an accepted offer, so the server
+  rightly refused a new offer (OFFER_010). Only ads without an accepted offer or an order are handed out now.
+- E7 (same run): both language runs picked the same ad, so the second chat report was a duplicate and the server
+  rightly refused it (REPORT_002). An ad whose chat the reporter already reported is no longer picked.
 
 ## By design (not bugs)
 

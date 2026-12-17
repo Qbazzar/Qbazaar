@@ -56,10 +56,13 @@ const ACCOUNT_KEYS = [
 export function pickAdToReport(reporterKey: string, avoid: string[] = []): PickedRow {
   const reporter = account(reporterKey).id;
   const skip = avoid.length > 0 ? `AND a.id NOT IN (${avoid.map((id) => `'${id}'`).join(',')})` : '';
+  // The reporter's chat about the ad must not be reported either: the server refuses a second report within days.
   const row = sql(
     `SELECT a.id, a.title FROM ads a
      WHERE a.status = 'active' AND a.deleted_at IS NULL AND a.user_id NOT IN (${acceptanceIds(ACCOUNT_KEYS)}) ${skip}
        AND a.id NOT IN (SELECT target_id FROM reports WHERE reporter_id = '${reporter}' AND target_type = 'ad')
+       AND NOT EXISTS (SELECT 1 FROM conversations c JOIN reports r ON r.target_type = 'conversation' AND r.target_id = c.id
+                       WHERE c.ad_id = a.id AND c.buyer_id = '${reporter}' AND r.reporter_id = '${reporter}')
      ORDER BY RAND() LIMIT 1`,
   )[0];
   if (!row) throw new Error('No active demo ad is left to report');
@@ -84,13 +87,18 @@ export function pickUserToReport(reporterKey: string): PickedRow {
  * An active ad that belongs to `ownerKey`. The first call hands the account one of the demo ads (a fixture of this
  * throwaway database); later calls return the same ad, so the data of a scenario is stable and independent.
  */
+/** An ad nobody has agreed on yet: the server refuses new offers on an ad with an accepted offer or an order. */
+const NO_DEAL_YET = `NOT EXISTS (SELECT 1 FROM offers o WHERE o.ad_id = ads.id AND o.status = 'accepted')
+  AND NOT EXISTS (SELECT 1 FROM orders r WHERE r.ad_id = ads.id)`;
+
 export function adOwnedBy(ownerKey: string): PickedRow {
   const owner = account(ownerKey).id;
-  const own = sql(`SELECT id, title FROM ads WHERE user_id = '${owner}' AND status = 'active' AND deleted_at IS NULL LIMIT 1`)[0];
+  const own = sql(`SELECT id, title FROM ads WHERE user_id = '${owner}' AND status = 'active' AND deleted_at IS NULL AND ${NO_DEAL_YET} LIMIT 1`)[0];
   if (own) return { id: own[0], title: own[1] };
 
   const donor = sql(
     `SELECT id, title FROM ads WHERE status = 'active' AND deleted_at IS NULL AND user_id NOT IN (${acceptanceIds(ACCOUNT_KEYS)})
+       AND ${NO_DEAL_YET}
      ORDER BY RAND() LIMIT 1`,
   )[0];
   if (!donor) throw new Error('No active demo ad to hand to the account');
