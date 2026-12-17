@@ -380,6 +380,12 @@ harness lets it read the production API.
     fixture that is not steady. A real regression is in every capture, and a step that failed on the reference side is confirmed the
     same way. More than 10 units with new findings is a change across the site: they are not captured again and every new finding
     counts. A capture that breaks proves nothing, so its findings count too (the gate fails closed).
+    A unit with 20 or more new findings in one capture was captured in a broken state (a page without its styles, a reference whose
+    template shifted): when its second capture is broken too, with other ids, the findings stay and the check fails (`unstable` in
+    the summary). Every dropped unit prints a `::warning::` with its count, the first capture's pictures are kept under
+    `first-capture/<page>/` in the leg's artifact, and `network-failures.json` lists the HTTP errors and failed requests of the run
+    (origin and path only), reference CDN included. A reference script that could not be fetched at the start is asked for again
+    by a later context (at most once a minute) and the run prints a warning naming how many were served from memory.
   - A scenario observation waits for the page's finite CSS animations and transitions (at most 1.5 s), so a dialog is not read
     while it fades in.
 - Read a run's reports with `gh run download <run-id> --repo Qbazzar/Qbazaar`.

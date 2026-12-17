@@ -11,8 +11,12 @@ const REFERENCE_SCRIPT_ORIGIN = 'https://unpkg.com/**';
 const FETCH_ATTEMPTS = 3;
 const FETCH_TIMEOUT_MS = 15000;
 
+// A CDN that was down when the run started is asked again by the next context, but not on every page.
+const RETRY_AFTER_MS = 60000;
+
 const store = new Map();
-let warming = null;
+let lastWarmAt = 0;
+let inFlight = null;
 
 async function fetchScript(url, fetchImpl) {
   for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
@@ -35,7 +39,16 @@ async function warmReferenceScripts({ urls = REFERENCE_SCRIPTS, fetchImpl = fetc
   return cache.size;
 }
 
-const warmOnce = () => (warming ||= warmReferenceScripts());
+/** Warms the cache; a script still missing is asked for again later, and the run says which ones the network serves. */
+async function warmOnce({ now = Date.now(), warm = warmReferenceScripts, cache = store, log = console.log } = {}) {
+  if (inFlight) return inFlight;
+  if (cache.size === REFERENCE_SCRIPTS.length || now - lastWarmAt < RETRY_AFTER_MS) return cache.size;
+  lastWarmAt = now;
+  inFlight = warm();
+  const served = await inFlight.finally(() => { inFlight = null; });
+  if (served < REFERENCE_SCRIPTS.length) log(`::warning title=Parity reference scripts::${served} of ${REFERENCE_SCRIPTS.length} CDN scripts served from memory; the page loads the rest from the CDN and may compile its template late`);
+  return served;
+}
 
 /**
  * Route handler for the reference's CDN: a cached script is answered from memory with the CORS header its
@@ -59,4 +72,4 @@ async function serveReferenceScripts(context) {
   await context.route(REFERENCE_SCRIPT_ORIGIN, createReferenceScriptHandler());
 }
 
-module.exports = { REFERENCE_SCRIPTS, warmReferenceScripts, createReferenceScriptHandler, serveReferenceScripts };
+module.exports = { warmOnce, RETRY_AFTER_MS, REFERENCE_SCRIPTS, warmReferenceScripts, createReferenceScriptHandler, serveReferenceScripts };

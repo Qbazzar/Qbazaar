@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Runner: npm run gate -- --target <url> [--reference <url|path>] [--pages a,b] [--viewports 1440,744,390] [--locale en|ar] [--out <dir>]
 //         [--confirm baseline.json]
+const fs = require('fs');
+const path = require('path');
 const { buildConfig, NEEDS_LOGIN } = require('./config');
 const browserTools = require('./browser');
 const { proxySummaryLine } = require('./proxy');
+const { failures } = require('./netlog');
 const { selectPages, referenceOnly, writeSkipReason } = require('./pages');
 const { auditPage } = require('./audit');
 const { Findings } = require('./findings');
@@ -102,6 +105,7 @@ async function main() {
     compared: summary.compared, coverage: coverage(require('../targets.json'), env.swept),
     ...(confirmation ? { unconfirmed: confirmation.unconfirmed, confirmation: confirmation.summary } : {}),
   });
+  fs.writeFileSync(path.join(config.out, 'network-failures.json'), `${JSON.stringify(failures(), null, 2)}\n`);
   console.log(`\n${proxySummaryLine()}`);
   console.log(`${totals.findings} findings -> ${config.out}`);
   process.exitCode = totals.findings ? 1 : 0;

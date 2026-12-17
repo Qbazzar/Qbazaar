@@ -7,8 +7,8 @@
   "parity": {
     "task": "FE-16.17",
     "measuredOn": {
-      "run": "49111808481",
-      "head": "b90751437d2635d398e9e2b7e3400b38007aa020"
+      "run": "49644447757",
+      "head": "b2c85c27694fa90515a7b8ac4b9ea369ecb3c012"
     },
     "findings": {
       "1c75931ff9a8": {"severity":"medium","what":"account 1440 en header pixel-mismatch"},
@@ -148,7 +148,6 @@
       "dbdfa37c01dd": {"severity":"medium","what":"checkout 390 en text:cash border-width"},
       "9aa1fa80a2da": {"severity":"medium","what":"checkout 390 en text:cash padding"},
       "e00fcb949b26": {"severity":"low","what":"checkout 390 en text:cash transition"},
-      "62c23751a30f": {"severity":"high","what":"checkout 390 en text:checkout font-size"},
       "acf07103307c": {"severity":"medium","what":"checkout 390 en text:checkout line-height"},
       "0808f8f3736d": {"severity":"medium","what":"checkout 390 en text:checkout margin"},
       "4b74fbb9a1be": {"severity":"high","what":"checkout 390 en text:payment method border-color"},
@@ -185,10 +184,6 @@
       "daac9b053b97": {"severity":"medium","what":"checkout 744 en text:cash border-width"},
       "9b112d82714e": {"severity":"medium","what":"checkout 744 en text:cash padding"},
       "2698ba839a70": {"severity":"low","what":"checkout 744 en text:cash transition"},
-      "35c7d2fc63c0": {"severity":"high","what":"checkout 744 en text:checkout font-size"},
-      "32d4a1e5d783": {"severity":"medium","what":"checkout 744 en text:checkout line-height"},
-      "a982126129cd": {"severity":"high","what":"checkout 744 en text:home font-size"},
-      "28befbc5c785": {"severity":"medium","what":"checkout 744 en text:home line-height"},
       "7dbfb1cabcd8": {"severity":"low","what":"checkout 744 en text:home transition"},
       "2a76389bed51": {"severity":"high","what":"checkout 744 en text:payment method border-color"},
       "989330755342": {"severity":"low","what":"checkout 744 en text:payment method border-style"},
@@ -305,7 +300,7 @@
       "39d068216b29": {"severity":"medium","what":"payment-method 390 en text:payment method#1 margin"},
       "b53d7510a267": {"severity":"medium","what":"payment-method 744 en text:payment method#1 margin"},
       "91bd823bb30d": {"severity":"medium","what":"product 1440 en header-icon~2 pixel-mismatch","why":"The prototype bell shows its demo user's static unread dot and a guest has no notifications; accepted until signed-in comparisons run (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
-      "2c9c2a5b0d5b": {"severity":"high","what":"product 1440 en scenario:product-report-submit step-failed"},
+      "3c8c864251c8": {"severity":"high","what":"product 1440 en scenario:product-report-submit:modal-closed exists"},
       "64d01b1a917a": {"severity":"medium","what":"product 744 en product.seller-card > svg#0 icon-size","why":"At 744 the prototype's row squeezes the 16 px verified badge to 10 px wide beside its sample seller name; the target keeps the badge at 16 px and wraps a long real name instead (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "7edf0f158b40": {"severity":"medium","what":"product 744 en product.seller-card > svg#0 icon-stroke","why":"At 744 the prototype's row squeezes the 16 px verified badge to 10 px wide beside its sample seller name; the target keeps the badge at 16 px and wraps a long real name instead, so the squeezed reference badge draws a thinner stroke (owner decision 2026-12-04, accepted exception, stays when FE-16.17 closes)."},
       "d3b03d597bcc": {"severity":"medium","what":"sales-overview 1440 en header pixel-mismatch"},

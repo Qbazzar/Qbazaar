@@ -150,10 +150,12 @@ function confirmationLines(reports) {
   if (!sum('fresh')) return [];
   const inconclusive = passes.flatMap((pass) => pass.inconclusive || []);
   const strict = passes.map((pass) => pass.skippedReason).filter(Boolean);
+  const unstable = passes.flatMap((pass) => pass.unstable || []);
   return [
     `Confirmation pass: ${sum('fresh')} new findings in ${sum('units')} units; ${sum('recaptured')} units captured again, `
       + `${sum('dropped')} findings seen once, not confirmed (dropped).`
       + (inconclusive.length ? ` ${inconclusive.length} second captures broke, so their findings count: ${inconclusive.map((i) => i.unit).join(', ')}.` : '')
+      + (unstable.length ? ` Broken in both captures (a whole page of findings each time, with different ids), so their findings count: ${unstable.join(', ')}.` : '')
       + (strict.length ? ` Not captured again: ${strict.join('; ')}.` : ''),
     '',
   ];

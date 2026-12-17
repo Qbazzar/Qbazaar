@@ -1,7 +1,7 @@
 // The prototype's CDN scripts (React from unpkg.com) served from the run's cache in the reference contexts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { warmReferenceScripts, createReferenceScriptHandler, REFERENCE_SCRIPTS } = require('../src/referenceScripts');
+const { warmOnce, RETRY_AFTER_MS, warmReferenceScripts, createReferenceScriptHandler, REFERENCE_SCRIPTS } = require('../src/referenceScripts');
 
 const response = (body, ok = true) => ({ ok, headers: { get: () => 'application/javascript; charset=utf-8' }, arrayBuffer: async () => new TextEncoder().encode(body).buffer });
 
@@ -40,4 +40,21 @@ test('a cached reference script is answered from memory with the CORS header its
   await handler(miss);
   assert.equal(miss.calls.fallback, 1);
   assert.equal(miss.calls.fulfill.length, 0);
+});
+
+test('a CDN that was down at the start is asked again later, not on every page, and the run says so', async () => {
+  const logs = [];
+  const calls = [];
+  const warm = async () => { calls.push(1); return calls.length < 3 ? 1 : REFERENCE_SCRIPTS.length; };
+  const cache = new Map();
+  const start = 1_000_000;
+  await warmOnce({ now: start, warm, cache, log: (line) => logs.push(line) });
+  await warmOnce({ now: start + 1000, warm, cache, log: (line) => logs.push(line) });
+  assert.equal(calls.length, 1);
+  assert.match(logs[0], /^::warning title=Parity reference scripts::1 of 2 CDN scripts served from memory/);
+  await warmOnce({ now: start + RETRY_AFTER_MS + 1, warm, cache, log: (line) => logs.push(line) });
+  assert.equal(calls.length, 2);
+  await warmOnce({ now: start + 2 * RETRY_AFTER_MS + 2, warm, cache, log: (line) => logs.push(line) });
+  assert.equal(calls.length, 3);
+  assert.equal(logs.length, 2);
 });
