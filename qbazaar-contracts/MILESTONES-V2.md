@@ -490,7 +490,7 @@
 | OPS-18.3 | Meilisearch + Horizon + Reverb as systemd services + `mod_proxy_wstunnel` for Reverb | [P0] | WebSocket connects from mobile and web |
 | OPS-18.10 | Cloudflare R2: create the bucket and access keys, and set the CORS rules for uploading | [P0] | The keys are in the production `.env` only |
 
-### Done — server tuning on production (applied 2026-12-03 to 2026-12-05)
+### Done — server tuning on production (applied 2026-12-03 to 2026-12-18)
 
 > Status: ✅ done, applied by hand on the production box and mirrored in the repo ([#310](https://github.com/Qbazzar/Qbazaar/pull/310), [DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md#status-2026-12-03)). OPS-18.13: buffer pool 512M, redo log 128M, Aria 64M, slow log at 0.5 s and the Monday digest are live (online `SET GLOBAL` plus `zz-qbazaar.cnf`, no restart; `bind-address` and the new log size apply at the planned restart in batch B) · OPS-18.16: `PULSE_ENABLED=false` in production, `pulse_entries` no longer grows.
 
@@ -504,7 +504,7 @@
 
 > Batch B step b5 was applied on 2026-12-05 and verified by `deploy/scripts/batch-b.sh verify b5`. OPS-18.12: the stale cache data in the queue Redis database 1 was emptied, and the queues in database 0 are intact, so cache pressure can no longer touch queued jobs. OPS-18.15: the daily Meilisearch snapshot restore test passed (`ads_index` 152 = 152) after [#342](https://github.com/Qbazzar/Qbazaar/pull/342) fixed the snapshot file name, which is the acceptance "restore tested once". [#343](https://github.com/Qbazzar/Qbazaar/pull/343) follows up on the script's exit code.
 
-> Batch B step b4 was applied on 2026-12-18 and verified by `deploy/scripts/batch-b.sh verify b4`. OPS-18.14 (server side): the Reverb unit runs with 65535 open files at nice -2, and Apache runs the event MPM without `mod_ruid2`, with `ServerLimit 16`, `ThreadsPerChild 64` and `MaxRequestWorkers 1024` from the pre-VirtualHost include. The site, the admin, the API and the WebSocket endpoint answered from outside afterwards. b4prep was re-run first because its verify found the group of both docroots set back to the account (see deploy/README.md). OPS-18.14 stays open until the k6 socket test (OPS-18.17) accepts it.
+> Batch B step b4 was applied on 2026-12-18 and verified by `deploy/scripts/batch-b.sh verify b4`. OPS-18.14 (server side): the Reverb unit runs with 65535 open files at nice -2, and Apache runs the event MPM without `mod_ruid2`, with `ServerLimit 16`, `ThreadsPerChild 64` and `MaxRequestWorkers 1024` from the pre-VirtualHost include. The site, the admin, the API, a CDN image and the WebSocket endpoint (101 and `connection_established`) answered from outside afterwards. b4prep was re-run first because its verify found both docroots on the account's group (see [deploy/README.md](../deploy/README.md)). OPS-18.14 stays open until the k6 socket test (OPS-18.17) accepts it.
 
 > Prepared in the repo (2026-11-11), not yet applied: config files, scripts and an ordered runbook with a rollback per step for OPS-18.5, 18.7, 18.8, 18.11–18.18 and the rest of 18.9 ([DOCS/M5-LAUNCH-RUNBOOK.md](../DOCS/M5-LAUNCH-RUNBOOK.md)). Each task stays open until its runbook step has run on the server and its acceptance check passes.
 
