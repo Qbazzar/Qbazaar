@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
+use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
@@ -118,4 +119,29 @@ it('does not touch accounts that are not demo accounts', function (): void {
     Sanctum::actingAs($real, ['*']);
 
     postJson('/api/v1/account/reauth-code')->assertSuccessful();
+});
+
+it('refuses a name change but still lets the page save the language', function (): void {
+    patchJson('/api/v1/account/profile', ['full_name' => 'Somebody Else'])
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'ACCOUNT_007');
+
+    patchJson('/api/v1/account/profile', ['language' => 'en'])->assertOk();
+
+    expect($this->buyer->fresh()->full_name)->toBe(DemoAccount::BUYER_1->fullName());
+});
+
+it('refuses avatar changes', function (): void {
+    postJson('/api/v1/uploads/avatar')->assertForbidden()->assertJsonPath('error.code', 'ACCOUNT_007');
+    deleteJson('/api/v1/uploads/avatar')->assertForbidden()->assertJsonPath('error.code', 'ACCOUNT_007');
+});
+
+it('refuses company profile edits', function (): void {
+    Sanctum::actingAs($this->demoUser(DemoAccount::SELLER_BUSINESS), ['*']);
+
+    putJson('/api/v1/account/business-profile', ['legal_name' => 'Hijacked'])
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'ACCOUNT_007');
+    postJson('/api/v1/account/business-profile/cover')->assertForbidden();
+    deleteJson('/api/v1/account/business-profile/cover')->assertForbidden();
 });

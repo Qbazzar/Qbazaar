@@ -52,7 +52,9 @@ describe('public settings', function (): void {
         switchDemoBox(true);
 
         $accounts = getJson('/api/v1/settings/public')->assertOk()->json('data.demo_accounts');
+        $staff = collect($accounts)->firstWhere('role', 'moderator');
         expect($accounts)->toHaveCount(6)
+            ->and($staff['admin_url'])->toBe(route('admin.login'))
             ->and(collect($accounts)->pluck('role')->all())->toContain('buyer_1', 'moderator');
 
         app(DemoAccountList::class)->clear();
@@ -157,4 +159,23 @@ describe('admin panel', function (): void {
             ->assertRedirect()
             ->assertSessionHas('error', __('admin.demo.restricted'));
     });
+
+    it('lets demo staff read the catalogue screens but not change them', function (): void {
+        $moderator = $this->demoUser(DemoAccount::MODERATOR);
+
+        $this->actingAs($moderator, 'web')->get(route('admin.categories.index'))->assertOk();
+        $this->actingAs($moderator, 'web')->post(route('admin.categories.store'), ['name_en' => 'Hijack'])->assertRedirect()
+            ->assertSessionHas('error', __('admin.demo.restricted'));
+        $this->actingAs($moderator, 'web')->post(route('admin.locations.store'), ['name_en' => 'Hijack'])
+            ->assertSessionHas('error', __('admin.demo.restricted'));
+        $this->actingAs($moderator, 'web')->post(route('admin.moderation-rules.store'), [])
+            ->assertSessionHas('error', __('admin.demo.restricted'));
+    });
+
+    it('does not fence a normal moderator', function (): void {
+        $real = User::factory()->create()->assignRole('moderator');
+
+        $this->actingAs($real, 'web')->post(route('admin.categories.store'), [])->assertSessionHasErrors();
+    });
 });
+

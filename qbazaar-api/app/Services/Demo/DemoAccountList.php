@@ -70,12 +70,26 @@ class DemoAccountList
     public function visibleEntries(): array
     {
         try {
-            return $this->settings->enabled(PlatformSetting::DEMO_ACCOUNTS_VISIBLE) ? $this->entries() : [];
+            return $this->settings->enabled(PlatformSetting::DEMO_ACCOUNTS_VISIBLE) ? $this->withAdminUrls($this->entries()) : [];
         } catch (Throwable $e) {
             report($e);
 
             return [];
         }
+    }
+
+    /**
+     * The panel address follows the host that answers, not the console's APP_URL.
+     *
+     * @param list<Entry> $entries
+     * @return list<Entry>
+     */
+    private function withAdminUrls(array $entries): array
+    {
+        return array_map(
+            fn (array $entry): array => $entry['sign_in'] === 'admin' ? [...$entry, 'admin_url' => route('admin.login')] : $entry,
+            $entries,
+        );
     }
 
     /**

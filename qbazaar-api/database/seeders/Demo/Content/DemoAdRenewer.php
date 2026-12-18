@@ -44,7 +44,7 @@ final class DemoAdRenewer
         $designAges = $this->designAges();
 
         Ad::query()
-            ->whereIn('user_id', User::query()->select('id')->where('email', 'like', '%@' . DemoOptions::EMAIL_DOMAIN))
+            ->whereIn('user_id', User::query()->select('id')->where('is_demo', false)->where('email', 'like', '%@' . DemoOptions::EMAIL_DOMAIN))
             ->whereNotIn('id', $exclude)
             ->whereIn('status', array_map(static fn (AdStatus $status): string => $status->value, $statuses))
             ->chunkById(self::CHUNK, function (Collection $ads) use ($dryRun, $days, $restagger, $designAges, &$result): void {

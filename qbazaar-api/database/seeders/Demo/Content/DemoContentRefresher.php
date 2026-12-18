@@ -391,6 +391,7 @@ final class DemoContentRefresher
      */
     private function demoUserIds(): Builder
     {
-        return User::query()->select('id')->where('email', 'like', '%@' . DemoOptions::EMAIL_DOMAIN);
+        // The shared sign-in accounts live on the same domain but are not personas.
+        return User::query()->select('id')->where('is_demo', false)->where('email', 'like', '%@' . DemoOptions::EMAIL_DOMAIN);
     }
 }

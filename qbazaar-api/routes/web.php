@@ -66,7 +66,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
     Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->name('two-factor.verify');
 
-    Route::middleware(['staff', AuditAdminMutations::class])->group(function () {
+    Route::middleware(['staff', 'not.demo:scope', AuditAdminMutations::class])->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
         // Signed-in staff manage their own account.

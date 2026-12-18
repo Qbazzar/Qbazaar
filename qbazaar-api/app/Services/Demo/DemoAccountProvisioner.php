@@ -7,10 +7,12 @@ namespace App\Services\Demo;
 use App\Actions\Social\UpdateBusinessProfileAction;
 use App\Enums\DemoAccount;
 use App\Enums\Language;
+use App\Enums\PlatformSetting;
 use App\Enums\StaffRole;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Services\Account\AccountEraser;
+use App\Services\Settings\SettingsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -30,6 +32,7 @@ class DemoAccountProvisioner
         private readonly DemoAccountList $list,
         private readonly UpdateBusinessProfileAction $businessProfiles,
         private readonly AccountEraser $eraser,
+        private readonly SettingsService $settings,
     ) {}
 
     /**
@@ -77,23 +80,27 @@ class DemoAccountProvisioner
     }
 
     /**
-     * Erases the demo accounts and everything they own, and empties the list.
+     * Erases the demo accounts and everything they own, empties the list and
+     * switches the box off, all or nothing.
      */
     public function remove(): int
     {
-        $users = User::withTrashed()
-            ->with('media')
-            ->where('is_demo', true)
-            ->whereIn('email', array_map(fn (DemoAccount $account): string => $account->email(), DemoAccount::cases()))
-            ->get();
+        return DB::transaction(function (): int {
+            $users = User::withTrashed()
+                ->with('media')
+                ->where('is_demo', true)
+                ->whereIn('email', array_map(fn (DemoAccount $account): string => $account->email(), DemoAccount::cases()))
+                ->get();
 
-        foreach ($users as $user) {
-            $this->eraser->erase($user);
-        }
+            foreach ($users as $user) {
+                $this->eraser->erase($user);
+            }
 
-        $this->list->clear();
+            $this->list->clear();
+            $this->settings->put(PlatformSetting::DEMO_ACCOUNTS_VISIBLE, 0, null);
 
-        return $users->count();
+            return $users->count();
+        });
     }
 
     private function findOrNew(DemoAccount $account): User
@@ -179,7 +186,7 @@ class DemoAccountProvisioner
             'identifier' => $account->email(),
             'password' => $password,
             'sign_in' => $account->isStaff() ? 'admin' : 'site',
-            'admin_url' => $account->isStaff() ? route('admin.login') : null,
+            'admin_url' => null,
         ];
     }
 

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\AccountType;
 use App\Enums\DemoAccount;
+use App\Enums\PlatformSetting;
 use App\Enums\UserStatus;
 use App\Models\IntegrationSettingRow;
 use App\Models\User;
 use App\Services\Demo\DemoAccountList;
+use App\Services\Settings\SettingsService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -78,7 +80,7 @@ it('stores a working password hash on each user and the list for the box', funct
 
     $staff = collect($entries)->where('role', 'moderator')->first();
     expect($staff['sign_in'])->toBe('admin')
-        ->and($staff['admin_url'])->toBe(route('admin.login'))
+        ->and($staff['admin_url'])->toBeNull()
         ->and(collect($entries)->where('role', 'buyer_1')->first()['sign_in'])->toBe('site');
 });
 
@@ -151,6 +153,7 @@ it('never prints a password', function (): void {
 
 it('removes the accounts and empties the list with --remove', function (): void {
     $this->runDemoAccountsCommand();
+    app(SettingsService::class)->put(PlatformSetting::DEMO_ACCOUNTS_VISIBLE, 1, null);
     $realUser = User::factory()->create();
 
     $output = $this->runDemoAccountsCommand('--remove');
@@ -159,6 +162,7 @@ it('removes the accounts and empties the list with --remove', function (): void 
         ->and(app(DemoAccountList::class)->entries())->toBe([])
         ->and(IntegrationSettingRow::query()->whereKey('demo_accounts')->exists())->toBeFalse()
         ->and(User::query()->whereKey($realUser->id)->exists())->toBeTrue()
+        ->and(app(SettingsService::class)->enabled(PlatformSetting::DEMO_ACCOUNTS_VISIBLE))->toBeFalse()
         ->and($output)->toContain('Removed 6');
 });
 
