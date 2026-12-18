@@ -12,11 +12,11 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
-use Spatie\Activitylog\Models\Activity;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
+use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\ProvisionsDemoAccounts;
 
 // The public settings box, the sign-in rules and the admin panel limits
