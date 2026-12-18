@@ -10,8 +10,8 @@ use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Account\StepUpLockedNotification;
 use App\Services\Auth\LoginAttemptLimiter;
-use Closure;
 use App\Services\Demo\DemoAccountGuard;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 
 /**

@@ -18,10 +18,8 @@ use Tests\Concerns\ProvisionsDemoAccounts;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
-/*
- * The public settings box, the sign-in rules and the admin panel limits
- * that go with the shared demo accounts.
- */
+// The public settings box, the sign-in rules and the admin panel limits
+// that go with the shared demo accounts.
 uses(RefreshDatabase::class, ProvisionsDemoAccounts::class);
 
 beforeEach(function (): void {

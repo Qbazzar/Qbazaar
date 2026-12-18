@@ -16,10 +16,8 @@ use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
-/*
- * The demo accounts publish their password, so the API refuses (ACCOUNT_007)
- * everything that would lock another visitor out or hand the account over.
- */
+// The demo accounts publish their password, so the API refuses (ACCOUNT_007)
+// everything that would lock another visitor out or hand the account over.
 uses(RefreshDatabase::class, ProvisionsDemoAccounts::class);
 
 beforeEach(function (): void {
