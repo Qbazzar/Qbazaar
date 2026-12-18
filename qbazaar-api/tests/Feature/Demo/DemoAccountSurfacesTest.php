@@ -7,6 +7,7 @@ use App\Enums\PlatformSetting;
 use App\Models\User;
 use App\Services\Auth\DeviceFingerprintService;
 use App\Services\Demo\DemoAccountList;
+use App\Services\Settings\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
@@ -70,7 +71,9 @@ describe('public settings', function (): void {
     it('lets only a super admin flip the switch', function (): void {
         $this->actingAs($this->demoUser(DemoAccount::MODERATOR), 'web')
             ->put(route('admin.settings.update'), ['demo_accounts_visible' => '1'])
-            ->assertForbidden();
+            ->assertSessionHas('error', __('admin.demo.restricted'));
+
+        expect(app(SettingsService::class)->enabled(PlatformSetting::DEMO_ACCOUNTS_VISIBLE))->toBeFalse();
     });
 });
 
