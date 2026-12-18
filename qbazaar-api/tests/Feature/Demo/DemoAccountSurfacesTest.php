@@ -178,4 +178,3 @@ describe('admin panel', function (): void {
         $this->actingAs($real, 'web')->post(route('admin.categories.store'), [])->assertSessionHasErrors();
     });
 });
-
