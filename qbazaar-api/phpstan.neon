@@ -38,6 +38,7 @@ parameters:
     - tests/Feature/Offers/*
     - tests/Feature/Notifications/*
     - tests/Feature/Reports/*
+    - tests/Feature/Demo/DemoAccount*Test.php
     - tests/Feature/Manage/*
     - tests/Feature/Support/*
     - tests/Feature/Home/*
