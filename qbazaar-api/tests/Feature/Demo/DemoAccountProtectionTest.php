@@ -102,7 +102,13 @@ it('refuses a password reset link and a password reset', function (): void {
 });
 
 it('answers in the language of the request', function (string $locale): void {
-    putJson('/api/v1/account/password', [], ['Accept-Language' => $locale])
+    $new = Str::password(16) . 'aA1!';
+
+    putJson('/api/v1/account/password', [
+        'current_password' => $this->password,
+        'password' => $new,
+        'password_confirmation' => $new,
+    ], ['Accept-Language' => $locale])
         ->assertJsonPath('error.message', trans('errors.account.demo.protected', [], $locale));
 })->with(['ar', 'en']);
 

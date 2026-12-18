@@ -84,9 +84,11 @@ describe('sign-in', function (): void {
     it('does not let a stranger lock a demo account for everyone else', function (): void {
         $email = DemoAccount::BUYER_1->email();
 
-        foreach (range(1, 7) as $_) {
+        foreach (range(1, 5) as $_) {
             demoLogin($email, 'wrong-' . bin2hex(random_bytes(4)), '203.0.113.9')->assertStatus(401);
         }
+
+        demoLogin($email, 'wrong-' . bin2hex(random_bytes(4)), '203.0.113.9')->assertStatus(429);
 
         demoLogin($email, $this->demoPassword(DemoAccount::BUYER_1), '203.0.113.10')->assertOk();
     });
@@ -119,10 +121,10 @@ describe('admin panel', function (): void {
     it('keeps a demo moderator from changing their own profile or two-factor', function (): void {
         $moderator = $this->demoUser(DemoAccount::MODERATOR);
 
-        $this->actingAs($moderator, 'web')->put(route('admin.profile.update'), ['name' => 'Changed'])->assertRedirect();
+        $this->actingAs($moderator, 'web')->put(route('admin.profile.update'), ['full_name' => 'Changed'])->assertRedirect();
         $this->actingAs($moderator, 'web')->post(route('admin.profile.two-factor.store'))->assertRedirect();
 
-        expect($moderator->fresh()->name)->toBe(DemoAccount::MODERATOR->fullName());
+        expect($moderator->fresh()->full_name)->toBe(DemoAccount::MODERATOR->fullName());
     });
 
     it('does not require two-factor from demo staff even when it is enforced', function (): void {
@@ -134,7 +136,7 @@ describe('admin panel', function (): void {
     });
 
     it('hides staff and demo accounts from demo staff', function (): void {
-        $admin = User::factory()->create(['name' => 'Seeded Owner Account'])->assignRole('super_admin');
+        $admin = User::factory()->create(['full_name' => 'Seeded Owner Account'])->assignRole('super_admin');
         $moderator = $this->demoUser(DemoAccount::MODERATOR);
 
         $this->actingAs($moderator, 'web')->get(route('admin.users.show', $admin))->assertForbidden();

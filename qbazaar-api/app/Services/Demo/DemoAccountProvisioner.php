@@ -82,6 +82,7 @@ class DemoAccountProvisioner
     public function remove(): int
     {
         $users = User::withTrashed()
+            ->with('media')
             ->where('is_demo', true)
             ->whereIn('email', array_map(fn (DemoAccount $account): string => $account->email(), DemoAccount::cases()))
             ->get();
