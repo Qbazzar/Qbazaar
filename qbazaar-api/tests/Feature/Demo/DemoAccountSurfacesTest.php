@@ -13,10 +13,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
-use Tests\Concerns\ProvisionsDemoAccounts;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+
+use Tests\Concerns\ProvisionsDemoAccounts;
 
 // The public settings box, the sign-in rules and the admin panel limits
 // that go with the shared demo accounts.

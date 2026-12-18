@@ -10,11 +10,12 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
-use Tests\Concerns\ProvisionsDemoAccounts;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
+
+use Tests\Concerns\ProvisionsDemoAccounts;
 
 // The demo accounts publish their password, so the API refuses (ACCOUNT_007)
 // everything that would lock another visitor out or hand the account over.
