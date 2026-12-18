@@ -7,6 +7,7 @@ namespace App\Actions\Account;
 use App\Models\User;
 use App\Notifications\Account\ConfirmEmailChangeNotification;
 use App\Services\Account\ReauthCodeService;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -20,10 +21,14 @@ use Illuminate\Support\Facades\URL;
  */
 class RequestEmailChangeAction
 {
-    public function __construct(private readonly ReauthCodeService $reauth) {}
+    public function __construct(
+        private readonly ReauthCodeService $reauth,
+        private readonly DemoAccountGuard $demo,
+    ) {}
 
     public function execute(User $user, string $newEmail, string $reauthCode): void
     {
+        $this->demo->ensureNotDemo($user);
         $this->reauth->consume($user, $reauthCode);
 
         $minutes = (int) config('qbazaar.account.email_change_link_ttl_minutes');

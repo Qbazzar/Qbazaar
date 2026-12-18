@@ -44,6 +44,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property string $phone
  * @property string|null $password
+ * @property bool $is_demo
  * @property AccountType $account_type
  * @property Carbon|null $business_verified_at
  * @property string|null $business_verified_by
@@ -109,6 +110,7 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
         return [
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'is_demo' => 'boolean',
             'email_verified' => 'boolean',
             'phone_verified' => 'boolean',
             'last_login_at' => 'datetime',

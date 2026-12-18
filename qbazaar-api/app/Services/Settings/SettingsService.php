@@ -58,7 +58,7 @@ class SettingsService
         return $values;
     }
 
-    public function put(PlatformSetting $setting, int|string $value, User $actor): void
+    public function put(PlatformSetting $setting, int|string $value, ?User $actor): void
     {
         $definition = $setting->definition();
 
@@ -68,7 +68,7 @@ class SettingsService
                 'value' => (string) $definition->type->cast($value),
                 'type' => $definition->type,
                 'group' => $definition->group,
-                'updated_by' => $actor->id,
+                'updated_by' => $actor?->id,
             ],
         );
 

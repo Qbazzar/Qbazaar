@@ -376,6 +376,9 @@ return [
         'payout' => [
             'pending' => 'You have a withdrawal or a settlement waiting for review. Wait until it is reviewed before deleting your account.',
         ],
+        'demo' => [
+            'protected' => 'This is a shared demo account, so its password, email, phone, sessions and security settings cannot be changed, and it cannot be deleted.',
+        ],
     ],
 
     'address' => [

@@ -146,6 +146,7 @@ enum ErrorCode: string
     case ACCOUNT_HAS_OPEN_ORDER = 'ACCOUNT_004';
     case ACCOUNT_WALLET_NOT_EMPTY = 'ACCOUNT_005';
     case ACCOUNT_PAYOUT_PENDING = 'ACCOUNT_006';
+    case ACCOUNT_DEMO_PROTECTED = 'ACCOUNT_007';
 
     // ── Payments switch ────────────────────────────────────────────────────
     case PAYMENTS_DISABLED = 'PAYMENTS_001';
@@ -321,6 +322,7 @@ enum ErrorCode: string
             self::TICKET_FORBIDDEN,
             self::ORDER_FORBIDDEN,
             self::PAYMENTS_DISABLED,
+            self::ACCOUNT_DEMO_PROTECTED,
             self::PURCHASE_REQUEST_FORBIDDEN,
             self::FORBIDDEN => 403,
 

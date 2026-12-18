@@ -66,20 +66,20 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
     Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->name('two-factor.verify');
 
-    Route::middleware(['staff', AuditAdminMutations::class])->group(function () {
+    Route::middleware(['staff', 'not.demo:scope', AuditAdminMutations::class])->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
         // Signed-in staff manage their own account.
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
-        Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::put('profile', [ProfileController::class, 'update'])->middleware('not.demo')->name('profile.update');
 
         // Staff two-factor sign-in (AD-17.14): each staff member manages their own.
         Route::get('profile/two-factor', [TwoFactorController::class, 'show'])->name('profile.two-factor.show');
-        Route::post('profile/two-factor', [TwoFactorController::class, 'store'])->name('profile.two-factor.store');
-        Route::post('profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('profile.two-factor.confirm');
-        Route::post('profile/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->name('profile.two-factor.recovery-codes');
-        Route::delete('profile/two-factor', [TwoFactorController::class, 'destroy'])->name('profile.two-factor.destroy');
-        Route::delete('users/{user}/two-factor', [UserTwoFactorController::class, 'destroy'])->middleware('permission:roles.manage')->name('users.two-factor.destroy');
+        Route::post('profile/two-factor', [TwoFactorController::class, 'store'])->middleware('not.demo')->name('profile.two-factor.store');
+        Route::post('profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('not.demo')->name('profile.two-factor.confirm');
+        Route::post('profile/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])->middleware('not.demo')->name('profile.two-factor.recovery-codes');
+        Route::delete('profile/two-factor', [TwoFactorController::class, 'destroy'])->middleware('not.demo')->name('profile.two-factor.destroy');
+        Route::delete('users/{user}/two-factor', [UserTwoFactorController::class, 'destroy'])->middleware(['permission:roles.manage', 'not.demo'])->name('users.two-factor.destroy');
 
         // Ads
         Route::middleware('permission:ads.view')->group(function () {
@@ -106,8 +106,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Users
         Route::middleware('permission:users.view')->group(function () {
             Route::get('users', [UserController::class, 'index'])->name('users.index');
-            Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
+            Route::get('users/{user}', [UserController::class, 'show'])->middleware('demo.hide-staff')->name('users.show');
             Route::get('users/{user}/tabs/{tab}', [UserController::class, 'tab'])
+                ->middleware('demo.hide-staff')
                 ->whereIn('tab', UserDetailTabs::keys())
                 ->name('users.tab');
         });
@@ -115,9 +116,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
             Route::post('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
         });
-        Route::post('users/{user}/roles', [UserController::class, 'updateRoles'])->middleware('permission:roles.manage')->name('users.roles');
+        Route::post('users/{user}/roles', [UserController::class, 'updateRoles'])->middleware(['permission:roles.manage', 'not.demo'])->name('users.roles');
         Route::post('users/{user}/reset-password', [UserController::class, 'sendPasswordReset'])->middleware('permission:users.update')->name('users.reset-password');
-        Route::post('users/{user}/impersonate', [UserController::class, 'impersonate'])->middleware('permission:users.impersonate')->name('users.impersonate');
+        Route::post('users/{user}/impersonate', [UserController::class, 'impersonate'])->middleware(['permission:users.impersonate', 'not.demo'])->name('users.impersonate');
 
         // ── Companies, business applications and home sections (AD-17.1, AD-17.17, AD-17.2) ──
         Route::middleware('permission:companies.view')->group(function () {
@@ -152,7 +153,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Roles and the permission matrix (AD-17.15): super_admin only, by role as
         // well as permission, so a role granted roles.manage can never edit itself.
-        Route::middleware(['permission:roles.manage', 'role:super_admin'])->group(function () {
+        Route::middleware(['permission:roles.manage', 'role:super_admin', 'not.demo'])->group(function () {
             Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
             Route::get('roles/permissions', [RolePermissionController::class, 'edit'])->name('roles.permissions.edit');
             Route::put('roles/permissions', [RolePermissionController::class, 'update'])->name('roles.permissions.update');
@@ -162,7 +163,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // capped per sender.
         Route::middleware('permission:notifications.broadcast')->group(function () {
             Route::get('broadcasts', [BroadcastController::class, 'index'])->name('broadcasts.index');
-            Route::post('broadcasts', [BroadcastController::class, 'store'])->name('broadcasts.store');
+            Route::post('broadcasts', [BroadcastController::class, 'store'])->middleware('not.demo')->name('broadcasts.store');
         });
 
         // Reports (moderation queue)
@@ -291,7 +292,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         });
 
         // Platform settings
-        Route::middleware('permission:settings.manage')->group(function () {
+        Route::middleware(['permission:settings.manage', 'not.demo'])->group(function () {
             Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
             Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
             Route::post('settings/commission-rates', [CommissionRateController::class, 'store'])->name('settings.commission-rates.store');
@@ -299,7 +300,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         });
 
         // Integration credential checks: super_admin only, rate limited per admin
-        Route::middleware(['permission:integrations.manage', 'throttle:integration-test'])->group(function () {
+        Route::middleware(['permission:integrations.manage', 'not.demo', 'throttle:integration-test'])->group(function () {
             Route::post('settings/test-email', [IntegrationTestController::class, 'email'])->name('settings.test-email');
             Route::post('settings/test-sms', [IntegrationTestController::class, 'sms'])->name('settings.test-sms');
             Route::post('settings/test-push', [IntegrationTestController::class, 'push'])->name('settings.test-push');
@@ -307,7 +308,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Delivery log of outbound SMS (masked recipients only)
         Route::get('settings/sms-log', [SmsLogController::class, 'index'])
-            ->middleware('permission:integrations.manage')
+            ->middleware(['permission:integrations.manage', 'not.demo'])
             ->name('settings.sms-log');
 
         // Finance: settlements, withdrawals, disputes and user statements

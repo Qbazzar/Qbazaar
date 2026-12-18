@@ -54,6 +54,8 @@ class AccountEraser
             ->each(fn (Ad $ad) => $ad->forceDelete());
 
         $user->clearMediaCollection('avatar');
+        // Clearing a collection drops the loaded media relation, so the next one reloads it.
+        $user->loadMissing('media');
         $user->clearMediaCollection(User::BUSINESS_COVER_COLLECTION);
 
         DataExport::query()->where('user_id', $user->id)->each(fn (DataExport $export) => $export->deleteFile());

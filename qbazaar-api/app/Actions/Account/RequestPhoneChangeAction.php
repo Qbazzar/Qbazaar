@@ -9,6 +9,7 @@ use App\Enums\OtpPurpose;
 use App\Models\User;
 use App\Services\Account\ReauthCodeService;
 use App\Services\Auth\OtpIssueResult;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -20,10 +21,12 @@ class RequestPhoneChangeAction
     public function __construct(
         private readonly ReauthCodeService $reauth,
         private readonly SendOtpAction $sendOtp,
+        private readonly DemoAccountGuard $demo,
     ) {}
 
     public function execute(User $user, string $newPhone, string $reauthCode): OtpIssueResult
     {
+        $this->demo->ensureNotDemo($user);
         $this->reauth->consume($user, $reauthCode);
 
         $result = $this->sendOtp->execute($newPhone, OtpPurpose::PHONE_CHANGE);

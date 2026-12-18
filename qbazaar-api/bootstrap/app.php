@@ -7,10 +7,12 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Exceptions\NotFoundErrorCode;
 use App\Http\Middleware\ApiResponseWrapper;
+use App\Http\Middleware\DenyDemoAccounts;
 use App\Http\Middleware\EnsurePaymentsEnabled;
 use App\Http\Middleware\EnsurePhoneVerified;
 use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\HideStaffFromDemoAccounts;
 use App\Http\Middleware\Idempotent;
 use App\Http\Middleware\LocaleMiddleware;
 use App\Http\Middleware\SetSecurityHeaders;
@@ -250,6 +252,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'idempotent' => Idempotent::class,
             'payments.on' => EnsurePaymentsEnabled::class,
             'staff' => EnsureStaff::class,
+            'not.demo' => DenyDemoAccounts::class,
+            'demo.hide-staff' => HideStaffFromDemoAccounts::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
             'turnstile' => VerifyTurnstile::class,

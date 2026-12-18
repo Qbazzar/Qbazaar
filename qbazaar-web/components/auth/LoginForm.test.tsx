@@ -136,3 +136,22 @@ describe('LoginForm', () => {
     expect(screen.getByRole('link', { name: t('auth.login.go_to_register') })).toHaveAttribute('href', '/register');
   });
 });
+
+describe('LoginForm demo accounts', () => {
+  it('fills the form from the box without signing in', async () => {
+    const accounts = [{ role: 'buyer_1', identifier: 'b@demo.example', password: 'pw-buyer', signIn: 'site', adminUrl: null }] as never;
+    render(<LoginForm onDeviceCheck={vi.fn()} demoAccounts={accounts} />);
+
+    fireEvent.click(screen.getByRole('button', { name: t('auth.login.demo.use') }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(new RegExp(t('auth.login.identifier_label')), { selector: 'input' })).toHaveValue('b@demo.example'),
+    );
+    expect(mockLogin).not.toHaveBeenCalled();
+  });
+
+  it('shows no box without accounts', () => {
+    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    expect(screen.queryByText(t('auth.login.demo.title'))).not.toBeInTheDocument();
+  });
+});

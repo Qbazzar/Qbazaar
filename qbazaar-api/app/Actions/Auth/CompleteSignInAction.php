@@ -39,11 +39,22 @@ class CompleteSignInAction
             throw new DomainException(ErrorCode::AUTH_ACCOUNT_SUSPENDED);
         }
 
-        if (config('qbazaar.auth.new_device_check.enabled') && ! $this->trustedDevices->isTrusted($user, $device)) {
+        if ($this->needsDeviceCheck($user, $device)) {
             return SignInResult::challenged($user, $this->challenges->start($user, $device));
         }
 
         return SignInResult::authenticated($user, $this->openSession($user, $device));
+    }
+
+    /**
+     * Shared demo accounts skip the SMS check: anyone may sign in to them
+     * from any device, and the number on them receives nothing.
+     */
+    private function needsDeviceCheck(User $user, DeviceContext $device): bool
+    {
+        return config('qbazaar.auth.new_device_check.enabled')
+            && ! $user->is_demo
+            && ! $this->trustedDevices->isTrusted($user, $device);
     }
 
     /**

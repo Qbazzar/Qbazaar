@@ -293,9 +293,9 @@ Route::prefix('account')
         Route::delete('/bank-accounts/{id}', [BankAccountController::class, 'destroy'])->name('bank-accounts.destroy');
 
         Route::get('/business-profile', [BusinessProfileController::class, 'show'])->name('business-profile.show');
-        Route::put('/business-profile', [BusinessProfileController::class, 'update'])->name('business-profile.update');
-        Route::post('/business-profile/cover', [BusinessProfileController::class, 'uploadCover'])->name('business-profile.cover.store');
-        Route::delete('/business-profile/cover', [BusinessProfileController::class, 'removeCover'])->name('business-profile.cover.destroy');
+        Route::put('/business-profile', [BusinessProfileController::class, 'update'])->middleware('not.demo')->name('business-profile.update');
+        Route::post('/business-profile/cover', [BusinessProfileController::class, 'uploadCover'])->middleware('not.demo')->name('business-profile.cover.store');
+        Route::delete('/business-profile/cover', [BusinessProfileController::class, 'removeCover'])->middleware('not.demo')->name('business-profile.cover.destroy');
 
         // Business applications (AD-17.17): apply to become a verified
         // business, or answer staff's request for more information.
@@ -337,8 +337,8 @@ Route::prefix('uploads')
     ->name('api.v1.uploads.')
     ->middleware(['auth:sanctum', 'active.user', 'throttle:api'])
     ->group(function (): void {
-        Route::post('/avatar', AvatarUploadController::class)->middleware('throttle:uploads')->name('avatar');
-        Route::delete('/avatar', RemoveAvatarController::class)->name('avatar.destroy');
+        Route::post('/avatar', AvatarUploadController::class)->middleware(['not.demo', 'throttle:uploads'])->name('avatar');
+        Route::delete('/avatar', RemoveAvatarController::class)->middleware('not.demo')->name('avatar.destroy');
     });
 
 // ── Sprint 3 — Categories & Locations ───────────────────────────────────────

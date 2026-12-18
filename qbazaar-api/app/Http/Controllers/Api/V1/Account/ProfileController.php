@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Account\UpdateProfileRequest;
 use App\Http\Resources\Api\V1\Account\AccountProfileResource;
 use App\Models\User;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -40,7 +41,7 @@ class ProfileController extends Controller
      *
      * @authenticated
      */
-    public function update(UpdateProfileRequest $request, UpdateProfileAction $action): JsonResponse
+    public function update(UpdateProfileRequest $request, UpdateProfileAction $action, DemoAccountGuard $demo): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -49,6 +50,11 @@ class ProfileController extends Controller
 
         /** @var array{full_name?: string, language?: string} $payload */
         $payload = $request->validated();
+
+        // The language may change (the page saves it); a shared account keeps its name.
+        if (isset($payload['full_name']) && $payload['full_name'] !== $user->full_name) {
+            $demo->ensureNotDemo($user);
+        }
 
         $updated = $action->execute($user, $payload);
 

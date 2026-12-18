@@ -43,7 +43,9 @@ class StaffTwoFactorService
     /** Whether the staff member must enrol before using the panel. */
     public function isRequired(User $user): bool
     {
+        // Shared demo staff logins are never enrolled: nobody could hold their authenticator.
         return (bool) config('qbazaar.admin.two_factor.enforce')
+            && ! $user->is_demo
             && $user->hasAnyRole((array) config('qbazaar.admin.two_factor.enforced_roles'));
     }
 

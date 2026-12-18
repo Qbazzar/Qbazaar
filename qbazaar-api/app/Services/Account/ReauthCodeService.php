@@ -8,6 +8,7 @@ use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\Account\ReauthCodeNotification;
+use App\Services\Demo\DemoAccountGuard;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
@@ -30,12 +31,16 @@ class ReauthCodeService
 {
     private const int LENGTH = 6;
 
+    public function __construct(private readonly DemoAccountGuard $demo) {}
+
     /**
      * Emails a new code to the user's current address and returns how long
      * it stays valid, in seconds.
      */
     public function issue(User $user): int
     {
+        $this->demo->ensureNotDemo($user);
+
         $cooldown = (int) config('qbazaar.account.reauth_code_cooldown_seconds');
         $cooldownKey = $this->key($user, 'cooldown');
         $now = now()->getTimestamp();

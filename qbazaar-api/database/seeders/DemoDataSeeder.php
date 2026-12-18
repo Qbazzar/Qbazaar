@@ -109,7 +109,7 @@ class DemoDataSeeder extends Seeder
 
     private function ensureNoDemoDataYet(): void
     {
-        if (User::withTrashed()->where('email', 'like', '%@' . DemoOptions::EMAIL_DOMAIN)->exists()) {
+        if (User::withTrashed()->where('is_demo', false)->where('email', 'like', '%@' . DemoOptions::EMAIL_DOMAIN)->exists()) {
             throw new DemoDataException('Demo data is already in this database. Run `php artisan qbazaar:demo --fresh` to rebuild it.');
         }
     }
