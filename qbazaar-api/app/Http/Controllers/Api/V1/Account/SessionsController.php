@@ -11,6 +11,7 @@ use App\Http\Resources\Api\V1\Account\SessionResource;
 use App\Models\RefreshToken;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,8 @@ class SessionsController extends Controller
     /**
      * Revoke a single session by id: its access token and refresh token.
      *
+     * A shared demo account refuses with ACCOUNT_007, so one visitor cannot sign the others out.
+     *
      * Trying to revoke a session that doesn't belong to the caller returns
      * USER_001 (NotFound) to avoid leaking other users' token ids.
      *
@@ -84,10 +87,11 @@ class SessionsController extends Controller
      *
      * @throws DomainException
      */
-    public function destroy(Request $request, string $id, RefreshTokenService $refreshTokens): Response
+    public function destroy(Request $request, string $id, RefreshTokenService $refreshTokens, DemoAccountGuard $demo): Response
     {
         /** @var User $user */
         $user = $request->user();
+        $demo->ensureNotDemo($user);
 
         $this->authorize('update', $user);
 

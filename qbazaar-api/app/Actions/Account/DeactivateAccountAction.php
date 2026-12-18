@@ -7,6 +7,7 @@ namespace App\Actions\Account;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,10 +33,13 @@ class DeactivateAccountAction
 {
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
+        private readonly DemoAccountGuard $demo,
     ) {}
 
     public function execute(User $user, ?string $reason = null): void
     {
+        $this->demo->ensureNotDemo($user);
+
         DB::transaction(function () use ($user, $reason): void {
             $user->forceFill(['status' => UserStatus::DEACTIVATED])->save();
 

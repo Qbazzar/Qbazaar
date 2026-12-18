@@ -10,6 +10,7 @@ use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Services\Account\StepUpVerifier;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Demo\DemoAccountGuard;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -35,13 +36,16 @@ class UpdatePasswordAction
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
         private readonly StepUpVerifier $stepUp,
+        private readonly DemoAccountGuard $demo,
     ) {}
 
     /**
-     * @throws DomainException USER_004 for a wrong current password, ACCOUNT_001 for a wrong, expired or spent code
+     * @throws DomainException ACCOUNT_007 for a demo account, USER_004 for a wrong current password, ACCOUNT_001 for a wrong, expired or spent code
      */
     public function execute(User $user, StepUpProof $proof, string $newPassword, ?PersonalAccessToken $currentToken = null): void
     {
+        $this->demo->ensureNotDemo($user);
+
         $this->stepUp->verify($user, $proof, ErrorCode::USER_PASSWORD_CURRENT_REQUIRED);
 
         // Mutate password — the 'hashed' cast on User does the hashing for us.

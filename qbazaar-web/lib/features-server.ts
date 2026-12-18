@@ -2,6 +2,7 @@ import 'server-only';
 
 import { notFound } from 'next/navigation';
 
+import { parseDemoAccounts, type DemoAccount } from '@/lib/auth/demo-accounts';
 import { parsePaymentsFlag } from '@/lib/features';
 import { fetchApiData } from '@/lib/seo';
 
@@ -25,4 +26,12 @@ export async function getPaymentsEnabled(): Promise<boolean> {
 /** For the pages that exist only while payments are on: anything else gets the normal 404 page. */
 export async function notFoundUnlessPayments(): Promise<void> {
   if (!(await getPaymentsEnabled())) notFound();
+}
+
+/** The sign-in box of demo accounts. Empty while it is switched off or the API cannot be reached. */
+export async function getDemoAccounts(): Promise<DemoAccount[]> {
+  if (Date.now() - failedAt < FAILURE_MEMORY_MS) return [];
+  const data = await fetchApiData<unknown>('/api/v1/settings/public', REVALIDATE_SECONDS, { timeoutMs: TIMEOUT_MS });
+  if (data === null) failedAt = Date.now();
+  return parseDemoAccounts(data);
 }

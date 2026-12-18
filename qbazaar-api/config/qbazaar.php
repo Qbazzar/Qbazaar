@@ -262,6 +262,9 @@ return [
     ],
 
     'demo' => [
+        // The shared test accounts box on the sign-in page. A super admin turns it on from
+        // /admin/settings (setting `demo_accounts_visible`); it stays off until then.
+        'accounts_visible' => (bool) env('DEMO_ACCOUNTS_VISIBLE', false),
         // Demo accounts (@demo.qbazaar.qa) only. Off unless a demo site turns it on:
         // then `demo:keep-alive` runs daily and renews their ads before they expire.
         'keep_alive' => (bool) env('DEMO_KEEP_ALIVE', false),

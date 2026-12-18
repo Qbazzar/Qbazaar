@@ -37,6 +37,7 @@ class UserController extends Controller
 
         $users = User::query()
             ->with(['roles', 'avatarMedia'])
+            ->when($request->user()?->is_demo, fn ($query) => $query->whereDoesntHave('roles')->where('is_demo', false))
             ->when(
                 in_array($status, array_column(UserStatus::cases(), 'value'), true),
                 fn ($query) => $query->where('status', $status),

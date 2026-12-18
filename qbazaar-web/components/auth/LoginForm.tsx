@@ -18,8 +18,10 @@ import { t, translateMaybeKey } from '@/lib/i18n/messages';
 import { loginSchema, type LoginInput } from '@/lib/validation/auth';
 import { ApiClientError, login } from '@/lib/api/auth';
 import { AuthErrorCode } from '@/lib/api/types';
+import type { DemoAccount } from '@/lib/auth/demo-accounts';
 import { registerHref } from '@/lib/auth/phone-gate';
 import { AuthFooter, authInputClass, authLinkClass, authSubmitClass } from './AuthFooter';
+import { DemoAccountsBox } from './DemoAccountsBox';
 import type { PendingDeviceCheck } from './DeviceVerificationStep';
 import { fieldErrorText } from './FieldError';
 import { PasswordInput } from './PasswordInput';
@@ -29,9 +31,11 @@ import { useCompleteSignIn } from './useCompleteSignIn';
 interface LoginFormProps {
   /** The API held the sign-in at its new-device check (202): verify-identity.html takes over. */
   onDeviceCheck: (pending: PendingDeviceCheck) => void;
+  /** The demo accounts to list under the form; empty or missing hides the box. */
+  demoAccounts?: DemoAccount[];
 }
 
-export function LoginForm({ onDeviceCheck }: LoginFormProps) {
+export function LoginForm({ onDeviceCheck, demoAccounts = [] }: LoginFormProps) {
   const search = useSearchParams();
   const completeSignIn = useCompleteSignIn();
   // Unticked as in login.html: the sign-in then ends when the browser closes.
@@ -57,6 +61,11 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
       handleSubmitError(err, form);
     }
   });
+
+  const fillFromDemo = (account: DemoAccount) => {
+    form.setValue('identifier', account.identifier, { shouldDirty: true });
+    form.setValue('password', account.password, { shouldDirty: true });
+  };
 
   const errors = form.formState.errors;
   const submitting = form.formState.isSubmitting;
@@ -158,6 +167,7 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
           </Link>
         </AuthFooter>
       </form>
+      <DemoAccountsBox accounts={demoAccounts} onUse={fillFromDemo} />
     </>
   );
 }

@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { toast } from '@/lib/toast';
 
+import type { DemoAccount } from '@/lib/auth/demo-accounts';
 import { t } from '@/lib/i18n/messages';
 
 import { AuthFormSkeleton } from './AuthFormSkeleton';
@@ -16,7 +17,7 @@ export const DEVICE_CHECK_TTL_MS = 5 * 60 * 1000;
  * login.html, then verify-identity.html when the API holds the sign-in at
  * its new-device check. The welcome heading is rendered on the server.
  */
-export function LoginJourney({ welcome }: { welcome: ReactNode }) {
+export function LoginJourney({ welcome, demoAccounts }: { welcome: ReactNode; demoAccounts?: DemoAccount[] }) {
   const [pending, setPending] = useState<PendingDeviceCheck | null>(null);
 
   const credentials = pending?.credentials;
@@ -45,7 +46,7 @@ export function LoginJourney({ welcome }: { welcome: ReactNode }) {
     <>
       {welcome}
       <Suspense fallback={<AuthFormSkeleton fields={2} />}>
-        <LoginForm onDeviceCheck={setPending} />
+        <LoginForm onDeviceCheck={setPending} demoAccounts={demoAccounts} />
       </Suspense>
     </>
   );

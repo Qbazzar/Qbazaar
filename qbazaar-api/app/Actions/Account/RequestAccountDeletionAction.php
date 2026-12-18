@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Account\AccountDeletionGuard;
 use App\Services\Account\StepUpVerifier;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Demo\DemoAccountGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ class RequestAccountDeletionAction
         private readonly RefreshTokenService $refreshTokens,
         private readonly AccountDeletionGuard $guard,
         private readonly StepUpVerifier $stepUp,
+        private readonly DemoAccountGuard $demo,
     ) {}
 
     /**
@@ -49,6 +51,8 @@ class RequestAccountDeletionAction
      */
     public function execute(User $user, StepUpProof $proof, ?string $reason = null): CarbonImmutable
     {
+        $this->demo->ensureNotDemo($user);
+
         $this->stepUp->verify(
             $user,
             $proof,

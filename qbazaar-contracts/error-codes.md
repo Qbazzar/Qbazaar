@@ -217,6 +217,7 @@ An unknown or hidden category on `PUT /account/favorite-categories/{category}` a
 | `ACCOUNT_004` | Account deletion refused: the user has an order in progress (created, awaiting handover or disputed) as buyer or seller. `details.order_id` names one | 422 |
 | `ACCOUNT_005` | Account deletion refused: the user still has money in their wallet. `details.amount` / `details.currency` carry the balance; withdraw it first. While the payments switch is off the message says to contact support and `details` carries no amount | 422 |
 | `ACCOUNT_006` | Account deletion refused: the user has a withdrawal or a commission settlement waiting for review. `details.withdrawal_id` or `details.settlement_id` names it; it clears once finance staff pay, approve or reject it. While the payments switch is off the message says to contact support | 422 |
+| `ACCOUNT_007` | The account is a shared demo account (`users.is_demo`): its password, email, phone, sessions, two-factor and deletion cannot be changed. Staff demo accounts cannot change their own profile either | 403 |
 
 ## Payments switch
 

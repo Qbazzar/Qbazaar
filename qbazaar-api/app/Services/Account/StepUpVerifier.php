@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\Account\StepUpLockedNotification;
 use App\Services\Auth\LoginAttemptLimiter;
 use Closure;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -30,8 +31,10 @@ class StepUpVerifier
 {
     private readonly LoginAttemptLimiter $passwordAttempts;
 
-    public function __construct(private readonly ReauthCodeService $reauthCodes)
-    {
+    public function __construct(
+        private readonly ReauthCodeService $reauthCodes,
+        private readonly DemoAccountGuard $demo,
+    ) {
         $this->passwordAttempts = LoginAttemptLimiter::forStepUp();
     }
 
@@ -43,10 +46,12 @@ class StepUpVerifier
      * @param ErrorCode $wrongPassword the endpoint's existing error for a wrong password
      * @param (Closure(): void)|null $thenCheck
      *
-     * @throws DomainException
+     * @throws DomainException ACCOUNT_007 for a demo account, which never changes its security settings
      */
     public function verify(User $user, StepUpProof $proof, ErrorCode $wrongPassword, ?Closure $thenCheck = null): void
     {
+        $this->demo->ensureNotDemo($user);
+
         if ($proof->reauthCode !== null) {
             $this->reauthCodes->consume($user, $proof->reauthCode, $thenCheck);
 

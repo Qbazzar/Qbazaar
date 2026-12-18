@@ -22,6 +22,11 @@ class StaffHierarchy
             return false;
         }
 
+        // A shared demo staff login is public: it must not act on staff or on other demo accounts.
+        if ($actor->is_demo && ($target->is_demo || $target->isStaff())) {
+            return false;
+        }
+
         return StaffRole::rankOf($target) < StaffRole::rankOf($actor);
     }
 

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\LoginAttemptLimiter;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Event;
@@ -38,6 +39,7 @@ class ResetPasswordAction
         private readonly RefreshTokenService $refreshTokens,
         private readonly LoginAttemptLimiter $loginAttempts,
         private readonly AccountFinder $accounts,
+        private readonly DemoAccountGuard $demo,
     ) {}
 
     /**
@@ -46,6 +48,10 @@ class ResetPasswordAction
     public function execute(string $email, string $token, string $password): void
     {
         $account = $this->accounts->byEmail($email);
+
+        if ($account !== null) {
+            $this->demo->ensureNotDemo($account);
+        }
 
         // The broker only ever gets the stored address; anything else
         // answers like an unknown account.
