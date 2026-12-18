@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\ProvisionsDemoAccounts;
 
@@ -75,7 +76,7 @@ describe('public settings', function (): void {
 describe('sign-in', function (): void {
     beforeEach(fn () => $this->withoutMiddleware(ThrottleRequests::class));
 
-    function demoLogin(string $identifier, string $password, string $ip): Illuminate\Testing\TestResponse
+    function demoLogin(string $identifier, string $password, string $ip): TestResponse
     {
         return test()->withServerVariables(['REMOTE_ADDR' => $ip])
             ->postJson('/api/v1/auth/login', ['identifier' => $identifier, 'password' => $password]);
