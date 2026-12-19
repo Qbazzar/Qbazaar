@@ -139,8 +139,9 @@ it('logs only the exception class when Google is unreachable', function (): void
 
     postJson('/api/v1/auth/social/google', ['code' => 'x'])->assertStatus(503)->assertJsonPath('error.code', 'AUTH_015');
 
-    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['exception' => ConnectionException::class]
-        && ! str_contains($message, 'fake-google-secret'));
+    $onlyTheClass = fn (string $message, array $context): bool => $context === ['exception' => ConnectionException::class] && str_contains($message, 'fake-google-secret') === false;
+
+    Log::shouldHaveReceived('warning')->once()->withArgs($onlyTheClass);
 });
 
 it('is unavailable for the Google code flow without the web client keys', function (): void {
