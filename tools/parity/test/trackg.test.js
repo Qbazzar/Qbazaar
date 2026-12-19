@@ -252,6 +252,15 @@ test('a component can accept named properties: sign-up\'s card is taller for its
   assert.deepEqual(findings.accepted.map((a) => [a.rule, a.count]), [['signup-extra-fields', 1]]);
 });
 
+// copy-2026-12: headings the approved December 2026 copy words differently from the prototype.
+test('approved December 2026 headings are accepted as missing texts on their own pages only', () => {
+  const page = (id) => ({ id });
+  assert.equal(referenceOnlyText('Find Anything', page('index')).accepted, 'copy-2026-12');
+  assert.equal(referenceOnlyText('Technical Data', page('product')).accepted, 'copy-2026-12');
+  assert.equal(referenceOnlyText('Technical Data', page('index')), null);
+  assert.equal(withKeptCopy('Create an account', page('signup')), 'Get Started with Your Q Bazaar Account');
+});
+
 // copy-5: the owner kept five strings in the phase-3 copy pass (PR #274).
 test('the five kept copy strings are accepted as missing texts and in scenario copy', () => {
   const page = (id) => ({ id });

@@ -24,13 +24,13 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   await resolveServerLocale();
-  const brand = t('brand.name', 'QBazaar');
+  const brand = t('brand.name', 'Q Bazaar');
 
   return {
     metadataBase: new URL(siteUrl()),
     title: {
-      default: `${brand} — ${t('brand.tagline', 'سوق قطر الودود للإعلانات المبوبة')}`,
-      template: `%s | ${brand}`,
+      default: t('brand.title_default', 'كيو بازار، إعلانات مبوبة في قطر'),
+      template: t('brand.title_template', '%s، كيو بازار'),
     },
     description: t('brand.description', 'بِع واشترِ واكتشف ما حولك في قطر.'),
     openGraph: {

@@ -147,6 +147,8 @@ it('words each notice in the seller language, the same in the inbox, the email a
         ])
         ->and($mail->subject)->toBe($title)
         ->and($mail->introLines)->toBe([$body])
+        ->and($mail->greeting)->toBe(__('messages.activity_notifications.greeting', ['name' => $seller->full_name], $language->value))
+        ->and($mail->outroLines)->toBe([__('messages.activity_notifications.not_recognised', [], $language->value)])
         ->and($mail->actionUrl)->toBe($ctaUrl)
         ->and($push->title)->toBe($title)
         ->and($push->body)->toBe($body)

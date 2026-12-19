@@ -65,7 +65,7 @@ describe('typing before the page has finished loading', () => {
       typeInto(page, 'input[name=password]', 'secret');
     });
 
-    press('Login');
+    press('Log In');
 
     await waitFor(() =>
       expect(login).toHaveBeenCalledWith({ identifier: 'buyer@example.qa', password: 'secret' }, { remember: false }),
@@ -81,7 +81,7 @@ describe('typing before the page has finished loading', () => {
       tick(page, 'input[name=remember]');
     });
 
-    press('Login');
+    press('Log In');
 
     await waitFor(() => expect(login).toHaveBeenCalledWith(expect.anything(), { remember: true }));
   });
@@ -152,7 +152,7 @@ describe('typing before the page has finished loading', () => {
       typeInto(page, 'select[name=category]', 'technical');
     });
 
-    press('Submit');
+    press('Submit Support Request');
 
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith(
@@ -169,7 +169,7 @@ describe('typing before the page has finished loading', () => {
       typeInto(page, 'input[name=email]', 'guest@example.qa');
     });
 
-    press('Submit');
+    press('Submit Support Request');
 
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({

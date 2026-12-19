@@ -47,7 +47,7 @@ export default async function HomePage() {
   // locale here too before the server-side t() calls below.
   const locale = await resolveServerLocale();
   const { feed, places } = await fetchHomeData(locale);
-  const brand = t('brand.name', 'QBazaar');
+  const brand = t('brand.name', 'Q Bazaar');
   return (
     <QatarPlacesProvider places={places}>
       <JsonLd data={[organizationJsonLd(brand), websiteJsonLd(brand)]} />

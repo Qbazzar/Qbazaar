@@ -78,7 +78,7 @@ export function SiteFooter() {
 function FooterBrand() {
   return (
     <div className="qb-desktop:max-w-[360px] qb-desktop:flex-[1_1_300px]">
-      <Link href="/" aria-label={t('brand.name', 'QBazaar')} className={cn('mb-4 block w-fit', focusRing)}>
+      <Link href="/" aria-label={t('brand.name', 'Q Bazaar')} className={cn('mb-4 block w-fit', focusRing)}>
         <SiteLogo width={123} height={46} className="block h-[46px] w-auto" />
       </Link>
       <p className="mb-5 leading-6 text-qb-ink-secondary">{t('layout.footer.tagline', 'نربط العلامات التجارية بجمهورها عبر رسائل وتفاعل مدروس')}</p>

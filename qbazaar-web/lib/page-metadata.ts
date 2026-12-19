@@ -29,7 +29,7 @@ export interface PageMetadataInput {
 
 /**
  * Title, description, canonical, Open Graph and Twitter card of a public page.
- * `title` is the bare page title: the root layout adds the "| QBazaar" suffix
+ * `title` is the bare page title: the root layout adds the "| Q Bazaar" suffix
  * to the document title, while the share cards carry the bare one.
  */
 export function pageMetadata({ title, description, path, image, type = 'website', robots }: PageMetadataInput): Metadata {
@@ -47,7 +47,7 @@ export function pageMetadata({ title, description, path, image, type = 'website'
       title,
       description: text,
       url: path,
-      siteName: t('brand.name', 'QBazaar'),
+      siteName: t('brand.name', 'Q Bazaar'),
       // Next's typed og:type list has no "product": <ProductMeta> writes that tag itself.
       ...(type === 'product' ? {} : { type }),
       ...openGraphLocale(),

@@ -166,7 +166,7 @@ describe('OrderDetailView payments switch', () => {
     vi.mocked(getOrder).mockResolvedValue(soldOrder);
     renderWithClient(withPayments(<OrderDetailView orderId={soldOrder.id} />, true));
 
-    expect(await screen.findByText(/QBazaar commission/)).toBeInTheDocument();
+    expect(await screen.findByText(/Q Bazaar commission/)).toBeInTheDocument();
     expect(screen.getByText('QAR 77.50')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to wallet' })).toHaveAttribute('href', '/account/wallet');
   });

@@ -85,7 +85,7 @@ describe('home feed sections', () => {
     Object.assign(feed, { data: undefined, isError: true });
     render(<HomeCategoryStrip />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong, please retry');
+    expect(screen.getByRole('alert')).toHaveTextContent('This information could not be loaded right now. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(feed.refetch).toHaveBeenCalledOnce();
   });

@@ -83,7 +83,7 @@ describe('HomeSearchBar', () => {
     render(<HomeSearchBar />);
 
     expect(screen.getByRole('search')).toBeInTheDocument();
-    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'camera{Enter}');
+    await user.type(screen.getByRole('searchbox', { name: 'What are you looking for?' }), 'camera{Enter}');
 
     expect(push).toHaveBeenCalledWith('/search?q=camera');
   });

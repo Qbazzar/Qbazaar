@@ -15,7 +15,7 @@ describe('NotFoundView', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: "We couldn't find this page" })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Help center' })).toHaveAttribute('href', '/help');
+    expect(screen.getByRole('link', { name: 'Help Centre' })).toHaveAttribute('href', '/help');
   });
 
   it('takes a page-specific message, trail and actions', () => {
@@ -67,6 +67,6 @@ describe('ErrorView', () => {
   it('names the tab after the failure, not the page that failed', () => {
     render(<ErrorView onRetry={vi.fn()} />);
 
-    expect(document.title).toBe('Something went wrong | QBazaar');
+    expect(document.title).toBe('Something went wrong | Q Bazaar');
   });
 });

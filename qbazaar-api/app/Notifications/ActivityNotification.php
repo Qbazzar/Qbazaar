@@ -67,10 +67,14 @@ abstract class ActivityNotification extends Notification implements ShouldQueue
     {
         $locale = $this->localeOf($notifiable);
 
+        $name = $notifiable instanceof User ? $notifiable->full_name : '';
+
         return (new MailMessage)
             ->subject($this->title($locale))
+            ->greeting(__('messages.activity_notifications.greeting', ['name' => $name], $locale))
             ->line($this->body($locale))
-            ->action(__('messages.activity_notifications.action', [], $locale), $this->ctaUrl());
+            ->action(__('messages.activity_notifications.action', [], $locale), $this->ctaUrl())
+            ->line(__('messages.activity_notifications.not_recognised', [], $locale));
     }
 
     /**

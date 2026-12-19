@@ -91,6 +91,86 @@
       "targetTexts": ["Describe the condition, what's included and why you're selling"],
       "pages": ["add-ads"],
       "reason": "post_ad.basic.description_placeholder: the reference repeats the title example in the description (PR #274)."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Find Anything"],
+      "targetTexts": ["Find What You Need in Qatar"],
+      "pages": ["index"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Browse Categories"],
+      "targetTexts": ["Categories"],
+      "pages": ["index"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Recommended for you"],
+      "targetTexts": ["Featured Listings"],
+      "pages": ["index"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Featured Companies"],
+      "targetTexts": ["Businesses"],
+      "pages": ["index"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Find Places"],
+      "targetTexts": ["Explore Listings by City or Area"],
+      "pages": ["index"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Apply Filter"],
+      "targetTexts": ["Apply Filters"],
+      "pages": ["category", "parent-category", "seller-organization"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Technical Data"],
+      "targetTexts": ["Specifications"],
+      "pages": ["product"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Find the Right Companies"],
+      "targetTexts": ["Businesses on Q Bazaar"],
+      "pages": ["companies"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Welcome to"],
+      "targetTexts": ["Welcome Back to"],
+      "pages": ["login"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
+    },
+    {
+      "id": "copy-2026-12",
+      "accepted": "copy-2026-12",
+      "texts": ["Create an account"],
+      "targetTexts": ["Get Started with Your Q Bazaar Account"],
+      "pages": ["signup"],
+      "reason": "approved site copy 2026-12 differs from prototype text."
     }
   ]
 }

@@ -22,7 +22,7 @@ beforeEach(() => setClientLocale('en'));
 describe('AdSpecs', () => {
   it('shows the technical data as terms and values', () => {
     render(<AdSpecs ad={ad({ make: 'BMW' }, 'like_new')} locale="en" />);
-    const panel = screen.getByRole('region', { name: 'Technical Data' });
+    const panel = screen.getByRole('region', { name: 'Specifications' });
 
     expect(within(panel).getByText('Condition').tagName).toBe('DT');
     expect(within(panel).getByText('Like new').closest('dd')).not.toBeNull();
@@ -34,7 +34,7 @@ describe('AdSpecs', () => {
 
     const features = screen.getByRole('region', { name: 'Features & Extras' });
     expect(within(features).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Sunroof']);
-    expect(screen.queryByRole('region', { name: 'Technical Data' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Specifications' })).toBeNull();
   });
 
   it('renders nothing for an ad without specs', () => {

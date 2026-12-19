@@ -17,10 +17,10 @@ const locations = [place('doha', 'Doha', [place('west-bay', 'West Bay')]), place
 const ALL_FACETS: AdFacets = { ad_type: {}, shipping: {}, seller_type: {}, buy_now: {}, condition: {} };
 
 /**
- * The sheet's orange bar, below the card's own "Apply Filter". It reads "Show Results" once the copy
- * pass adds the key and "Apply Filter" until then, so it is the last button of that name.
+ * The sheet's orange bar, below the card's own "Apply Filters". It reads "Show Results" once the copy
+ * pass adds the key and "Apply Filters" until then, so it is the last button of that name.
  */
-const sheetBar = () => screen.getAllByRole('button', { name: /^(Show Results|Apply Filter)$/ }).at(-1)!;
+const sheetBar = () => screen.getAllByRole('button', { name: /^(Show Results|Apply Filters)$/ }).at(-1)!;
 
 function renderPanel(overrides: Partial<Parameters<typeof FilterPanel>[0]> = {}) {
   const onApply = vi.fn();
@@ -44,9 +44,9 @@ function renderPanel(overrides: Partial<Parameters<typeof FilterPanel>[0]> = {})
 describe('FilterPanel', () => {
   beforeEach(() => setClientLocale('en'));
 
-  it('applies the edited draft only on "Apply Filter"', async () => {
+  it('applies the edited draft only on "Apply Filters"', async () => {
     const { onApply, user } = renderPanel();
-    const apply = screen.getByRole('button', { name: 'Apply Filter' });
+    const apply = screen.getByRole('button', { name: 'Apply Filters' });
 
     // Pale but still a button, as the reference's: it only applies once something changed.
     expect(apply).toHaveAttribute('aria-disabled', 'true');
@@ -66,9 +66,9 @@ describe('FilterPanel', () => {
     expect(screen.getByRole('slider', { name: 'Maximum price (QAR)' })).toHaveAttribute('aria-valuetext', 'QAR 1,000');
   });
 
-  it('marks "Apply Filter" unavailable whenever a press would do nothing, without changing its look', async () => {
+  it('marks "Apply Filters" unavailable whenever a press would do nothing, without changing its look', async () => {
     const { onApply, user } = renderPanel({ values: { ...EMPTY_FILTERS, condition: 'new' } });
-    const apply = screen.getByRole('button', { name: 'Apply Filter' });
+    const apply = screen.getByRole('button', { name: 'Apply Filters' });
     const look = apply.className;
 
     // Applied filters left as they are: nothing to apply.
@@ -81,10 +81,10 @@ describe('FilterPanel', () => {
     expect(apply.className).toBe(look);
   });
 
-  it('keeps the card\'s "Apply Filter" available in the sheet, where an unchanged press closes it', async () => {
+  it('keeps the card\'s "Apply Filters" available in the sheet, where an unchanged press closes it', async () => {
     const onKeep = vi.fn();
     const { user } = renderPanel({ variant: 'sheet', onKeep });
-    const apply = screen.getAllByRole('button', { name: 'Apply Filter' })[0];
+    const apply = screen.getAllByRole('button', { name: 'Apply Filters' })[0];
 
     expect(apply).not.toHaveAttribute('aria-disabled');
     await user.click(apply);
@@ -103,14 +103,14 @@ describe('FilterPanel', () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
-  it('shows the card itself in the sheet: its groups in the same order, the slider and "Apply Filter"', () => {
+  it('shows the card itself in the sheet: its groups in the same order, the slider and "Apply Filters"', () => {
     renderPanel({ variant: 'sheet', groups: ['category', 'price', 'location', 'condition'] });
     // The toggles' "−" is decorative (aria-hidden), so it is left out of the names.
     const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent?.replace(/[−+]$/, ''));
 
-    expect(headings).toEqual(['Category', 'Price', 'Cities', 'Condition']);
+    expect(headings).toEqual(['Category', 'Price', 'Location', 'Condition']);
     expect(screen.getByRole('slider', { name: 'Minimum price (QAR)' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^(Show Results|Apply Filter)$/ })[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getAllByRole('button', { name: /^(Show Results|Apply Filters)$/ })[0]).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('draws the sheet’s "Filter" as the funnel pill, which is no heading', () => {
@@ -139,11 +139,11 @@ describe('FilterPanel', () => {
 
   it('lists the cities as radios with their counts on the card', async () => {
     const { onApply, user } = renderPanel();
-    const cities = screen.getByRole('radiogroup', { name: 'Cities' });
+    const cities = screen.getByRole('radiogroup', { name: 'Location' });
 
     expect(within(cities).getByRole('radio', { name: 'Doha (4)' })).toBeInTheDocument();
     await user.click(within(cities).getByRole('radio', { name: 'Al Wakrah (1)' }));
-    await user.click(screen.getByRole('button', { name: 'Apply Filter' }));
+    await user.click(screen.getByRole('button', { name: 'Apply Filters' }));
 
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_FILTERS, location: 'al-wakrah' });
   });
@@ -151,13 +151,13 @@ describe('FilterPanel', () => {
   it('keeps an applied district listed on the card', () => {
     renderPanel({ values: { ...EMPTY_FILTERS, location: 'west-bay' } });
 
-    expect(within(screen.getByRole('radiogroup', { name: 'Cities' })).getByRole('radio', { name: 'West Bay, Doha (4)' })).toBeChecked();
+    expect(within(screen.getByRole('radiogroup', { name: 'Location' })).getByRole('radio', { name: 'West Bay, Doha (4)' })).toBeChecked();
   });
 
   it('picks a city from the radios of the sheet and applies it from the bar', async () => {
     const { onApply, user } = renderPanel({ variant: 'sheet' });
 
-    await user.click(within(screen.getByRole('radiogroup', { name: 'Cities' })).getByRole('radio', { name: 'Al Wakrah (1)' }));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Location' })).getByRole('radio', { name: 'Al Wakrah (1)' }));
     await user.click(sheetBar());
 
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_FILTERS, location: 'al-wakrah' });
@@ -182,14 +182,14 @@ describe('FilterPanel', () => {
 
   it('collapses the groups of the sheet from their toggles, as on the card', async () => {
     const { user } = renderPanel({ variant: 'sheet' });
-    const toggle = screen.getByRole('button', { name: 'Cities' });
+    const toggle = screen.getByRole('button', { name: 'Location' });
 
     // The price group has no toggle, in the sheet as on the card.
     expect(screen.queryByRole('button', { name: 'Price' })).toBeNull();
     await user.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('radiogroup', { name: 'Cities' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Location' })).toBeNull();
   });
 
   it('removes an applied filter at once from its chip', async () => {
@@ -208,15 +208,15 @@ describe('FilterPanel', () => {
     expect(keyword).toHaveValue('car');
     await user.clear(keyword);
     await user.type(keyword, ' family van ');
-    await user.click(screen.getByRole('button', { name: 'Apply Filter' }));
+    await user.click(screen.getByRole('button', { name: 'Apply Filters' }));
 
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_FILTERS, keyword: 'family van' });
   });
 
-  it('resets from "Reset All"', async () => {
+  it('resets from "Clear Filters"', async () => {
     const { onReset, user } = renderPanel({ values: { ...EMPTY_FILTERS, condition: 'new' } });
 
-    await user.click(screen.getByRole('button', { name: 'Reset All' }));
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }));
 
     expect(onReset).toHaveBeenCalledOnce();
   });
@@ -231,12 +231,12 @@ describe('FilterPanel', () => {
     expect(onKeep).toHaveBeenCalledOnce();
   });
 
-  it('only clears the draft from "Reset All" when nothing is applied', async () => {
+  it('only clears the draft from "Clear Filters" when nothing is applied', async () => {
     const { onReset, user } = renderPanel({ variant: 'sheet' });
     const used = screen.getByRole('radio', { name: 'Used (7)' });
 
     await user.click(used);
-    await user.click(screen.getByRole('button', { name: 'Reset All' }));
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }));
 
     expect(used).not.toBeChecked();
     expect(onReset).not.toHaveBeenCalled();
@@ -281,7 +281,7 @@ describe('FilterPanel', () => {
     it('labels each group by its heading', () => {
       renderPanel({ groups, adFacets });
 
-      for (const name of ['Offer', 'Seller', 'Shipping & Delivery', 'Condition']) {
+      for (const name of ['Offer', 'Advertiser type', 'Shipping & Delivery', 'Condition']) {
         expect(screen.getByRole('radiogroup', { name })).toBeInTheDocument();
       }
     });
@@ -307,7 +307,7 @@ describe('FilterPanel', () => {
       await user.click(screen.getByRole('radio', { name: /^Dealer/ }));
       await user.click(screen.getByRole('checkbox', { name: /^Buy Now/ }));
       await user.click(screen.getByRole('radio', { name: /^Local Pickup Only/ }));
-      await user.click(screen.getByRole('button', { name: 'Apply Filter' }));
+      await user.click(screen.getByRole('button', { name: 'Apply Filters' }));
 
       expect(onApply).toHaveBeenCalledWith({ ...EMPTY_FILTERS, sellerType: 'business', buyNow: true, shipping: 'pickup_only' });
     });
