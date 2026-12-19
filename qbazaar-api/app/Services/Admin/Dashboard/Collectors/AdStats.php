@@ -34,11 +34,11 @@ final class AdStats
         $created = fn (string $column): int => (int) collect($rows)->except(AdStatus::DRAFT->value)->sum($column);
 
         return [
-            ['key' => 'ads_active', 'kind' => 'count', 'value' => $count(AdStatus::ACTIVE), 'href' => $this->listUrl(AdStatus::ACTIVE)],
-            ['key' => 'ads_new', 'kind' => 'count', 'href' => $this->listUrl(null)] + Trend::between($created('new_now'), $created('new_before')),
-            ['key' => 'ads_pending', 'kind' => 'count', 'value' => $count(AdStatus::PENDING), 'href' => $this->listUrl(AdStatus::PENDING)],
-            ['key' => 'ads_expired', 'kind' => 'count', 'value' => $count(AdStatus::EXPIRED), 'href' => $this->listUrl(AdStatus::EXPIRED)],
-            ['key' => 'ads_rejected', 'kind' => 'count', 'value' => $count(AdStatus::REJECTED), 'href' => $this->listUrl(AdStatus::REJECTED)],
+            ['key' => 'ads_active', 'kind' => 'count', 'value' => $count(AdStatus::ACTIVE)],
+            ['key' => 'ads_new', 'kind' => 'count'] + Trend::between($created('new_now'), $created('new_before')),
+            ['key' => 'ads_pending', 'kind' => 'count', 'value' => $count(AdStatus::PENDING)],
+            ['key' => 'ads_expired', 'kind' => 'count', 'value' => $count(AdStatus::EXPIRED)],
+            ['key' => 'ads_rejected', 'kind' => 'count', 'value' => $count(AdStatus::REJECTED)],
         ];
     }
 
@@ -90,10 +90,5 @@ final class AdStats
             ->get()
             ->keyBy('status')
             ->all();
-    }
-
-    private function listUrl(?AdStatus $status): string
-    {
-        return route('admin.ads.index', $status ? ['status' => $status->value] : [], false);
     }
 }

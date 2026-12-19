@@ -42,8 +42,10 @@
                         <div class="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
                             <x-admin.chart.lines money height="h-40" :label="__('admin.home.trends.gmv')"
                                 :series="[['label' => __('admin.home.trends.gmv'), 'tone' => 'violet', 'field' => 'gmv', 'points' => $revenue]]" />
-                            <x-admin.chart.lines money height="h-40" :label="__('admin.home.trends.commission')"
-                                :series="[['label' => __('admin.home.trends.commission'), 'tone' => 'aqua', 'field' => 'commission', 'points' => $revenue]]" />
+                            @if ($home->tiles()->has('commission_earned'))
+                                <x-admin.chart.lines money height="h-40" :label="__('admin.home.trends.commission')"
+                                    :series="[['label' => __('admin.home.trends.commission'), 'tone' => 'aqua', 'field' => 'commission', 'points' => $revenue]]" />
+                            @endif
                         </div>
                     </x-admin.card>
                 @endif

@@ -1,8 +1,6 @@
 @php($definitions = \App\Enums\IntegrationSetting::forGroup($group))
 
 <x-admin.card :title="__('admin.integrations.groups.' . $group->value)">
-    <p class="mb-4 text-xs text-ink-500">{{ __('admin.integrations.note') }}</p>
-
     <div class="grid gap-x-6 gap-y-5 lg:grid-cols-2 2xl:grid-cols-3">
         @foreach ($definitions as $setting)
             @php($field = $setting->definition())

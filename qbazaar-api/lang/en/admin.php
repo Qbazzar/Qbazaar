@@ -1130,7 +1130,6 @@ return [
     ],
 
     'integrations' => [
-        'note' => 'Server infrastructure (APP_KEY, database, Redis, file storage, search and the SMTP host) is configured in .env and cannot be changed here. Empty values fall back to .env.',
         'secrets_note' => 'Secrets are stored encrypted and are never shown again. Leave a secret field empty to keep the stored value.',
         'groups' => [
             'contact' => 'Contact',

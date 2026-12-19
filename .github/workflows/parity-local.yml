@@ -17,6 +17,7 @@ on:
       - 'qbazaar-api/database/**'
       - '.github/workflows/parity-local.yml'
       - '.github/actions/web-serve/**'
+      - '.github/actions/local-stack/**'
   push:
     branches: [main]
     paths:
@@ -25,6 +26,7 @@ on:
       - 'qbazaar-api/database/**'
       - '.github/workflows/parity-local.yml'
       - '.github/actions/web-serve/**'
+      - '.github/actions/local-stack/**'
   workflow_dispatch:
 
 concurrency:
@@ -69,163 +71,14 @@ jobs:
           --health-timeout=5s
           --health-retries=20
 
-    # Read by every artisan command and by the server; an environment variable beats .env, so the copy of
-    # .env.example below only supplies what is not listed here.
-    env:
-      APP_ENV: local
-      APP_DEBUG: 'false'
-      APP_URL: http://localhost:8000
-      WEB_URL: http://localhost:3000
-      LOG_CHANNEL: single
-      DB_CONNECTION: mysql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_DATABASE: qbazaar_parity
-      DB_USERNAME: root
-      DB_PASSWORD: ''
-      # `array` lives for one request, so the send limits (3 code sends a minute per phone and address, the resend
-      # cooldown) never accumulate across the gate's requests, and no production code or limit is touched.
-      CACHE_STORE: array
-      # Payments are off by default (PR #357); the pages they hide must stay in the comparison.
-      PAYMENTS_ENABLED: 'true'
-      # Obviously fake, non-secret keys so the three social tiles the design shows are configured and render.
-      # The provider SDKs load only on hover, focus or touch, so the run makes no external call.
-      GOOGLE_WEB_CLIENT_ID: parity-local-google-web-client
-      GOOGLE_CLIENT_SECRET: parity-local-google-secret
-      APPLE_SERVICE_ID: parity.local.apple.service
-      FACEBOOK_APP_ID: '000000000000000'
-      FACEBOOK_APP_SECRET: parity-local-facebook-secret
-      SESSION_DRIVER: file
-      QUEUE_CONNECTION: sync
-      SCOUT_DRIVER: collection
-      BROADCAST_CONNECTION: 'null'
-      MAIL_MAILER: log
-      AD_VIEWS_BUFFER: database
-      PULSE_ENABLED: 'false'
-      TELESCOPE_ENABLED: 'false'
-      TWILIO_SID: ''
-      TWILIO_TOKEN: ''
-      OTP_FIXED_CODE: ''
-      # The gate loads many pages from one address; the limits exist for the public API, not for a throwaway stack.
-      API_REQUESTS_PER_MINUTE: '100000'
-      API_GUEST_REQUESTS_PER_MINUTE: '100000'
-      SEARCH_REQUESTS_PER_MINUTE: '100000'
-      PHP_CLI_SERVER_WORKERS: '4'
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up PHP 8.4
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, intl, pdo_mysql, pcntl, posix, gd, exif, zip, bcmath
-          ini-values: zend.exception_ignore_args=On
-          coverage: none
-          tools: composer:v2
-
-      - name: Cache Composer packages
-        uses: actions/cache@v4
-        with:
-          path: qbazaar-api/vendor
-          key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-php84-
-
-      - name: Install Composer dependencies
-        working-directory: qbazaar-api
-        run: composer install --prefer-dist --no-progress --no-interaction
-
-      - name: Prepare the API (.env, key, storage link)
-        working-directory: qbazaar-api
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-          php artisan storage:link
-          mysql --protocol=tcp -h 127.0.0.1 -u root -e "ALTER DATABASE qbazaar_parity CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-
-      # The design's members, listings and photos (database/seeders/Demo/design, in the repository), through the
-      # production actions. --sync-media converts the photos inline, so no queue worker runs.
-      - name: Seed the design's demo data
-        working-directory: qbazaar-api
-        run: php artisan qbazaar:demo --fresh --users=20 --ads=80 --sync-media --no-interaction
-
-      # The demo user is the design's signed-in member (Farah). Her password is replaced here by a random one that
-      # lives in a file of the runner's temp dir and in the gate step's environment only.
-      - name: Create the demo login
-        working-directory: qbazaar-api
-        run: |
-          password="$(openssl rand -hex 18)"
-          echo "::add-mask::$password"
-          umask 077
-          printf '%s' "$password" > "$RUNNER_TEMP/demo-password"
-          hash="$(DEMO_PASSWORD="$password" php -r 'echo password_hash(getenv("DEMO_PASSWORD"), PASSWORD_BCRYPT);')"
-          changed="$(mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -N -B -e "UPDATE users SET password = '$hash' WHERE email = '$DEMO_EMAIL'; SELECT ROW_COUNT();")"
-          [ "$changed" = "1" ] || { echo "::error::the demo login changed $changed rows, expected exactly 1"; exit 1; }
-
-      # pages.json names production rows; the job points the gate at the ones it seeded (tools/parity/src/pages.js).
-      - name: Resolve the sample rows
-        run: |
-          q() { mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -N -B -e "$1"; }
-          private="$(q "SELECT id FROM users WHERE email = 'member01@demo.qbazaar.qa'")"
-          business="$(q "SELECT id FROM users WHERE email = 'seller@demo.qbazaar.qa'")"
-          ad="$(q "SELECT id FROM ads WHERE user_id = '$private' AND status = 'active' ORDER BY (title LIKE '%M3%') DESC, published_at DESC LIMIT 1")"
-          demo="$(q "SELECT id FROM users WHERE email = '$DEMO_EMAIL'")"
-          # /checkout/{order} opens only for the order's buyer. The seeded orders go to random members and carry random ids,
-          # so the order that waits and whose ad title sorts first is handed to the demo user: the same ad (and breadcrumb)
-          # on every run (a fixture of this throwaway database).
-          # The seeder gives a member saved searches by chance. The design's account page lists two (BMW 320d and 330e,
-          # manifest.json saved_searches), so the demo user gets exactly those in this throwaway database.
-          q "DELETE FROM saved_searches WHERE user_id = '$demo'"
-          q "INSERT INTO saved_searches (id, user_id, name, query_params, alerts_enabled, created_at, updated_at) VALUES
-            (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 320d Touring M-Sport', '{\"q\":\"BMW 320\",\"max_price\":300000}', 1, NOW(), NOW()),
-            (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 330e Touring M-Sport', '{\"q\":\"BMW 330\",\"max_price\":320000}', 1, NOW(), NOW())"
-          # The home rail lists five featured companies and shows a logo, or else an initials tile whose colour is a hash of
-          # the company's id. Ids are random ULIDs and every leg seeds its own database, so a company without a logo gave
-          # another colour on every leg and every run. Each business gets one of the design's logo files (the seeder's own
-          # media path, chosen by email order) and the column the rail reads, so no initials tile is left.
-          cat > "$RUNNER_TEMP/give-logos.php" <<'PHP'
-          $media = app(\Database\Seeders\Demo\DemoMedia::class);
-          $logos = ['logo-awning-store', 'logo-bonton'];
-          $businesses = \App\Models\User::query()->where('account_type', 'business')->where('status', 'active')->orderBy('email')->get();
-          foreach ($businesses as $position => $business) {
-              if ($business->avatar_url !== null) { continue; }
-              if ($business->loadMissing('media')->getFirstMedia('avatar') === null) { $media->syncAvatar($business, $logos[$position % 2]); }
-              $business->forceFill(['avatar_url' => $business->avatarOriginalUrl()])->save();
-          }
-          PHP
-          (cd qbazaar-api && php artisan tinker --execute="$(sed 's/^ *//' "$RUNNER_TEMP/give-logos.php")")
-          missing="$(q "SELECT COUNT(*) FROM users WHERE account_type = 'business' AND status = 'active' AND (avatar_url IS NULL OR avatar_url = '')")"
-          [ "$missing" = "0" ] || { echo "::error::$missing business accounts still have no logo"; exit 1; }
-          q "UPDATE business_profiles bp JOIN (SELECT u.id, ROW_NUMBER() OVER (ORDER BY u.email) AS pos FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active') ranked ON ranked.id = bp.user_id SET bp.featured_position = ranked.pos WHERE ranked.pos <= 5"
-          pinned="$(q "SELECT COUNT(*) FROM business_profiles WHERE featured_position IS NOT NULL")"
-          # The seed holds only a few business accounts (the design's), so the rail lists all of them: every one must be pinned.
-          businesses="$(q "SELECT COUNT(*) FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active'")"
-          expected=$(( businesses > 5 ? 5 : businesses ))
-          { [ "$expected" -ge 3 ] && [ "$pinned" -eq "$expected" ]; } || { echo "::error::$pinned of $businesses business accounts are pinned"; exit 1; }
-          echo "Featured companies:"
-          q "SELECT bp.featured_position, u.email, u.avatar_url FROM business_profiles bp JOIN users u ON u.id = bp.user_id WHERE bp.featured_position IS NOT NULL ORDER BY bp.featured_position"
-          q "UPDATE orders SET buyer_id = '$demo' WHERE id = (SELECT id FROM (SELECT o.id FROM orders o JOIN ads a ON a.id = o.ad_id WHERE o.status = 'created' AND o.seller_id <> '$demo' ORDER BY a.title, o.created_at, o.id LIMIT 1) AS pick)"
-          order="$(q "SELECT o.id FROM orders o JOIN ads a ON a.id = o.ad_id WHERE o.buyer_id = '$demo' AND o.status = 'created' ORDER BY a.title, o.created_at, o.id LIMIT 1")"
-          printf '{"ad":"%s","privateSeller":"%s","businessSeller":"%s","order":"%s"}\n' "$ad" "$private" "$business" "$order" > "$RUNNER_TEMP/parity-ids.json"
-          cat "$RUNNER_TEMP/parity-ids.json"
-          for entry in "ad=$ad" "private seller=$private" "business seller=$business" "demo order=$order"; do
-            [ -n "${entry#*=}" ] || { echo "::error::no row for the ${entry%%=*}"; exit 1; }
-          done
-          echo "Demo user data:"
-          q "SELECT 'ads', COUNT(*) FROM ads a JOIN users u ON u.id = a.user_id WHERE u.email = '$DEMO_EMAIL' UNION ALL SELECT 'favourites', COUNT(*) FROM favorites f JOIN users u ON u.id = f.user_id WHERE u.email = '$DEMO_EMAIL' UNION ALL SELECT 'orders as buyer', COUNT(*) FROM orders o JOIN users u ON u.id = o.buyer_id WHERE u.email = '$DEMO_EMAIL'" || true
-
-      - name: Serve the API
-        working-directory: qbazaar-api
-        run: |
-          nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/api-serve.log" 2>&1 &
-          for attempt in $(seq 1 30); do
-            if curl -sf -o /dev/null "$API/up"; then echo "the API answers after ${attempt} tries"; exit 0; fi
-            sleep 2
-          done
-          cat "$RUNNER_TEMP/api-serve.log"
-          exit 1
+      # MariaDB, the API seeded with the design's demo data, the demo login, the sample rows (QB_PARITY_IDS) and the
+      # served API: shared with web-quality.yml, so no check there reads the production listings.
+      - name: Boot the local stack
+        uses: ./.github/actions/local-stack
 
       - name: Build and serve the web for the local API
         uses: ./.github/actions/web-serve
@@ -242,6 +95,11 @@ jobs:
             echo "::error::the web build still holds the production API origin (files above)"; exit 1
           fi
           grep -rIl --exclude-dir=cache "localhost:8000" qbazaar-web/.next/static > /dev/null || { echo "::error::the web build does not name the local API"; exit 1; }
+
+      - name: Gate unit tests
+        if: matrix.leg.id == 'en-1440'
+        working-directory: tools/parity
+        run: npm test
 
       # --confirm: a finding outside the baseline is captured once more and reported only when the second capture
       # finds it too (tools/parity/src/confirm.js), as in web-quality.yml.
