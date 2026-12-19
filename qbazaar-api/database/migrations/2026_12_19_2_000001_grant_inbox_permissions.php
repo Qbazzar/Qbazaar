@@ -10,7 +10,7 @@ use Spatie\Permission\PermissionRegistrar;
 /**
  * Production deploys do not run the seeders, so the mailbox permissions are
  * created here. Support answers customers, so it can read and reply; moderators
- * may only read. Existing roles are only added to, never trimmed, so edits made
+ * get nothing, because they must not read customer mail. Existing roles are only added to, never trimmed, so edits made
  * in the permission matrix survive.
  */
 return new class extends Migration
@@ -19,7 +19,6 @@ return new class extends Migration
     private const array GRANTS = [
         'super_admin' => ['inbox.view', 'inbox.reply'],
         'support' => ['inbox.view', 'inbox.reply'],
-        'moderator' => ['inbox.view'],
     ];
 
     public function up(): void

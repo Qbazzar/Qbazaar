@@ -145,7 +145,6 @@ class RolesAndPermissionsSeeder extends Seeder
         'support.view',
         'support.reply',
         'conversations.view',
-        'inbox.view',
         'notifications.broadcast',
         'moderation-rules.manage',
         'companies.view',
