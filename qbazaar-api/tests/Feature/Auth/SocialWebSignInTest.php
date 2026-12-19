@@ -11,10 +11,10 @@ use App\Services\Auth\Social\SocialIdentity;
 use App\Services\Auth\Social\SocialSignUpTicket;
 use App\Services\Auth\Social\SocialTokenVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -136,7 +136,6 @@ it('maps a Google outage to 503', function (): void {
 it('logs only the exception class when Google is unreachable', function (): void {
     Log::spy();
     Http::fake(fn () => throw new ConnectionException('cURL error 28 for https://example.invalid/token?client_secret=fake-google-secret'));
-
     postJson('/api/v1/auth/social/google', ['code' => 'x'])->assertStatus(503)->assertJsonPath('error.code', 'AUTH_015');
 
     $onlyTheClass = fn (string $message, array $context): bool => $context === ['exception' => ConnectionException::class] && str_contains($message, 'fake-google-secret') === false;
