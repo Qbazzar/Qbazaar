@@ -8,8 +8,9 @@ use App\Exceptions\ErrorCode;
 use App\Services\Auth\Social\FacebookGraphVerifier;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 const FB_TEST_APP_ID = '1112223334';
 
@@ -114,11 +115,19 @@ it('rejects a token whose owner differs from the account /me returns', function 
 });
 
 it('logs only the exception class when Graph is unreachable, never the URL or secret', function (): void {
-    Log::spy();
+    /** @var list<MessageLogged> $warnings */
+    $warnings = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $logged) use (&$warnings): void {
+        if ($logged->level === 'warning') {
+            $warnings[] = $logged;
+        }
+    });
     Http::fake(fn () => throw new ConnectionException('cURL error 28 for https://example.invalid/debug_token?access_token=' . FB_TEST_APP_ID . '|fake-app-secret'));
 
     expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE));
 
-    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context === ['exception' => ConnectionException::class]
-        && ! str_contains($message, 'fake-app-secret'));
+    $classOnly = array_filter($warnings, fn (MessageLogged $logged): bool => $logged->context === ['exception' => ConnectionException::class]);
+    $leaked = array_filter($warnings, fn (MessageLogged $logged): bool => str_contains($logged->message . json_encode($logged->context, JSON_THROW_ON_ERROR), 'fake-app-secret'));
+
+    expect($classOnly)->toHaveCount(1)->and($leaked)->toBeEmpty();
 });

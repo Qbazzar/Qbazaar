@@ -35,10 +35,22 @@ runs:
     - name: Restore the Next.js build cache
       uses: actions/cache@v4
       with:
-        path: qbazaar-web/.next/cache
+        path: |
+          qbazaar-web/.next/cache
+          !qbazaar-web/.next/cache/fetch-cache
         key: next-${{ runner.os }}-${{ inputs.cache-scope }}${{ hashFiles('qbazaar-web/package-lock.json') }}-${{ hashFiles('qbazaar-web/app/**', 'qbazaar-web/components/**', 'qbazaar-web/lib/**', 'qbazaar-web/hooks/**', 'qbazaar-web/store/**', 'qbazaar-web/styles/**', 'qbazaar-web/i18n/**') }}
         restore-keys: |
           next-${{ runner.os }}-${{ inputs.cache-scope }}${{ hashFiles('qbazaar-web/package-lock.json') }}-
+
+    # The build cache holds Next's data cache too (.next/cache/fetch-cache): the API answers of the run that saved
+    # it, among them the category tree (kept for an hour) with the ULIDs of that run's seeded database. This run's
+    # database has other ULIDs, so /c/cars looked its listing up under an id that does not exist here, got no
+    # first page for the HTML, and loaded the cards from the browser: LCP 6.5 s, perf 59 instead of 82. Only the
+    # compiled output is worth keeping; the data cache refills from this run's API in the warm-up step. A
+    # production server never meets this: its API and its data cache live and change together.
+    - name: Drop the data cache of an earlier API
+      shell: bash
+      run: rm -rf qbazaar-web/.next/cache/fetch-cache
 
     - name: Install the web
       shell: bash
