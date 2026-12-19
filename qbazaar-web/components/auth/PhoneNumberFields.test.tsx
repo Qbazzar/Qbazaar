@@ -63,7 +63,8 @@ describe('PhoneNumberFields', () => {
       const spy = vi.fn();
       render(<Harness spy={spy} />);
 
-      paste(text);
+      // A plain 8-digit fragment is left to the browser, which inserts it and fires onChange.
+      if (paste(text)) typeInto(text);
 
       expect(box().value).toHaveLength(8);
       expect(spy).toHaveBeenLastCalledWith(`+974${box().value}`);
