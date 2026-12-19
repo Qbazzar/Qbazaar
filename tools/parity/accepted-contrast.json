@@ -21,6 +21,7 @@
     { "fg": "#a19f9f", "bg": "#ffffff", "tokens": "qb-auth-muted on qb-surface", "where": "the login intro text and the 'or continue with' divider" },
     { "fg": "#e64646", "bg": "#ffffff", "tokens": "qb-danger on qb-surface", "where": "form field errors (login with empty fields)" },
     { "fg": "#e64646", "bg": "#ffebeb", "tokens": "qb-danger on qb-danger-soft", "where": "the red company card and danger badges (the design's company colours)" },
+    { "fg": "#1bad07", "bg": "#f9f9f9", "tokens": "qb-success on qb-page", "where": "the catalogue header's positive figure (the design's green +2,000 stat) on the page background; owner decision 2026-12-12 (FE-16.7): exact design colours, never darkened" },
     { "fg": "#1bad07", "bg": "#e8ffec", "tokens": "qb-success on qb-success-soft", "where": "the green company card and success badges (the design's company colours)" }
   ]
 }
