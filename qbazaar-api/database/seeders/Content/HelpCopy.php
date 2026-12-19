@@ -19,7 +19,7 @@ final class HelpCopy
     /** Before every other article of its category. */
     public const int FAQ_ORDER = 0;
 
-    /** @var array<string, array{title: array<string, string>, body: array<string, string>, excerpt: array<string, string>}> */
+    /** @var array{title: array<string, string>, body: array<string, string>, excerpt: array<string, string>} */
     public const array FAQ = [
         'title' => ['ar' => 'الأسئلة الشائعة', 'en' => 'Frequently Asked Questions'],
         'body' => [

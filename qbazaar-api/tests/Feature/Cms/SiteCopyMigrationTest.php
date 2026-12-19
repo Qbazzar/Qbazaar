@@ -54,11 +54,12 @@ it('creates the published posting rules page and does not duplicate it on a seco
     runSiteCopyMigration();
     runSiteCopyMigration();
 
-    $rules = Page::query()->where('slug', 'posting-rules')->get();
+    expect(Page::query()->where('slug', 'posting-rules')->count())->toBe(1);
 
-    expect($rules)->toHaveCount(1)
-        ->and($rules->first()->is_published)->toBeTrue()
-        ->and($rules->first()->title['en'])->toBe('Posting Rules');
+    $rules = Page::query()->where('slug', 'posting-rules')->firstOrFail();
+
+    expect($rules->is_published)->toBeTrue()
+        ->and($rules->title['en'])->toBe('Posting Rules');
 });
 
 it('publishes the legal notice without any bracketed company data', function (): void {
@@ -67,7 +68,8 @@ it('publishes the legal notice without any bracketed company data', function ():
     $notice = Page::query()->where('slug', 'legal-notice')->firstOrFail();
 
     foreach (['ar', 'en'] as $locale) {
-        expect($notice->body[$locale])->not->toContain('[')->not->toContain(']');
+        expect($notice->body[$locale])->not->toContain('[')
+            ->and($notice->body[$locale])->not->toContain(']');
     }
 
     expect($notice->body['en'])->toContain('Platform trading name: Q Bazaar.');
@@ -75,7 +77,8 @@ it('publishes the legal notice without any bracketed company data', function ():
 
 it('never promises online payment in the new copy', function (): void {
     foreach (SitePages::PAGES as $page) {
-        expect(strtolower($page['body']['en']))->not->toContain('online payment')->not->toContain('pay online');
+        expect(strtolower($page['body']['en']))->not->toContain('online payment')
+            ->and(strtolower($page['body']['en']))->not->toContain('pay online');
     }
 
     expect(SitePages::PAGES['terms']['body']['en'])->toContain('payment is made directly to the seller');
@@ -97,15 +100,16 @@ it('updates the help articles and adds the FAQ article first in its category', f
     runSiteCopyMigration();
 
     $article = HelpArticle::query()->where('slug', 'creating-your-account')->firstOrFail();
-    $faq = HelpArticle::query()->where('slug', HelpCopy::FAQ_SLUG)->with('category')->get();
+    expect(HelpArticle::query()->where('slug', HelpCopy::FAQ_SLUG)->count())->toBe(1);
+
+    $faq = HelpArticle::query()->where('slug', HelpCopy::FAQ_SLUG)->with('category')->firstOrFail();
 
     expect($article->title['en'])->toBe('Create Your Account')
-        ->and($article->excerpt['en'])->toBe('Begin by choosing Create Account and selecting the right type for your use.')
-        ->and($faq)->toHaveCount(1)
-        ->and($faq->first()->category->slug)->toBe('getting-started')
-        ->and($faq->first()->is_published)->toBeTrue()
-        ->and($faq->first()->display_order)->toBeLessThan($article->display_order)
-        ->and(substr_count($faq->first()->body['en'], '<h3>'))->toBe(4)
+        ->and($article->excerpt['en'] ?? null)->toBe('Begin by choosing Create Account and selecting the right type for your use.')
+        ->and($faq->category->slug)->toBe('getting-started')
+        ->and($faq->is_published)->toBeTrue()
+        ->and($faq->display_order)->toBeLessThan($article->display_order)
+        ->and(substr_count($faq->body['en'], '<h3>'))->toBe(4)
         ->and(HelpArticle::query()->count())->toBe(count(HelpCopy::ARTICLES) + 1);
 });
 
@@ -116,7 +120,7 @@ it('names the root categories and describes them', function (): void {
     $old = ['year' => 'Year', 'fuel_type' => 'Fuel'];
     $cars->update(['custom_fields' => array_map(
         static fn (array $field): array => isset($old[$field['key']]) ? [...$field, 'label' => ['ar' => 'x', 'en' => $old[$field['key']]]] : $field,
-        $cars->custom_fields,
+        $cars->custom_fields ?? [],
     )]);
 
     runSiteCopyMigration();
@@ -126,7 +130,7 @@ it('names the root categories and describes them', function (): void {
 
     expect($property->name)->toBe(CategoryCopy::ROOTS['real-estate']['name'])
         ->and($property->name['en'])->toBe('Property')
-        ->and($property->description['en'])->not->toBe('')
+        ->and($property->description['en'] ?? '')->not->toBe('')
         ->and(Category::query()->where('slug', 'business-and-industrial')->firstOrFail()->name['en'])->toBe('Business & Industry')
         ->and($labels['year'])->toBe('Model year')
         ->and($labels['fuel_type'])->toBe('Fuel type');
