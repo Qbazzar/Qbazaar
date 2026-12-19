@@ -30,7 +30,7 @@ class PublicSettingsController extends Controller
             report($e);
 
             return response()
-                ->json(['features' => ['payments' => false], 'auth' => SocialSignInAvailability::none()])
+                ->json(['features' => ['payments' => false], 'auth' => SocialSignInAvailability::none(), 'auth_ids' => SocialSignInAvailability::noIds()])
                 ->header('Cache-Control', 'no-store');
         }
 
@@ -39,6 +39,7 @@ class PublicSettingsController extends Controller
                 ...$public,
                 'features' => ['payments' => $payments->enabled()],
                 'auth' => $social->flags(),
+                'auth_ids' => $social->publicIds(),
             ])
             ->header('Cache-Control', 'public, max-age=60');
     }
