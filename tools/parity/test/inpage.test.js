@@ -286,7 +286,8 @@ test('a normal line height is read in the element\'s own font, even where the pa
 test('sweep twins: a named twin that matches nothing still yields the finding', async (t) => {
   if (!needsChrome(t)) return;
   await page.setContent(html('<main><form><button type="submit">Go</button></form></main>'));
-  const base = { text: 'send', label: '', landmark: 'main', ordinal: -1, centre: null, clickable: 'a, button', roleSelector: 'a, button', toggle: false, kind: 'button' };
+  // No role selector: the only other pairing is by name, and "send" names nothing here.
+  const base = { text: 'send', label: '', landmark: 'main', ordinal: -1, centre: null, clickable: 'a, button', toggle: false, kind: 'button' };
   // Nothing carries the name and nothing else pairs: the element is reported as missing, as before.
   assert.equal(await page.evaluate(findTwin, { ...base, twinSelector: 'form button[data-gone]' }), false);
   // A name that matches nothing falls back to the text pairing.
