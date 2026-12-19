@@ -2460,4 +2460,19 @@ return [
         'restricted' => 'This is a shared demo account, so this action is turned off for it.',
         'hidden' => 'This page is not available to a shared demo account.',
     ],
+
+    'datepicker' => [
+        'placeholder' => 'Pick a date',
+        'prev' => 'Previous',
+        'next' => 'Next',
+        'today' => 'Today',
+        'clear' => 'Clear',
+        'done' => 'Done',
+        'hour' => 'Hour',
+        'minute' => 'Minute',
+        'last_7d' => 'Last 7 days',
+        'last_30d' => 'Last 30 days',
+        'this_month' => 'This month',
+        'last_month' => 'Last month',
+    ],
 ];

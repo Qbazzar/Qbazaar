@@ -15,8 +15,9 @@
 
     <form method="GET" action="{{ route('admin.finance.revenue.index') }}" class="flex flex-wrap items-end gap-2" aria-label="{{ __('admin.revenue.periods.custom') }}">
         <input type="hidden" name="period" value="custom">
-        <x-admin.input type="date" name="from" :label="__('admin.revenue.custom.from')" :value="request('from', $revenue->window()->start->toDateString())" required class="w-40" />
-        <x-admin.input type="date" name="to" :label="__('admin.revenue.custom.to')" :value="request('to', $revenue->window()->end->subSecond()->toDateString())" required class="w-40" />
+        <x-admin.date-picker name="from" :label="__('admin.revenue.custom.from')" :value="request('from', $revenue->window()->start->toDateString())"
+            to-name="to" :to-label="__('admin.revenue.custom.to')" :to-value="request('to', $revenue->window()->end->subSecond()->toDateString())"
+            :max="now()->toDateString()" required />
         <x-admin.button variant="{{ $range === \App\Services\Finance\Revenue\RevenueRange::CUSTOM ? 'primary' : 'secondary' }}">{{ __('admin.revenue.custom.apply') }}</x-admin.button>
     </form>
 </div>
