@@ -523,6 +523,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Support mailbox (Resend Inbox)
+    |--------------------------------------------------------------------------
+    | Read and answered from the admin panel. Lists are cached briefly and
+    | busted by the Resend webhook; the notification lock keeps a burst of mail
+    | from alerting staff once per message.
+    */
+    'mailbox' => [
+        'timeout_seconds' => 5,
+        'retries' => 1,
+        'retry_sleep_ms' => 200,
+        'cache_seconds' => 45,
+        'per_page' => 20,
+        'unread_scan_limit' => 100,
+        'reply_max_length' => 10000,
+        'reply_per_minute' => 10,
+        'webhook_per_minute' => 120,
+        'webhook_tolerance_seconds' => 300,
+        'notify_lock_seconds' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Admin panel
     |--------------------------------------------------------------------------
     | Failed sign-ins are counted per email + IP, so an attacker guessing a

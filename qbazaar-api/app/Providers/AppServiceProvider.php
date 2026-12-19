@@ -29,6 +29,8 @@ use App\Services\Deals\DealStageRecorder;
 use App\Services\Moderation\ModerationRulesService;
 use App\Services\Payments\CashGateway;
 use App\Services\Payments\PaymentGateways;
+use App\Services\Mailbox\InboxProvider;
+use App\Services\Mailbox\ResendInboxProvider;
 use App\Services\Settings\IntegrationConfigApplier;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Users\FollowTableSellerFollowers;
@@ -70,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
             : new DatabaseAdViewCounter);
 
         // Follows land with BE-14.28, which binds the real directory here.
+        $this->app->bind(InboxProvider::class, ResendInboxProvider::class);
         $this->app->bind(SellerFollowers::class, FollowTableSellerFollowers::class);
 
         // Cash only until an electronic gateway is contracted (M7).
@@ -136,6 +139,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('integration-test:' . (optional($r->user())->id ?: $r->ip())),
             Limit::perHour(20)->by('integration-test-hour:' . (optional($r->user())->id ?: $r->ip())),
         ]);
+        RateLimiter::for('mailbox-webhook', fn (Request $r) => Limit::perMinute((int) config('qbazaar.mailbox.webhook_per_minute'))->by('mailbox-webhook:' . $r->ip()));
+        RateLimiter::for('mailbox-reply', fn (Request $r) => Limit::perMinute((int) config('qbazaar.mailbox.reply_per_minute'))->by('mailbox-reply:' . (optional($r->user())->id ?: $r->ip())));
         RateLimiter::for('sms-webhook', fn (Request $r) => Limit::perMinute(120)->by('sms-webhook:' . $r->ip()));
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute((int) config('qbazaar.api.search_requests_per_minute'))->by(optional($r->user())->id ?: $r->ip()));
         RateLimiter::for('publish', fn (Request $r) => Limit::perMinute((int) config('qbazaar.ads.publish_attempts_per_minute_per_user'))->by(optional($r->user())->id ?: $r->ip()));

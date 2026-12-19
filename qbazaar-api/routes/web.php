@@ -15,6 +15,7 @@ use App\Http\Controllers\Manage\ConversationController;
 use App\Http\Controllers\Manage\DashboardController;
 use App\Http\Controllers\Manage\FeaturedCompanyController;
 use App\Http\Controllers\Manage\Finance;
+use App\Http\Controllers\Api\V1\Webhooks\ResendInboxWebhookController;
 use App\Http\Controllers\Manage\HelpArticleController;
 use App\Http\Controllers\Manage\HelpCategoryController;
 use App\Http\Controllers\Manage\HomeSectionController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\Manage\RolePermissionController;
 use App\Http\Controllers\Manage\SavedSearchController;
 use App\Http\Controllers\Manage\SettingController;
 use App\Http\Controllers\Manage\SmsLogController;
+use App\Http\Controllers\Manage\MailboxController;
 use App\Http\Controllers\Manage\SupportTicketController;
 use App\Http\Controllers\Manage\TwoFactorChallengeController;
 use App\Http\Controllers\Manage\TwoFactorController;
@@ -41,6 +43,7 @@ use App\Http\Controllers\Manage\UserTwoFactorController;
 use App\Http\Middleware\AuditAdminMutations;
 use App\Http\Middleware\EnsureApiDocsEnabled;
 use App\Services\Admin\UserDetailTabs;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -56,6 +59,12 @@ Route::get('/', function () {
 | lives in RolesAndPermissionsSeeder. Every successful mutation is written
 | to the admin audit log.
 */
+// Resend inbox events. Authenticated by the Svix signature, so no session or CSRF token applies.
+Route::post('webhooks/resend/inbox', ResendInboxWebhookController::class)
+    ->middleware('throttle:mailbox-webhook')
+    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->name('webhooks.resend.inbox');
+
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('login', [AuthController::class, 'login'])->name('login.attempt');
@@ -276,6 +285,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('support', [SupportTicketController::class, 'index'])->name('support.index');
             Route::get('support/{ticket}', [SupportTicketController::class, 'show'])->name('support.show');
         });
+        // Support mailbox (Resend Inbox). Named "mail" because admin.inbox is the staff's own bell.
+        Route::middleware('permission:inbox.view')->group(function () {
+            Route::get('mail', [MailboxController::class, 'index'])->name('mail.index');
+            Route::get('mail/{thread}', [MailboxController::class, 'show'])->name('mail.show');
+            Route::get('mail/{thread}/attachments/{message}/{attachment}', [MailboxController::class, 'attachment'])->name('mail.attachment');
+        });
+        Route::post('mail/{thread}/reply', [MailboxController::class, 'reply'])->middleware(['permission:inbox.reply', 'throttle:mailbox-reply'])->name('mail.reply');
+
         Route::middleware('permission:support.reply')->group(function () {
             Route::post('support/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('support.reply');
             Route::post('support/{ticket}/status', [SupportTicketController::class, 'updateStatus'])->name('support.status');

@@ -24,6 +24,7 @@ return [
 
     'resend' => [
         'key' => env('RESEND_API_KEY'),
+        'base_url' => env('RESEND_API_URL', 'https://api.resend.com'),
     ],
 
     'ses' => [
