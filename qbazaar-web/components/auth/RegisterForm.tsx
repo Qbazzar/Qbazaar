@@ -36,6 +36,7 @@ export function RegisterForm() {
   const setHydrated = useAuthStore((s) => s.setHydrated);
   const turnstile = useRef<TurnstileHandle>(null);
   const detailsId = useId();
+  const passwordHintId = useId();
 
   const form = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -152,12 +153,17 @@ export function RegisterForm() {
             <PasswordInput
               auth
               {...control}
+              aria-describedby={[control['aria-describedby'], passwordHintId].filter(Boolean).join(' ')}
               autoComplete="new-password"
               placeholder={t('auth.register.password_placeholder')}
               {...register('password')}
             />
           )}
         </Field>
+        {/* Outside the Field, so the field's own box (and its place in the form) stays the one the design draws. */}
+        <p id={passwordHintId} className="mt-2 text-qb-caption text-qb-ink-subtle">
+          {t('auth.register.password_hint')}
+        </p>
       </div>
 
       <TermsCheckbox field={register('accepted_terms')} error={errors.accepted_terms?.message} />
