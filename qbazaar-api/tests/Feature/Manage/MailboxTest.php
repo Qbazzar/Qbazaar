@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -164,7 +165,7 @@ it('never lets a script or a remote image reach the page', function (): void {
     expect($html)->not->toContain('<script>alert')->not->toContain('onclick')->not->toContain('javascript:')
         ->not->toContain('tracker.example.test')->not->toContain('evil.example.test')
         ->toContain(__('admin.mailbox.show_images'))
-        ->toContain("img-src data:;");
+        ->toContain('img-src data:;');
 
     $shown = actingAs($this->admin)->get('/admin/mail/' . FAKE_THREAD . '?images=em-1')->getContent();
     expect($shown)->toContain('tracker.example.test')->toContain('img-src data: https:')->not->toContain('<script>alert');
@@ -209,10 +210,10 @@ it('rate limits replies', function (): void {
     $limit = (int) config('qbazaar.mailbox.reply_per_minute');
 
     foreach (range(1, $limit) as $i) {
-        actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => (string) Illuminate\Support\Str::uuid()])->assertRedirect();
+        actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => Str::uuid()->toString()])->assertRedirect();
     }
 
-    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => (string) Illuminate\Support\Str::uuid()])->assertStatus(429);
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => Str::uuid()->toString()])->assertStatus(429);
 });
 
 it('redirects an attachment to its temporary link and refuses foreign ones', function (): void {

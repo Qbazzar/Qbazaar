@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Webhooks\ResendInboxWebhookController;
 use App\Http\Controllers\Manage\ActivityController;
 use App\Http\Controllers\Manage\AdController;
 use App\Http\Controllers\Manage\AuthController;
@@ -15,13 +16,13 @@ use App\Http\Controllers\Manage\ConversationController;
 use App\Http\Controllers\Manage\DashboardController;
 use App\Http\Controllers\Manage\FeaturedCompanyController;
 use App\Http\Controllers\Manage\Finance;
-use App\Http\Controllers\Api\V1\Webhooks\ResendInboxWebhookController;
 use App\Http\Controllers\Manage\HelpArticleController;
 use App\Http\Controllers\Manage\HelpCategoryController;
 use App\Http\Controllers\Manage\HomeSectionController;
 use App\Http\Controllers\Manage\InboxController;
 use App\Http\Controllers\Manage\IntegrationTestController;
 use App\Http\Controllers\Manage\LocationController;
+use App\Http\Controllers\Manage\MailboxController;
 use App\Http\Controllers\Manage\ModerationRuleController;
 use App\Http\Controllers\Manage\NotificationController;
 use App\Http\Controllers\Manage\OfferController;
@@ -34,7 +35,6 @@ use App\Http\Controllers\Manage\RolePermissionController;
 use App\Http\Controllers\Manage\SavedSearchController;
 use App\Http\Controllers\Manage\SettingController;
 use App\Http\Controllers\Manage\SmsLogController;
-use App\Http\Controllers\Manage\MailboxController;
 use App\Http\Controllers\Manage\SupportTicketController;
 use App\Http\Controllers\Manage\TwoFactorChallengeController;
 use App\Http\Controllers\Manage\TwoFactorController;
