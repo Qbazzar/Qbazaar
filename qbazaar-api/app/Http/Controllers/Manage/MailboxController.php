@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Mailbox\DuplicateReplyException;
 use App\Services\Mailbox\HtmlMailRenderer;
 use App\Services\Mailbox\MailboxException;
 use App\Services\Mailbox\MailboxService;
+use App\Services\Mailbox\MailboxUnavailableException;
 use App\Services\Mailbox\MailMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,8 +41,8 @@ class MailboxController extends Controller
 
         try {
             $page = $this->mailbox->threads($folder, $unreadOnly, $this->cursor($request, 'after'), $this->cursor($request, 'before'));
-        } catch (MailboxException $e) {
-            report($e);
+        } catch (MailboxException) {
+            $this->logFailure();
 
             return view('admin.mail.index', $base + ['page' => null, 'failed' => true]);
         }
@@ -54,8 +56,8 @@ class MailboxController extends Controller
 
         try {
             $messages = $this->mailbox->messages($thread);
-        } catch (MailboxException $e) {
-            report($e);
+        } catch (MailboxException) {
+            $this->logFailure();
 
             return view('admin.mail.show', ['thread' => $thread, 'messages' => [], 'failed' => true, 'subject' => '', 'replyTo' => null, 'idempotency' => '']);
         }
@@ -97,8 +99,14 @@ class MailboxController extends Controller
 
         try {
             $this->mailbox->reply($staff, $thread, $data['message_id'], str_replace("\r\n", "\n", $data['body']), $data['idempotency']);
-        } catch (MailboxException $e) {
-            report($e);
+        } catch (DuplicateReplyException) {
+            return back()->with('status', __('admin.mailbox.flash.reply_duplicate'));
+        } catch (MailboxUnavailableException) {
+            $this->logFailure();
+
+            return back()->with('error', __('admin.mailbox.flash.reply_unknown'));
+        } catch (MailboxException) {
+            $this->logFailure();
 
             return back()->withInput($request->except('idempotency'))->with('error', __('admin.mailbox.flash.reply_failed'));
         }
@@ -112,11 +120,19 @@ class MailboxController extends Controller
 
         try {
             return redirect()->away($this->mailbox->attachmentUrl($thread, $message, $attachment));
-        } catch (MailboxException $e) {
-            report($e);
+        } catch (MailboxException) {
+            $this->logFailure();
 
             return back()->with('error', __('admin.mailbox.flash.attachment_failed'));
         }
+    }
+
+    /**
+     * A provider exception can carry a URL with the inbox id, so a fresh one with a fixed message is logged instead.
+     */
+    private function logFailure(): void
+    {
+        report(new MailboxException('The mailbox provider request failed.'));
     }
 
     /** Unknown ids and a mailbox that is not set up look the same: there is nothing here. */

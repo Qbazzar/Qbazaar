@@ -20,7 +20,7 @@ class ResendInboxProvider implements InboxProvider
         private readonly MailboxSettings $settings,
     ) {}
 
-    public function threads(string $folder, ?bool $read, int $limit, ?string $after, ?string $before): ThreadPage
+    public function threads(string $folder, ?bool $read, int $limit, ?string $after, ?string $before, bool $quick = false): ThreadPage
     {
         $query = array_filter([
             'folders' => $folder,
@@ -33,7 +33,7 @@ class ResendInboxProvider implements InboxProvider
             $query['read'] = $read ? 'true' : 'false';
         }
 
-        $body = $this->client->get($this->base() . '/threads', $query);
+        $body = $this->client->get($this->base() . '/threads', $query, $quick);
 
         return new ThreadPage(
             array_map($this->thread(...), $this->rows($body)),

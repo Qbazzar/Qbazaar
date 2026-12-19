@@ -11,7 +11,7 @@ namespace App\Services\Mailbox;
 interface InboxProvider
 {
     /** @throws MailboxException */
-    public function threads(string $folder, ?bool $read, int $limit, ?string $after, ?string $before): ThreadPage;
+    public function threads(string $folder, ?bool $read, int $limit, ?string $after, ?string $before, bool $quick = false): ThreadPage;
 
     /**
      * Oldest first.

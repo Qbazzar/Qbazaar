@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Notifications\Admin\NewMailboxMessageNotification;
 use App\Services\Mailbox\HtmlMailRenderer;
 use App\Services\Mailbox\MailboxException;
+use App\Services\Mailbox\MailboxService;
+use App\Services\Mailbox\MailboxUnavailableException;
 use App\Services\Mailbox\ResendClient;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\WorkerRestarter;
@@ -100,6 +102,8 @@ it('lists threads with the unread badge in the sidebar', function (): void {
 
     actingAs($this->admin)->get('/admin/mail')
         ->assertOk()->assertSee('Where is my order')->assertSee('buyer@example.test')->assertSee(route('admin.mail.show', FAKE_THREAD));
+    // The first page view schedules the refresh for after its response; the next one reads the number.
+    actingAs($this->admin)->get('/admin')->assertOk();
     actingAs($this->admin)->get('/admin')->assertSee(route('admin.mail.index'))->assertSee(__('admin.mailbox.unread_badge'));
 });
 
@@ -129,6 +133,69 @@ it('shows a friendly error and hides the badge when Resend is down', function ()
 
     actingAs($this->admin)->get('/admin/mail')->assertOk()->assertSee(__('admin.mailbox.load_failed'));
     actingAs($this->admin)->get('/admin')->assertOk()->assertSee(route('admin.mail.index'))->assertDontSee(__('admin.mailbox.unread_badge'));
+});
+
+it('never waits on Resend while rendering the layout on a cold cache', function (): void {
+    configureMailbox($this->admin);
+    fakeResend();
+
+    expect(app(MailboxService::class)->unreadCount())->toBeNull();
+    Http::assertNothingSent();
+
+    app()->terminate();
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), 'read=false'));
+    expect(app(MailboxService::class)->unreadCount())->toBe(1);
+});
+
+it('keeps showing the last known badge while the cache is busted, and fetches once with the quick profile', function (): void {
+    configureMailbox($this->admin);
+    Http::fake(['api.resend.com/*' => Http::sequence()->push(fakeThreadList())->whenEmpty(Http::response('boom', 503))]);
+    $service = app(MailboxService::class);
+    $service->refreshUnread();
+    $service->bust();
+
+    expect($service->unreadCount())->toBe(1);
+    app()->terminate();
+    expect($service->unreadCount())->toBe(1);
+    $service->unreadCount();
+    app()->terminate();
+
+    // The first refresh worked, the second failed once, and that failure is remembered.
+    Http::assertSentCount(2);
+});
+
+it('uses a short timeout and no retry for the badge fetch', function (): void {
+    configureMailbox($this->admin);
+    Http::fake(['api.resend.com/*' => Http::sequence()->push('x', 500)->push(['data' => []])]);
+    config(['qbazaar.mailbox.quick_timeout_seconds' => 2]);
+
+    expect(fn () => app(ResendClient::class)->get('/inboxes/x/threads', [], quick: true))->toThrow(MailboxUnavailableException::class);
+    Http::assertSentCount(1);
+});
+
+it('remembers a beta 403 or 404 through index and show instead of asking again', function (): void {
+    configureMailbox($this->admin);
+    Http::fake(['api.resend.com/*' => Http::response('no', 403)]);
+
+    foreach ([1, 2] as $_) {
+        actingAs($this->admin)->get('/admin/mail')->assertOk()->assertSee(__('admin.mailbox.load_failed'));
+        actingAs($this->admin)->get('/admin/mail/' . FAKE_THREAD)->assertOk()->assertSee(__('admin.mailbox.load_failed'));
+    }
+
+    // One list call and one thread call; the badge refresh fails fast on its own marker.
+    Http::assertSentCount(3);
+});
+
+it('does not show the old inbox after the inbox id changes', function (): void {
+    configureMailbox($this->admin);
+    fakeResend();
+    actingAs($this->admin)->get('/admin/mail')->assertOk();
+
+    app(IntegrationSettings::class)->put(IntegrationSetting::RESEND_INBOX_ID, 'inbox_fake_2', $this->admin);
+    actingAs($this->admin)->get('/admin/mail')->assertOk();
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/inboxes/inbox_fake_2/threads'));
 });
 
 it('retries a server error once and a client error not at all', function (): void {
@@ -196,6 +263,64 @@ it('replies through the reply endpoint, audits who and which thread but not the 
         ->and(json_encode($entry->properties))->not->toContain('secret-body');
 });
 
+it('blocks a double submit locally, without relying on the provider header', function (): void {
+    configureMailbox($this->admin);
+    fakeResend();
+    $body = ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => '3f2a7c1e-9b1d-4c1e-8a55-0c7d1b0b9a11'];
+
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('status', __('admin.mailbox.flash.replied'));
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('status', __('admin.mailbox.flash.reply_duplicate'));
+
+    Http::assertSentCount(2); // the thread read, then exactly one POST
+    expect(Activity::query()->where('event', 'admin.mail.reply')->count())->toBe(1);
+});
+
+it('says the reply may have been sent after a 5xx, never retries it, and keeps the guard', function (): void {
+    configureMailbox($this->admin);
+    fakeResend(['api.resend.com/inboxes/*/threads/*/emails/*/reply' => Http::response('boom', 502)]);
+    $body = ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => '3f2a7c1e-9b1d-4c1e-8a55-0c7d1b0b9a11'];
+
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('error', __('admin.mailbox.flash.reply_unknown'));
+
+    Http::assertSentCount(2); // the thread read, then exactly one POST
+    expect(Cache::has('mailbox:reply:' . $body['idempotency']))->toBeTrue();
+});
+
+it('releases the reply guard after a definite failure', function (): void {
+    configureMailbox($this->admin);
+    fakeResend(['api.resend.com/inboxes/*/threads/*/emails/*/reply' => Http::response('no', 422)]);
+    $key = '3f2a7c1e-9b1d-4c1e-8a55-0c7d1b0b9a11';
+
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => $key]);
+
+    expect(Cache::has('mailbox:reply:' . $key))->toBeFalse();
+});
+
+it('refuses a reply to a message that is not in the thread', function (): void {
+    configureMailbox($this->admin);
+    fakeResend();
+
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', ['body' => 'Hi', 'message_id' => 'em-foreign', 'idempotency' => '3f2a7c1e-9b1d-4c1e-8a55-0c7d1b0b9a11'])
+        ->assertSessionHas('error', __('admin.mailbox.flash.reply_failed'));
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST');
+});
+
+it('never logs the inbox id when a provider call fails', function (): void {
+    configureMailbox($this->admin);
+    Http::fake(['api.resend.com/*' => Http::response('boom', 503)]);
+    $reported = [];
+    app(\Illuminate\Contracts\Debug\ExceptionHandler::class)->reportable(function (MailboxException $e) use (&$reported): void {
+        $reported[] = $e;
+    })->stop();
+
+    actingAs($this->admin)->get('/admin/mail')->assertOk();
+
+    expect($reported)->not->toBeEmpty();
+    foreach ($reported as $e) {
+        expect($e->getPrevious())->toBeNull()->and($e->getMessage())->not->toContain(FAKE_INBOX);
+    }
+});
+
 it('flashes an error when the reply fails', function (): void {
     configureMailbox($this->admin);
     fakeResend(['api.resend.com/inboxes/*/threads/*/emails/*/reply' => Http::response('no', 422)]);
@@ -233,7 +358,7 @@ it('never sends the API key to the browser', function (): void {
     expect(actingAs($this->admin)->get('/admin/mail/' . FAKE_THREAD)->getContent())->not->toContain('re_test_fake');
 });
 
-it('enforces inbox permissions: support replies, moderator only reads, others are refused', function (): void {
+it('enforces inbox permissions: support replies, moderators and others are refused', function (): void {
     configureMailbox($this->admin);
     fakeResend();
     $body = ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => '3f2a7c1e-9b1d-4c1e-8a55-0c7d1b0b9a11'];
@@ -243,8 +368,8 @@ it('enforces inbox permissions: support replies, moderator only reads, others ar
 
     actingAs($support)->get('/admin/mail')->assertOk();
     actingAs($support)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertRedirect();
-    actingAs($moderator)->get('/admin/mail')->assertOk();
-    actingAs($moderator)->get('/admin/mail/' . FAKE_THREAD)->assertDontSee(route('admin.mail.reply', FAKE_THREAD));
+    actingAs($moderator)->get('/admin/mail')->assertForbidden();
+    actingAs($moderator)->get('/admin/mail/' . FAKE_THREAD)->assertForbidden();
     actingAs($moderator)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertForbidden();
 
     Role::findByName('support')->revokePermissionTo('inbox.view');
@@ -286,6 +411,26 @@ it('does not notify twice for a redelivered event', function (): void {
     }
 
     Notification::assertSentToTimes($this->admin, NewMailboxMessageNotification::class, 1);
+});
+
+it('processes a webhook again after a failed attempt', function (): void {
+    configureMailbox($this->admin, secret: true);
+    Notification::fake();
+    $calls = 0;
+    $this->mock(MailboxService::class, function ($mock) use (&$calls): void {
+        $mock->shouldReceive('bust')->twice()->andReturnUsing(function () use (&$calls): void {
+            if (++$calls === 1) {
+                throw new RuntimeException('cache down');
+            }
+        });
+    });
+    [$body, $headers] = signedWebhook('msg_retry');
+    $server = $this->transformHeadersToServerVars($headers);
+
+    $this->call('POST', '/webhooks/resend/inbox', [], [], [], $server, $body)->assertStatus(500);
+    $this->call('POST', '/webhooks/resend/inbox', [], [], [], $server, $body)->assertOk();
+
+    expect($calls)->toBe(2);
 });
 
 it('rejects a bad, stale or unsigned webhook', function (): void {

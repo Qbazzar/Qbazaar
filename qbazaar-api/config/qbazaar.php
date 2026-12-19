@@ -531,9 +531,12 @@ return [
     */
     'mailbox' => [
         'timeout_seconds' => 5,
+        'quick_timeout_seconds' => 2,
         'retries' => 1,
         'retry_sleep_ms' => 200,
         'cache_seconds' => 45,
+        'failure_cache_seconds' => 15,
+        'unread_stale_seconds' => 86400,
         'per_page' => 20,
         'unread_scan_limit' => 100,
         'reply_max_length' => 10000,

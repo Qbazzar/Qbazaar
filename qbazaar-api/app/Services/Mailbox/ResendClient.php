@@ -13,8 +13,10 @@ use Throwable;
 
 /**
  * The only place that talks HTTP to Resend. Retries cover connection errors
- * and 5xx only: a 4xx will not change on a second try. A repeated POST is safe because
- * replies carry an idempotency key.
+ * and 5xx only: a 4xx will not change on a second try. Reads may use the
+ * quick profile (short timeout, no retry) so a page never waits on Resend.
+ * A POST is never retried: whether Resend honours the idempotency key is not
+ * something this client may rely on to avoid a double send.
  */
 class ResendClient
 {
@@ -24,9 +26,9 @@ class ResendClient
      *
      * @throws MailboxException
      */
-    public function get(string $path, array $query = []): array
+    public function get(string $path, array $query = [], bool $quick = false): array
     {
-        return $this->send(fn (PendingRequest $http): Response => $http->get($path, $query));
+        return $this->send(fn (PendingRequest $http): Response => $http->get($path, $query), quick: $quick);
     }
 
     /**
@@ -49,14 +51,14 @@ class ResendClient
      */
     public function post(string $path, array $body, array $headers = []): array
     {
-        return $this->send(fn (PendingRequest $http): Response => $http->withHeaders($headers)->post($path, $body));
+        return $this->send(fn (PendingRequest $http): Response => $http->withHeaders($headers)->post($path, $body), retry: false);
     }
 
     /**
      * @param callable(PendingRequest): Response $call
      * @return array<string, mixed>
      */
-    private function send(callable $call): array
+    private function send(callable $call, bool $quick = false, bool $retry = true): array
     {
         $key = (string) config('services.resend.key');
 
@@ -65,29 +67,35 @@ class ResendClient
         }
 
         try {
-            $response = $call($this->request($key));
-        } catch (ConnectionException|RequestException $e) {
-            // Only the class is kept: a message could echo request details.
-            throw new MailboxException('Resend is unreachable.', 0, $e);
+            $response = $call($this->request($key, $quick, $retry));
+        } catch (ConnectionException|RequestException) {
+            // Nothing from the original is kept: its message echoes the URL, which holds the inbox id.
+            throw new MailboxUnavailableException('Resend is unreachable.');
         }
 
         return $this->decode($response);
     }
 
-    private function request(string $key): PendingRequest
+    private function request(string $key, bool $quick, bool $retry): PendingRequest
     {
-        return Http::baseUrl(rtrim((string) config('services.resend.base_url'), '/'))
+        $http = Http::baseUrl(rtrim((string) config('services.resend.base_url'), '/'))
             ->withToken($key)
             ->acceptJson()
             ->asJson()
-            ->timeout((int) config('qbazaar.mailbox.timeout_seconds'))
-            ->retry(
-                (int) config('qbazaar.mailbox.retries') + 1,
-                (int) config('qbazaar.mailbox.retry_sleep_ms'),
-                fn (Throwable $e): bool => $e instanceof ConnectionException
-                    || ($e instanceof RequestException && $e->response->serverError()),
-                throw: false,
-            );
+            ->timeout((int) config($quick ? 'qbazaar.mailbox.quick_timeout_seconds' : 'qbazaar.mailbox.timeout_seconds'));
+
+        return $quick || ! $retry ? $http : $this->withRetry($http);
+    }
+
+    private function withRetry(PendingRequest $http): PendingRequest
+    {
+        return $http->retry(
+            (int) config('qbazaar.mailbox.retries') + 1,
+            (int) config('qbazaar.mailbox.retry_sleep_ms'),
+            fn (Throwable $e): bool => $e instanceof ConnectionException
+                || ($e instanceof RequestException && $e->response->serverError()),
+            throw: false,
+        );
     }
 
     /**
@@ -95,6 +103,10 @@ class ResendClient
      */
     private function decode(Response $response): array
     {
+        if ($response->serverError()) {
+            throw new MailboxUnavailableException('Resend answered with status ' . $response->status() . '.');
+        }
+
         if ($response->failed()) {
             throw new MailboxException('Resend answered with status ' . $response->status() . '.');
         }

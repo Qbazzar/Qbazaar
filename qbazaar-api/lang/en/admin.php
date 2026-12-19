@@ -2407,6 +2407,8 @@ return [
         'flash' => [
             'replied' => 'Your reply was sent.',
             'reply_failed' => 'The reply could not be sent. Nothing was delivered; try again.',
+            'reply_duplicate' => 'This reply was already submitted.',
+            'reply_unknown' => 'The reply may or may not have been delivered: Resend did not confirm it. Check the thread before sending again.',
             'attachment_failed' => 'The attachment could not be fetched right now.',
         ],
         'notification' => [
