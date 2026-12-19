@@ -100,20 +100,15 @@ describe('LoginForm', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('shows the three social tiles, which say they are not available yet', () => {
+  it('hides the social row while the web has no working sign-in flow, even if the API reports providers', () => {
     render(
       <SocialSignInProvider flags={{ google: true, facebook: true, apple: true }}>
         <LoginForm onDeviceCheck={vi.fn()} />
       </SocialSignInProvider>,
     );
 
-    const google = screen.getByRole('button', { name: t('auth.social.continue_with', { provider: 'Google' }) });
-    expect(screen.getByRole('button', { name: t('auth.social.continue_with', { provider: 'Facebook' }) })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: t('auth.social.continue_with', { provider: 'Apple' }) })).toBeInTheDocument();
-    expect(screen.getByText(t('auth.social.divider'))).toBeInTheDocument();
-
-    fireEvent.click(google);
-    expect(toast.info).toHaveBeenCalledWith(t('auth.social.unavailable', { provider: 'Google' }));
+    expect(screen.queryByRole('button', { name: t('auth.social.continue_with', { provider: 'Google' }) })).not.toBeInTheDocument();
+    expect(screen.queryByText(t('auth.social.divider'))).not.toBeInTheDocument();
   });
 
   it('explains a just-deactivated account', () => {

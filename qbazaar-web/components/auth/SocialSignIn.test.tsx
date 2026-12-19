@@ -4,20 +4,22 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/toast', () => ({ toast: { info: vi.fn() } }));
 
 import { t } from '@/lib/i18n/messages';
-import { NO_SOCIAL_SIGN_IN, parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
+import { NO_SOCIAL_SIGN_IN, WEB_FLOW_READY, parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
 import { SocialSignIn } from './SocialSignIn';
 import { SocialSignInProvider } from './SocialSignInProvider';
 
 const tile = (provider: string) => screen.queryByRole('button', { name: t('auth.social.continue_with', { provider }) });
 
-function renderWith(flags?: SocialSignInFlags) {
+const ALL_READY: SocialSignInFlags = { google: true, facebook: true, apple: true };
+
+function renderWith(flags?: SocialSignInFlags, webFlowReady: SocialSignInFlags = ALL_READY) {
   return render(
     flags ? (
       <SocialSignInProvider flags={flags}>
-        <SocialSignIn />
+        <SocialSignIn webFlowReady={webFlowReady} />
       </SocialSignInProvider>
     ) : (
-      <SocialSignIn />
+      <SocialSignIn webFlowReady={webFlowReady} />
     ),
   );
 }
@@ -33,6 +35,30 @@ describe('SocialSignIn', () => {
     const { container } = renderWith();
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders nothing when the API reports providers but the web flow is not ready', () => {
+    const { container } = renderWith(ALL_READY, NO_SOCIAL_SIGN_IN);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders nothing by default today, because no web flow has shipped', () => {
+    const { container } = render(
+      <SocialSignInProvider flags={ALL_READY}>
+        <SocialSignIn />
+      </SocialSignInProvider>,
+    );
+
+    expect(WEB_FLOW_READY).toEqual(NO_SOCIAL_SIGN_IN);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('needs both the API flag and the web flow for a tile', () => {
+    renderWith({ google: true, facebook: false, apple: true }, { google: true, facebook: true, apple: false });
+
+    expect(tile('Google')).toBeInTheDocument();
+    expect(tile('Apple')).not.toBeInTheDocument();
   });
 
   it('shows only Google when only Google is configured', () => {

@@ -17,3 +17,11 @@ export function parseSocialSignInFlags(data: unknown): SocialSignInFlags {
   const flags = auth as Record<string, unknown>;
   return { google: flags.google === true, facebook: flags.facebook === true, apple: flags.apple === true };
 }
+
+/**
+ * Providers whose sign-in actually works on the web. The API can report a
+ * provider as configured (the mobile app uses that), but the web has no
+ * id_token flow yet, so a tile would only say "not available". Flip a flag
+ * when that provider's web flow ships.
+ */
+export const WEB_FLOW_READY: SocialSignInFlags = { google: false, facebook: false, apple: false };
