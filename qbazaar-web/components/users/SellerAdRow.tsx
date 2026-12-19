@@ -26,6 +26,8 @@ interface SellerAdRowProps {
  * beside it. Photo and text share the row 1 : 2 and wrap into a stacked card
  * when the row is too narrow for both (phones). Like the other cards, the
  * title link is stretched over the row, so the whole row is one tab stop.
+ * Type follows the individual-seller frames: desktop 20/500 title and 22/600 price,
+ * tablet 16/500 and 16/600, phone 16/600 for both.
  */
 export function SellerAdRow({ ad, headingLevel: Heading = 'h3', className }: SellerAdRowProps) {
   const locale = getLocale();
@@ -55,12 +57,12 @@ export function SellerAdRow({ ad, headingLevel: Heading = 'h3', className }: Sel
 
       <div className="flex min-w-[220px] flex-[2_1_280px] flex-col">
         <div className="mb-3.5 flex items-start justify-between gap-3.5">
-          <Heading className="min-w-0 text-qb-h4 font-medium tracking-normal text-qb-ink-title">
+          <Heading className="min-w-0 text-qb-body font-semibold tracking-normal text-qb-ink-body qb-tablet:font-medium qb-desktop:text-qb-h5">
             <Link prefetch={false} href={`/ads/${ad.id}`} dir="auto" className="outline-none after:absolute after:inset-0">
               {ad.title}
             </Link>
           </Heading>
-          <span className="shrink-0 text-qb-h4 font-medium whitespace-nowrap text-qb-ink-title">{formatAdPrice(ad, locale)}</span>
+          <span className="shrink-0 text-qb-body font-semibold whitespace-nowrap text-qb-ink qb-desktop:text-qb-h4">{formatAdPrice(ad, locale)}</span>
         </div>
         {meta ? (
           <p className="mt-auto flex items-center gap-1.5 border-t border-qb-line pt-3 text-qb-caption text-qb-ink-subtle">
