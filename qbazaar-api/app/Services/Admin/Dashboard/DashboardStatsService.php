@@ -51,6 +51,7 @@ class DashboardStatsService
         private readonly RecentActivity $recent,
         private readonly SystemHealth $health,
         private readonly FollowStats $follows,
+        private readonly DashboardLinks $links,
     ) {}
 
     /**
@@ -62,6 +63,9 @@ class DashboardStatsService
         $key = self::KEY_PREFIX . $period->value . ':' . md5(implode(',', $sections));
 
         $payload = $this->cache->get($key, self::TTL_SECONDS, fn (): array => $this->build($sections, $period));
+
+        // Linked here, not in build(): the payments switch can change inside the cache window.
+        $payload['groups'] = $this->links->apply($payload['groups']);
 
         if (in_array(DashboardAccess::SYSTEM, $sections, true)) {
             $payload['system'] = $this->cache->get(

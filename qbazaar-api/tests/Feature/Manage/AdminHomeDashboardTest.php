@@ -431,3 +431,52 @@ it('adds and drops the dashboard indexes', function (): void {
     $migration->up();
     expect($present())->toBeTrue();
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Runs on SQLite only.');
+
+it('links every dashboard card to its filtered admin list for a super admin', function (): void {
+    config(['qbazaar.payments.enabled' => true]);
+    Cache::flush();
+
+    $html = actingAs(homeStaff('super_admin'))->get(route('admin.dashboard'))->assertOk()->getContent();
+
+    $expected = [
+        route('admin.users.index', [], false),
+        route('admin.ads.index', ['status' => 'active'], false),
+        route('admin.finance.orders.index', [], false),
+        route('admin.finance.orders.index', ['status' => 'completed'], false),
+        route('admin.finance.revenue.index', [], false),
+        route('admin.conversations.index', [], false),
+        route('admin.ads.index', ['status' => 'pending'], false),
+        route('admin.ads.index', ['status' => 'expired'], false),
+        route('admin.ads.index', ['status' => 'rejected'], false),
+        route('admin.users.index', ['phone_verified' => '1'], false),
+        route('admin.users.index', ['active' => '7'], false),
+        route('admin.users.index', ['account_type' => 'business'], false),
+    ];
+    foreach ($expected as $url) {
+        expect($html)->toContain('href="' . e($url) . '"');
+    }
+});
+
+it('leaves the commission card plain while payments are off', function (): void {
+    config(['qbazaar.payments.enabled' => false]);
+    Cache::flush();
+
+    actingAs(homeStaff('super_admin'))->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertDontSee('href="' . e(route('admin.finance.revenue.index', [], false)) . '"', false)
+        ->assertSee('href="' . e(route('admin.finance.orders.index', [], false)) . '"', false);
+});
+
+it('gives a staff member no link to a page they may not open', function (): void {
+    config(['qbazaar.payments.enabled' => true]);
+    Cache::flush();
+
+    $stats = app(DashboardStatsService::class)->forUser(homeStaff('moderator'), DashboardPeriod::WEEK);
+
+    expect(tile($stats, 'users_total')['href'])->toBe(route('admin.users.index', [], false))
+        ->and(collect($stats['groups'])->pluck('tiles')->flatten(1)->pluck('key')->all())->not->toContain('orders_gmv', 'commission_earned');
+
+    actingAs(homeStaff('support'))->get(route('admin.dashboard'))->assertOk()
+        ->assertDontSee('href="' . e(route('admin.finance.orders.index', [], false)) . '"', false)
+        ->assertDontSee('href="' . e(route('admin.conversations.index', [], false)) . '"', false);
+});
