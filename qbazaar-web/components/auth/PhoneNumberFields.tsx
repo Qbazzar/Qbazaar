@@ -103,43 +103,52 @@ export function PhoneNumberFields({
 
   return (
     <div className={cn('font-qb', className)}>
-      <label htmlFor={inputId} className="text-qb-body text-qb-ink-body">
-        {t('auth.phone.number_label')}
-      </label>
-      <div dir="ltr" className="relative mt-2">
-        <span
-          id={prefixId}
-          data-testid="phone-prefix"
-          className="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-2 ps-4"
-        >
-          <QatarFlag />
-          <span className="font-qb text-qb-body-sm font-medium text-qb-ink">{SUPPORTED_DIAL}</span>
-          <span aria-hidden="true" className="ms-1 h-5 w-px bg-qb-field-border" />
-        </span>
-        <Input
-          ref={inputRef}
-          id={inputId}
-          name={name}
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          dir="ltr"
-          value={displayDigitsOf(value)}
-          onChange={(event) => onChange(toQatarPhone(digitsFromTyping(event.target.value)))}
-          onPaste={(event) => {
-            const text = event.clipboardData.getData('text');
-            if (!isWholeNumberPaste(text)) return;
-            event.preventDefault();
-            onChange(toQatarPhone(localDigitsOf(text)));
-          }}
-          onBlur={onBlur}
-          placeholder={placeholder}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          required
-          disabled={disabled}
-          className={cn(authInputClass, 'pl-[106px] text-left')}
-        />
+      <div className="flex flex-col gap-[18px] qb-tablet:flex-row qb-tablet:gap-3.5">
+        <div className="flex flex-col gap-2 qb-tablet:w-[190px] qb-tablet:shrink-0">
+          <span id={`${id}-country`} className="text-qb-body text-qb-ink-body">
+            {t('auth.phone.country_label')}
+          </span>
+          <div
+            id={prefixId}
+            data-testid="phone-prefix"
+            dir="ltr"
+            role="group"
+            aria-labelledby={`${id}-country`}
+            className="flex h-[52px] w-full items-center gap-2 rounded-qb-md border border-qb-field-border bg-qb-surface px-4 font-qb text-qb-body text-qb-ink"
+          >
+            <QatarFlag />
+            <span>{SUPPORTED_DIAL}</span>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <label htmlFor={inputId} className="text-qb-body text-qb-ink-body">
+            {t('auth.phone.number_label')}
+          </label>
+          <Input
+            ref={inputRef}
+            id={inputId}
+            name={name}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            dir="ltr"
+            value={displayDigitsOf(value)}
+            onChange={(event) => onChange(toQatarPhone(digitsFromTyping(event.target.value)))}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData('text');
+              if (!isWholeNumberPaste(text)) return;
+              event.preventDefault();
+              onChange(toQatarPhone(localDigitsOf(text)));
+            }}
+            onBlur={onBlur}
+            placeholder={placeholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+            required
+            disabled={disabled}
+            className={cn(authInputClass, 'rtl:text-right')}
+          />
+        </div>
       </div>
       {error ? (
         <p id={errorId} role="alert" className="mt-2 text-qb-caption text-qb-danger">
