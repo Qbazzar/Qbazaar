@@ -39,6 +39,7 @@ parameters:
     - tests/Feature/Notifications/*
     - tests/Feature/Reports/*
     - tests/Feature/Demo/DemoAccount*Test.php
+    - tests/Feature/Demo/PurgeDemoDataCommandTest.php
     - tests/Feature/Manage/*
     - tests/Feature/Support/*
     - tests/Feature/Home/*
