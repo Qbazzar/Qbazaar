@@ -88,9 +88,6 @@ jobs:
       CACHE_STORE: array
       # Payments are off by default (PR #357); the pages they hide must stay in the comparison.
       PAYMENTS_ENABLED: 'true'
-      # Dummy, non-secret client ids so the social sign-in buttons the design shows are configured and render.
-      GOOGLE_CLIENT_IDS: parity-local-google.apps.googleusercontent.com
-      APPLE_CLIENT_IDS: parity.local.apple
       SESSION_DRIVER: file
       QUEUE_CONNECTION: sync
       SCOUT_DRIVER: collection
