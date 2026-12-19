@@ -88,6 +88,7 @@ it('opens a list that matches the card: audience=members leaves staff out', func
 
 it('does not add queries for the staff filter', function (): void {
     $viewer = staffUser();
+    User::factory()->create(); // a row in the recent list, so its avatar eager load is already counted
     $queries = function () use ($viewer): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
