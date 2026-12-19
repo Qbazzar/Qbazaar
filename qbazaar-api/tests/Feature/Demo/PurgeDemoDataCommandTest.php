@@ -15,6 +15,7 @@ use App\Services\Demo\OrphanMediaSweeper;
 use App\Services\Ledger\LedgerReconciler;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
