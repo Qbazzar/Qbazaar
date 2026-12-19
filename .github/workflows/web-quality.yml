@@ -15,6 +15,10 @@ on:
       - '.github/actions/web-serve/**'
       - '.github/actions/local-stack/**'
       - 'qbazaar-api/database/**'
+      - 'qbazaar-api/app/**'
+      - 'qbazaar-api/routes/**'
+      - 'qbazaar-api/resources/**'
+      - 'qbazaar-api/config/**'
   workflow_dispatch:
 
 concurrency:
