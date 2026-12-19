@@ -70,6 +70,7 @@ it('hides exception details on a server error', function (): void {
 it('renders the 500 view with no database and no Vite manifest', function (): void {
     config(['database.default' => 'missing-connection', 'cache.default' => 'missing-store', 'session.driver' => 'missing']);
 
+    request()->query->set('lang', 'ar');
     $html = view('errors.500')->render();
 
     expect($html)->toContain(__('errors.pages.500.title', [], 'ar'))
