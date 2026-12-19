@@ -224,8 +224,8 @@ it('keeps a fixed number of queries however many rows there are', function (): v
     $few = $queries();
     $seed(12);
 
-    // 47, plus the follow tile, the follow and new-chat series and the most-followed list (AD-17.6).
-    expect($queries())->toBe($few)->and($few)->toBeLessThanOrEqual(51);
+    // 47, plus the follow tile, the follow and new-chat series and the most-followed list (AD-17.6), plus the payments-switch read behind the commission link.
+    expect($queries())->toBe($few)->and($few)->toBeLessThanOrEqual(52);
 });
 
 it('caches per period and per permission set', function (): void {
