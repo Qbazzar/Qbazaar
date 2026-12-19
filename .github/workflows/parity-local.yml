@@ -96,6 +96,11 @@ jobs:
           fi
           grep -rIl --exclude-dir=cache "localhost:8000" qbazaar-web/.next/static > /dev/null || { echo "::error::the web build does not name the local API"; exit 1; }
 
+      - name: Gate unit tests
+        if: matrix.leg.id == 'en-1440'
+        working-directory: tools/parity
+        run: npm test
+
       # --confirm: a finding outside the baseline is captured once more and reported only when the second capture
       # finds it too (tools/parity/src/confirm.js), as in web-quality.yml.
       - name: Run the gate on the local stack
