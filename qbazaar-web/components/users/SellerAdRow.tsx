@@ -51,7 +51,7 @@ export function SellerAdRow({ ad, headingLevel: Heading = 'h3', className }: Sel
         ) : (
           <span className="flex size-full items-center justify-center text-qb-micro text-qb-ink-subtle">{t('media.no_image')}</span>
         )}
-        <span className="absolute start-3 top-3 z-10 rounded-[6px] bg-qb-brand px-2.5 py-1 text-[14px] leading-[21px] font-semibold whitespace-nowrap text-qb-on-brand qb-tablet:hidden">
+        <span className="pointer-events-none absolute start-3 top-3 rounded-[6px] bg-qb-brand px-2.5 py-1 text-[14px] leading-[21px] font-semibold whitespace-nowrap text-qb-on-brand qb-tablet:hidden">
           {formatAdPrice(ad, locale)}
         </span>
         <div className="absolute end-3 top-3 z-10">
