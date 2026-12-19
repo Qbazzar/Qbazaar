@@ -104,14 +104,28 @@ return [
     'google' => [
         'client_ids' => env('GOOGLE_CLIENT_IDS', ''),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        // The web client id the browser starts the code flow with (public).
+        'web_client_id' => env('GOOGLE_WEB_CLIENT_ID'),
         'ga4_measurement_id' => env('GA4_MEASUREMENT_ID'),
     ],
 
     'apple' => [
         'client_ids' => env('APPLE_CLIENT_IDS', ''),
+        // The Services ID the browser starts Sign in with Apple JS with (public).
+        'web_service_id' => env('APPLE_SERVICE_ID'),
         'team_id' => env('APPLE_TEAM_ID'),
         'key_id' => env('APPLE_KEY_ID'),
         'private_key' => env('APPLE_PRIVATE_KEY'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Facebook sign-in (access token checked against the Graph API)
+    |--------------------------------------------------------------------------
+    */
+    'facebook' => [
+        'app_id' => env('FACEBOOK_APP_ID'),
+        'app_secret' => env('FACEBOOK_APP_SECRET'),
     ],
 
     /*
