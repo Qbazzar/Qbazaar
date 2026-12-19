@@ -13,6 +13,7 @@ final readonly class IntegrationField
     /**
      * @param list<string> $options allowed values for select fields
      * @param list<mixed> $extraRules
+     * @param array<string, list<string>> $visibleWhen
      */
     private function __construct(
         public IntegrationGroup $group,
@@ -21,7 +22,19 @@ final readonly class IntegrationField
         public bool $public = false,
         public array $options = [],
         private array $extraRules = [],
+        public array $visibleWhen = [],
     ) {}
+
+    /**
+     * Display-only rule: the field is shown while every named setting holds one
+     * of the listed values. Hidden inputs still submit, so nothing is lost.
+     *
+     * @param array<string, list<string>> $when setting key => accepted values
+     */
+    public function visibleWhen(array $when): self
+    {
+        return new self($this->group, $this->kind, $this->secret, $this->public, $this->options, $this->extraRules, $when);
+    }
 
     /**
      * @param list<mixed> $rules

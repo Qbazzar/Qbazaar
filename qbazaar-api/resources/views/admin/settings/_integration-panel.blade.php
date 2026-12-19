@@ -5,7 +5,14 @@
 
     <div class="grid gap-x-6 gap-y-5 lg:grid-cols-2 2xl:grid-cols-3">
         @foreach ($definitions as $setting)
-            @include('admin.settings._integration-field', ['setting' => $setting, 'field' => $setting->definition()])
+            @php($field = $setting->definition())
+            @if ($field->visibleWhen === [])
+                @include('admin.settings._integration-field', ['setting' => $setting, 'field' => $field])
+            @else
+                <div data-visible-when="{{ json_encode($field->visibleWhen) }}" @class(['self-end' => $field->kind === \App\Enums\IntegrationFieldKind::TOGGLE])>
+                    @include('admin.settings._integration-field', ['setting' => $setting, 'field' => $field])
+                </div>
+            @endif
         @endforeach
     </div>
 
@@ -53,3 +60,32 @@
         @endif
     </x-admin.card>
 @endif
+
+@pushOnce('admin-scripts', 'integration-visibility')
+    <script>
+        (function () {
+            var rows = document.querySelectorAll('[data-visible-when]');
+            if (!rows.length) return;
+
+            function valueOf(key) {
+                var control = document.querySelector('[name="integrations[' + key + ']"]');
+                return control ? control.value : null;
+            }
+
+            // Hiding is display only: the inputs stay in the form and submit as before.
+            function refresh() {
+                rows.forEach(function (row) {
+                    var rule = JSON.parse(row.getAttribute('data-visible-when'));
+                    row.hidden = !Object.keys(rule).every(function (key) {
+                        return rule[key].indexOf(valueOf(key)) !== -1;
+                    });
+                });
+            }
+
+            document.addEventListener('change', function (event) {
+                if (event.target.name && event.target.name.indexOf('integrations[') === 0) refresh();
+            });
+            refresh();
+        })();
+    </script>
+@endpushOnce
