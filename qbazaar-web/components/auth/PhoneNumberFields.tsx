@@ -28,7 +28,14 @@ export function displayDigitsOf(value: string): string {
 
 /** Typing and deleting only ever edit the local digits; a pasted or auto-filled full number is reduced. */
 function digitsFromTyping(raw: string): string {
-  return /^\s*(\+|00)/.test(raw) ? localDigitsOf(raw) : raw.replace(/\D/g, '').slice(0, LOCAL_DIGITS);
+  const digits = raw.replace(/\D/g, '');
+  // 10+ digits can only be a whole number auto-filled without its plus, never one typed key by key.
+  return /^\s*(\+|00)/.test(raw) || digits.length > LOCAL_DIGITS + 1 ? localDigitsOf(raw) : digits.slice(0, LOCAL_DIGITS);
+}
+
+/** A paste replaces the box only when it carries a full number; a plain fragment edits at the caret. */
+function isWholeNumberPaste(text: string): boolean {
+  return /^\s*(\+|00)/.test(text) || text.includes('+') || text.replace(/\D/g, '').length > LOCAL_DIGITS;
 }
 
 /** "+974 ••• ••45": the number on the code screen, all but its last two digits hidden. */
@@ -91,7 +98,8 @@ export function PhoneNumberFields({
   const inputId = `${id}-number`;
   const errorId = `${id}-error`;
   const noteId = `${id}-note`;
-  const describedBy = [error ? errorId : null, hideNote ? null : noteId].filter(Boolean).join(' ') || undefined;
+  const prefixId = `${id}-prefix`;
+  const describedBy = [prefixId, error ? errorId : null, hideNote ? null : noteId].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className={cn('font-qb', className)}>
@@ -100,6 +108,7 @@ export function PhoneNumberFields({
       </label>
       <div dir="ltr" className="relative mt-2">
         <span
+          id={prefixId}
           data-testid="phone-prefix"
           className="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-2 ps-4"
         >
@@ -118,8 +127,10 @@ export function PhoneNumberFields({
           value={displayDigitsOf(value)}
           onChange={(event) => onChange(toQatarPhone(digitsFromTyping(event.target.value)))}
           onPaste={(event) => {
+            const text = event.clipboardData.getData('text');
+            if (!isWholeNumberPaste(text)) return;
             event.preventDefault();
-            onChange(toQatarPhone(localDigitsOf(event.clipboardData.getData('text'))));
+            onChange(toQatarPhone(localDigitsOf(text)));
           }}
           onBlur={onBlur}
           placeholder={placeholder}

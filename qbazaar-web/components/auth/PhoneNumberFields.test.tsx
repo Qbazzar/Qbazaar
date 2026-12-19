@@ -70,6 +70,41 @@ describe('PhoneNumberFields', () => {
     },
   );
 
+  it('keeps an 11-digit auto-fill without its plus as the full number', () => {
+    const spy = vi.fn();
+    render(<Harness spy={spy} />);
+
+    typeInto('97455123456');
+
+    expect(spy).toHaveBeenLastCalledWith('+97455123456');
+  });
+
+  it('types 97412345 key by key without losing a digit', () => {
+    render(<Harness />);
+
+    for (const typed of ['9', '97', '974', '9741', '97412', '974123', '9741234', '97412345']) typeInto(typed);
+
+    expect(box().value).toBe('97412345');
+  });
+
+  it('leaves a partial paste to the browser so it lands at the caret', () => {
+    const spy = vi.fn();
+    render(<Harness initial="+9745512" spy={spy} />);
+
+    const notCancelled = paste('34');
+
+    expect(notCancelled).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('announces the +974 prefix through aria-describedby', () => {
+    render(<Harness />);
+
+    const prefixId = screen.getByTestId('phone-prefix').id;
+
+    expect(box().getAttribute('aria-describedby')).toContain(prefixId);
+  });
+
   it('shows a stored E.164 number without its prefix', () => {
     render(<Harness initial="+97455123456" />);
 
