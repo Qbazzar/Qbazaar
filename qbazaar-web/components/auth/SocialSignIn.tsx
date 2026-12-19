@@ -4,6 +4,7 @@ import { toast } from '@/lib/toast';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { AppleLoginIcon, FacebookLoginIcon, GoogleLoginIcon } from '@/components/design-system/icons';
+import { useSocialSignInFlags } from './SocialSignInProvider';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
@@ -18,15 +19,20 @@ const PROVIDERS = [
  * tiles with the reference's 26 px logos, then "or continue with" between
  * two hairlines.
  *
- * Google and Apple sign-in wait for the client keys the owner has not
- * issued yet, and the API has no Facebook provider, so a tile says so
- * instead of starting a sign-in that cannot finish.
+ * A tile shows only while the API reports its provider as configured; with
+ * none configured the whole block, divider included, is gone. The web sign-in
+ * itself is not wired yet, so a tile says so instead of starting a sign-in
+ * that cannot finish.
  */
 export function SocialSignIn() {
+  const flags = useSocialSignInFlags();
+  const enabled = PROVIDERS.filter(({ id }) => flags[id]);
+  if (enabled.length === 0) return null;
+
   return (
     <div className="font-qb">
       <div className="mt-[30px] flex gap-2.5 qb-tablet:gap-4">
-        {PROVIDERS.map(({ id, name, Glyph }) => (
+        {enabled.map(({ id, name, Glyph }) => (
           <button
             key={id}
             type="button"

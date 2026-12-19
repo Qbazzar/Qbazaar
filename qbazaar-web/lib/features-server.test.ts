@@ -9,7 +9,7 @@ const notFound = vi.hoisted(() =>
 vi.mock('@/lib/seo', () => ({ fetchApiData }));
 vi.mock('next/navigation', () => ({ notFound }));
 
-import { getPaymentsEnabled, getTurnstileSiteKey, notFoundUnlessPayments } from './features-server';
+import { getPaymentsEnabled, getSocialSignInFlags, getTurnstileSiteKey, notFoundUnlessPayments } from './features-server';
 
 // Each test starts well after the failure memory of the one before.
 let now = Date.parse('2026-12-12T10:00:00Z');
@@ -81,5 +81,22 @@ describe('getTurnstileSiteKey', () => {
 
     fetchApiData.mockResolvedValue(null);
     expect(await getTurnstileSiteKey()).toBe('');
+  });
+});
+
+describe('getSocialSignInFlags', () => {
+  it('reads data.auth of the public settings', async () => {
+    fetchApiData.mockResolvedValue({ auth: { google: true, facebook: false, apple: false } });
+
+    expect(await getSocialSignInFlags()).toEqual({ google: true, facebook: false, apple: false });
+  });
+
+  it('shows nothing when the fetch fails or the answer has no auth block', async () => {
+    const none = { google: false, facebook: false, apple: false };
+    for (const answer of [null, {}, { auth: null }, { auth: { google: 'yes', apple: 1 } }]) {
+      fetchApiData.mockResolvedValue(answer);
+      expect(await getSocialSignInFlags()).toEqual(none);
+      vi.setSystemTime((now += 60_000));
+    }
   });
 });

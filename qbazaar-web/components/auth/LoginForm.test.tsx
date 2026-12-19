@@ -19,6 +19,7 @@ import { toast } from '@/lib/toast';
 import { login } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
 import { LoginForm } from './LoginForm';
+import { SocialSignInProvider } from './SocialSignInProvider';
 
 const mockLogin = vi.mocked(login);
 const signedIn = {
@@ -100,7 +101,11 @@ describe('LoginForm', () => {
   });
 
   it('shows the three social tiles, which say they are not available yet', () => {
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(
+      <SocialSignInProvider flags={{ google: true, facebook: true, apple: true }}>
+        <LoginForm onDeviceCheck={vi.fn()} />
+      </SocialSignInProvider>,
+    );
 
     const google = screen.getByRole('button', { name: t('auth.social.continue_with', { provider: 'Google' }) });
     expect(screen.getByRole('button', { name: t('auth.social.continue_with', { provider: 'Facebook' }) })).toBeInTheDocument();

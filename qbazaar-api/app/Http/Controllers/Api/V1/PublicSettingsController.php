@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\Auth\Social\SocialSignInAvailability;
 use App\Services\Payments\PaymentsSwitch;
 use App\Services\Settings\IntegrationSettings;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +13,7 @@ use Throwable;
 
 /**
  * Read-only public values (contact details, social links, GA4 id, Turnstile
- * site key) for the web footer and contact page. Credentials never appear
+ * site key, which social sign-ins are usable) for the web footer and contact page. Credentials never appear
  * here: the payload is built from fields flagged public only. The feature
  * flags come from the settings map, which is cache-busted on every save; the
  * short max-age lets a change reach the CDN within a minute. If the cache or
@@ -20,7 +21,7 @@ use Throwable;
  */
 class PublicSettingsController extends Controller
 {
-    public function __invoke(IntegrationSettings $settings, PaymentsSwitch $payments): JsonResponse
+    public function __invoke(IntegrationSettings $settings, PaymentsSwitch $payments, SocialSignInAvailability $social): JsonResponse
     {
         try {
             $public = $settings->publicPayload();
@@ -28,7 +29,7 @@ class PublicSettingsController extends Controller
             report($e);
 
             return response()
-                ->json(['features' => ['payments' => false]])
+                ->json(['features' => ['payments' => false], 'auth' => SocialSignInAvailability::none()])
                 ->header('Cache-Control', 'no-store');
         }
 
@@ -36,6 +37,7 @@ class PublicSettingsController extends Controller
             ->json([
                 ...$public,
                 'features' => ['payments' => $payments->enabled()],
+                'auth' => $social->flags(),
             ])
             ->header('Cache-Control', 'public, max-age=60');
     }

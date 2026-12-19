@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { parsePaymentsFlag } from '@/lib/features';
 import { fetchApiData } from '@/lib/seo';
+import { NO_SOCIAL_SIGN_IN, parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
 import { TURNSTILE_SITE_KEY, parseTurnstileSiteKey } from '@/lib/turnstile';
 
 /** The switch changes rarely; a minute keeps the layout off the API on every request. */
@@ -38,4 +39,15 @@ export async function getTurnstileSiteKey(): Promise<string> {
   const data = await fetchApiData<unknown>('/api/v1/settings/public', REVALIDATE_SECONDS, { timeoutMs: TIMEOUT_MS });
   if (data === null) failedAt = Date.now();
   return parseTurnstileSiteKey(data, TURNSTILE_SITE_KEY);
+}
+
+/**
+ * Which social sign-in buttons the login card shows. Each one needs its provider
+ * configured in the API; an unreachable or older API answers "none".
+ */
+export async function getSocialSignInFlags(): Promise<SocialSignInFlags> {
+  if (Date.now() - failedAt < FAILURE_MEMORY_MS) return NO_SOCIAL_SIGN_IN;
+  const data = await fetchApiData<unknown>('/api/v1/settings/public', REVALIDATE_SECONDS, { timeoutMs: TIMEOUT_MS });
+  if (data === null) failedAt = Date.now();
+  return parseSocialSignInFlags(data);
 }
