@@ -18,6 +18,9 @@ final class UserListFilters
 {
     private const int ACTIVE_DAYS = 7;
 
+    /** audience=members leaves staff out, like the dashboard's user cards. */
+    public const string MEMBERS = 'members';
+
     /**
      * @param Builder<User> $query
      * @return Builder<User>
@@ -27,6 +30,7 @@ final class UserListFilters
         $accountType = AccountType::tryFrom($request->string('account_type')->toString());
 
         return $query
+            ->when($request->string('audience')->toString() === self::MEMBERS, fn (Builder $q) => $q->withoutStaff())
             ->when($accountType, fn (Builder $q, AccountType $type) => $q->where('account_type', $type->value))
             ->when($request->string('phone_verified')->toString() === '1', fn (Builder $q) => $q->where('phone_verified', true))
             ->when(

@@ -1140,6 +1140,7 @@ return [
             'sms' => 'SMS / OTP',
             'google' => 'Google',
             'apple' => 'Apple',
+            'facebook' => 'Facebook',
             'push' => 'Push',
             'antibot' => 'Anti-bot',
             'payment' => 'Payment gateway',
@@ -1234,6 +1235,8 @@ return [
             'apple_team_id' => ['label' => 'Team ID', 'help' => ''],
             'apple_key_id' => ['label' => 'Key ID', 'help' => ''],
             'apple_private_key' => ['label' => 'Private key (.p8 content)', 'help' => 'Paste the whole file including the BEGIN and END lines.'],
+            'facebook_app_id' => ['label' => 'Sign in with Facebook: app ID', 'help' => 'Public. Shown to the browser so the Facebook SDK can start.'],
+            'facebook_app_secret' => ['label' => 'Sign in with Facebook: app secret', 'help' => ''],
             'push_service_account' => ['label' => 'Firebase service-account JSON', 'help' => 'Must contain project_id and client_email.'],
             'push_apns_key_id' => ['label' => 'APNs key ID', 'help' => '10 characters, from the .p8 key in Apple Developer, Keys.'],
             'push_apns_team_id' => ['label' => 'Apple team ID', 'help' => '10 characters, shown in the Apple Developer membership details.'],
@@ -2505,5 +2508,21 @@ return [
     'demo' => [
         'restricted' => 'This is a shared demo account, so this action is turned off for it.',
         'hidden' => 'This page is not available to a shared demo account.',
+    ],
+
+    'datepicker' => [
+        'required' => 'This field is required.',
+        'placeholder' => 'Pick a date',
+        'prev' => 'Previous',
+        'next' => 'Next',
+        'today' => 'Today',
+        'clear' => 'Clear',
+        'done' => 'Done',
+        'hour' => 'Hour',
+        'minute' => 'Minute',
+        'last_7d' => 'Last 7 days',
+        'last_30d' => 'Last 30 days',
+        'this_month' => 'This month',
+        'last_month' => 'Last month',
     ],
 ];

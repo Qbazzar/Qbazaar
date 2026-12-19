@@ -23,15 +23,18 @@ import { AuthFooter, authInputClass, authLinkClass, authSubmitClass } from './Au
 import type { PendingDeviceCheck } from './DeviceVerificationStep';
 import { fieldErrorText } from './FieldError';
 import { PasswordInput } from './PasswordInput';
+import type { SocialSignUpPending } from './SocialCompletionStep';
 import { SocialSignIn } from './SocialSignIn';
 import { useCompleteSignIn } from './useCompleteSignIn';
 
 interface LoginFormProps {
   /** The API held the sign-in at its new-device check (202): verify-identity.html takes over. */
   onDeviceCheck: (pending: PendingDeviceCheck) => void;
+  /** A first social sign-in the API could not finish: the details step takes over. */
+  onSocialSignUp: (pending: SocialSignUpPending) => void;
 }
 
-export function LoginForm({ onDeviceCheck }: LoginFormProps) {
+export function LoginForm({ onDeviceCheck, onSocialSignUp }: LoginFormProps) {
   const search = useSearchParams();
   const completeSignIn = useCompleteSignIn();
   // Unticked as in login.html: the sign-in then ends when the browser closes.
@@ -72,7 +75,7 @@ export function LoginForm({ onDeviceCheck }: LoginFormProps) {
 
   return (
     <>
-      <SocialSignIn />
+      <SocialSignIn onDeviceCheck={onDeviceCheck} onSignUp={onSocialSignUp} />
       {/* method="post" keeps the credentials out of the URL if the form is sent before React takes over. */}
       <form method="post" onSubmit={onSubmit} noValidate className="mt-[18px] flex flex-col">
         {lifecycleNotice ? (

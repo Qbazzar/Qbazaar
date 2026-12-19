@@ -22,6 +22,7 @@ enum IntegrationGroup: string
     case SMS = 'sms';
     case GOOGLE = 'google';
     case APPLE = 'apple';
+    case FACEBOOK = 'facebook';
     case PUSH = 'push';
     case ANTIBOT = 'antibot';
     case PAYMENT = 'payment';

@@ -25,6 +25,7 @@ final class FollowStats
     public function topBusinesses(): array
     {
         return User::query()
+            ->withoutStaff()
             ->select(['id', 'full_name', 'followers_count'])
             ->where('account_type', AccountType::BUSINESS->value)
             ->where('status', UserStatus::ACTIVE->value)

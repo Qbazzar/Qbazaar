@@ -31,7 +31,7 @@ final class DailySeries
      */
     public function users(CarbonImmutable $now): array
     {
-        return $this->counts(User::query(), $now);
+        return $this->counts(User::query()->withoutStaff(), $now);
     }
 
     /**

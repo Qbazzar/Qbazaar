@@ -66,6 +66,9 @@ enum IntegrationSetting: string
     case APPLE_KEY_ID = 'apple_key_id';
     case APPLE_PRIVATE_KEY = 'apple_private_key';
 
+    case FACEBOOK_APP_ID = 'facebook_app_id';
+    case FACEBOOK_APP_SECRET = 'facebook_app_secret';
+
     case PUSH_SERVICE_ACCOUNT = 'push_service_account';
     case PUSH_APNS_KEY_ID = 'push_apns_key_id';
     case PUSH_APNS_TEAM_ID = 'push_apns_team_id';
@@ -150,6 +153,8 @@ enum IntegrationSetting: string
             self::GOOGLE_GA4_MEASUREMENT_ID => IntegrationField::plain(IntegrationGroup::GOOGLE, $text, public: true, rules: ['regex:/^G-[A-Z0-9]{4,20}$/']),
 
             self::APPLE_SERVICE_ID, self::APPLE_TEAM_ID, self::APPLE_KEY_ID => IntegrationField::plain(IntegrationGroup::APPLE, $text),
+            self::FACEBOOK_APP_ID => IntegrationField::plain(IntegrationGroup::FACEBOOK, $text),
+            self::FACEBOOK_APP_SECRET => IntegrationField::secret(IntegrationGroup::FACEBOOK),
             self::APPLE_PRIVATE_KEY => IntegrationField::secret(IntegrationGroup::APPLE, IntegrationFieldKind::TEXTAREA, ['regex:/-----BEGIN PRIVATE KEY-----.+-----END PRIVATE KEY-----/s']),
 
             self::PUSH_SERVICE_ACCOUNT => IntegrationField::secret(IntegrationGroup::PUSH, IntegrationFieldKind::TEXTAREA, [new ServiceAccountJsonRule]),

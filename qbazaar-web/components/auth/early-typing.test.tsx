@@ -60,7 +60,7 @@ function expectNoMissingFieldMessage() {
 describe('typing before the page has finished loading', () => {
   it('sign-in sends the e-mail and password that were typed first', async () => {
     vi.mocked(login).mockResolvedValue(signedIn);
-    await hydrateAfterTyping(<LoginForm onDeviceCheck={vi.fn()} />, (page) => {
+    await hydrateAfterTyping(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />, (page) => {
       typeInto(page, 'input[name=identifier]', 'buyer@example.qa');
       typeInto(page, 'input[name=password]', 'secret');
     });
@@ -75,7 +75,7 @@ describe('typing before the page has finished loading', () => {
 
   it('sign-in remembers a "Remember me" tick that was made first', async () => {
     vi.mocked(login).mockResolvedValue(signedIn);
-    await hydrateAfterTyping(<LoginForm onDeviceCheck={vi.fn()} />, (page) => {
+    await hydrateAfterTyping(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />, (page) => {
       typeInto(page, 'input[name=identifier]', 'buyer@example.qa');
       typeInto(page, 'input[name=password]', 'secret');
       tick(page, 'input[name=remember]');

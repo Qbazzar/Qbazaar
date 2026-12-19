@@ -1081,6 +1081,7 @@ return [
             'sms' => 'الرسائل النصية / OTP',
             'google' => 'جوجل',
             'apple' => 'آبل',
+            'facebook' => 'فيسبوك',
             'push' => 'الإشعارات الفورية',
             'antibot' => 'مكافحة الروبوتات',
             'payment' => 'بوابة الدفع',
@@ -1175,6 +1176,8 @@ return [
             'apple_team_id' => ['label' => 'Team ID', 'help' => ''],
             'apple_key_id' => ['label' => 'Key ID', 'help' => ''],
             'apple_private_key' => ['label' => 'المفتاح الخاص (محتوى ملف p8.)', 'help' => 'الصق الملف كاملاً مع سطري BEGIN وEND.'],
+            'facebook_app_id' => ['label' => 'تسجيل الدخول بفيسبوك: App ID', 'help' => 'عام. يُرسل إلى المتصفح ليبدأ حزمة فيسبوك.'],
+            'facebook_app_secret' => ['label' => 'تسجيل الدخول بفيسبوك: App Secret', 'help' => ''],
             'push_service_account' => ['label' => 'ملف حساب خدمة Firebase (JSON)', 'help' => 'يجب أن يحتوي على project_id وclient_email.'],
             'push_apns_key_id' => ['label' => 'معرّف مفتاح APNs', 'help' => '10 أحرف، من مفتاح ‎.p8 في Apple Developer ضمن Keys.'],
             'push_apns_team_id' => ['label' => 'معرّف فريق Apple', 'help' => '10 أحرف، يظهر في تفاصيل عضوية Apple Developer.'],
@@ -2446,5 +2449,21 @@ return [
     'demo' => [
         'restricted' => 'هذا حساب تجربة مشترك، لذلك هذا الإجراء معطّل له.',
         'hidden' => 'هذه الصفحة غير متاحة لحساب التجربة المشترك.',
+    ],
+
+    'datepicker' => [
+        'required' => 'هذا الحقل مطلوب.',
+        'placeholder' => 'اختر تاريخاً',
+        'prev' => 'السابق',
+        'next' => 'التالي',
+        'today' => 'اليوم',
+        'clear' => 'مسح',
+        'done' => 'تم',
+        'hour' => 'الساعة',
+        'minute' => 'الدقيقة',
+        'last_7d' => 'آخر 7 أيام',
+        'last_30d' => 'آخر 30 يوماً',
+        'this_month' => 'هذا الشهر',
+        'last_month' => 'الشهر الماضي',
     ],
 ];

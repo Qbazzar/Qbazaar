@@ -12,20 +12,25 @@ use App\Models\User;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
 use App\Services\Auth\SignInResult;
+use App\Services\Auth\Social\SocialCredential;
 use App\Services\Auth\Social\SocialIdentity;
-use App\Services\Auth\Social\SocialTokenVerifier;
+use App\Services\Auth\Social\SocialIdentityResolver;
+use App\Services\Auth\Social\SocialSignUpTicket;
 use App\Support\IdentifierNormalizer;
 
 /**
- * Google / Apple sign-in with an id_token. The provider subject is matched
+ * Google / Apple / Facebook sign-in. The provider subject is matched
  * first; otherwise the provider-verified email links the existing account.
  * A new person signs up with the same details as the email-code flow, and
- * their phone stays unverified until they prove it by SMS.
+ * their phone stays unverified until they prove it by SMS. A new person who
+ * has not sent their details yet gets a single-use ticket for the verified
+ * identity, so the completing call never re-sends a one-time code or token.
  */
 class SocialSignInAction
 {
     public function __construct(
-        private readonly SocialTokenVerifier $verifier,
+        private readonly SocialIdentityResolver $resolver,
+        private readonly SocialSignUpTicket $tickets,
         private readonly AccountFinder $accounts,
         private readonly RegisterUserAction $registerUser,
         private readonly CompleteSignInAction $completeSignIn,
@@ -37,10 +42,25 @@ class SocialSignInAction
      *
      * @throws DomainException
      */
-    public function execute(SocialProvider $provider, string $idToken, ?array $registration, DeviceContext $device): SignInResult
+    public function execute(SocialProvider $provider, SocialCredential $credential, ?array $registration, DeviceContext $device): SignInResult
     {
-        $identity = $this->verifier->verify($provider, $idToken);
+        $identity = $this->resolver->resolve($provider, $credential);
+        $result = $this->signIn($provider, $identity, $registration, $device);
 
+        if ($identity->ticketId !== null) {
+            $this->tickets->consume($identity->ticketId);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array{full_name: string, phone: string, account_type: string, language?: string}|null $registration
+     *
+     * @throws DomainException
+     */
+    private function signIn(SocialProvider $provider, SocialIdentity $identity, ?array $registration, DeviceContext $device): SignInResult
+    {
         /** @var SocialAccount|null $account */
         $account = SocialAccount::query()
             ->with('user')
@@ -77,6 +97,7 @@ class SocialSignInAction
             throw new DomainException(ErrorCode::AUTH_REGISTRATION_REQUIRED, details: [
                 'email' => $identity->email,
                 'full_name' => $identity->name,
+                'ticket' => $this->tickets->issue($identity),
             ]);
         }
 

@@ -9,7 +9,8 @@ import { MAIN_CONTENT_ID } from '@/components/layout/main-content';
 import { FeaturesProvider } from '@/components/features/FeaturesProvider';
 import { LocaleProvider } from '@/components/i18n/LocaleProvider';
 import { TurnstileKeyProvider } from '@/components/auth/TurnstileKeyProvider';
-import { getPaymentsEnabled, getTurnstileSiteKey } from '@/lib/features-server';
+import { SocialSignInProvider } from '@/components/auth/SocialSignInProvider';
+import { getPaymentsEnabled, getSocialSignInConfig, getTurnstileSiteKey } from '@/lib/features-server';
 import { dirFor } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
@@ -48,10 +49,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [locale, payments, turnstileKey] = await Promise.all([
+  const [locale, payments, turnstileKey, socialSignIn] = await Promise.all([
     resolveServerLocale(),
     getPaymentsEnabled(),
     getTurnstileSiteKey(),
+    getSocialSignInConfig(),
   ]);
 
   return (
@@ -69,14 +71,16 @@ export default async function RootLayout({
             <Providers>
               <FeaturesProvider payments={payments}>
                 <TurnstileKeyProvider siteKey={turnstileKey}>
-                  <SiteHeaderGate />
-                  <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">
-                    {children}
-                  </div>
-                  <SiteFooterGate>
-                    <SiteFooter />
-                  </SiteFooterGate>
-                  <ImpersonationBanner />
+                  <SocialSignInProvider config={socialSignIn}>
+                    <SiteHeaderGate />
+                    <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">
+                      {children}
+                    </div>
+                    <SiteFooterGate>
+                      <SiteFooter />
+                    </SiteFooterGate>
+                    <ImpersonationBanner />
+                  </SocialSignInProvider>
                 </TurnstileKeyProvider>
               </FeaturesProvider>
             </Providers>
