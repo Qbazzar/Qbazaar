@@ -60,18 +60,18 @@ export function AdOverviewCard({ ad, locale }: AdOverviewCardProps) {
         <MetaRow icon={EyeIcon}>{tPlural('ads.detail.views', ad.views_count, locale)}</MetaRow>
         {/* An ad is live only after it passed review (status goes pending -> active), which the design words as "Verified Ad". */}
         {ad.status === 'active' ? (
-          <MetaRow icon={ShieldCheckIcon} iconClassName="text-qb-success">{t('ads.detail.verified')}</MetaRow>
+          <MetaRow icon={ShieldCheckIcon}>{t('ads.detail.verified')}</MetaRow>
         ) : null}
       </ul>
     </section>
   );
 }
 
-/** One meta line with its 18 px line icon, grey unless the row says otherwise. */
-function MetaRow({ icon, iconClassName = 'text-qb-ink-subtle', children }: { icon: IconGlyph; iconClassName?: string; children: ReactNode }) {
+/** One meta line with its 18 px grey line icon. */
+function MetaRow({ icon, children }: { icon: IconGlyph; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2.5">
-      <Icon icon={icon} strokeWidth={1.6} className={cn('size-[18px]', iconClassName)} />
+      <Icon icon={icon} strokeWidth={1.6} className="size-[18px] text-qb-ink-subtle" />
       <span className="min-w-0">{children}</span>
     </li>
   );
