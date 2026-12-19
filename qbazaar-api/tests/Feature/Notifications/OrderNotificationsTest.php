@@ -243,3 +243,26 @@ it('writes the review notice in the seller language and routes the push to the o
     'English' => [Language::ENGLISH, 'New review on your sale'],
     'Arabic' => [Language::ARABIC, 'تقييم جديد على عملية البيع'],
 ]);
+
+it('greets the recipient by name in an order e-mail and closes with the support line', function (): void {
+    $order = notifiedOrder(OrderStatus::CANCELLED);
+    $buyer = $order->buyer;
+    $language = $buyer->language->value;
+
+    $mail = (new OrderActivityNotification(OrderNotice::CANCELLED, $order))->toMail($buyer);
+
+    expect($mail->greeting)->toBe(__('messages.activity_notifications.greeting', ['name' => $buyer->full_name], $language))
+        ->and($mail->actionText)->toBe(__('messages.activity_notifications.action', [], $language))
+        ->and($mail->outroLines)->toBe([__('messages.activity_notifications.not_recognised', [], $language)]);
+});
+
+it('greets without a name when the recipient has no full name', function (string $blank): void {
+    $order = notifiedOrder(OrderStatus::CANCELLED);
+    $buyer = $order->buyer;
+    $buyer->full_name = $blank;
+
+    $mail = (new OrderActivityNotification(OrderNotice::CANCELLED, $order))->toMail($buyer);
+
+    expect($mail->greeting)->toBe(__('messages.activity_notifications.greeting_anonymous', [], $buyer->language->value))
+        ->and($mail->greeting)->not->toContain(' ,');
+})->with(['empty' => [''], 'blank' => ['   ']]);

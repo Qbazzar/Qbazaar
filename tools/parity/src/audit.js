@@ -56,7 +56,7 @@ function componentUnits(components, found, config, width) {
       name: ref.id.replace(/~0$/, ''), refSel: `[data-pgc="${ref.id}"]`, tgtSel: `[data-pgc="${ref.id}"]`,
       fixedSize: spec.fixedSize, overlay: spec.overlay, mask: spec.mask, icons: spec.icons !== false,
       states: spec.interactive ? states : false, pixel: spec.pixel !== false,
-      refExtra: spec.refExtra, targetExtra: spec.targetExtra, countDrawn: Boolean(spec.countDrawn), accepted: spec.accepted,
+      unpairedTexts: spec.unpairedTexts, refExtra: spec.refExtra, targetExtra: spec.targetExtra, countDrawn: Boolean(spec.countDrawn), accepted: spec.accepted,
     });
   }
   const refNames = new Set(found.refFound.map((f) => f.name));

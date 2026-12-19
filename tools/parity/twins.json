@@ -1,0 +1,12 @@
+{
+  "$comment": "Target elements that pair with a reference element by structure or name, not by the text that the approved copy changed. 'sweep' maps an inventory id (spec/*.json) to the selector of its twin on the target; 'flows' maps a navigation-flow element id to the target control it stands for. The first visible match is the twin.",
+  "sweep": {
+    "signup.radio.private": "[role=radiogroup] label:has(input[type=radio][value=\"private\"])",
+    "signup.terms": "label:has(input[type=checkbox][name=\"accepted_terms\"])",
+    "home.hero.search": "form[role=search] input[name=\"q\"]"
+  },
+  "flows": {
+    "offer.btn.send": "main form button[type=\"submit\"]",
+    "buynow.btn.send": "main form button[type=\"submit\"]"
+  }
+}

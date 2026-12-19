@@ -165,7 +165,7 @@ class UnitComparer {
   }
 
   childDiffs(unit, ref, target) {
-    const { pairs, missing } = pairDescendants(ref, target);
+    const { pairs, missing } = pairDescendants(ref, target, unit.unpairedTexts);
     // A language flag is the accepted flag difference, counted once, not a glyph whose box is compared.
     const flags = pairs.filter((p) => p.ref.kind === 'icon' && (p.ref.flag || p.target.flag));
     const diffs = pairs.filter((p) => !flags.includes(p)).map((pair) => {
@@ -208,6 +208,10 @@ class UnitComparer {
     for (const f of flags) this.accept(f.rule, `${unit.name} > ${f.key}`, state, { property: 'flag', ref: 'reference flag', target: 'target flag' });
     for (const m of missing) {
       if (m.kind === 'text' && isUserData(m.key.slice(2))) continue;
+      if (m.kind === 'text' && (unit.unpairedTexts || []).some((text) => m.key.replace(/#\d+$/, '') === `t:${text.toLowerCase()}`)) {
+        this.accept('copy-2026-12', `${unit.name} > ${m.key.replace(/#\d+$/, '')}`, state, { property: 'missing-descendant', ref: m.kind, target: 'absent' });
+        continue;
+      }
       if (m.flag) { this.accept(flagRule(m.flag, null), `${unit.name} > ${m.key.replace(/#\d+$/, '')}`, state, { property: 'missing-descendant', ref: 'flag', target: 'absent' }); continue; }
       this.emit({ component: `${unit.name} > ${m.key.replace(/#\d+$/, '')}`, category: 'missing', severity: m.kind === 'text' ? 'medium' : 'low',
         property: 'missing-descendant', ref: m.kind, target: 'absent', note: `${m.kind} ${m.key} exists in the reference component but not in the target one` });

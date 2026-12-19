@@ -252,6 +252,17 @@ test('a component can accept named properties: sign-up\'s card is taller for its
   assert.deepEqual(findings.accepted.map((a) => [a.rule, a.count]), [['signup-extra-fields', 1]]);
 });
 
+// The footer's "Businesses" heading and the target's "Businesses" link share words, not an element.
+test('a text listed as unpaired is not paired with the same words elsewhere', () => {
+  const text = (key) => ({ key, kind: 'text' });
+  const ref = { descendants: [text('t:businesses#0'), text('t:about#0')] };
+  const target = { descendants: [text('t:businesses#0'), text('t:about#0')] };
+  assert.deepEqual(pairDescendants(ref, target).pairs.length, 2);
+  const result = pairDescendants(ref, target, ['Businesses']);
+  assert.deepEqual(result.pairs.map((p) => p.ref.key), ['t:about#0']);
+  assert.deepEqual(result.missing.map((m) => m.key), ['t:businesses#0']);
+});
+
 // copy-2026-12: headings the approved December 2026 copy words differently from the prototype.
 test('approved December 2026 headings are accepted as missing texts on their own pages only', () => {
   const page = (id) => ({ id });

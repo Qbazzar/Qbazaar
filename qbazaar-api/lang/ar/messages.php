@@ -256,6 +256,7 @@ return [
 
     'activity_notifications' => [
         'greeting' => 'مرحبا :name،',
+        'greeting_anonymous' => 'مرحبًا،',
         'action' => 'عرض التفاصيل',
         'not_recognised' => 'إذا لم تتعرف إلى هذا الإجراء، تواصل مع الدعم.',
     ],

@@ -67,11 +67,9 @@ abstract class ActivityNotification extends Notification implements ShouldQueue
     {
         $locale = $this->localeOf($notifiable);
 
-        $name = $notifiable instanceof User ? $notifiable->full_name : '';
-
         return (new MailMessage)
             ->subject($this->title($locale))
-            ->greeting(__('messages.activity_notifications.greeting', ['name' => $name], $locale))
+            ->greeting($this->greeting($notifiable, $locale))
             ->line($this->body($locale))
             ->action(__('messages.activity_notifications.action', [], $locale), $this->ctaUrl())
             ->line(__('messages.activity_notifications.not_recognised', [], $locale));
@@ -92,6 +90,16 @@ abstract class ActivityNotification extends Notification implements ShouldQueue
             'icon' => $this->icon(),
             ...$this->references(),
         ];
+    }
+
+    /** A blank name would read "Hello ,", so the greeting drops the name. */
+    private function greeting(mixed $notifiable, string $locale): string
+    {
+        $name = $notifiable instanceof User ? trim((string) $notifiable->full_name) : '';
+
+        return $name === ''
+            ? (string) __('messages.activity_notifications.greeting_anonymous', [], $locale)
+            : (string) __('messages.activity_notifications.greeting', ['name' => $name], $locale);
     }
 
     private function title(string $locale): string

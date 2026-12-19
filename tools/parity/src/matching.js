@@ -59,8 +59,12 @@ function pairInputs(refInputs, targetInputs) {
 }
 
 /** Descendants are matched by key (text, nth svg, nth image); inputs by field and type, placeholders with their input. */
-function pairDescendants(refUnit, targetUnit) {
-  const byKey = new Map(targetUnit.descendants.map((d) => [d.key, d]));
+function pairDescendants(refUnit, targetUnit, unpairedTexts = []) {
+  // A text the approved copy reuses for another element (the footer's "Businesses" heading is now a link in another
+  // column) is not the same element on both sides, whatever the words say.
+  const unpaired = new Set(unpairedTexts.map((text) => `t:${text.toLowerCase()}`));
+  const isUnpaired = (d) => d.kind === 'text' && unpaired.has(d.key.replace(/#\d+$/, ''));
+  const byKey = new Map(targetUnit.descendants.filter((d) => !isUnpaired(d)).map((d) => [d.key, d]));
   const inputsOf = (unit) => unit.descendants.filter((d) => d.kind === 'input');
   // Captures without input types (older reads) keep pairing inputs by their order.
   const typed = inputsOf(refUnit).every((d) => d.inputType) && inputsOf(targetUnit).every((d) => d.inputType);
@@ -75,7 +79,7 @@ function pairDescendants(refUnit, targetUnit) {
   const pairs = [];
   const missing = [];
   for (const ref of refUnit.descendants) {
-    const target = counterpart(ref);
+    const target = isUnpaired(ref) ? undefined : counterpart(ref);
     if (target) pairs.push({ ref, target }); else missing.push(ref);
   }
   return { pairs, missing };

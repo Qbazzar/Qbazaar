@@ -40,7 +40,8 @@
     "footer": {
       "ref": "footer",
       "target": "footer",
-      "pixel": true
+      "pixel": true,
+      "unpairedTexts": ["businesses"]
     }
   },
   "pages": {

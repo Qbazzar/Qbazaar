@@ -278,6 +278,7 @@ return [
 
     'activity_notifications' => [
         'greeting' => 'Hello :name,',
+        'greeting_anonymous' => 'Hello,',
         'action' => 'View Details',
         'not_recognised' => 'If you don\'t recognise this activity, contact support.',
     ],
