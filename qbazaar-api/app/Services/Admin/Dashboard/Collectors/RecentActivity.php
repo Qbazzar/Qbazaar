@@ -90,6 +90,7 @@ final class RecentActivity
     public function signups(): array
     {
         return User::query()
+            ->withoutStaff()
             ->select(['id', 'full_name', 'account_type', 'created_at'])
             ->latest()
             ->with('avatarMedia')

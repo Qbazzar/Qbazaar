@@ -17,12 +17,12 @@ final class DashboardLinks
 {
     /** @var array<string, array{0: string, 1: array<string, string>}> */
     private const array TARGETS = [
-        'users_total' => ['admin.users.index', []],
-        'users_new' => ['admin.users.index', []],
-        'users_business' => ['admin.users.index', ['account_type' => 'business']],
-        'users_private' => ['admin.users.index', ['account_type' => 'private']],
-        'users_verified' => ['admin.users.index', ['phone_verified' => '1']],
-        'users_active' => ['admin.users.index', ['active' => '7']],
+        'users_total' => ['admin.users.index', ['audience' => 'members']],
+        'users_new' => ['admin.users.index', ['audience' => 'members']],
+        'users_business' => ['admin.users.index', ['audience' => 'members', 'account_type' => 'business']],
+        'users_private' => ['admin.users.index', ['audience' => 'members', 'account_type' => 'private']],
+        'users_verified' => ['admin.users.index', ['audience' => 'members', 'phone_verified' => '1']],
+        'users_active' => ['admin.users.index', ['audience' => 'members', 'active' => '7']],
         'ads_new' => ['admin.ads.index', []],
         'ads_active' => ['admin.ads.index', ['status' => AdStatus::ACTIVE->value]],
         'ads_pending' => ['admin.ads.index', ['status' => AdStatus::PENDING->value]],
