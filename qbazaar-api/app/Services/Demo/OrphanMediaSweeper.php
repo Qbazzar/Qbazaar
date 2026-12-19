@@ -33,6 +33,15 @@ class OrphanMediaSweeper
         return array_values(array_filter(array_unique([...$configured, ...$used, ...$conversions])));
     }
 
+    /** @return array{driver: string, bucket: string|null} */
+    public function describe(string $disk): array
+    {
+        $driver = (string) config("filesystems.disks.{$disk}.driver");
+        $bucket = config("filesystems.disks.{$disk}.bucket");
+
+        return ['driver' => $driver, 'bucket' => $driver === 's3' && is_string($bucket) ? $bucket : null];
+    }
+
     /**
      * @return list<string> directory paths of orphaned media on the disk
      */
@@ -63,31 +72,51 @@ class OrphanMediaSweeper
         return $orphans;
     }
 
-    /** @return array{directories: int, files: int, bytes: int} */
-    public function measure(string $disk): array
+    /** @return array{directories: int, files: int, bytes: int} what a sweep would remove */
+    public function report(string $disk): array
     {
-        $totals = ['directories' => 0, 'files' => 0, 'bytes' => 0];
+        return $this->sizeOf($disk, $this->orphans($disk));
+    }
+
+    /**
+     * Deletes the orphans, then lists the disk again so the totals are what
+     * really went and `remaining` is what could not be removed.
+     *
+     * @return array{directories: int, files: int, bytes: int, remaining: int}
+     */
+    public function sweep(string $disk): array
+    {
+        $found = $this->orphans($disk);
+        $before = $this->sizeOf($disk, $found);
+
+        foreach ($found as $directory) {
+            Storage::disk($disk)->deleteDirectory($directory);
+        }
+
+        $left = $this->sizeOf($disk, $this->orphans($disk));
+
+        return [
+            'directories' => $before['directories'] - $left['directories'],
+            'files' => $before['files'] - $left['files'],
+            'bytes' => $before['bytes'] - $left['bytes'],
+            'remaining' => $left['directories'],
+        ];
+    }
+
+    /**
+     * @param list<string> $directories
+     * @return array{directories: int, files: int, bytes: int}
+     */
+    private function sizeOf(string $disk, array $directories): array
+    {
+        $totals = ['directories' => count($directories), 'files' => 0, 'bytes' => 0];
         $storage = Storage::disk($disk);
 
-        foreach ($this->orphans($disk) as $directory) {
-            $totals['directories']++;
-
+        foreach ($directories as $directory) {
             foreach ($storage->allFiles($directory) as $file) {
                 $totals['files']++;
                 $totals['bytes'] += (int) $storage->size($file);
             }
-        }
-
-        return $totals;
-    }
-
-    /** @return array{directories: int, files: int, bytes: int} what was removed */
-    public function sweep(string $disk): array
-    {
-        $totals = $this->measure($disk);
-
-        foreach ($this->orphans($disk) as $directory) {
-            Storage::disk($disk)->deleteDirectory($directory);
         }
 
         return $totals;

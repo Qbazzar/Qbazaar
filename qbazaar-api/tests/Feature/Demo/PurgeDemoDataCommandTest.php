@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\DemoAccount;
+use App\Enums\SettlementStatus;
 use App\Models\Ad;
+use App\Models\AdPromotion;
 use App\Models\LedgerAccount;
+use App\Models\Order;
 use App\Models\User;
+use App\Services\Demo\DemoDataPurger;
+use App\Services\Demo\DemoDataScope;
 use App\Services\Demo\OrphanMediaSweeper;
 use App\Services\Ledger\LedgerReconciler;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -28,11 +34,21 @@ beforeEach(function (): void {
     $this->runDemoAccountsCommand();
 });
 
+/** @param array<string, mixed> $extra */
+function purgeArgs(array $extra = []): array
+{
+    return [
+        '--force' => true,
+        '--confirm-database' => (string) config('database.connections.' . config('database.default') . '.database'),
+        ...$extra,
+    ];
+}
+
 it('deletes every demo row and keeps the admin and the real member with their own data', function (): void {
     $world = $this->seedDemoWorld();
     $admin = User::query()->where('email', 'admin@qbazaar.qa')->firstOrFail();
 
-    $exit = Artisan::call('qbazaar:purge-demo-data', ['--force' => true]);
+    $exit = Artisan::call('qbazaar:purge-demo-data', purgeArgs());
 
     expect($exit)->toBe(0)
         ->and(User::withTrashed()->where('is_demo', true)->count())->toBe(0)
@@ -54,9 +70,9 @@ it('deletes every demo row and keeps the admin and the real member with their ow
 
 it('is idempotent: a second run finds nothing', function (): void {
     $this->seedDemoWorld();
-    Artisan::call('qbazaar:purge-demo-data', ['--force' => true]);
+    Artisan::call('qbazaar:purge-demo-data', purgeArgs());
 
-    expect(Artisan::call('qbazaar:purge-demo-data', ['--force' => true]))->toBe(0)
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(0)
         ->and(User::withTrashed()->where('email', 'like', '%@demo.qbazaar.qa')->count())->toBe(0);
 });
 
@@ -72,19 +88,15 @@ it('changes nothing on a dry run and lists what would go', function (): void {
         ->and([User::withTrashed()->count(), Ad::withTrashed()->count(), DB::table('ledger_entries')->count(), DB::table('media')->count()])->toBe($before);
 });
 
-it('refuses to run in production without --force and the database name', function (): void {
+it('refuses a real run without --force and the matching database name, in any environment', function (): void {
     $this->seedDemoWorld();
-    app()->detectEnvironment(fn (): string => 'production');
     $users = User::withTrashed()->count();
 
     expect(Artisan::call('qbazaar:purge-demo-data'))->toBe(1)
         ->and(Artisan::call('qbazaar:purge-demo-data', ['--force' => true]))->toBe(1)
         ->and(Artisan::call('qbazaar:purge-demo-data', ['--force' => true, '--confirm-database' => 'wrong']))->toBe(1)
-        ->and(User::withTrashed()->count())->toBe($users);
-
-    $database = (string) config('database.connections.' . config('database.default') . '.database');
-
-    expect(Artisan::call('qbazaar:purge-demo-data', ['--force' => true, '--confirm-database' => $database]))->toBe(0)
+        ->and(User::withTrashed()->count())->toBe($users)
+        ->and(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(0)
         ->and(User::withTrashed()->where('email', 'like', '%@demo.qbazaar.qa')->count())->toBe(0);
 });
 
@@ -94,7 +106,7 @@ it('aborts when no real super admin would be left', function (): void {
     $admin->forceFill(['is_demo' => true])->save();
     $users = User::withTrashed()->count();
 
-    expect(Artisan::call('qbazaar:purge-demo-data', ['--force' => true]))->toBe(1)
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(1)
         ->and(User::withTrashed()->count())->toBe($users);
 });
 
@@ -118,11 +130,19 @@ it('sweeps only media folders without a row, under the media prefix, and counts 
     $disk->put('backups/db.sql', 'not media');
     $disk->put('robots.txt', 'loose file');
 
+    config(['filesystems.disks.r2.driver' => 's3', 'filesystems.disks.r2.bucket' => 'test-bucket']);
     $sweeper = app(OrphanMediaSweeper::class);
-    expect($sweeper->measure('r2'))->toBe(['directories' => 1, 'files' => 2, 'bytes' => 14])
+    expect($sweeper->report('r2'))->toBe(['directories' => 1, 'files' => 2, 'bytes' => 14])
         ->and($disk->exists("{$orphan}/photo.jpg"))->toBeTrue();
 
-    expect(Artisan::call('qbazaar:purge-demo-data', ['--only-orphan-files' => true, '--force' => true]))->toBe(0)
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--only-orphan-files' => true, '--dry-run' => true])))->toBe(0)
+        ->and(Artisan::output())->toContain('test-bucket')->toContain('s3')
+        ->and($disk->exists("{$orphan}/photo.jpg"))->toBeTrue()
+        ->and(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--only-orphan-files' => true])))->toBe(1)
+        ->and($disk->exists("{$orphan}/photo.jpg"))->toBeTrue()
+        ->and(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--only-orphan-files' => true, '--confirm-bucket' => 'other-bucket'])))->toBe(1)
+        ->and($disk->exists("{$orphan}/photo.jpg"))->toBeTrue()
+        ->and(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--only-orphan-files' => true, '--confirm-bucket' => 'x, test-bucket'])))->toBe(0)
         ->and($disk->exists("{$orphan}/photo.jpg"))->toBeFalse()
         ->and($disk->exists("{$orphan}/conversions/thumb.jpg"))->toBeFalse()
         ->and($disk->exists("{$live}/photo.jpg"))->toBeTrue()
@@ -136,8 +156,64 @@ it('removes the files of purged ads when asked to', function (): void {
     $demoMedia = $world['demoAd']->getFirstMedia('images');
     $kept = $world['memberAd']->getFirstMedia('images');
 
-    Artisan::call('qbazaar:purge-demo-data', ['--force' => true, '--with-orphan-files' => true]);
+    Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--with-orphan-files' => true]));
 
     expect(Storage::disk($demoMedia->disk)->exists($demoMedia->getPathRelativeToRoot()))->toBeFalse()
         ->and(Storage::disk($kept->disk)->exists($kept->getPathRelativeToRoot()))->toBeTrue();
+});
+
+it('purges a sign-in demo account together with its ad, order, ledger, settlement and promotion', function (): void {
+    $seller = $this->demoUser(DemoAccount::SELLER_BUSINESS);
+    $buyer = $this->demoUser(DemoAccount::BUYER_1);
+    $ad = $this->makeAd($seller, ['status' => 'active']);
+    $ad->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('images');
+    $media = $ad->getFirstMedia('images');
+    Order::factory()->create(['ad_id' => $ad->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+    $this->owesCommission($seller, '5.00');
+    $this->settlementOf($seller, SettlementStatus::PENDING);
+    AdPromotion::factory()->create(['ad_id' => $ad->id, 'user_id' => $seller->id]);
+    $this->owesCommission(User::factory()->create(['email' => 'real@example.com']), '2.00');
+
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(0)
+        ->and(User::withTrashed()->where('is_demo', true)->count())->toBe(0)
+        ->and(Ad::withTrashed()->count())->toBe(0)
+        ->and(DB::table('media')->count())->toBe(0)
+        ->and(Storage::disk($media->disk)->exists($media->getPathRelativeToRoot()))->toBeFalse();
+
+    foreach (['orders', 'commission_settlements', 'ad_promotions'] as $table) {
+        expect(DB::table($table)->count())->toBe($table === 'orders' ? 1 : 0, $table);
+    }
+
+    expect(DB::table('ledger_accounts')->where('owner_type', 'user')->count())->toBe(1)
+        ->and(app(LedgerReconciler::class)->run()->isClean())->toBeTrue();
+});
+
+it('leaves look-alike addresses and their data alone', function (): void {
+    $this->seedDemoWorld();
+    $kept = [];
+
+    foreach (['x@demo.qbazaar.qa.evil.com', 'demo.qbazaar.qa@gmail.com', 'someone@notdemo.qbazaar.qa'] as $email) {
+        $user = User::factory()->create(['email' => $email]);
+        $kept[] = $this->makeAd($user, ['status' => 'active'])->id;
+    }
+
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(0)
+        ->and(User::query()->whereIn('email', ['x@demo.qbazaar.qa.evil.com', 'demo.qbazaar.qa@gmail.com', 'someone@notdemo.qbazaar.qa'])->count())->toBe(3)
+        ->and(Ad::query()->whereIn('id', $kept)->count())->toBe(3);
+});
+
+it('shows how many selected rows involve real users, and counts only demo staff as staff', function (): void {
+    $this->seedDemoWorld();
+
+    $shared = app(DemoDataPurger::class)->sharedWithRealUsers();
+    $kinds = app(DemoDataScope::class)->userKinds();
+
+    expect($shared['orders'])->toBe(4)
+        ->and($shared['conversations'])->toBe(2)
+        ->and($shared['reports'])->toBe(2)
+        ->and($kinds['demo staff'])->toBe(1);
+
+    Artisan::call('qbazaar:purge-demo-data', ['--dry-run' => true]);
+
+    expect(Artisan::output())->toContain('also involve a real');
 });

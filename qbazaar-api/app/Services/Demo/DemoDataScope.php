@@ -48,7 +48,8 @@ class DemoDataScope
             'sign-in demo accounts' => $this->users()->where('is_demo', true)->count(),
             'demo members' => $this->users()->where('is_demo', false)->whereDoesntHave('roles')
                 ->where(fn ($query) => $demoDomain($query, DemoOptions::EMAIL_DOMAIN))->count(),
-            'demo staff' => $this->users()->where('is_demo', false)->whereHas('roles')->count(),
+            'demo staff' => $this->users()->where('is_demo', false)->whereHas('roles')
+                ->where(fn ($query) => $demoDomain($query, DemoOptions::EMAIL_DOMAIN))->count(),
             'load-test fixtures' => $this->users()->where('is_demo', false)
                 ->where(fn ($query) => $demoDomain($query, LoadFixtureIds::EMAIL_DOMAIN))->count(),
         ];
@@ -198,6 +199,16 @@ class DemoDataScope
             ->orWhere(fn (QueryBuilder $row) => $row->where('subject_type', 'order')->whereIn('subject_id', $this->orderIds()))
             ->orWhere(fn (QueryBuilder $row) => $row->where('subject_type', 'offer')->whereIn('subject_id', $this->offerIds()))
             ->orWhere(fn (QueryBuilder $row) => $row->where('subject_type', 'purchase_request')->whereIn('subject_id', $this->purchaseRequestIds())));
+    }
+
+    /** Every review that goes: tied to a demo order, written by or about a demo user, or on a demo ad. */
+    public function reviews(): QueryBuilder
+    {
+        return DB::table('reviews')->where(fn (QueryBuilder $query) => $query
+            ->whereIn('order_id', $this->orderIds())
+            ->orWhereIn('reviewer_id', $this->userIds())
+            ->orWhereIn('seller_id', $this->userIds())
+            ->orWhereIn('ad_id', $this->adIds()));
     }
 
     public function reviewsOfOrders(): QueryBuilder

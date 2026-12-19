@@ -8,6 +8,7 @@ use App\Models\Review;
 use App\Models\User;
 use App\Services\Account\AccountEraser;
 use App\Services\Catalog\CatalogCache;
+use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
@@ -47,7 +48,7 @@ class DemoDataPurger
             'purchase_requests' => $s->purchaseRequestIds()->count(),
             'orders' => $s->orderIds()->count(),
             'deal_status_changes' => $s->dealStatusChanges()->count(),
-            'reviews' => $s->reviewsOfOrders()->count() + $this->reviewsByOrAbout(),
+            'reviews' => $s->reviews()->count(),
             'ledger_transactions' => count($this->ledger->transactionIds()),
             'ledger_accounts' => $this->ledger->accountCount(),
             'ad_promotions' => $s->promotionIds()->count(),
@@ -71,33 +72,69 @@ class DemoDataPurger
     }
 
     /**
+     * Everything that can stop a run, checked before anything is deleted.
+     *
+     * @throws DemoPurgeAborted
+     */
+    public function preflight(): void
+    {
+        $this->scope->assertSafe();
+        $this->ledger->assertClosed();
+    }
+
+    /**
+     * Selected rows that also involve someone who is not a demo user, so the
+     * operator sees what a real member loses before the real run.
+     *
+     * @return array<string, int>
+     */
+    public function sharedWithRealUsers(): array
+    {
+        $s = $this->scope;
+        $demo = $s->userIds();
+        $notDemo = fn (string ...$columns): Closure => function (Builder $query) use ($columns, $demo): void {
+            foreach ($columns as $column) {
+                $query->orWhereNotIn($column, $demo);
+            }
+        };
+        $sharedConversations = DB::table('conversations')->select('id')->whereIn('id', $s->conversationIds())->where($notDemo('buyer_id', 'seller_id'));
+
+        return [
+            'orders' => DB::table('orders')->whereIn('id', $s->orderIds())->where($notDemo('buyer_id', 'seller_id'))->count(),
+            'conversations' => $sharedConversations->count(),
+            'messages' => DB::table('messages')->whereIn('id', $s->messageIds())
+                ->where(fn (Builder $query) => $query->whereNotIn('sender_id', $demo)->orWhereIn('conversation_id', $sharedConversations))->count(),
+            'offers' => DB::table('offers')->whereIn('id', $s->offerIds())->where($notDemo('buyer_id', 'seller_id'))->count(),
+            'reviews' => $s->reviews()->where($notDemo('reviewer_id', 'seller_id'))->count(),
+            'reports' => $s->reports()->whereNotIn('reporter_id', $demo)->count(),
+            'ledger_entries' => $this->ledger->entriesOfRealUsers(),
+        ];
+    }
+
+    /**
      * @param callable(string): void $report progress lines
      * @return array<string, string> user id => failure message
      */
     public function purge(callable $report): array
     {
-        $this->scope->assertSafe();
+        $this->preflight();
         $this->stopSearchQueue();
 
-        $report('Sign-in demo accounts: ' . $this->accounts->remove() . ' removed, box switched off');
-
+        // Orphan-prone rows first and the six sign-in accounts through the same
+        // selection as everyone else: once a user is gone nothing can find its rows.
         $this->removeOrphanProne();
         $report('Orders, ledger, settlements, reports and messages removed');
 
         $failures = $this->eraseUsers($report);
 
+        // The six are erased by now; this clears their list and switches the login box off.
+        $this->accounts->remove();
+        $report('Sign-in demo list cleared, box switched off');
+
         $this->catalog->taxonomyChanged();
         $report('Catalogue, home and seller caches flushed');
 
         return $failures;
-    }
-
-    private function reviewsByOrAbout(): int
-    {
-        return DB::table('reviews')->where(fn (Builder $query) => $query
-            ->whereIn('reviewer_id', $this->scope->userIds())
-            ->orWhereIn('seller_id', $this->scope->userIds())
-            ->orWhereIn('ad_id', $this->scope->adIds()))->count();
     }
 
     private function removeOrphanProne(): void

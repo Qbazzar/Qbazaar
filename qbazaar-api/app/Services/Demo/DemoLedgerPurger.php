@@ -48,12 +48,51 @@ class DemoLedgerPurger
         return $this->accountIds()->count();
     }
 
+    /**
+     * A reversal outside the selection that undoes a transaction inside it
+     * would make the delete fail half way, so it is caught up front.
+     *
+     * @param list<string>|null $transactionIds
+     * @throws DemoPurgeAborted
+     */
+    public function assertClosed(?array $transactionIds = null): void
+    {
+        $transactionIds ??= $this->transactionIds();
+        $inside = array_flip($transactionIds);
+
+        foreach (array_chunk($transactionIds, self::CHUNK) as $chunk) {
+            foreach (DB::table('ledger_transactions')->whereIn('reversal_of', $chunk)->pluck('id') as $reversal) {
+                if (! isset($inside[(string) $reversal])) {
+                    throw new DemoPurgeAborted("Ledger transaction {$reversal} reverses a demo transaction but is not demo itself; nothing was deleted.");
+                }
+            }
+        }
+    }
+
+    /** Entries in the selected transactions that sit on accounts of users who are not demo users. */
+    public function entriesOfRealUsers(): int
+    {
+        $realAccounts = DB::table('ledger_accounts')->select('id')->where('owner_type', 'user')
+            ->whereNotIn('owner_id', $this->scope->userIds());
+        $count = 0;
+
+        foreach (array_chunk($this->transactionIds(), self::CHUNK) as $chunk) {
+            $count += DB::table('ledger_entries')->whereIn('transaction_id', $chunk)->whereIn('account_id', $realAccounts)->count();
+        }
+
+        return $count;
+    }
+
     public function purge(): void
     {
         $transactionIds = $this->transactionIds();
+        $this->assertClosed($transactionIds);
 
         DB::transaction(function () use ($transactionIds): void {
             $survivors = $this->survivingAccountsOf($transactionIds);
+
+            // Same lock order as postings (account rows), held until the rebuild is done.
+            DB::table('ledger_accounts')->whereIn('id', $survivors)->orderBy('id')->lockForUpdate()->pluck('id');
 
             foreach (array_chunk($transactionIds, self::CHUNK) as $chunk) {
                 DB::table('ledger_entries')->whereIn('transaction_id', $chunk)->delete();
@@ -117,6 +156,6 @@ class DemoLedgerPurger
             }
         }
 
-        DB::table('ledger_accounts')->where('id', $accountId)->update(['balance' => $balance]);
+        DB::table('ledger_accounts')->where('id', $accountId)->update(['balance' => $balance, 'version' => DB::raw('version + 1')]);
     }
 }

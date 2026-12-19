@@ -14,10 +14,11 @@ class PurgeDemoDataCommand extends Command
 {
     protected $signature = 'qbazaar:purge-demo-data
         {--dry-run : Print what would be deleted and change nothing}
-        {--force : Allow running in production}
-        {--confirm-database= : In production, the configured database name, typed back}
+        {--force : Required for a real run}
+        {--confirm-database= : Required for a real run: the configured database name, typed back}
         {--with-orphan-files : Also delete media files whose database row no longer exists}
-        {--only-orphan-files : Only delete orphaned media files, no rows}';
+        {--only-orphan-files : Only delete orphaned media files, no rows}
+        {--confirm-bucket= : With orphan files on a real run: comma-separated buckets of every s3 disk that is swept}';
 
     protected $description = 'Delete all demo data (demo accounts, demo members and staff, load-test fixtures) with everything they own, and optionally the media files nobody points at. Real accounts are never touched.';
 
@@ -32,11 +33,14 @@ class PurgeDemoDataCommand extends Command
         }
 
         try {
-            $scope->assertSafe();
+            if ($files && ! $dryRun) {
+                $this->assertBucketsConfirmed($sweeper);
+            }
 
             if (! $filesOnly) {
+                $purger->preflight();
                 $before = $purger->counts();
-                $this->printSelection($scope, $before);
+                $this->printSelection($scope, $purger, $before);
             }
 
             if ($dryRun) {
@@ -55,6 +59,7 @@ class PurgeDemoDataCommand extends Command
     private function purgeAndReport(DemoDataPurger $purger, OrphanMediaSweeper $sweeper, array $before, bool $filesOnly, bool $files): int
     {
         $failures = [];
+        $leftovers = 0;
 
         if (! $filesOnly) {
             $failures = $purger->purge(fn (string $line) => $this->components->twoColumnDetail($line, ''));
@@ -63,16 +68,22 @@ class PurgeDemoDataCommand extends Command
         }
 
         if ($files) {
-            $this->printFiles($sweeper, true);
+            $leftovers = $this->printFiles($sweeper, true);
         }
 
         foreach ($failures as $id => $message) {
             $this->components->error("User {$id} was not erased: {$message}");
         }
 
+        if ($leftovers > 0) {
+            $this->components->warn("{$leftovers} orphan media folder(s) could not be removed; run the command again.");
+        }
+
         if ($failures !== []) {
             $this->components->warn('Run the command again to finish what failed; it is safe to repeat.');
+        }
 
+        if ($failures !== [] || $leftovers > 0) {
             return self::FAILURE;
         }
 
@@ -94,47 +105,71 @@ class PurgeDemoDataCommand extends Command
     }
 
     /** @param array<string, int> $counts */
-    private function printSelection(DemoDataScope $scope, array $counts): void
+    private function printSelection(DemoDataScope $scope, DemoDataPurger $purger, array $counts): void
     {
-        $this->table(['Demo users', 'Count'], array_map(fn (string $kind, int $count): array => [$kind, $count], array_keys($scope->userKinds()), $scope->userKinds()));
+        $kinds = $scope->userKinds();
+
+        $this->table(['Demo users', 'Count'], array_map(fn (string $kind, int $count): array => [$kind, $count], array_keys($kinds), $kinds));
         $this->table(['Table', 'Rows to delete'], array_map(fn (string $table, int $count): array => [$table, $count], array_keys($counts), $counts));
+
+        $shared = $purger->sharedWithRealUsers();
+
+        $this->components->warn('Selected rows that also involve a real (non-demo) user and go with the demo side:');
+        $this->table(['Table', 'Rows'], array_map(fn (string $table, int $count): array => [$table, $count], array_keys($shared), $shared));
     }
 
-    private function printFiles(OrphanMediaSweeper $sweeper, bool $delete): void
+    /** @return int orphan folders still there after a real sweep */
+    private function printFiles(OrphanMediaSweeper $sweeper, bool $delete): int
     {
         $rows = [];
+        $remaining = 0;
 
         foreach ($sweeper->disks() as $disk) {
-            $totals = $delete ? $sweeper->sweep($disk) : $sweeper->measure($disk);
-            $rows[] = [$disk, $totals['directories'], $totals['files'], $totals['bytes']];
+            ['driver' => $driver, 'bucket' => $bucket] = $sweeper->describe($disk);
+            $totals = $delete ? $sweeper->sweep($disk) : $sweeper->report($disk);
+            $remaining += $totals['remaining'] ?? 0;
+            $rows[] = [$disk, $driver, $bucket ?? '-', $totals['directories'], $totals['files'], $totals['bytes'], $totals['remaining'] ?? '-'];
         }
 
-        $this->table(['Disk', 'Orphan media folders', 'Files', 'Bytes'], $rows);
+        $this->table(['Disk', 'Driver', 'Bucket', 'Orphan folders', 'Files', 'Bytes', 'Remaining'], $rows);
+
+        return $remaining;
     }
 
-    /** Production needs --force and the database name typed as an option, since it runs without a terminal. */
+    /**
+     * A bucket can be shared with another environment, so every s3 disk the
+     * sweep would touch has to be named by the operator.
+     *
+     * @throws DemoPurgeAborted
+     */
+    private function assertBucketsConfirmed(OrphanMediaSweeper $sweeper): void
+    {
+        $confirmed = array_filter(array_map('trim', explode(',', (string) $this->option('confirm-bucket'))));
+
+        foreach ($sweeper->disks() as $disk) {
+            ['driver' => $driver, 'bucket' => $bucket] = $sweeper->describe($disk);
+
+            if ($driver === 's3' && ($bucket === null || ! in_array($bucket, $confirmed, true))) {
+                throw new DemoPurgeAborted("Disk [{$disk}] is s3 and its bucket is not listed in --confirm-bucket; nothing was deleted. Run with --dry-run to see the names.");
+            }
+        }
+    }
+
+    /** A real run needs --force and the database name typed back, in every environment. */
     private function confirmRun(): bool
     {
-        if ($this->laravel->isProduction()) {
-            if (! $this->option('force')) {
-                $this->components->error('Refusing to purge in production. Re-run with --force and --confirm-database=<name>.');
+        if (! $this->option('force')) {
+            $this->components->error('Refusing to purge without --force and --confirm-database=<name>. Use --dry-run to look first.');
 
-                return false;
-            }
-
-            $database = (string) config('database.connections.' . config('database.default') . '.database');
-
-            if ($this->option('confirm-database') !== $database) {
-                $this->components->error('--confirm-database does not match the configured database; nothing was changed.');
-
-                return false;
-            }
-
-            return true;
+            return false;
         }
 
-        if (! $this->option('force') && $this->input->isInteractive()) {
-            return $this->confirm('This permanently deletes all demo data. Continue?');
+        $database = (string) config('database.connections.' . config('database.default') . '.database');
+
+        if ($database === '' || $this->option('confirm-database') !== $database) {
+            $this->components->error('--confirm-database does not match the configured database; nothing was changed.');
+
+            return false;
         }
 
         return true;
