@@ -128,8 +128,13 @@ class DemoDataPurger
         $failures = $this->eraseUsers($report);
 
         // The six are erased by now; this clears their list and switches the login box off.
-        $this->accounts->remove();
-        $report('Sign-in demo list cleared, box switched off');
+        // After a failure remove() would retry the erase and could hide the failure report.
+        if ($failures === []) {
+            $this->accounts->remove();
+            $report('Sign-in demo list cleared, box switched off');
+        } else {
+            $report('Sign-in demo list and box left as they are for the re-run');
+        }
 
         $this->catalog->taxonomyChanged();
         $report('Catalogue, home and seller caches flushed');

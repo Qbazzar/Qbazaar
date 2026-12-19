@@ -9,6 +9,8 @@ use App\Models\AdPromotion;
 use App\Models\LedgerAccount;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Account\AccountEraser;
+use App\Services\Demo\DemoAccountList;
 use App\Services\Demo\DemoDataPurger;
 use App\Services\Demo\DemoDataScope;
 use App\Services\Demo\OrphanMediaSweeper;
@@ -217,4 +219,27 @@ it('shows how many selected rows involve real users, and counts only demo staff 
     Artisan::call('qbazaar:purge-demo-data', ['--dry-run' => true]);
 
     expect(Artisan::output())->toContain('also involve a real');
+});
+
+it('keeps the sign-in list for the re-run and reports the failure when a user cannot be erased', function (): void {
+    $this->mock(AccountEraser::class, fn ($mock) => $mock->shouldReceive('erase')->andThrow(new RuntimeException('boom')));
+
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(1)
+        ->and(Artisan::output())->toContain('boom')->toContain('left as they are')
+        ->and(app(DemoAccountList::class)->entries())->not->toBeEmpty();
+});
+
+it('aborts with nothing deleted when a reversal outside the demo set undoes a demo transaction', function (): void {
+    $seller = $this->demoUser(DemoAccount::SELLER_BUSINESS);
+    $this->owesCommission($seller, '5.00');
+    DB::table('ledger_transactions')->insert([
+        'id' => (string) Str::ulid(), 'type' => 'adjustment', 'idempotency_key' => 'test:reversal',
+        'created_by_type' => 'system', 'reversal_of' => DB::table('ledger_transactions')->value('id'),
+        'posted_at' => now(), 'created_at' => now(),
+    ]);
+    $users = User::withTrashed()->count();
+
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(1)
+        ->and(Artisan::output())->toContain('reverses a demo transaction')
+        ->and(User::withTrashed()->count())->toBe($users);
 });
