@@ -13,7 +13,7 @@ interface NotFoundViewProps {
   trail?: BreadcrumbItem[];
   heading?: string;
   description?: string;
-  /** Replaces the default "Back to home" and "Help center" links. */
+  /** Replaces the default "Back to home" and "Search" links. */
   actions?: ReactNode;
 }
 
@@ -34,8 +34,8 @@ export function NotFoundView({ trail = [], heading, description, actions }: NotF
                 <Link href="/" className={buttonVariants({ size: 'sm' })}>
                   {t('errors.back_home')}
                 </Link>
-                <Link href="/help" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                  {t('help.title')}
+                <Link href="/search" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  {t('errors.search_site')}
                 </Link>
               </>
             )}

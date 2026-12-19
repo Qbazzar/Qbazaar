@@ -2443,7 +2443,9 @@
     "not_found_title": "Page not found",
     "not_found_heading": "We couldn't find this page",
     "not_found_body": "The link may be broken, or the page may have been moved or removed.",
-    "back_home": "Back to home"
+    "back_home": "Back to home",
+    "search_site": "Search QBazaar",
+    "reference": "Reference: {code}"
   },
   "session": {
     "unavailable": "We couldn't restore your session right now.",
