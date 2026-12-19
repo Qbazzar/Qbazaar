@@ -18,10 +18,11 @@ use Illuminate\Http\JsonResponse;
 class SocialSignInController extends Controller
 {
     /**
-     * Sign in with Google or Apple
+     * Sign in with Google, Apple or Facebook
      *
      * 200 signed in, 201 account created, 202 new-device SMS challenge,
-     * 401 AUTH_013 bad token, 422 AUTH_011 sign-up details needed,
+     * 401 AUTH_013 bad token, 422 AUTH_011 sign-up details needed
+     * (`details.ticket` completes it), 422 AUTH_016 Facebook shared no email,
      * 503 AUTH_015 provider not configured.
      *
      * @unauthenticated
@@ -30,7 +31,7 @@ class SocialSignInController extends Controller
     {
         $result = $action->execute(
             provider: $provider,
-            idToken: (string) $request->validated('id_token'),
+            credential: $request->credential(),
             registration: $request->registrationDetails(),
             device: $devices->contextFromRequest($request),
         );
