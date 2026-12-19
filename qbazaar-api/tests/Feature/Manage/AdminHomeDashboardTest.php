@@ -40,6 +40,7 @@ beforeEach(function (): void {
     $this->withoutVite();
     config(['scout.driver' => null]);
     Cache::flush();
+    config(['qbazaar.payments.enabled' => true]);
 
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->seedReferenceData();
@@ -436,44 +437,56 @@ it('adds and drops the dashboard indexes', function (): void {
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Runs on SQLite only.');
 
 it('links every dashboard card to its filtered admin list for a super admin', function (): void {
-    config(['qbazaar.payments.enabled' => true]);
-    Cache::flush();
-
-    $html = actingAs(homeStaff('super_admin'))->get(route('admin.dashboard'))->assertOk()->getContent();
+    $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::WEEK);
 
     $expected = [
-        route('admin.users.index', [], false),
-        route('admin.ads.index', ['status' => 'active'], false),
-        route('admin.finance.orders.index', [], false),
-        route('admin.finance.orders.index', ['status' => 'completed'], false),
-        route('admin.finance.revenue.index', [], false),
-        route('admin.conversations.index', [], false),
-        route('admin.ads.index', ['status' => 'pending'], false),
-        route('admin.ads.index', ['status' => 'expired'], false),
-        route('admin.ads.index', ['status' => 'rejected'], false),
-        route('admin.users.index', ['phone_verified' => '1'], false),
-        route('admin.users.index', ['active' => '7'], false),
-        route('admin.users.index', ['account_type' => 'business'], false),
+        'users_total' => route('admin.users.index', [], false),
+        'ads_active' => route('admin.ads.index', ['status' => 'active'], false),
+        'orders_total' => route('admin.finance.orders.index', [], false),
+        'orders_gmv' => route('admin.finance.orders.index', ['status' => 'completed'], false),
+        'commission_earned' => route('admin.finance.revenue.index', [], false),
+        'messages_new' => route('admin.conversations.index', [], false),
+        'ads_pending' => route('admin.ads.index', ['status' => 'pending'], false),
+        'ads_expired' => route('admin.ads.index', ['status' => 'expired'], false),
+        'ads_rejected' => route('admin.ads.index', ['status' => 'rejected'], false),
+        'users_verified' => route('admin.users.index', ['phone_verified' => '1'], false),
+        'users_active' => route('admin.users.index', ['active' => '7'], false),
+        'users_business' => route('admin.users.index', ['account_type' => 'business'], false),
     ];
-    foreach ($expected as $url) {
-        expect($html)->toContain('href="' . e($url) . '"');
+    foreach ($expected as $key => $url) {
+        expect(tile($stats, $key)['href'])->toBe($url);
     }
+
+    actingAs(homeStaff('super_admin'))->get(route('admin.dashboard'))->assertOk()
+        ->assertSee('href="' . e($expected['commission_earned']) . '"', false);
 });
 
-it('leaves the commission card plain while payments are off', function (): void {
+it('hides the payment tiles while payments are off but keeps the order cards linked', function (): void {
     config(['qbazaar.payments.enabled' => false]);
-    Cache::flush();
 
-    actingAs(homeStaff('super_admin'))->get(route('admin.dashboard'))
-        ->assertOk()
-        ->assertDontSee('href="' . e(route('admin.finance.revenue.index', [], false)) . '"', false)
-        ->assertSee('href="' . e(route('admin.finance.orders.index', [], false)) . '"', false);
+    $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::WEEK);
+    $keys = collect($stats['groups'])->pluck('tiles')->flatten(1)->pluck('key')->all();
+
+    expect($keys)->not->toContain('commission_earned', 'commission_owed', 'wallet_balances', 'promotions_active', 'promotions_revenue')
+        ->and($keys)->toContain('orders_total', 'orders_gmv')
+        ->and(tile($stats, 'orders_gmv')['href'])->toBe(route('admin.finance.orders.index', ['status' => 'completed'], false));
+});
+
+it('follows the payments switch without a cache flush', function (): void {
+    $admin = homeStaff('super_admin');
+    $keys = fn (): array => collect(app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['groups'])
+        ->pluck('tiles')->flatten(1)->pluck('key')->all();
+
+    expect($keys())->toContain('commission_earned', 'promotions_active');
+
+    config(['qbazaar.payments.enabled' => false]);
+    expect($keys())->not->toContain('commission_earned', 'promotions_active');
+
+    config(['qbazaar.payments.enabled' => true]);
+    expect($keys())->toContain('commission_earned');
 });
 
 it('gives a staff member no link to a page they may not open', function (): void {
-    config(['qbazaar.payments.enabled' => true]);
-    Cache::flush();
-
     $stats = app(DashboardStatsService::class)->forUser(homeStaff('moderator'), DashboardPeriod::WEEK);
 
     expect(tile($stats, 'users_total')['href'])->toBe(route('admin.users.index', [], false))
