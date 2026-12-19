@@ -1,0 +1,174 @@
+name: Local stack
+description: >-
+  Boots the throwaway stack the design gates run against: the API seeded with the design's demo data (MariaDB
+  service of the calling job on 127.0.0.1:3306), a demo login with a random password, the sample rows the pages
+  need (QB_PARITY_IDS) and the API served on $API. Nothing is sent and production is never read or written, so
+  the checks do not depend on what production holds. The calling job declares the mariadb service (qbazaar_parity)
+  and the API and DEMO_EMAIL variables; the web is built by ./.github/actions/web-serve.
+
+runs:
+  using: composite
+  steps:
+    # Read by every artisan command and by the server; an environment variable beats .env, so the copy of
+    # .env.example below only supplies what is not listed here. GITHUB_ENV carries it to this job's later steps.
+    # APP_ENV=local and PAYMENTS_ENABLED=true are deliberate: the pages the payments switch hides (wallet, orders) must stay
+    # in the comparison, and the local environment is what the design's demo data and the demo login are built for.
+    # CACHE_STORE=array lives for one request, so the send limits never accumulate across the gate's requests; payments
+    # are off by default (PR #357), the pages they hide stay in the comparison; the request limits exist for the public
+    # API, not for a throwaway stack hit by many page loads from one address.
+    - name: Export the stack environment
+      shell: bash
+      run: |
+        cat >> "$GITHUB_ENV" <<'ENV'
+        APP_ENV=local
+        APP_DEBUG=false
+        APP_URL=http://localhost:8000
+        WEB_URL=http://localhost:3000
+        LOG_CHANNEL=single
+        DB_CONNECTION=mysql
+        DB_HOST=127.0.0.1
+        DB_PORT=3306
+        DB_DATABASE=qbazaar_parity
+        DB_USERNAME=root
+        DB_PASSWORD=
+        CACHE_STORE=array
+        PAYMENTS_ENABLED=true
+        SESSION_DRIVER=file
+        QUEUE_CONNECTION=sync
+        SCOUT_DRIVER=collection
+        BROADCAST_CONNECTION=null
+        MAIL_MAILER=log
+        AD_VIEWS_BUFFER=database
+        PULSE_ENABLED=false
+        TELESCOPE_ENABLED=false
+        TWILIO_SID=
+        TWILIO_TOKEN=
+        OTP_FIXED_CODE=
+        API_REQUESTS_PER_MINUTE=100000
+        API_GUEST_REQUESTS_PER_MINUTE=100000
+        SEARCH_REQUESTS_PER_MINUTE=100000
+        PHP_CLI_SERVER_WORKERS=8
+        ENV
+
+    - name: Set up PHP 8.4
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.4'
+        extensions: mbstring, intl, pdo_mysql, pcntl, posix, gd, exif, zip, bcmath
+        ini-values: zend.exception_ignore_args=On, opcache.enable_cli=1, opcache.memory_consumption=256, opcache.max_accelerated_files=20000
+        coverage: none
+        tools: composer:v2
+
+    - name: Cache Composer packages
+      uses: actions/cache@v4
+      with:
+        path: qbazaar-api/vendor
+        key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-php84-
+
+    - name: Install Composer dependencies
+      working-directory: qbazaar-api
+      shell: bash
+      run: composer install --prefer-dist --no-progress --no-interaction
+
+    - name: Prepare the API (.env, key, storage link)
+      working-directory: qbazaar-api
+      shell: bash
+      run: |
+        cp .env.example .env
+        php artisan key:generate
+        php artisan storage:link
+        mysql --protocol=tcp -h 127.0.0.1 -u root -e "ALTER DATABASE qbazaar_parity CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+    # The design's members, listings and photos (database/seeders/Demo/design, in the repository), through the
+    # production actions. --sync-media converts the photos inline, so no queue worker runs.
+    - name: Seed the design's demo data
+      working-directory: qbazaar-api
+      shell: bash
+      run: php artisan qbazaar:demo --fresh --users=20 --ads=80 --sync-media --no-interaction
+
+    # The demo user is the design's signed-in member (Farah). Her password is replaced here by a random one that
+    # lives in a file of the runner's temp dir and in the gate step's environment only.
+    - name: Create the demo login
+      working-directory: qbazaar-api
+      shell: bash
+      run: |
+        password="$(openssl rand -hex 18)"
+        echo "::add-mask::$password"
+        umask 077
+        printf '%s' "$password" > "$RUNNER_TEMP/demo-password"
+        hash="$(DEMO_PASSWORD="$password" php -r 'echo password_hash(getenv("DEMO_PASSWORD"), PASSWORD_BCRYPT);')"
+        changed="$(mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -N -B -e "UPDATE users SET password = '$hash' WHERE email = '$DEMO_EMAIL'; SELECT ROW_COUNT();")"
+        [ "$changed" = "1" ] || { echo "::error::the demo login changed $changed rows, expected exactly 1"; exit 1; }
+
+    # pages.json names production rows; the job points the gate at the ones it seeded (tools/parity/src/pages.js).
+    - name: Resolve the sample rows
+      shell: bash
+      run: |
+        q() { mysql --protocol=tcp -h 127.0.0.1 -u root qbazaar_parity -N -B -e "$1"; }
+        private="$(q "SELECT id FROM users WHERE email = 'member01@demo.qbazaar.qa'")"
+        business="$(q "SELECT id FROM users WHERE email = 'seller@demo.qbazaar.qa'")"
+        ad="$(q "SELECT id FROM ads WHERE user_id = '$private' AND status = 'active' ORDER BY (title LIKE '%M3%') DESC, published_at DESC LIMIT 1")"
+        demo="$(q "SELECT id FROM users WHERE email = '$DEMO_EMAIL'")"
+        # /checkout/{order} opens only for the order's buyer. The seeded orders go to random members and carry random ids,
+        # so the order that waits and whose ad title sorts first is handed to the demo user: the same ad (and breadcrumb)
+        # on every run (a fixture of this throwaway database).
+        # The seeder gives a member saved searches by chance. The design's account page lists two (BMW 320d and 330e,
+        # manifest.json saved_searches), so the demo user gets exactly those in this throwaway database.
+        q "DELETE FROM saved_searches WHERE user_id = '$demo'"
+        q "INSERT INTO saved_searches (id, user_id, name, query_params, alerts_enabled, created_at, updated_at) VALUES
+          (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 320d Touring M-Sport', '{\"q\":\"BMW 320\",\"max_price\":300000}', 1, NOW(), NOW()),
+          (LEFT(UPPER(REPLACE(UUID(), '-', '')), 26), '$demo', 'BMW 330e Touring M-Sport', '{\"q\":\"BMW 330\",\"max_price\":320000}', 1, NOW(), NOW())"
+        # The home rail lists five featured companies and shows a logo, or else an initials tile whose colour is a hash of
+        # the company's id. Ids are random ULIDs and every leg seeds its own database, so a company without a logo gave
+        # another colour on every leg and every run. Each business gets one of the design's logo files (the seeder's own
+        # media path, chosen by email order) and the column the rail reads, so no initials tile is left.
+        cat > "$RUNNER_TEMP/give-logos.php" <<'PHP'
+        $media = app(\Database\Seeders\Demo\DemoMedia::class);
+        $logos = ['logo-awning-store', 'logo-bonton'];
+        $businesses = \App\Models\User::query()->where('account_type', 'business')->where('status', 'active')->orderBy('email')->get();
+        foreach ($businesses as $position => $business) {
+            if ($business->avatar_url !== null) { continue; }
+            if ($business->loadMissing('media')->getFirstMedia('avatar') === null) { $media->syncAvatar($business, $logos[$position % 2]); }
+            $business->forceFill(['avatar_url' => $business->avatarOriginalUrl()])->save();
+        }
+        PHP
+        (cd qbazaar-api && php artisan tinker --execute="$(sed 's/^ *//' "$RUNNER_TEMP/give-logos.php")")
+        missing="$(q "SELECT COUNT(*) FROM users WHERE account_type = 'business' AND status = 'active' AND (avatar_url IS NULL OR avatar_url = '')")"
+        [ "$missing" = "0" ] || { echo "::error::$missing business accounts still have no logo"; exit 1; }
+        q "UPDATE business_profiles bp JOIN (SELECT u.id, ROW_NUMBER() OVER (ORDER BY u.email) AS pos FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active') ranked ON ranked.id = bp.user_id SET bp.featured_position = ranked.pos WHERE ranked.pos <= 5"
+        pinned="$(q "SELECT COUNT(*) FROM business_profiles WHERE featured_position IS NOT NULL")"
+        # The seed holds only a few business accounts (the design's), so the rail lists all of them: every one must be pinned.
+        businesses="$(q "SELECT COUNT(*) FROM users u JOIN business_profiles b ON b.user_id = u.id WHERE u.account_type = 'business' AND u.status = 'active'")"
+        expected=$(( businesses > 5 ? 5 : businesses ))
+        { [ "$expected" -ge 3 ] && [ "$pinned" -eq "$expected" ]; } || { echo "::error::$pinned of $businesses business accounts are pinned"; exit 1; }
+        echo "Featured companies:"
+        q "SELECT bp.featured_position, u.email, u.avatar_url FROM business_profiles bp JOIN users u ON u.id = bp.user_id WHERE bp.featured_position IS NOT NULL ORDER BY bp.featured_position"
+        q "UPDATE orders SET buyer_id = '$demo' WHERE id = (SELECT id FROM (SELECT o.id FROM orders o JOIN ads a ON a.id = o.ad_id WHERE o.status = 'created' AND o.seller_id <> '$demo' ORDER BY a.title, o.created_at, o.id LIMIT 1) AS pick)"
+        order="$(q "SELECT o.id FROM orders o JOIN ads a ON a.id = o.ad_id WHERE o.buyer_id = '$demo' AND o.status = 'created' ORDER BY a.title, o.created_at, o.id LIMIT 1")"
+        printf '{"ad":"%s","privateSeller":"%s","businessSeller":"%s","order":"%s"}\n' "$ad" "$private" "$business" "$order" > "$RUNNER_TEMP/parity-ids.json"
+        cat "$RUNNER_TEMP/parity-ids.json"
+        echo "QB_PARITY_IDS=$RUNNER_TEMP/parity-ids.json" >> "$GITHUB_ENV"
+        for entry in "ad=$ad" "private seller=$private" "business seller=$business" "demo order=$order"; do
+          [ -n "${entry#*=}" ] || { echo "::error::no row for the ${entry%%=*}"; exit 1; }
+        done
+        echo "Demo user data:"
+        q "SELECT 'ads', COUNT(*) FROM ads a JOIN users u ON u.id = a.user_id WHERE u.email = '$DEMO_EMAIL' UNION ALL SELECT 'favourites', COUNT(*) FROM favorites f JOIN users u ON u.id = f.user_id WHERE u.email = '$DEMO_EMAIL' UNION ALL SELECT 'orders as buyer', COUNT(*) FROM orders o JOIN users u ON u.id = o.buyer_id WHERE u.email = '$DEMO_EMAIL'" || true
+
+    # What production runs: cached config, routes and views, and opcache on the CLI server (set up with PHP above), so
+    # the stack's answer times do not colour the web's Lighthouse scores. Cached last: the steps above read the live config.
+    - name: Serve the API
+      working-directory: qbazaar-api
+      shell: bash
+      run: |
+        php artisan config:cache
+        php artisan route:cache
+        php artisan view:cache
+        nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/api-serve.log" 2>&1 &
+        for attempt in $(seq 1 30); do
+          if curl -sf -o /dev/null "$API/up"; then echo "the API answers after ${attempt} tries"; exit 0; fi
+          sleep 2
+        done
+        cat "$RUNNER_TEMP/api-serve.log"
+        exit 1
