@@ -87,7 +87,7 @@
       },
       "ad-card": {
         "ref": "#recTrack .qb-card",
-        "target": "ul[aria-label=\"Recommended for you\"] > li > article",
+        "target": "section[aria-labelledby=\"home-recommended\"] ul > li > article",
         "all": true,
         "interactive": true,
         "pixel": false
