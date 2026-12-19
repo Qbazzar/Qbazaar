@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { parsePaymentsFlag } from '@/lib/features';
 import { fetchApiData } from '@/lib/seo';
-import { NO_SOCIAL_SIGN_IN, parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
+import { parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
 import { TURNSTILE_SITE_KEY, parseTurnstileSiteKey } from '@/lib/turnstile';
 
 /** The switch changes rarely; a minute keeps the layout off the API on every request. */
