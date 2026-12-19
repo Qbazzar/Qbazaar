@@ -241,7 +241,7 @@ it('caches per period and per permission set', function (): void {
     $service->forUser($admin, DashboardPeriod::MONTH);
     $service->forUser($moderator, DashboardPeriod::WEEK);
 
-    $keys = collect(['7d', '30d'])->map(fn (string $p): string => 'admin:dashboard:v3:' . $p . ':' . md5(implode(',', DashboardAccess::sectionsFor($admin))));
+    $keys = collect(['7d', '30d'])->map(fn (string $p): string => 'admin:dashboard:v3:' . $p . ':' . md5(implode(',', DashboardAccess::sectionsFor($admin))) . ':pay');
     expect(Cache::has($keys[0]))->toBeTrue()->and(Cache::has($keys[1]))->toBeTrue();
     expect(DashboardAccess::sectionsFor($moderator))->not->toBe(DashboardAccess::sectionsFor($admin));
 });
