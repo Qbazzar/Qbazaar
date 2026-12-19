@@ -189,6 +189,20 @@ jobs:
           app-url: ${{ env.TARGET }}
           cache-scope: local-
 
+      # Two plain requests per audited page and locale before the measured runs, so opcache, the API's first queries and
+      # the web's fetch cache are hot, as they are on a server that has been up for a while.
+      - name: Warm up the audited pages
+        if: ${{ steps.serve.outcome == 'success' }}
+        run: |
+          ad="$(sed -n 's/.*"ad":"\([^"]*\)".*/\1/p' "$QB_PARITY_IDS")"
+          for locale in en ar; do
+            for route in / /c/cars "/search?q=toyota" "/ads/$ad" /login; do
+              for round in 1 2; do
+                curl -s -o /dev/null -w "%{http_code} $locale $route\n" -H "Cookie: NEXT_LOCALE=$locale" "$TARGET$route"
+              done
+            done
+          done
+
       # axe on the pages and their opened states (phone menu, filter sheet, login errors), ar and en, 390 and 1440.
       # The RTL mirroring check is the parity gate's Arabic leg.
       - name: axe
