@@ -68,7 +68,7 @@ enum PlatformSetting: string
      * turns money flows on for the whole platform, so it is super_admin only
      * (the same permission that guards the bank and gateway credentials).
      * The demo accounts switch is retired: nobody can change it from the panel;
-     * only the demo purge writes it, to turn it off.
+     * only DemoAccountProvisioner::remove() writes it, to turn it off.
      */
     public function editableBy(?User $user): bool
     {
