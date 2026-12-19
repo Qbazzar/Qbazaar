@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiClientError } from '@/lib/api/auth';
-import { createTokenQueue, turnstileFailedError } from './turnstile';
+import { createTokenQueue, parseTurnstileSiteKey, turnstileFailedError } from './turnstile';
 
 describe('createTokenQueue', () => {
   it('returns a ready token immediately', async () => {
@@ -53,5 +53,24 @@ describe('turnstileFailedError', () => {
     const err = turnstileFailedError();
     expect(err).toBeInstanceOf(ApiClientError);
     expect(err.code).toBe('TURNSTILE_001');
+  });
+});
+
+describe('parseTurnstileSiteKey', () => {
+  const antibot = (enabled: unknown, key: unknown) => ({ antibot: { turnstile_enabled: enabled, turnstile_site_key: key } });
+
+  it('returns the key the admin panel saved while the switch is on', () => {
+    expect(parseTurnstileSiteKey(antibot(true, ' 0x4AAAA '), 'build-key')).toBe('0x4AAAA');
+  });
+
+  it('is empty when the switch is off, even with a build-time key', () => {
+    expect(parseTurnstileSiteKey(antibot(false, '0x4AAAA'), 'build-key')).toBe('');
+    expect(parseTurnstileSiteKey(antibot(true, null), 'build-key')).toBe('');
+  });
+
+  it('falls back to the build-time key when the answer has no antibot block', () => {
+    for (const answer of [null, {}, { antibot: null }]) {
+      expect(parseTurnstileSiteKey(answer, 'build-key')).toBe('build-key');
+    }
   });
 });

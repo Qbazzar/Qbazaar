@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Turnstile, type TurnstileHandle } from './Turnstile';
+import { TurnstileKeyProvider } from './TurnstileKeyProvider';
 import type { TurnstileApi, TurnstileRenderOptions } from '@/lib/turnstile';
 
 let options: TurnstileRenderOptions;
@@ -90,5 +91,30 @@ describe('Turnstile', () => {
     const { unmount } = await renderWidget();
     unmount();
     expect(turnstileApi.remove).toHaveBeenCalledWith('widget-1');
+  });
+
+  it('renders with the key the layout read from the API settings', async () => {
+    const ref = createRef<TurnstileHandle>();
+    render(
+      <TurnstileKeyProvider siteKey="runtime-key">
+        <Turnstile ref={ref} />
+      </TurnstileKeyProvider>,
+    );
+
+    await waitFor(() => expect(turnstileApi.render).toHaveBeenCalledTimes(1));
+    expect(options.sitekey).toBe('runtime-key');
+  });
+
+  it('renders nothing and sends no token when the API has it switched off', async () => {
+    const ref = createRef<TurnstileHandle>();
+    const { container } = render(
+      <TurnstileKeyProvider siteKey="">
+        <Turnstile ref={ref} />
+      </TurnstileKeyProvider>,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+    expect(turnstileApi.render).not.toHaveBeenCalled();
+    await expect(ref.current!.getToken()).resolves.toBeUndefined();
   });
 });

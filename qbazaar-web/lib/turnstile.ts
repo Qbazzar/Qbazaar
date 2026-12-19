@@ -7,6 +7,19 @@ import { AuthErrorCode } from '@/lib/api/types';
 
 export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
+/**
+ * `data.antibot` of the public settings. The API's answer wins: switched off
+ * means no widget even when a build key exists, because the API then accepts
+ * requests without a token. Only an answer without the block falls back.
+ */
+export function parseTurnstileSiteKey(data: unknown, fallback = ''): string {
+  if (typeof data !== 'object' || data === null) return fallback;
+  const antibot = (data as { antibot?: unknown }).antibot;
+  if (typeof antibot !== 'object' || antibot === null) return fallback;
+  const { turnstile_enabled: enabled, turnstile_site_key: key } = antibot as Record<string, unknown>;
+  return enabled === true && typeof key === 'string' ? key.trim() : '';
+}
+
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 export interface TurnstileRenderOptions {
