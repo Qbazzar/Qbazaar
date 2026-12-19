@@ -75,14 +75,14 @@
         "page": "home",
         "viewport": 390,
         "rule": "target-size",
-        "nodes": 12,
-        "why": "The carousel dots: 9 px dots 7 px apart, as the design draws them. The owner keeps them as designed (PR #300): an accepted exception, not a residual, so this entry stays when FE-16.7 closes."
+        "nodes": 18,
+        "why": "The carousel dots: 9 px dots 7 px apart, as the design draws them. The owner keeps them as designed (PR #300; owner decision 2026-12-12 closing FE-16.7): an accepted exception, not a residual. One dot per recommended slide, so the count follows the seeded stack (18 at 390, 4 at 1440; it was 12 and 3 on the old production sample)."
       },
       {
         "page": "home",
         "viewport": 1440,
         "rule": "target-size",
-        "nodes": 3,
+        "nodes": 4,
         "why": "The same carousel dots at 1440."
       }
     ]
