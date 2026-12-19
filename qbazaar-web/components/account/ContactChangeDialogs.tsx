@@ -193,7 +193,6 @@ export function EditPhoneDialog({ open, onOpenChange }: ContactDialogProps) {
             }}
             error={error ?? undefined}
             hideNote
-            withChevron
             placeholder={t('account.contact.phone_placeholder')}
           />
           <p className="mt-3.5 text-qb-caption text-qb-ink-faint">{t('account.contact.sms_note')}</p>

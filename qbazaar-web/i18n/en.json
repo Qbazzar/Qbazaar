@@ -95,17 +95,9 @@
       "terms_suffix": "."
     },
     "phone": {
-      "country_label": "Code Country",
       "number_label": "Phone number",
       "number_placeholder": "5551 2345",
-      "note": "You will then receive a text message containing a verification code on the number provided.",
-      "countries": {
-        "qa": "Qatar",
-        "jo": "Jordan",
-        "om": "Oman",
-        "de": "Germany",
-        "ps": "Palestine"
-      }
+      "note": "You will then receive a text message containing a verification code on the number provided."
     },
     "verify_otp": {
       "heading": "Verify Your Identity",
