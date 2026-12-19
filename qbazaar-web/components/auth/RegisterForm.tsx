@@ -11,7 +11,6 @@ import { toast } from '@/lib/toast';
 import { Button } from '@/components/design-system/Button';
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { Field } from '@/components/design-system/Field';
-import { focusRing } from '@/components/design-system/focus-ring';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { Input } from '@/components/design-system/Input';
 import { cn } from '@/lib/utils';
@@ -24,21 +23,11 @@ import { AuthErrorCode } from '@/lib/api/types';
 import { loginHref, verifyOtpHref } from '@/lib/auth/phone-gate';
 import { safeReturnTo } from '@/lib/navigation/safe-return-to';
 import { AuthFooter, authInputClass, authLinkClass, authSubmitClass } from './AuthFooter';
-import { FieldError, fieldErrorText } from './FieldError';
+import { fieldErrorText } from './FieldError';
 import { PasswordInput } from './PasswordInput';
 import { PhoneNumberFields, localDigitsOf, toQatarPhone } from './PhoneNumberFields';
+import { AccountTypeRadios, TermsCheckbox, sectionTitle } from './register-parts';
 import { Turnstile, type TurnstileHandle } from './Turnstile';
-
-const ACCOUNT_TYPES = [
-  { value: 'private', labelKey: 'auth.register.account_type_private' },
-  { value: 'business', labelKey: 'auth.register.account_type_business' },
-] as const;
-
-/** `.qb-sec`: 500 20 px section title, 26 px above and 6 px below. */
-const sectionTitle = 'mt-[26px] mb-1.5 text-qb-h5 font-medium tracking-normal text-qb-auth-section';
-
-/** Links inside `.qb-terms`: orange and underlined, in the sentence's own size and weight, with no hover change. */
-const termsLinkClass = cn('text-qb-brand underline', focusRing);
 
 export function RegisterForm() {
   const router = useRouter();
@@ -46,7 +35,6 @@ export function RegisterForm() {
   const setAuth = useAuthStore((s) => s.setAuth);
   const setHydrated = useAuthStore((s) => s.setHydrated);
   const turnstile = useRef<TurnstileHandle>(null);
-  const usageId = useId();
   const detailsId = useId();
 
   const form = useForm<RegisterInput>({
@@ -92,26 +80,7 @@ export function RegisterForm() {
 
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col">
-      <div role="radiogroup" aria-labelledby={usageId}>
-        <h2 id={usageId} className={sectionTitle}>
-          {t('auth.register.usage_question')}
-        </h2>
-        <div className="mt-3.5 flex gap-3.5">
-          {ACCOUNT_TYPES.map(({ value, labelKey }) => (
-            <label
-              key={value}
-              className={cn(
-                'flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-qb-md border border-qb-line px-4 py-[15px] text-qb-caption text-qb-ink transition-[border-color,background] duration-150 ease-[ease]',
-                'has-[:checked]:border-qb-brand has-[:checked]:bg-qb-brand-soft',
-                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-qb-brand-active',
-              )}
-            >
-              <input type="radio" value={value} className="size-[18px] shrink-0 accent-qb-brand" {...register('account_type')} />
-              {t(labelKey)}
-            </label>
-          ))}
-        </div>
-      </div>
+      <AccountTypeRadios field={register('account_type')} />
 
       <div role="group" aria-labelledby={detailsId}>
         <h2 id={detailsId} className={sectionTitle}>
@@ -191,29 +160,7 @@ export function RegisterForm() {
         </Field>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <label className="mt-5 flex items-start gap-2.5 text-start text-qb-body-sm leading-[1.55] text-qb-auth-terms">
-          <input
-            type="checkbox"
-            className="mt-[3px] size-[17px] shrink-0 accent-qb-ink"
-            aria-invalid={errors.accepted_terms ? true : undefined}
-            aria-describedby={errors.accepted_terms ? 'terms-error' : undefined}
-            {...register('accepted_terms')}
-          />
-          <span>
-            {t('auth.register.terms_prefix')}{' '}
-            <Link href="/p/terms" className={termsLinkClass}>
-              {t('auth.register.terms_link')}
-            </Link>{' '}
-            {t('auth.register.terms_and')}{' '}
-            <Link href="/p/privacy" className={termsLinkClass}>
-              {t('auth.register.privacy_link')}
-            </Link>
-            {t('auth.register.terms_suffix')}
-          </span>
-        </label>
-        <FieldError id="terms-error" message={errors.accepted_terms?.message} />
-      </div>
+      <TermsCheckbox field={register('accepted_terms')} error={errors.accepted_terms?.message} />
 
       <Turnstile ref={turnstile} />
 

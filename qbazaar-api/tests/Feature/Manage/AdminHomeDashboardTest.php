@@ -173,8 +173,8 @@ it('compares a period with the one before it', function (): void {
     $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::WEEK);
     $new = tile($stats, 'users_new');
 
-    // The seeded admin and the staff member created above are signups inside the window too.
-    expect($new['value'])->toBe(5)->and($new['previous'])->toBe(1)->and($new['change'])->toBe(400);
+    // Staff signups (the seeded admin, the viewer) are never counted.
+    expect($new['value'])->toBe(3)->and($new['previous'])->toBe(1)->and($new['change'])->toBe(200);
 
     Carbon::setTestNow();
 });
@@ -357,9 +357,9 @@ it('cuts the windows and the daily series at Qatar midnight', function (): void 
     $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::TODAY);
     $days = collect($stats['series']['users'])->pluck('count', 'date');
 
-    // Today (13 Oct, Qatar) holds the 21:01 signup and the staff member; yesterday holds the 20:59 one.
-    expect(tile($stats, 'users_new')['value'])->toBe(2)
-        ->and($days['2026-10-13'])->toBe(2)
+    // Today (13 Oct, Qatar) holds the 21:01 signup; yesterday holds the 20:59 one.
+    expect(tile($stats, 'users_new')['value'])->toBe(1)
+        ->and($days['2026-10-13'])->toBe(1)
         ->and($days['2026-10-12'])->toBe(1)
         ->and(array_key_last($days->all()))->toBe('2026-10-13');
 
@@ -440,7 +440,7 @@ it('links every dashboard card to its filtered admin list for a super admin', fu
     $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::WEEK);
 
     $expected = [
-        'users_total' => route('admin.users.index', [], false),
+        'users_total' => route('admin.users.index', ['audience' => 'members'], false),
         'ads_active' => route('admin.ads.index', ['status' => 'active'], false),
         'orders_total' => route('admin.finance.orders.index', [], false),
         'orders_gmv' => route('admin.finance.orders.index', ['status' => 'completed'], false),
@@ -449,9 +449,9 @@ it('links every dashboard card to its filtered admin list for a super admin', fu
         'ads_pending' => route('admin.ads.index', ['status' => 'pending'], false),
         'ads_expired' => route('admin.ads.index', ['status' => 'expired'], false),
         'ads_rejected' => route('admin.ads.index', ['status' => 'rejected'], false),
-        'users_verified' => route('admin.users.index', ['phone_verified' => '1'], false),
-        'users_active' => route('admin.users.index', ['active' => '7'], false),
-        'users_business' => route('admin.users.index', ['account_type' => 'business'], false),
+        'users_verified' => route('admin.users.index', ['audience' => 'members', 'phone_verified' => '1'], false),
+        'users_active' => route('admin.users.index', ['audience' => 'members', 'active' => '7'], false),
+        'users_business' => route('admin.users.index', ['audience' => 'members', 'account_type' => 'business'], false),
     ];
     foreach ($expected as $key => $url) {
         expect(tile($stats, $key)['href'])->toBe($url);
@@ -513,7 +513,7 @@ it('follows the payments switch without a cache flush', function (): void {
 it('gives a staff member no link to a page they may not open', function (): void {
     $stats = app(DashboardStatsService::class)->forUser(homeStaff('moderator'), DashboardPeriod::WEEK);
 
-    expect(tile($stats, 'users_total')['href'])->toBe(route('admin.users.index', [], false))
+    expect(tile($stats, 'users_total')['href'])->toBe(route('admin.users.index', ['audience' => 'members'], false))
         ->and(collect($stats['groups'])->pluck('tiles')->flatten(1)->pluck('key')->all())->not->toContain('orders_gmv', 'commission_earned');
 
     actingAs(homeStaff('support'))->get(route('admin.dashboard'))->assertOk()

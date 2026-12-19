@@ -25,7 +25,8 @@ const CODE_LENGTH = 6;
 /** A password sign-in the API held at its new-device check, with what is needed to send a fresh code. */
 export interface PendingDeviceCheck {
   challenge: DeviceChallenge;
-  credentials: LoginInput;
+  /** Null for a social sign-in: there is no password to sign in with again. */
+  credentials: LoginInput | null;
   remember: boolean;
 }
 
@@ -46,7 +47,8 @@ function maskedPhone(sentTo: string): string {
 /**
  * verify-identity.html after a login: six boxes for the code the API texted
  * to the account's phone, the red "Resend" line and "Verify". "Resend" signs
- * in again, which is how the API issues a new challenge and code.
+ * in again, which is how the API issues a new challenge and code; after a
+ * social sign-in it sends the person back to start over.
  */
 export function DeviceVerificationStep({ pending, onChallenge, onRestart }: DeviceVerificationStepProps) {
   const completeSignIn = useCompleteSignIn();
@@ -110,9 +112,15 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
   };
 
   const resend = async () => {
+    const { credentials } = pending;
+    if (!credentials) {
+      toast.error(t('auth.errors.AUTH_012'));
+      onRestart();
+      return;
+    }
     setResending(true);
     try {
-      const result = await login(pending.credentials, { remember: pending.remember });
+      const result = await login(credentials, { remember: pending.remember });
       if (result.status === 'signed_in') {
         completeSignIn(result.data);
         return;

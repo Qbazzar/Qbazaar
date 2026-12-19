@@ -60,12 +60,14 @@ final class JwksSocialTokenVerifier implements SocialTokenVerifier
         }
 
         $name = $claims['name'] ?? null;
+        $nonce = $claims['nonce'] ?? null;
 
         return new SocialIdentity(
             provider: $provider,
             subject: $subject,
             email: strtolower($email),
             name: is_string($name) && $name !== '' ? $name : null,
+            nonce: is_string($nonce) && $nonce !== '' ? $nonce : null,
         );
     }
 
@@ -114,7 +116,7 @@ final class JwksSocialTokenVerifier implements SocialTokenVerifier
         } catch (ConnectionException|RequestException $exception) {
             Log::warning('Social sign-in key set is unreachable.', [
                 'provider' => $provider->value,
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             throw new DomainException(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE);

@@ -178,16 +178,59 @@ interface DeviceChallengeBody extends DeviceChallenge {
   device_verification_required: true;
 }
 
+/** A 200/201 session or the 202 new-device challenge, as the sign-in endpoints answer them. */
+async function toLoginResult(
+  response: { status: number; data: AuthResponseEnvelope | DeviceChallengeBody },
+  options: SignInOptions,
+): Promise<LoginResult> {
+  if (response.status === 202 && 'device_verification_required' in response.data) {
+    const { challenge_token, sent_to, expires_in, can_resend_in } = response.data;
+    return { status: 'device_check', challenge: { challenge_token, sent_to, expires_in, can_resend_in } };
+  }
+  const data = (response.data as AuthResponseEnvelope).data;
+  await persistRefreshToken(data.tokens.refresh_token, options.remember);
+  return { status: 'signed_in', data };
+}
+
 export async function login(payload: LoginPayload, options: SignInOptions = {}): Promise<LoginResult> {
   try {
-    const response = await api.post<AuthResponseEnvelope | DeviceChallengeBody>('/api/v1/auth/login', payload);
-    if (response.status === 202 && 'device_verification_required' in response.data) {
-      const { challenge_token, sent_to, expires_in, can_resend_in } = response.data;
-      return { status: 'device_check', challenge: { challenge_token, sent_to, expires_in, can_resend_in } };
-    }
-    const data = (response.data as AuthResponseEnvelope).data;
-    await persistRefreshToken(data.tokens.refresh_token, options.remember);
-    return { status: 'signed_in', data };
+    return await toLoginResult(await api.post<AuthResponseEnvelope | DeviceChallengeBody>('/api/v1/auth/login', payload), options);
+  } catch (err) {
+    throw toApiClientError(err);
+  }
+}
+
+/** Details a new person adds after their first social sign-in; `ticket` is the API's proof of the verified identity. */
+export interface SocialSignUpDetails {
+  ticket: string;
+  full_name: string;
+  phone: string;
+  account_type: 'private' | 'business';
+  accepted_terms: true;
+  language?: 'ar' | 'en';
+}
+
+/** What the browser SDKs hand over (see lib/social), or the sign-up details that complete a first sign-in. */
+export type SocialSignInBody =
+  | { code: string }
+  | { id_token: string; nonce: string; client?: 'web'; name?: string }
+  | { access_token: string }
+  | SocialSignUpDetails;
+
+/**
+ * Google / Apple / Facebook sign-in. A person the API does not know yet gets a
+ * 422 AUTH_011 whose `details` carry the `ticket` for the completion call.
+ */
+export async function socialSignIn(
+  provider: 'google' | 'apple' | 'facebook',
+  body: SocialSignInBody,
+  options: SignInOptions = {},
+): Promise<LoginResult> {
+  try {
+    return await toLoginResult(
+      await api.post<AuthResponseEnvelope | DeviceChallengeBody>(`/api/v1/auth/social/${provider}`, body),
+      options,
+    );
   } catch (err) {
     throw toApiClientError(err);
   }
