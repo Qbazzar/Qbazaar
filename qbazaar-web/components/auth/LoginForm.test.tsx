@@ -16,10 +16,15 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
 
 import { login } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
+import type { SocialSignInConfig } from '@/lib/social-sign-in';
 import { LoginForm } from './LoginForm';
 import { SocialSignInProvider } from './SocialSignInProvider';
 
 const mockLogin = vi.mocked(login);
+const ONLY_GOOGLE: SocialSignInConfig = {
+  flags: { google: true, facebook: false, apple: false },
+  ids: { google: 'google-web-client', facebook: null, apple: null },
+};
 const signedIn = {
   status: 'signed_in',
   data: {
@@ -98,15 +103,19 @@ describe('LoginForm', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('hides the social row while the web has no working sign-in flow, even if the API reports providers', () => {
+  it('shows the social row once the API reports a provider, and not before', () => {
+    const { unmount } = render(<LoginForm onDeviceCheck={vi.fn()} />);
+    expect(screen.queryByText(t('auth.social.divider'))).not.toBeInTheDocument();
+    unmount();
+
     render(
-      <SocialSignInProvider flags={{ google: true, facebook: true, apple: true }}>
+      <SocialSignInProvider config={ONLY_GOOGLE}>
         <LoginForm onDeviceCheck={vi.fn()} />
       </SocialSignInProvider>,
     );
 
-    expect(screen.queryByRole('button', { name: t('auth.social.continue_with', { provider: 'Google' }) })).not.toBeInTheDocument();
-    expect(screen.queryByText(t('auth.social.divider'))).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('auth.social.continue_with', { provider: 'Google' }) })).toBeInTheDocument();
+    expect(screen.getByText(t('auth.social.divider'))).toBeInTheDocument();
   });
 
   it('explains a just-deactivated account', () => {

@@ -1,30 +1,44 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/toast', () => ({ toast: { info: vi.fn() } }));
 
 import { t } from '@/lib/i18n/messages';
-import { NO_SOCIAL_SIGN_IN, WEB_FLOW_READY, parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
+import {
+  NO_SOCIAL_SIGN_IN,
+  parseSocialSignInConfig,
+  type SocialProviderId,
+  type SocialSignInConfig,
+} from '@/lib/social-sign-in';
 import { SocialSignIn } from './SocialSignIn';
 import { SocialSignInProvider } from './SocialSignInProvider';
 
+const ID_OF: Record<SocialProviderId, string> = { google: 'g-web', facebook: 'f-app', apple: 'a-service' };
+
+function configWith(...on: SocialProviderId[]): SocialSignInConfig {
+  const config: SocialSignInConfig = structuredClone(NO_SOCIAL_SIGN_IN);
+  for (const id of on) {
+    config.flags[id] = true;
+    config.ids[id] = ID_OF[id];
+  }
+  return config;
+}
+
 const tile = (provider: string) => screen.queryByRole('button', { name: t('auth.social.continue_with', { provider }) });
 
-const ALL_READY: SocialSignInFlags = { google: true, facebook: true, apple: true };
-
-function renderWith(flags?: SocialSignInFlags, webFlowReady: SocialSignInFlags = ALL_READY) {
+function renderWith(config?: SocialSignInConfig) {
   return render(
-    flags ? (
-      <SocialSignInProvider flags={flags}>
-        <SocialSignIn webFlowReady={webFlowReady} />
+    config ? (
+      <SocialSignInProvider config={config}>
+        <SocialSignIn />
       </SocialSignInProvider>
     ) : (
-      <SocialSignIn webFlowReady={webFlowReady} />
+      <SocialSignIn />
     ),
   );
 }
 
-describe('SocialSignIn', () => {
+describe('SocialSignIn visibility', () => {
   it('renders nothing, divider included, when no provider is configured', () => {
     const { container } = renderWith(NO_SOCIAL_SIGN_IN);
 
@@ -37,68 +51,40 @@ describe('SocialSignIn', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders nothing when the API reports providers but the web flow is not ready', () => {
-    const { container } = renderWith(ALL_READY, NO_SOCIAL_SIGN_IN);
+  it.each([
+    ['google', 'Google'],
+    ['apple', 'Apple'],
+    ['facebook', 'Facebook'],
+  ] as const)('shows only %s when only it is configured', (id, name) => {
+    renderWith(configWith(id));
 
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('renders nothing by default today, because no web flow has shipped', () => {
-    const { container } = render(
-      <SocialSignInProvider flags={ALL_READY}>
-        <SocialSignIn />
-      </SocialSignInProvider>,
-    );
-
-    expect(WEB_FLOW_READY).toEqual(NO_SOCIAL_SIGN_IN);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('needs both the API flag and the web flow for a tile', () => {
-    renderWith({ google: true, facebook: false, apple: true }, { google: true, facebook: true, apple: false });
-
-    expect(tile('Google')).toBeInTheDocument();
-    expect(tile('Apple')).not.toBeInTheDocument();
-  });
-
-  it('shows only Google when only Google is configured', () => {
-    renderWith({ google: true, facebook: false, apple: false });
-
-    expect(tile('Google')).toBeInTheDocument();
-    expect(tile('Facebook')).not.toBeInTheDocument();
-    expect(tile('Apple')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(tile(name)).toBeInTheDocument();
     expect(screen.getByText(t('auth.social.divider'))).toBeInTheDocument();
   });
 
   it('shows all three in their usual order when all are configured', () => {
-    renderWith({ google: true, facebook: true, apple: true });
+    renderWith(configWith('google', 'facebook', 'apple'));
 
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(['Google', 'Facebook', 'Apple'].map((provider) => t('auth.social.continue_with', { provider })));
   });
-
-  it('still tells a visitor the sign-in is not available yet on click', async () => {
-    const { toast } = await import('@/lib/toast');
-    renderWith({ google: true, facebook: false, apple: false });
-
-    fireEvent.click(tile('Google')!);
-
-    expect(toast.info).toHaveBeenCalledWith(t('auth.social.unavailable', { provider: 'Google' }));
-  });
 });
 
-describe('parseSocialSignInFlags', () => {
-  it('accepts only literal true values', () => {
-    expect(parseSocialSignInFlags({ auth: { google: true, apple: 'true', facebook: 1 } })).toEqual({
-      google: true,
-      facebook: false,
-      apple: false,
+describe('parseSocialSignInConfig', () => {
+  it('needs the literal true and a public id', () => {
+    const config = parseSocialSignInConfig({
+      auth: { google: true, apple: true, facebook: 1 },
+      auth_ids: { google_client_id: ' g-web ', apple_service_id: '', facebook_app_id: 'f-app' },
     });
+
+    expect(config.flags).toEqual({ google: true, facebook: false, apple: false });
+    expect(config.ids.google).toBe('g-web');
   });
 
   it('hides everything for a missing or malformed answer', () => {
-    for (const data of [null, undefined, 'x', {}, { auth: 'x' }, { auth: null }]) {
-      expect(parseSocialSignInFlags(data)).toEqual(NO_SOCIAL_SIGN_IN);
+    for (const data of [null, undefined, 'x', {}, { auth: 'x' }, { auth: { google: true } }, { auth_ids: {} }]) {
+      expect(parseSocialSignInConfig(data)).toEqual(NO_SOCIAL_SIGN_IN);
     }
   });
 });

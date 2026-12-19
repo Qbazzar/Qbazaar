@@ -4,9 +4,8 @@ import { toast } from '@/lib/toast';
 
 import { focusRing } from '@/components/design-system/focus-ring';
 import { AppleLoginIcon, FacebookLoginIcon, GoogleLoginIcon } from '@/components/design-system/icons';
-import { useSocialSignInFlags } from './SocialSignInProvider';
+import { useSocialSignInConfig } from './SocialSignInProvider';
 import { t } from '@/lib/i18n/messages';
-import { WEB_FLOW_READY, type SocialSignInFlags } from '@/lib/social-sign-in';
 import { cn } from '@/lib/utils';
 
 const PROVIDERS = [
@@ -20,13 +19,12 @@ const PROVIDERS = [
  * tiles with the reference's 26 px logos, then "or continue with" between
  * two hairlines.
  *
- * A tile shows only when the API reports its provider as configured and the
- * web has a working flow for it (WEB_FLOW_READY); with none left the whole
- * block, divider included, is gone.
+ * A tile shows only when the API reports its provider as configured for the
+ * web; with none left the whole block, divider included, is gone.
  */
-export function SocialSignIn({ webFlowReady = WEB_FLOW_READY }: { webFlowReady?: SocialSignInFlags }) {
-  const flags = useSocialSignInFlags();
-  const enabled = PROVIDERS.filter(({ id }) => flags[id] && webFlowReady[id]);
+export function SocialSignIn() {
+  const { flags } = useSocialSignInConfig();
+  const enabled = PROVIDERS.filter(({ id }) => flags[id]);
   if (enabled.length === 0) return null;
 
   return (

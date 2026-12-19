@@ -10,7 +10,7 @@ import { FeaturesProvider } from '@/components/features/FeaturesProvider';
 import { LocaleProvider } from '@/components/i18n/LocaleProvider';
 import { TurnstileKeyProvider } from '@/components/auth/TurnstileKeyProvider';
 import { SocialSignInProvider } from '@/components/auth/SocialSignInProvider';
-import { getPaymentsEnabled, getSocialSignInFlags, getTurnstileSiteKey } from '@/lib/features-server';
+import { getPaymentsEnabled, getSocialSignInConfig, getTurnstileSiteKey } from '@/lib/features-server';
 import { dirFor } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
@@ -53,7 +53,7 @@ export default async function RootLayout({
     resolveServerLocale(),
     getPaymentsEnabled(),
     getTurnstileSiteKey(),
-    getSocialSignInFlags(),
+    getSocialSignInConfig(),
   ]);
 
   return (
@@ -71,7 +71,7 @@ export default async function RootLayout({
             <Providers>
               <FeaturesProvider payments={payments}>
                 <TurnstileKeyProvider siteKey={turnstileKey}>
-                  <SocialSignInProvider flags={socialSignIn}>
+                  <SocialSignInProvider config={socialSignIn}>
                     <SiteHeaderGate />
                     <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">
                       {children}

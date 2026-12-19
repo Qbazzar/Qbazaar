@@ -2,16 +2,16 @@
 
 import { createContext, use, type ReactNode } from 'react';
 
-import { NO_SOCIAL_SIGN_IN, type SocialSignInFlags } from '@/lib/social-sign-in';
+import { NO_SOCIAL_SIGN_IN, type SocialSignInConfig } from '@/lib/social-sign-in';
 
 // Fails closed: until the layout answers, no provider is offered.
-const SocialSignInContext = createContext<SocialSignInFlags>(NO_SOCIAL_SIGN_IN);
+const SocialSignInContext = createContext<SocialSignInConfig>(NO_SOCIAL_SIGN_IN);
 
 /** Hands the providers the layout read from the API's public settings to the login card. */
-export function SocialSignInProvider({ flags, children }: { flags: SocialSignInFlags; children: ReactNode }) {
-  return <SocialSignInContext value={flags}>{children}</SocialSignInContext>;
+export function SocialSignInProvider({ config, children }: { config: SocialSignInConfig; children: ReactNode }) {
+  return <SocialSignInContext value={config}>{children}</SocialSignInContext>;
 }
 
-export function useSocialSignInFlags(): SocialSignInFlags {
+export function useSocialSignInConfig(): SocialSignInConfig {
   return use(SocialSignInContext);
 }

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { parsePaymentsFlag } from '@/lib/features';
 import { fetchApiData } from '@/lib/seo';
-import { parseSocialSignInFlags, type SocialSignInFlags } from '@/lib/social-sign-in';
+import { parseSocialSignInConfig, type SocialSignInConfig } from '@/lib/social-sign-in';
 import { TURNSTILE_SITE_KEY, parseTurnstileSiteKey } from '@/lib/turnstile';
 
 /** The switch changes rarely; a minute keeps the layout off the API on every request. */
@@ -50,10 +50,10 @@ export async function getTurnstileSiteKey(): Promise<string> {
 }
 
 /**
- * Which social sign-in buttons the login card shows. Each one needs its provider
- * configured in the API; an unreachable or older API answers "none".
+ * Which social sign-in buttons the login card shows, with the public ids their
+ * SDKs need. Each one needs its provider configured in the API; an unreachable or older API answers "none".
  */
-export async function getSocialSignInFlags(): Promise<SocialSignInFlags> {
+export async function getSocialSignInConfig(): Promise<SocialSignInConfig> {
   const data = await fetchPublicSettings();
-  return parseSocialSignInFlags(data);
+  return parseSocialSignInConfig(data);
 }
