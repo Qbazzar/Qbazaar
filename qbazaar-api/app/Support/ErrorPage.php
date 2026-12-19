@@ -128,7 +128,10 @@ final class ErrorPage
         }
         $face = static fn (string $name, string $url, string $weight, string $range): string => sprintf(
             "@font-face{font-family:'%s';src:url('%s') format('woff2');font-weight:%s;font-display:swap;unicode-range:%s}",
-            $name, e($url), $weight, $range,
+            $name,
+            e($url),
+            $weight,
+            $range,
         );
         $latin = 'U+0000-00FF,U+2000-206F,U+20AC';
 
