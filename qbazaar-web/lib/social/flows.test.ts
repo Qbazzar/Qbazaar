@@ -2,15 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CodeClientConfig } from './google';
 
-const scripts = () => Array.from(document.head.querySelectorAll('script'));
+// The test DOM would try to fetch an appended script and fail it at once, so the tags are captured instead.
+let added: HTMLScriptElement[] = [];
+const scripts = () => added;
 const finishLoading = () => scripts().forEach((script) => script.dispatchEvent(new Event('load')));
 
 beforeEach(() => {
   vi.resetModules();
-  document.head.innerHTML = '';
+  added = [];
+  vi.spyOn(document.head, 'appendChild').mockImplementation((node) => {
+    added.push(node as HTMLScriptElement);
+    return node;
+  });
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   delete window.google;
   delete window.AppleID;
   delete window.FB;
@@ -45,7 +52,7 @@ describe('provider SDK loading', () => {
     await expect(first).rejects.toThrow('social_script_failed');
 
     void loadScript('https://example.test/sdk.js');
-    expect(scripts()).toHaveLength(1);
+    expect(scripts()).toHaveLength(2);
   });
 });
 
