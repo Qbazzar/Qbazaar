@@ -16,6 +16,7 @@ use App\Services\Admin\EntityTimeline;
 use App\Services\Admin\StaffHierarchy;
 use App\Services\Admin\TwoFactor\StaffTwoFactorService;
 use App\Services\Admin\UserDetailTabs;
+use App\Services\Admin\Users\UserListFilters;
 use App\Services\Moderation\SanctionService;
 use App\Services\Users\UserModerationService;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -27,7 +28,10 @@ use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
-    public function __construct(private readonly StaffHierarchy $hierarchy) {}
+    public function __construct(
+        private readonly StaffHierarchy $hierarchy,
+        private readonly UserListFilters $listFilters,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -54,6 +58,7 @@ class UserController extends Controller
                         ->orWhere('phone', 'like', "%{$search}%");
                 }),
             )
+            ->tap(fn ($query) => $this->listFilters->apply($query, $request))
             ->latest()
             ->paginate(20)
             ->withQueryString();
