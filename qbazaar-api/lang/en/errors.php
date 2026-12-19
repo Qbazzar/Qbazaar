@@ -80,6 +80,9 @@ return [
             'provider' => [
                 'unavailable' => 'This sign-in method is not available right now.',
             ],
+            'email' => [
+                'missing' => 'Your Facebook account did not share an email address, so we cannot sign you in with it. Add a confirmed email to Facebook or use another sign-in method.',
+            ],
         ],
         'password' => [
             'login' => [

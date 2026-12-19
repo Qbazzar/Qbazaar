@@ -13,6 +13,8 @@ runs:
     # .env.example below only supplies what is not listed here. GITHUB_ENV carries it to this job's later steps.
     # APP_ENV=local and PAYMENTS_ENABLED=true are deliberate: the pages the payments switch hides (wallet, orders) must stay
     # in the comparison, and the local environment is what the design's demo data and the demo login are built for.
+    # The fake provider keys make the login page render all three social tiles like the design; the SDKs load only on
+    # hover, focus or touch, so the run makes no external call.
     # CACHE_STORE=array lives for one request, so the send limits never accumulate across the gate's requests; payments
     # are off by default (PR #357), the pages they hide stay in the comparison; the request limits exist for the public
     # API, not for a throwaway stack hit by many page loads from one address.
@@ -33,6 +35,11 @@ runs:
         DB_PASSWORD=
         CACHE_STORE=array
         PAYMENTS_ENABLED=true
+        GOOGLE_WEB_CLIENT_ID=parity-local-google-web-client
+        GOOGLE_CLIENT_SECRET=parity-local-google-secret
+        APPLE_SERVICE_ID=parity.local.apple.service
+        FACEBOOK_APP_ID=000000000000000
+        FACEBOOK_APP_SECRET=parity-local-facebook-secret
         SESSION_DRIVER=file
         QUEUE_CONNECTION=sync
         SCOUT_DRIVER=collection

@@ -36,6 +36,7 @@ enum ErrorCode: string
     case AUTH_SOCIAL_TOKEN_INVALID = 'AUTH_013';
     case AUTH_PASSWORD_LOGIN_DISABLED = 'AUTH_014';
     case AUTH_SOCIAL_PROVIDER_UNAVAILABLE = 'AUTH_015';
+    case AUTH_SOCIAL_EMAIL_MISSING = 'AUTH_016';
     case TURNSTILE_FAILED = 'TURNSTILE_001';
 
     // ── Users (Sprint 2) ────────────────────────────────────────────
@@ -223,6 +224,7 @@ enum ErrorCode: string
             self::AUTH_EMAIL_EXISTS,
             self::AUTH_PHONE_EXISTS,
             self::AUTH_REGISTRATION_REQUIRED,
+            self::AUTH_SOCIAL_EMAIL_MISSING,
             self::TURNSTILE_FAILED,
             self::USER_PASSWORD_CURRENT_REQUIRED,
             self::USER_DEACTIVATION_PASSWORD_REQUIRED,

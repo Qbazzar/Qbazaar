@@ -134,7 +134,7 @@ it('rejects a token the verifier refuses', function (): void {
 });
 
 it('answers 404 for an unsupported provider', function (): void {
-    postJson('/api/v1/auth/social/facebook', ['id_token' => 'good-token'])->assertNotFound();
+    postJson('/api/v1/auth/social/myspace', ['id_token' => 'good-token'])->assertNotFound();
 });
 
 it('requires the id_token', function (): void {

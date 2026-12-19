@@ -39,6 +39,7 @@ class IntegrationConfigApplier
         $this->sms();
         $this->google();
         $this->apple();
+        $this->facebook();
         $this->push();
         $this->turnstile();
         $this->payment();
@@ -133,6 +134,7 @@ class IntegrationConfigApplier
     private function google(): void
     {
         $this->appendClientId('services.google.client_ids', $this->settings->get(IntegrationSetting::GOOGLE_CLIENT_ID));
+        $this->set('services.google.web_client_id', $this->settings->get(IntegrationSetting::GOOGLE_CLIENT_ID));
         $this->set('services.google.client_secret', $this->settings->get(IntegrationSetting::GOOGLE_CLIENT_SECRET));
         $this->set('services.google.ga4_measurement_id', $this->settings->get(IntegrationSetting::GOOGLE_GA4_MEASUREMENT_ID));
     }
@@ -140,9 +142,16 @@ class IntegrationConfigApplier
     private function apple(): void
     {
         $this->appendClientId('services.apple.client_ids', $this->settings->get(IntegrationSetting::APPLE_SERVICE_ID));
+        $this->set('services.apple.web_service_id', $this->settings->get(IntegrationSetting::APPLE_SERVICE_ID));
         $this->set('services.apple.team_id', $this->settings->get(IntegrationSetting::APPLE_TEAM_ID));
         $this->set('services.apple.key_id', $this->settings->get(IntegrationSetting::APPLE_KEY_ID));
         $this->set('services.apple.private_key', $this->settings->get(IntegrationSetting::APPLE_PRIVATE_KEY));
+    }
+
+    private function facebook(): void
+    {
+        $this->set('services.facebook.app_id', $this->settings->get(IntegrationSetting::FACEBOOK_APP_ID));
+        $this->set('services.facebook.app_secret', $this->settings->get(IntegrationSetting::FACEBOOK_APP_SECRET));
     }
 
     private function push(): void

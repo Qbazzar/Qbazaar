@@ -23,6 +23,12 @@ describe('security headers', () => {
     expect(headers['Strict-Transport-Security']).toBe('max-age=31536000; includeSubDomains');
   });
 
+  it('leaves script and connection sources open, so the social sign-in SDKs can load on intent', async () => {
+    const policy = (await headersFor('/:path*'))['Content-Security-Policy'];
+
+    expect(policy).not.toMatch(/script-src|connect-src|frame-src|default-src/);
+  });
+
   it('does not name the framework in responses', () => {
     expect(nextConfig.poweredByHeader).toBe(false);
   });
