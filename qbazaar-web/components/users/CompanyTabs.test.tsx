@@ -33,19 +33,19 @@ describe('CompanyTabs', () => {
   it('opens on the ads, with their count in the tab', () => {
     renderTabs();
 
-    expect(screen.getByRole('tab', { name: 'Ads (8,429)' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Our Listings (8,429)' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('ads grid')).toBeVisible();
   });
 
-  it('shows the company description under "About us"', async () => {
+  it('shows the company description under "About Us"', async () => {
     renderTabs();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'About us' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'About Us' }));
 
     expect(screen.getByText('Real estate in West Bay since 2010.')).toBeVisible();
   });
 
-  it('shows the imprint and contact under "Legal Info"', () => {
+  it('shows the imprint and contact under "Legal Information"', () => {
     renderTabs({ defaultTab: 'legal' });
 
     expect(screen.getByRole('heading', { name: 'Imprint' })).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe('CompanyTabs', () => {
     renderTabs({ business: null, defaultTab: 'about' });
 
     expect(screen.getByText("This company hasn't added a description yet.")).toBeVisible();
-    await userEvent.click(screen.getByRole('tab', { name: 'Legal Info' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Legal Information' }));
     expect(screen.getByText("This company hasn't added its legal details yet.")).toBeVisible();
   });
 });

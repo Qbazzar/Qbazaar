@@ -1,17 +1,19 @@
 {
   "brand": {
-    "name": "QBazaar",
-    "tagline": "Qatar's friendly classifieds marketplace",
-    "description": "Buy, sell and discover near you in Qatar.",
-    "category_description": "Browse {name} ads in Qatar on QBazaar.",
-    "seller_description": "{name} on QBazaar: ads and offers from a seller in Qatar.",
+    "name": "Q Bazaar",
+    "tagline": "Classifieds in Qatar",
+    "description": "Discover offers from individuals and businesses in Qatar. Search by category and location, post your listing and contact advertisers about what matters to you.",
+    "category_description": "Browse {name} ads in Qatar on Q Bazaar.",
+    "seller_description": "{name} on Q Bazaar: ads and offers from a seller in Qatar.",
     "paged_title": "{title} – Page {page}",
-    "ads_description": "Browse the latest ads in Qatar on QBazaar: cars, property, electronics and more.",
-    "categories_description": "Every category of QBazaar in one place: find what you need in Qatar."
+    "ads_description": "Browse the latest ads in Qatar on Q Bazaar: cars, property, electronics and more.",
+    "categories_description": "Every category of Q Bazaar in one place: find what you need in Qatar.",
+    "title_default": "Q Bazaar | Classifieds in Qatar",
+    "title_template": "%s | Q Bazaar"
   },
   "common": {
     "loading": "Loading…",
-    "error": "Something went wrong, please retry",
+    "error": "This information could not be loaded right now. Try again.",
     "retry": "Retry",
     "cancel": "Cancel",
     "save": "Save",
@@ -47,17 +49,17 @@
       "register": "Create account"
     },
     "login": {
-      "welcome_prefix": "Welcome to",
-      "welcome_brand": "QBAZAAR",
-      "tagline": "Discover, buy, and sell with ease. Connect with a diverse community and\nexplore thousands of products all in one place.",
+      "welcome_prefix": "Welcome Back to",
+      "welcome_brand": "Q Bazaar",
+      "tagline": "Log in to manage your listings, conversations and account activity. New here? Create an account to get started.",
       "title": "Welcome back",
-      "subtitle": "Sign in to your QBazaar account.",
-      "identifier_label": "Email",
+      "subtitle": "Sign in to your Q Bazaar account.",
+      "identifier_label": "Email Address",
       "identifier_placeholder": "example@gmail.com",
       "password_label": "Password",
       "password_placeholder": "********",
       "forgot": "Forgot Password?",
-      "submit": "Login",
+      "submit": "Log In",
       "submitting": "Signing you in…",
       "no_account": "You didn't have an account?",
       "go_to_register": "Signup",
@@ -67,36 +69,36 @@
       "remember": "Remember me"
     },
     "register": {
-      "heading": "Create an account",
-      "tagline": "Join Bazaar to buy and sell locally.",
+      "heading": "Get Started with Your Q Bazaar Account",
+      "tagline": "Choose the right account type and enter contact details you can access for verification and follow-up messages. Use your account to post listings and communicate about offers.",
       "usage_question": "How would you like to use classifieds?",
       "login_details": "Your login details",
       "submit_free": "Register For Free",
       "title": "Create your account",
       "subtitle": "It takes less than a minute.",
-      "full_name_label": "Full name",
+      "full_name_label": "Full Name",
       "full_name_placeholder": "Sara Al-Mansoori",
-      "email_label": "Email",
+      "email_label": "Email Address",
       "email_placeholder": "example@gmail.com",
       "password_label": "Password",
       "password_placeholder": "********",
       "account_type_label": "Account type",
-      "account_type_private": "Private",
-      "account_type_business": "Commercial",
-      "terms_prefix": "Our",
+      "account_type_private": "Personal Account",
+      "account_type_business": "Business Account",
+      "terms_prefix": "I agree to the",
       "terms_link": "Terms of Use",
-      "terms_and": "apply. Information on processing can be found in our",
-      "privacy_link": "privacy policy",
-      "submit": "Create account",
+      "terms_and": ". The",
+      "privacy_link": "Privacy Policy",
+      "submit": "Create Account",
       "submitting": "Creating your account…",
       "have_account": "You already have an account?",
       "go_to_login": "Login",
       "success": "Account created",
-      "terms_suffix": "."
+      "terms_suffix": " explains how my data is processed."
     },
     "phone": {
-      "country_label": "Code Country",
-      "number_label": "Phone number",
+      "country_label": "Country Code",
+      "number_label": "Phone Number",
       "number_placeholder": "5551 2345",
       "note": "You will then receive a text message containing a verification code on the number provided.",
       "countries": {
@@ -109,15 +111,15 @@
     },
     "verify_otp": {
       "heading": "Verify Your Identity",
-      "enter_below": "Enter the code below to continue.",
+      "enter_below": "Keep the code private and check your number if the message does not arrive.",
       "no_code": "You haven't received any code?",
       "title": "Verify your phone",
-      "subtitle": "We've sent a verification code to",
+      "subtitle": "Enter the code sent to",
       "code_label": "Verification code",
       "code_aria_box": "Code digit {index}",
       "submit": "Verify",
       "submitting": "Verifying…",
-      "resend_now": "Resend",
+      "resend_now": "Resend Code",
       "back_to_login": "Back to sign in",
       "success_title": "Phone verified",
       "continue": "Continue",
@@ -130,14 +132,14 @@
     },
     "forgot_password": {
       "title": "Reset Password",
-      "subtitle": "Please enter your email address. You will then receive an\nemail with further instructions.",
-      "email_label": "Email",
+      "subtitle": "Enter the email address linked to your account to receive reset instructions.",
+      "email_label": "Email Address",
       "email_placeholder": "example@gmail.com",
       "submit": "Send",
       "submitting": "Sending…",
       "success_title": "Check your email",
-      "success_sent_to": "We've sent a verification link to",
-      "success_click_link": "Click the link in the email to continue.",
+      "success_sent_to": "If an account is associated with this email address, you will receive reset instructions at",
+      "success_click_link": "Check your spam folder as well.",
       "tips_title": "Didn't get it?",
       "tips": {
         "spam": "Check your spam or junk folder — it may have been filtered automatically.",
@@ -167,7 +169,7 @@
       "checking_title": "Verifying your email…",
       "checking_body": "Just a moment.",
       "success_title": "Email verified",
-      "success_body": "Thanks for confirming your email. You now have full access to QBazaar.",
+      "success_body": "Thanks for confirming your email. You now have full access to Q Bazaar.",
       "continue": "Continue",
       "expired_title": "Link expired",
       "expired_body": "This verification link is no longer valid or has already been used. You can request a fresh one.",
@@ -176,7 +178,7 @@
       "resend_failed": "We couldn't send the link, please try again",
       "missing_params_title": "Incomplete link",
       "missing_params_body": "The link you followed is missing the data we need to verify your email.",
-      "meta_description": "Confirm your QBazaar email address."
+      "meta_description": "Confirm your Q Bazaar email address."
     },
     "errors": {
       "full_name_min": "Name is too short (min 3 characters)",
@@ -197,17 +199,17 @@
       "otp_invalid_format": "Enter the full 6-digit code",
       "reset_token_required": "Reset token is missing",
       "reset_link_invalid": "This reset link has expired or was already used. Please request a new one.",
-      "AUTH_001": "Invalid credentials",
+      "AUTH_001": "We couldn't log you in with these details. Check your email and password or use account recovery.",
       "AUTH_002": "Your account is suspended — please contact support",
       "AUTH_003": "Please verify your phone number first",
-      "AUTH_004": "This code has expired, request a new one",
+      "AUTH_004": "This code has expired. Request a new code to continue.",
       "AUTH_005": "Incorrect code, please double-check and try again",
       "AUTH_006": "Too many attempts, please wait a moment",
       "AUTH_007": "This email is already registered",
       "AUTH_008": "This phone number is already registered",
-      "AUTH_009": "Your session expired, please sign in again",
+      "AUTH_009": "Your session has expired. Log in to continue.",
       "AUTH_010": "Invalid session",
-      "VALIDATION_FAILED": "Please review the highlighted fields",
+      "VALIDATION_FAILED": "Review the highlighted fields to complete your submission.",
       "RATE_LIMIT_EXCEEDED": "Too many attempts, try again later",
       "TURNSTILE_001": "The security check failed, please try again",
       "network": "Could not reach the server",
@@ -345,7 +347,7 @@
       "language_ar": "Arabic",
       "language_en": "English",
       "bio_label": "Short bio",
-      "bio_placeholder": "Tell other QBazaar members a bit about yourself (optional).",
+      "bio_placeholder": "Tell other Q Bazaar members a bit about yourself (optional).",
       "bio_hint": "Up to 280 characters.",
       "submit": "Save changes",
       "submitting": "Saving…",
@@ -394,7 +396,7 @@
     },
     "verification": {
       "title": "Verification",
-      "subtitle": "Boost trust on QBazaar by completing the verification steps.",
+      "subtitle": "Boost trust on Q Bazaar by completing the verification steps.",
       "channels": {
         "email": "Email address",
         "phone": "Phone number",
@@ -418,14 +420,14 @@
     },
     "privacy": {
       "title": "Privacy",
-      "subtitle": "Control what other QBazaar members can see about you.",
+      "subtitle": "Control what other Q Bazaar members can see about you.",
       "fields": {
         "show_phone_title": "Show phone number",
         "show_phone_desc": "Let visitors see your phone number on your profile and ads.",
         "show_email_title": "Show email",
         "show_email_desc": "Show your email address to signed-in members.",
         "allow_chat_title": "Allow chat",
-        "allow_chat_desc": "Let buyers message you directly through QBazaar.",
+        "allow_chat_desc": "Let buyers message you directly through Q Bazaar.",
         "indexed_by_search_title": "Indexed by search engines",
         "indexed_by_search_desc": "Allow search engines to index your public profile."
       },
@@ -446,7 +448,7 @@
     "data": {
       "export": {
         "title": "Export my data",
-        "body": "Download a copy of your QBazaar data — profile, ads, messages, and activity history. We'll prepare the archive and email you a secure download link.",
+        "body": "Download a copy of your Q Bazaar data — profile, ads, messages, and activity history. We'll prepare the archive and email you a secure download link.",
         "submit": "Request export",
         "submitting": "Queuing your export…",
         "queued_title": "Your export is being prepared",
@@ -667,7 +669,7 @@
         },
         "newsletters": {
           "title": "News and tips",
-          "description": "Product news, offers and selling tips from QBazaar"
+          "description": "Product news, offers and selling tips from Q Bazaar"
         }
       }
     },
@@ -683,9 +685,9 @@
       "joined": "Member since {date}",
       "tabs": {
         "ads": "Ads",
-        "company_ads": "Ads ({count})",
-        "about_us": "About us",
-        "legal": "Legal Info"
+        "company_ads": "Our Listings ({count})",
+        "about_us": "About Us",
+        "legal": "Legal Information"
       },
       "ads_empty_title": "No active ads",
       "ads_empty_body": "{name} doesn't have any active ads right now.",
@@ -696,7 +698,7 @@
         "private": "Private Seller",
         "business": "Business Seller"
       },
-      "info": "Info",
+      "info": "Contact Information",
       "followers": "Followers",
       "member_since": "Member Since",
       "ads_number": "Ads no.",
@@ -726,7 +728,7 @@
         "email": "Email",
         "website": "Website",
         "address": "Address",
-        "hours": "Opening hours",
+        "hours": "Opening Hours",
         "closed": "Closed"
       },
       "legal": {
@@ -802,13 +804,13 @@
       "one": "{count} review",
       "other": "{count} reviews"
     },
-    "empty": "No reviews yet.",
+    "empty": "No reviews have been published yet.",
     "rate_seller": "Rate the seller",
     "rating_label": "Your rating",
     "stars": "{count} of {max} stars",
     "stars_label": "{rating} out of {max}",
     "comment_label": "Your comment",
-    "comment_placeholder": "Share your experience with this seller (optional)",
+    "comment_placeholder": "Share your genuine experience with the advertiser. Include useful details respectfully and protect your own and others' personal information.",
     "submit": "Submit review",
     "submit_success": "Thanks, your review was sent",
     "deleted_user": "Former member",
@@ -890,7 +892,7 @@
     "not_found": {
       "heading": "No results found",
       "title": "Search Not Found",
-      "text": "We couldn’t find anything matching your search.",
+      "text": "We couldn't find listings matching your selections. Try another search term, expand the area or remove a filter.",
       "recommended": "Recommended for you",
       "load_more": "Load More Ads"
     },
@@ -901,14 +903,14 @@
         "one": "filter applied",
         "other": "filters applied"
       },
-      "apply": "Apply Filter",
-      "reset_all": "Reset All",
+      "apply": "Apply Filters",
+      "reset_all": "Clear Filters",
       "all_type": "All Type",
       "category": "Category",
       "price": "Price",
       "price_min_label": "Minimum price (QAR)",
       "price_max_label": "Maximum price (QAR)",
-      "cities": "Cities",
+      "cities": "Location",
       "place_in": "{place}, {city}",
       "select_search": "Search the options",
       "select_search_placeholder": "Search..",
@@ -924,7 +926,7 @@
         "delivery": "Shipping Available",
         "pickup_only": "Local Pickup Only"
       },
-      "seller": "Seller",
+      "seller": "Advertiser type",
       "seller_options": {
         "private": "Private",
         "business": "Dealer"
@@ -988,14 +990,14 @@
       "ad_type": "Ad Type",
       "ad_title": "Ad Title",
       "ad_title_placeholder": "e.g. Clean Mercedes Benz 2020..",
-      "ad_title_hint": "A clear, specific title helps buyers find your ad.",
+      "ad_title_hint": "What are you offering? Include the type, model or most important distinguishing detail.",
       "category": "Category",
       "category_placeholder": "e.g. Fashion & Beauty > Skincare",
       "category_select": "Select",
       "images": "Images",
       "description": "Description",
       "description_placeholder": "Describe the condition, what's included and why you're selling",
-      "description_hint": "It is recommended to write at least 30 words to build trust."
+      "description_hint": "Explain the condition, specifications and included accessories. Mention any defects or material conditions."
     },
     "ad_type": {
       "offering": "Offering",
@@ -1031,7 +1033,7 @@
     },
     "photos": {
       "drop": "Drop images here Or click to select files from your device",
-      "limits": "You can add up to {max} images (Max 12MB per image)",
+      "limits": "Add clear photos that you have the right to use, up to {max} images (max 12MB per image).",
       "list_label": "Ad photos",
       "photo_label": "Photo {n} of {total}",
       "cover": "Cover",
@@ -1207,21 +1209,21 @@
       "eyebrow": "Qatar marketplace",
       "headline": "Qatar's friendly classifieds marketplace",
       "cta_browse": "Browse ads",
-      "title_start": "Find Anything",
-      "title_accent": "Near",
-      "title_end": "You",
-      "tagline": "Buy and sell locally — cars, apartments, electronics, furniture & more. Made for Qatar."
+      "title_start": "Find What",
+      "title_accent": "You Need",
+      "title_end": "in Qatar",
+      "tagline": "Browse listings from individuals and businesses across vehicles, property, electronics, services and more. Compare details, contact advertisers or post your own listing to reach interested people."
     },
     "sections": {
       "top_categories": "Top categories",
       "latest_ads": "Latest ads",
-      "categories_title": "Browse Categories",
-      "categories_sub": "Explore top items in your area",
+      "categories_title": "Categories",
+      "categories_sub": "Start with what interests you. Choose a category and explore the available listings.",
       "view_all": "View All",
-      "recommended_title": "Recommended for you",
-      "recommended_sub": "Fresh deals posted in the last 24 hours",
-      "companies_title": "Featured Companies",
-      "companies_sub": "Find trusted businesses near you.",
+      "recommended_title": "Featured Listings",
+      "recommended_sub": "Offers worth exploring. Browse listings across categories and review the details that matter to you.",
+      "companies_title": "Businesses",
+      "companies_sub": "Discover businesses on Q Bazaar. Explore their listings and information, and contact them about what you need.",
       "best_selling_title": "Best Selling",
       "best_selling_sub": "Trending items people love."
     },
@@ -1230,7 +1232,7 @@
       "free_to_post": "Free to post"
     },
     "search": {
-      "keyword": "Search",
+      "keyword": "What are you looking for?",
       "category": "Choose Category",
       "location": "Location",
       "distance": "Distance",
@@ -1242,9 +1244,9 @@
       "distance_needs_place": "Choose a location to search by distance"
     },
     "places": {
-      "title_start": "Find Places",
-      "title_middle": "Around Your",
-      "title_accent": "Location"
+      "title_start": "Explore Listings",
+      "title_middle": "by City or",
+      "title_accent": "Area"
     },
     "cities": {
       "browse_aria": "Browse ads in {city}"
@@ -1291,7 +1293,7 @@
       "cancel": "Back to home",
       "next": "Next",
       "back": "Back",
-      "published": "Your ad is now live",
+      "published": "Your listing is live. Open its page and respond to enquiries from interested people.",
       "steps": {
         "category": "Category",
         "category_subtitle": "Pick the category that fits best — you can refine later.",
@@ -1325,20 +1327,20 @@
       },
       "gallery": "Photos of {title}",
       "slide": "Photo {current} of {total}",
-      "technical_data": "Technical Data",
+      "technical_data": "Specifications",
       "features": "Features & Extras",
       "condition": "Condition",
-      "seller": "Seller",
+      "seller": "Advertiser Information",
       "seller_ads": {
         "one": "{count} Ad",
         "other": "{count} Ads"
       },
       "seller_ads_title": "Another Ads From Seller",
       "facts": "Ad details",
-      "ad_id_label": "Ad ID",
-      "posted_on": "Posted on",
-      "share_ad": "Share Ad",
-      "report_ad": "Report Ad",
+      "ad_id_label": "Listing ID",
+      "posted_on": "Date Posted",
+      "share_ad": "Share Listing",
+      "report_ad": "Report Listing",
       "map_label": "Map of {place}",
       "active_since": "Active since {date}",
       "view_all": "View All"
@@ -1408,7 +1410,7 @@
       "share_copied": "Link copied",
       "report": "Report",
       "report_soon": "Reporting lands soon",
-      "buy_now": "Buy Now",
+      "buy_now": "Send Purchase Request",
       "make_offer": "Make an Offer",
       "send_message": "Send Message"
     },
@@ -1428,9 +1430,9 @@
     },
     "edit": {
       "title": "Edit ad",
-      "subtitle": "Update your ad details, then save. We will not re-publish the ad.",
+      "subtitle": "Update details whenever they change and close the offer when it is no longer available.",
       "back_to_my_ads": "Back to my ads",
-      "saved": "Changes saved"
+      "saved": "Changes saved."
     },
     "similar_section": {
       "title": "Similar ads"
@@ -1449,7 +1451,7 @@
   },
   "search": {
     "title": "Search results",
-    "title_for": "Search results for: {query}",
+    "title_for": "Search results for “{query}”",
     "title_all": "All ads",
     "placeholder": "Search for a car, flat, phone…",
     "submit": "Search",
@@ -1457,7 +1459,7 @@
     "close": "Close",
     "no_results": "No results. Try changing the filters.",
     "results_count": "{count} results",
-    "results_loading": "Searching…",
+    "results_loading": "Loading results…",
     "reset_filters": "Reset filters",
     "clear_all": "Clear all",
     "suggestions_empty": "No suggestions",
@@ -1483,7 +1485,7 @@
     "save_search": {
       "button": "Save search",
       "dialog_title": "Save this search",
-      "dialog_subtitle": "We'll snapshot the current filters so you can rerun them later.",
+      "dialog_subtitle": "Save this search to return to it later.",
       "name_label": "Search name",
       "name_placeholder": "e.g. Pearl flats under 1M",
       "name_required": "Give your search a name",
@@ -1512,8 +1514,8 @@
     "title": "Saved ads",
     "count": "{count} ads",
     "empty": {
-      "title": "You haven't saved any ads yet",
-      "description": "Save ads you're interested in so you can find them later.",
+      "title": "You haven't saved any listings yet.",
+      "description": "Use the favourite icon to return to offers that interest you.",
       "cta": "Browse ads"
     },
     "tooltip": {
@@ -1591,7 +1593,7 @@
       "ORDER_001": "We couldn't find this order.",
       "ORDER_002": "This order has moved on, so this step is no longer possible. Refresh to see where it stands.",
       "ORDER_003": "This ad already has an order in progress.",
-      "ORDER_004": "You owe QBazaar too much commission to take new orders. Pay your commission to continue.",
+      "ORDER_004": "You owe Q Bazaar too much commission to take new orders. Pay your commission to continue.",
       "ORDER_005": "Only the other side of the order can do this.",
       "CHECKOUT_001": "This item is pickup only.",
       "DISPUTE_001": "You can no longer report a problem on this order.",
@@ -1707,7 +1709,7 @@
       },
       "cancel_request_confirm": {
         "title": "Cancel your request?",
-        "description": "The seller will no longer be able to accept it.",
+        "description": "Review the effect of cancelling the request before confirming.",
         "confirm": "Cancel request",
         "keep": "Keep request"
       },
@@ -1728,28 +1730,28 @@
       }
     },
     "deal": {
-      "buy_title": "Buy Now",
+      "buy_title": "Send a Purchase Request",
       "offer_title": "Make an Offer",
       "contact_details": "Contact Details",
       "contact_chat": "Message with Seller",
       "quantity": "Quantity",
       "quantity_available": "{count} available",
-      "message": "Message",
+      "message": "Message to Seller (Optional)",
       "message_placeholder": "Hi, I'm interested in this item..",
-      "buy_hint": "Let the seller know when you'd like to pick it up or if you have any questions before buying.",
-      "offer_hint": "Introduce yourself or explain why you're making this offer. A friendly message helps.",
-      "your_offer": "Your Offer",
+      "buy_hint": "Send the advertiser a request to purchase this offer. Include any questions or proposed viewing or collection time.",
+      "offer_hint": "Suggest an amount you would like to discuss with the seller and add a message if needed. The seller may accept, reject or make a counteroffer. Review the amount and terms before submitting your offer or confirming a response.",
+      "your_offer": "Your Offer in Qatari Riyals",
       "suggested": "Suggested offers",
       "suggested_label": "{amount}, {percent}% below the asking price",
       "how_it_works": "How it works",
       "buy_step_1": "Your purchase request will be sent to the seller.",
       "buy_step_2": "The seller can confirm or reject the request.",
-      "buy_step_3": "No payment happens now: you pay the seller in cash at handover.",
+      "buy_step_3": "Submitting a request does not make a payment. Under this process, payment is made in cash directly to the seller upon delivery.",
       "offer_step_1": "The seller can accept, reject, or send a counter-offer.",
       "offer_step_2": "This offer is non-binding until both parties agree.",
       "offer_step_3": "Be ready to complete the purchase once your offer is accepted.",
-      "send_request": "Send request",
-      "send_offer": "Send Offer",
+      "send_request": "Send Request",
+      "send_offer": "Submit Offer",
       "asking_price": "Asking Price:",
       "verified": "Verified",
       "member_since": "Member since {year}",
@@ -1758,8 +1760,8 @@
       "not_offerable": "This ad isn't taking offers right now.",
       "reserved": "This item is reserved for another buyer at the moment.",
       "back_to_ad": "Back to the ad",
-      "request_sent": "Request sent. You'll find it in your chat with the seller.",
-      "offer_sent": "Your offer has been sent to the seller."
+      "request_sent": "Your purchase request has been recorded. Follow its status and the seller's response in your chat with the seller.",
+      "offer_sent": "Your offer has been recorded. Track its status and the seller's response in your chat with the seller."
     },
     "checkout": {
       "title": "Checkout",
@@ -1856,7 +1858,7 @@
         "handed_over": "Handed over",
         "cancelled": "Order cancelled",
         "disputed": "Problem reported",
-        "resolved": "QBazaar's ruling"
+        "resolved": "Q Bazaar's ruling"
       },
       "step_pending": "Pending",
       "summary": "Summary",
@@ -1868,19 +1870,19 @@
       "fulfillment": "Delivery method",
       "not_chosen": "Chosen at checkout",
       "address": "Delivery address",
-      "commission": "QBazaar commission ({rate}%)",
-      "commission_hint": "Added to what you owe QBazaar when you confirm the handover. It's on the item price only, never on delivery.",
+      "commission": "Q Bazaar commission ({rate}%)",
+      "commission_hint": "Added to what you owe Q Bazaar when you confirm the handover. It's on the item price only, never on delivery.",
       "next": {
         "buyer_created": "Complete the checkout so the seller can prepare the handover.",
         "seller_created": "Waiting for the buyer to complete the checkout.",
         "buyer_awaiting": "Pay the seller in cash when you receive the item. The seller then confirms the handover.",
         "seller_awaiting": "Hand over the item and collect the cash, then confirm the handover here.",
         "buyer_completed": "Completed. Something wrong with the item? You can report a problem until {date}.",
-        "buyer_completed_closed": "Completed. Thank you for buying on QBazaar.",
-        "seller_completed": "Completed. The commission has been added to what you owe QBazaar.",
+        "buyer_completed_closed": "Completed. Thank you for buying on Q Bazaar.",
+        "seller_completed": "Completed. The commission has been added to what you owe Q Bazaar.",
         "seller_completed_cash": "Completed. You received the payment in cash at handover.",
         "cancelled": "This order was cancelled.",
-        "disputed": "QBazaar is reviewing the reported problem. You'll both be notified of the ruling."
+        "disputed": "Q Bazaar is reviewing the reported problem. You'll both be notified of the ruling."
       },
       "checkout": "Complete checkout",
       "confirm_handover": "Confirm handover",
@@ -1890,10 +1892,10 @@
       "cancellation_reason": "Reason given: {reason}",
       "dispute_title": "Reported problem",
       "dispute_reason": "What went wrong",
-      "dispute_open": "Under review by QBazaar",
+      "dispute_open": "Under review by Q Bazaar",
       "ruling_completed": "Ruled for the seller: the sale stands.",
       "ruling_cancelled": "Ruled for the buyer: the sale is cancelled.",
-      "ruling_note": "QBazaar's note",
+      "ruling_note": "Q Bazaar's note",
       "confirm_dialog": {
         "title": "Confirm the handover?",
         "description": "Confirm only once the buyer has the item and you've received {total} in cash. The order is then completed and a commission of {commission} is added to what you owe.",
@@ -1910,7 +1912,7 @@
       },
       "report_dialog": {
         "title": "Report a problem",
-        "description": "Tell QBazaar what went wrong. An admin reviews it and rules on the sale.",
+        "description": "Tell Q Bazaar what went wrong. An admin reviews it and rules on the sale.",
         "reason": "What went wrong?",
         "reason_placeholder": "Describe the problem in at least 10 characters",
         "submit": "Send report"
@@ -1918,7 +1920,7 @@
       "toast": {
         "handover": "Handover confirmed. The order is completed.",
         "cancelled": "Order cancelled.",
-        "reported": "Problem reported. QBazaar will review it."
+        "reported": "Problem reported. Q Bazaar will review it."
       },
       "not_found": "We couldn't find this order, or it isn't yours.",
       "receipt": {
@@ -1942,7 +1944,7 @@
           "you": "You",
           "buyer": "The buyer",
           "seller": "The seller",
-          "platform": "QBazaar team",
+          "platform": "Q Bazaar team",
           "system": "Automatic"
         },
         "reason": {
@@ -1999,7 +2001,7 @@
         "withdrawal_rejected": "Withdrawal returned",
         "refund": "Refund",
         "promotion_purchased": "Promotion purchase",
-        "adjustment": "Adjustment by QBazaar",
+        "adjustment": "Adjustment by Q Bazaar",
         "reversal": "Correction",
         "commission_refunded": "Commission returned"
       },
@@ -2015,12 +2017,12 @@
     },
     "settlement": {
       "title": "Pay your commission",
-      "subtitle": "Settle the commission you owe QBazaar on your cash sales.",
+      "subtitle": "Settle the commission you owe Q Bazaar on your cash sales.",
       "owed": "You owe {amount}",
       "nothing_owed": "You don't owe any commission. Thank you!",
       "method": "How do you want to pay?",
       "bank_transfer": "Bank transfer",
-      "bank_transfer_hint": "Transfer the amount to QBazaar's bank account, then add the reference and the receipt. Finance reviews it.",
+      "bank_transfer_hint": "Transfer the amount to Q Bazaar's bank account, then add the reference and the receipt. Finance reviews it.",
       "wallet": "From my wallet",
       "wallet_hint": "Paid at once from your wallet ({available} available).",
       "wallet_empty": "Your wallet has no balance to pay from.",
@@ -2143,7 +2145,7 @@
       "wallet": "Wallet",
       "wallet_hint": "{amount} available to spend",
       "bank_transfer": "Bank transfer",
-      "bank_hint": "Transfer the price to QBazaar, then enter the reference. The promotion starts once Finance confirms the transfer.",
+      "bank_hint": "Transfer the price to Q Bazaar, then enter the reference. The promotion starts once Finance confirms the transfer.",
       "reference": "Transfer reference",
       "reference_placeholder": "e.g. TRX-204918",
       "reference_format": "Use letters, numbers, spaces and / . _ - only.",
@@ -2194,12 +2196,12 @@
     "incoming_message": "New message from {name}: {message}",
     "chat_label": "Conversation",
     "unread_label": "unread messages",
-    "safety_notice": "For your safety, don’t share your email, phone number or bank details in chat. Pay the seller in cash only at handover. QBazaar never holds your money.",
+    "safety_notice": "For your safety, don’t share your email, phone number or bank details in chat. Pay the seller in cash only at handover. Q Bazaar never holds your money.",
     "title": "My inbox",
     "empty": {
       "view": "Pick a conversation to see its messages.",
       "preview": "No messages yet",
-      "inbox_short": "No conversations yet.",
+      "inbox_short": "Your conversations will appear here after you contact an advertiser about a listing.",
       "no_messages_title": "No Messages Yet",
       "no_messages_body": "All your chats with buyers and sellers will appear here once you start interacting"
     },
@@ -2399,7 +2401,7 @@
     },
     "success_toast": "Report submitted. Thank you.",
     "success": {
-      "title": "Report received",
+      "title": "We have received your report for review under the platform rules.",
       "reference": "Your reference: {reference}",
       "view": "View my reports",
       "close": "Close"
@@ -2438,11 +2440,11 @@
   "errors": {
     "generic_title": "Something went wrong",
     "generic_heading": "We couldn't load this page",
-    "generic_body": "A temporary problem stopped this page from loading. Please try again.",
+    "generic_body": "This information could not be loaded right now. Try again.",
     "retry": "Try again",
     "not_found_title": "Page not found",
     "not_found_heading": "We couldn't find this page",
-    "not_found_body": "The link may be broken, or the page may have been moved or removed.",
+    "not_found_body": "Return to the home page or start a new search.",
     "back_home": "Back to home"
   },
   "session": {
@@ -2457,8 +2459,8 @@
     "exit": "Exit impersonation"
   },
   "help": {
-    "title": "Help center",
-    "subtitle": "Search the help center or pick a topic. Most questions have answers in under 30 seconds.",
+    "title": "Help Centre",
+    "subtitle": "Welcome to the Q Bazaar Help Centre. Find clear answers about creating an account, searching, posting listings and contacting advertisers. Choose the topic you need, or contact support and explain your question if you require further assistance.",
     "search_placeholder": "Search 'how to post', 'safe meetup', 'report an ad'…",
     "search_submit": "Search",
     "search_min_chars": "Type at least two characters to search",
@@ -2516,15 +2518,15 @@
     "subject_label": "Subject",
     "subject_placeholder": "e.g. I can't publish my ad",
     "category_label": "Category",
-    "body_label": "Issue details",
+    "body_label": "Details",
     "body_placeholder": "Describe the issue clearly. Steps you took, any error messages, and when it started.",
-    "email_label": "Your email",
+    "email_label": "Email Address",
     "email_placeholder": "you@example.com",
     "email_hint": "We'll reach out at this address. Sign in to follow your tickets from your account.",
-    "submit": "Submit",
-    "submit_success_toast": "We received your request — we'll reply soon",
-    "submit_success_title": "Your message has been received",
-    "submit_success_body": "We'll reply to the email you provided within a few hours. Keep this ticket reference for follow-up:",
+    "submit": "Submit Support Request",
+    "submit_success_toast": "We have received your request.",
+    "submit_success_title": "We have received your request.",
+    "submit_success_body": "Keep this reference for follow-up:",
     "ticket_reference": "Ticket reference",
     "categories": {
       "general": "General inquiry",
@@ -2577,7 +2579,8 @@
       "email_required": "Enter your email so we can reply",
       "ticket_not_found": "We couldn't find this ticket",
       "ticket_forbidden": "You don't have access to this ticket",
-      "invalid_transition": "You can't reply to a closed ticket. Please open a new one."
+      "invalid_transition": "You can't reply to a closed ticket. Please open a new one.",
+      "submit_failed": "Your request could not be sent at this time. Try again later if the problem persists."
     }
   },
   "ui": {
@@ -2629,41 +2632,44 @@
       "account_menu": "Account menu"
     },
     "footer": {
-      "tagline": "Connecting brands with audiences through strategic messaging and engagement",
+      "tagline": "Q Bazaar is a classifieds platform in Qatar, connecting individuals and businesses with what they want to offer or find. Explore listings, share your offer and start a conversation.",
       "cols": {
-        "classifieds": "Classifieds",
-        "information": "Information",
-        "businesses": "Businesses",
-        "general": "General"
+        "explore": "Explore",
+        "about": "About Q Bazaar",
+        "business": "For Business",
+        "trust": "Help and Trust"
       },
       "links": {
         "about": "About Us",
-        "careers": "Careers",
-        "press": "Press",
-        "magazine": "Classifieds Magazine",
-        "connect": "Connect",
-        "mobile_apps": "Mobile Apps",
-        "help": "Help",
-        "safety_tips": "Safety Tips",
+        "careers": "Careers at Q Bazaar",
+        "press": "Media Enquiries",
+        "magazine": "Magazine",
+        "connect": "Contact Us",
+        "mobile_apps": "Mobile",
+        "help": "Help Centre",
+        "safety_tips": "Safety",
         "report_vulnerability": "Report a Vulnerability",
-        "youth_protection": "Youth Protection",
-        "accessibility": "Accessibility Statement",
-        "privacy": "Privacy Policy",
+        "youth_protection": "Protecting Young People",
+        "accessibility": "Accessibility",
+        "privacy": "Privacy",
         "privacy_settings": "Privacy Settings",
         "terms": "Terms of Use",
         "legal_notice": "Legal Notice",
-        "real_estate": "Real Estate Classifieds",
-        "pro_info": "PRO Info Point",
+        "real_estate": "Property Listings",
+        "pro_info": "PRO",
         "pro_packages": "PRO Packages",
-        "advertise": "Advertise with Us",
-        "popular_searches": "Popular Searches",
-        "overview": "View Overview",
-        "company_pages": "Company Pages Overview",
-        "vehicle_appraisal": "Vehicle Appraisal"
+        "advertise": "Business Advertising",
+        "popular_searches": "Search Pathways",
+        "overview": "User Guide",
+        "vehicle_appraisal": "Vehicle Valuation",
+        "listings": "Listings",
+        "categories": "Categories",
+        "businesses": "Businesses",
+        "posting_rules": "Posting Rules"
       },
       "nav_label": "Site links",
       "wordmark": "Q BAZAAR",
-      "copyright": "Q BAZAAR Inc. All rights reserved"
+      "copyright": "Rights to trademarks and content remain with their respective owners in accordance with the Terms of Use."
     }
   },
   "companies": {
@@ -2672,8 +2678,8 @@
       "one": "Local Company in Qatar",
       "other": "Local Companies in Qatar"
     },
-    "hero": "Find the Right Companies",
-    "subtitle": "Explore companies, discover their details, and easily search for the services or opportunities that match your needs.",
+    "hero": "Businesses on Q Bazaar",
+    "subtitle": "Discover businesses on Q Bazaar, explore their listings, information and available contact options. Search by business name to find its profile.",
     "search_label": "Search companies",
     "search_placeholder": "Search Companies..",
     "search": "Search",

@@ -38,6 +38,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'account.security.subtitle': 'account security advice about the login',
   'account.data.export.body': 'the data export link is a signed, expiring download',
   'layout.footer.links.youth_protection': 'youth protection policy link',
+  'reviews.comment_placeholder': 'asks reviewers to protect personal data, not a payment claim',
   'orders.bank.proof_hint': 'real payout: confirming the bank account belongs to the seller before a transfer',
 };
 

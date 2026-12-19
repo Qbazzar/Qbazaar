@@ -18,7 +18,7 @@ interface CategoryJsonLdProps {
 export function CategoryJsonLd({ slug, category, seed }: CategoryJsonLdProps) {
   const trail = category?.trail ?? [{ slug, name: slug }];
   const breadcrumb = categoryBreadcrumbJsonLd(trail, {
-    home: t('brand.name', 'QBazaar'),
+    home: t('brand.name', 'Q Bazaar'),
     categories: t('categories.all', 'الأقسام'),
   });
   const list = adItemListJsonLd(adsOfSeed(seed), trail.at(-1)?.name);

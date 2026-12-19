@@ -24,11 +24,11 @@ const business = {
 beforeEach(() => setClientLocale('en'));
 
 describe('CompanyInfoSheet', () => {
-  it('slides the contact card up from "Info" and closes on Escape', async () => {
+  it('slides the contact card up from "Contact Information" and closes on Escape', async () => {
     render(<CompanyInfoSheet business={business} locale="en" />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Info' }));
-    expect(await screen.findByRole('dialog', { name: 'Info' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Contact Information' }));
+    expect(await screen.findByRole('dialog', { name: 'Contact Information' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '+97444123456' })).toHaveAttribute('href', 'tel:+97444123456');
 
     await userEvent.keyboard('{Escape}');

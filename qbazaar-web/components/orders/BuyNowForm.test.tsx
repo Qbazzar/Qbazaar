@@ -45,12 +45,12 @@ describe('BuyNowForm', () => {
     vi.mocked(createPurchaseRequest).mockResolvedValue(buildPurchaseRequest({ conversation_id: 'conv-7' }));
     renderWithClient(<BuyNowForm ad={ad} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Buy Now' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Send a Purchase Request' })).toBeInTheDocument();
     expect(screen.getByText('Message with Seller')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Quantity/)).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByRole('textbox', { name: /Message/ }), 'Pick up tonight?');
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send Request' }));
 
     await waitFor(() => expect(createPurchaseRequest).toHaveBeenCalledWith('ad-1', { quantity: 1, note: 'Pick up tonight?' }));
     expect(push).toHaveBeenCalledWith('/account/messages?c=conv-7');
@@ -63,7 +63,7 @@ describe('BuyNowForm', () => {
     const quantity = screen.getByLabelText(/Quantity/);
     await userEvent.clear(quantity);
     await userEvent.type(quantity, '4');
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send Request' }));
 
     expect(await screen.findByText('Choose a quantity between 1 and 3.')).toBeInTheDocument();
     expect(createPurchaseRequest).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe('BuyNowForm', () => {
     );
     renderWithClient(<BuyNowForm ad={ad} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send Request' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('You already have a pending request on this ad.');
   });
@@ -84,7 +84,7 @@ describe('BuyNowForm', () => {
     renderWithClient(<BuyNowForm ad={ad} />);
 
     await userEvent.type(screen.getByRole('textbox', { name: /Message/ }), '<b>hi</b>');
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send Request' }));
 
     expect(await screen.findByText('Please remove the < and > characters.')).toBeInTheDocument();
     expect(createPurchaseRequest).not.toHaveBeenCalled();
@@ -98,6 +98,6 @@ describe('BuyNowForm', () => {
     renderWithClient(<BuyNowForm ad={{ ...ad, ...overrides } as DealAd} />);
 
     expect(screen.getByRole('status')).toHaveTextContent(text);
-    expect(screen.queryByRole('button', { name: 'Send request' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send Request' })).not.toBeInTheDocument();
   });
 });

@@ -26,20 +26,20 @@ return [
     'user' => 'We can\'t find a user with that email address.',
 
     'mail' => [
-        'salutation' => 'Best regards, the QBazaar team',
+        'salutation' => 'Best regards, the Q Bazaar team',
     ],
 
     'otp' => [
         'sms' => [
-            'body' => 'QBazaar code: :code. Valid for :minutes min.',
+            'body' => 'Q Bazaar code: :code. Valid for :minutes min.',
         ],
     ],
 
     'email_code' => [
         'mail' => [
-            'subject' => ':code is your QBazaar code',
+            'subject' => ':code is your Q Bazaar code',
             'greeting' => 'Hello!',
-            'line_code' => 'Your QBazaar sign-in code is :code.',
+            'line_code' => 'Your Q Bazaar sign-in code is :code.',
             'line_expires' => 'It expires in :minutes minutes. Never share it with anyone.',
             'line_ignore' => 'If you did not ask for this code, you can ignore this email.',
         ],
@@ -47,7 +47,7 @@ return [
 
     'password_reset' => [
         'mail' => [
-            'subject' => 'Reset your QBazaar password',
+            'subject' => 'Reset your Q Bazaar password',
             'greeting' => 'Hello!',
             'line_intro' => 'You are receiving this email because we received a password reset request for your account.',
             'action' => 'Reset Password',
@@ -58,7 +58,7 @@ return [
 
     'email_verification' => [
         'mail' => [
-            'subject' => 'Verify your QBazaar email address',
+            'subject' => 'Verify your Q Bazaar email address',
             'greeting' => 'Hello!',
             'line_intro' => 'Please click the button below to verify your email address.',
             'action' => 'Verify Email Address',
@@ -68,9 +68,9 @@ return [
 
     'welcome' => [
         'mail' => [
-            'subject' => 'Welcome to QBazaar',
+            'subject' => 'Welcome to Q Bazaar',
             'greeting' => 'Welcome, :name!',
-            'line_intro' => 'Thanks for joining QBazaar — Qatar\'s classifieds marketplace.',
+            'line_intro' => 'Thanks for joining Q Bazaar — Qatar\'s classifieds marketplace.',
             'line_verify' => 'Verify your email to unlock the full experience.',
             'action' => 'Verify Email Address',
             'line_ignore' => 'If you did not create this account, you can safely ignore this message.',
@@ -79,9 +79,9 @@ return [
 
     'security_alert' => [
         'mail' => [
-            'subject' => 'New sign-in to your QBazaar account',
+            'subject' => 'New sign-in to your Q Bazaar account',
             'greeting' => 'Hello :name,',
-            'line_intro' => 'We noticed a sign-in to your QBazaar account from a new device.',
+            'line_intro' => 'We noticed a sign-in to your Q Bazaar account from a new device.',
             'line_device' => 'Device: :device',
             'line_ip' => 'IP address: :ip',
             'line_time' => 'When: :time',
