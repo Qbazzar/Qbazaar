@@ -55,7 +55,7 @@
             <x-admin.side-card title="النشر">
                 <div class="grid gap-4">
                     <x-admin.checkbox name="is_published" label="منشورة" :checked="old('is_published', $page->is_published ?? true)" unchecked-value="0" />
-                    <x-admin.input name="published_at" type="datetime-local" label="تاريخ النشر" dir="ltr"
+                    <x-admin.date-picker name="published_at" mode="datetime" label="تاريخ النشر"
                         :value="old('published_at', optional($page->published_at)->format('Y-m-d\TH:i'))" />
                     <x-admin.input name="slug" label="المعرف (Slug)" :value="old('slug', $page->slug)" required
                         hint="يظهر في رابط الصفحة: /p/…" />
