@@ -8,7 +8,6 @@ use App\Enums\SocialProvider;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use Illuminate\Contracts\Cache\Repository as Cache;
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Throwable;
 
@@ -78,7 +77,7 @@ class SocialSignUpTicket
     {
         try {
             $decoded = json_decode($this->encrypter->decryptString($ticket), true);
-        } catch (DecryptException|Throwable) {
+        } catch (Throwable) {
             throw new DomainException(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID);
         }
 
