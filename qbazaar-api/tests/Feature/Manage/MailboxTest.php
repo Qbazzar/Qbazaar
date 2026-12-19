@@ -133,13 +133,13 @@ it('shows a friendly error and hides the badge when Resend is down', function ()
 
 it('retries a server error once and a client error not at all', function (): void {
     configureMailbox($this->admin);
-    Http::fake(['api.resend.com/*' => Http::sequence()->push('x', 500)->push(['data' => []])]);
+    Http::fake(['api.resend.com/*' => Http::sequence()->push('x', 500)->push(['data' => []])->push('no', 401)]);
+
     expect(app(ResendClient::class)->get('/inboxes/x/threads'))->toBe(['data' => []]);
     Http::assertSentCount(2);
 
-    Http::fake(['api.resend.com/*' => Http::response('no', 401)]);
     expect(fn () => app(ResendClient::class)->get('/inboxes/x/threads'))->toThrow(MailboxException::class);
-    Http::assertSentCount(1);
+    Http::assertSentCount(3);
 });
 
 it('opens a thread oldest first, marks it read and offers attachments', function (): void {
