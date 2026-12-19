@@ -8,11 +8,10 @@ const parse = (s) => {
     return m ? mk(+m[1], m[2] - 1, +m[3]) : null;
 };
 const addDays = (d, n) => mk(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const addMonths = (d, n) => {
-    const t = mk(d.getFullYear(), d.getMonth() + n, 1);
-    t.setDate(Math.min(d.getDate(), mk(t.getFullYear(), t.getMonth() + 1, 0).getDate()));
-    return t;
-};
+// Clamps the day to the month's length (Feb 31 -> Feb 28).
+const at = (y, m, day) => mk(y, m, Math.min(day, mk(y, m + 1, 0).getDate()));
+const addMonths = (d, n, day = d.getDate()) => at(d.getFullYear(), d.getMonth() + n, day);
+const gap = (a, b) => Math.abs(Math.round((parse(a) - parse(b)) / 864e5));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 // Saturday-first week: Qatar's working week.
 const weekPos = (d) => (d.getDay() + 1) % 7;
@@ -35,6 +34,8 @@ function cfg(root) {
             mode: root.dataset.dpMode || 'date',
             min: root.dataset.dpMin || '',
             max: root.dataset.dpMax || '',
+            span: +root.dataset.dpMaxSpan || 0,
+            today: root.dataset.dpToday || iso(new Date()),
             lang, t,
             // Gregorian calendar and Western digits, whatever the locale prefers.
             loc: `${lang}-u-ca-gregory-nu-latn`,
@@ -69,10 +70,20 @@ function setVal(i, date, time) {
     inp.value = date ? (c.mode === 'datetime' ? `${date}T${time || '00:00'}` : date) : '';
     inp.dispatchEvent(new Event('change', { bubbles: true }));
     paint(S.root);
+    showErr(c, i, '');
+}
+
+function showErr(c, i, msg) {
+    const err = c.trigs[i].parentElement.querySelector('[data-dp-err]');
+    err.textContent = msg;
+    err.hidden = !msg;
+    c.trigs[i].classList.toggle('border-red-600', !!msg);
+    c.trigs[i].classList.toggle('border-ink-200', !msg);
 }
 
 function disabled(c, k) {
-    return (c.min && k < c.min) || (c.max && k > c.max);
+    if ((c.min && k < c.min) || (c.max && k > c.max)) return true;
+    return !!(S && S.pend && c.span && gap(k, S.pend) > c.span);
 }
 
 function bounds() {
@@ -84,7 +95,7 @@ function bounds() {
     return [s, e];
 }
 
-function cell(day, cur, today, s, e) {
+function state(day, s, e) {
     const { cfg: c } = S;
     const k = iso(day);
     const range = c.mode === 'range';
@@ -98,27 +109,43 @@ function cell(day, cur, today, s, e) {
     } else if (band) {
         cls += 'bg-coral-soft text-coral-700';
     } else {
-        cls += `rounded-lg ${day.getMonth() === cur.getMonth() ? 'text-ink-900' : 'text-ink-500/55'}`;
+        cls += `rounded-lg ${day.getMonth() === S.cursor.getMonth() ? 'text-ink-900' : 'text-ink-500/55'}`;
         if (!off) cls += ' hover:bg-cream-200';
     }
-    if (k === today && !picked) cls += ' ring-1 ring-inset ring-coral';
+    if (k === c.today && !picked) cls += ' ring-1 ring-inset ring-coral';
     if (off) cls += ' cursor-not-allowed opacity-35';
-    const label = fmt(c, { dateStyle: 'full' }).format(day);
+    return { cls, picked, off, k };
+}
+
+function cell(day, s, e) {
+    const { cls, picked, off, k } = state(day, s, e);
+    const label = fmt(S.cfg, { dateStyle: 'full' }).format(day);
     return `<button type="button" role="gridcell" class="${cls}" data-d="${k}" aria-label="${esc(label)}" aria-selected="${picked}"${off ? ' aria-disabled="true"' : ''}${k === iso(S.cursor) ? ' data-c tabindex="0"' : ' tabindex="-1"'}>${day.getDate()}</button>`;
+}
+
+// Hover only restyles the existing cells: rebuilding them would drop keyboard focus.
+function restyle() {
+    const [s, e] = bounds();
+    pop.querySelectorAll('[data-d]').forEach((b) => {
+        const { cls, picked, off } = state(parse(b.dataset.d), s, e);
+        b.className = cls;
+        b.setAttribute('aria-selected', picked);
+        if (off) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+    });
 }
 
 function daysBody() {
     const { cfg: c, cursor } = S;
     const first = mk(cursor.getFullYear(), cursor.getMonth(), 1);
     const start = addDays(first, -weekPos(first));
-    const today = iso(new Date());
     const [s, e] = bounds();
     const sat = mk(2024, 0, 6);
     const style = c.lang === 'ar' ? 'narrow' : 'short';
     const head = [0, 1, 2, 3, 4, 5, 6].map((n) => `<span role="columnheader" class="grid h-8 place-items-center text-xs font-semibold text-ink-500">${esc(fmt(c, { weekday: style }).format(addDays(sat, n)))}</span>`).join('');
     let rows = '';
     for (let r = 0; r < 6; r++) {
-        const cells = [0, 1, 2, 3, 4, 5, 6].map((n) => cell(addDays(start, r * 7 + n), cursor, today, s, e)).join('');
+        const cells = [0, 1, 2, 3, 4, 5, 6].map((n) => cell(addDays(start, r * 7 + n), s, e)).join('');
         rows += `<div role="row" class="grid grid-cols-7 gap-y-0.5">${cells}</div>`;
     }
     return `<div role="grid"><div role="row" class="grid grid-cols-7">${head}</div>${rows}</div>`;
@@ -126,7 +153,9 @@ function daysBody() {
 
 function gridBody(items) {
     const cls = 'h-14 rounded-lg text-sm font-semibold tabular-nums transition';
-    return `<div class="grid grid-cols-3 gap-1.5">${items.map((it) => `<button type="button" class="${cls} ${it.on ? 'bg-coral text-white' : 'text-ink-900 hover:bg-cream-200'}" ${it.attr}${it.cur ? ' data-c' : ''}>${esc(it.text)}</button>`).join('')}</div>`;
+    const btn = (it) => `<button type="button" role="gridcell" aria-selected="${it.on}" class="${cls} ${it.on ? 'bg-coral text-white' : 'text-ink-900 hover:bg-cream-200'}" ${it.attr}${it.cur ? ' data-c tabindex="0"' : ' tabindex="-1"'}>${esc(it.text)}</button>`;
+    const rows = [0, 3, 6, 9].map((n) => `<div role="row" class="grid grid-cols-3 gap-1.5">${items.slice(n, n + 3).map(btn).join('')}</div>`);
+    return `<div role="grid" class="grid gap-1.5">${rows.join('')}</div>`;
 }
 
 function monthsBody() {
@@ -161,7 +190,7 @@ function timeRow() {
     if (c.mode !== 'datetime') return '';
     const cur = timeOf(c.inputs[0].value);
     const [h, m] = cur.split(':').map(Number);
-    const opts = (n, step, now, name) => {
+    const opts = (n, step, now) => {
         const vals = new Set([...Array(Math.ceil(n / step)).keys()].map((x) => x * step));
         vals.add(now);
         return [...vals].sort((a, b) => a - b).map((v) => `<option value="${v}"${v === now ? ' selected' : ''}>${pad(v)}</option>`).join('');
@@ -176,11 +205,16 @@ function presets() {
     return `<div class="mb-3 flex flex-wrap gap-1.5 border-b border-ink-200 pb-3">${['last_7d', 'last_30d', 'this_month', 'last_month'].map(chip).join('')}</div>`;
 }
 
-function render(focus = '[data-c]') {
-    const { cfg: c, view } = S;
-    const body = { days: daysBody, months: monthsBody, years: yearsBody }[view]();
+function skeleton() {
+    const { cfg: c } = S;
     const done = c.mode === 'datetime' ? `<button type="button" data-a="done" class="rounded-lg bg-coral-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-coral-700">${esc(c.t.done)}</button>` : '';
-    pop.innerHTML = `${presets()}<div class="mb-2 flex items-center justify-between gap-1"><button type="button" data-a="prev" class="${NAV}" aria-label="${esc(c.t.prev)}">${CHEV('m15 18-6-6 6-6')}</button><button type="button" data-a="title" class="rounded-lg px-2.5 py-1 text-sm font-bold text-ink-900 transition hover:bg-cream-200" aria-live="polite">${esc(titleText())}</button><button type="button" data-a="next" class="${NAV}" aria-label="${esc(c.t.next)}">${CHEV('m9 18 6-6-6-6')}</button></div><div class="h-60">${body}</div>${timeRow()}<div class="mt-2 flex items-center justify-between border-t border-ink-200 pt-2"><div class="flex gap-1"><button type="button" data-a="today" class="${BTN}">${esc(c.t.today)}</button><button type="button" data-a="clear" class="${BTN}">${esc(c.t.clear)}</button></div>${done}</div>`;
+    pop.innerHTML = `${presets()}<div class="mb-2 flex items-center justify-between gap-1"><button type="button" data-a="prev" class="${NAV}" aria-label="${esc(c.t.prev)}">${CHEV('m15 18-6-6 6-6')}</button><button type="button" data-a="title" class="rounded-lg px-2.5 py-1 text-sm font-bold text-ink-900 transition hover:bg-cream-200" aria-live="polite"></button><button type="button" data-a="next" class="${NAV}" aria-label="${esc(c.t.next)}">${CHEV('m9 18 6-6-6-6')}</button></div><div class="h-60" data-body></div>${timeRow()}<div class="mt-2 flex items-center justify-between border-t border-ink-200 pt-2"><div class="flex gap-1"><button type="button" data-a="today" class="${BTN}">${esc(c.t.today)}</button><button type="button" data-a="clear" class="${BTN}">${esc(c.t.clear)}</button></div>${done}</div>`;
+}
+
+// The header persists so its focus and the live title survive navigation.
+function render(focus = '[data-c]') {
+    pop.querySelector('[data-a="title"]').textContent = titleText();
+    pop.querySelector('[data-body]').innerHTML = { days: daysBody, months: monthsBody, years: yearsBody }[S.view]();
     if (focus) pop.querySelector(focus)?.focus();
 }
 
@@ -220,17 +254,17 @@ function open(trig) {
     close(false);
     const c = cfg(root);
     const i = c.trigs.indexOf(trig);
-    const today = new Date();
-    let cursor = parse(c.inputs[i].value) || parse(c.inputs[0].value) || today;
+    let cursor = parse(c.inputs[i].value) || parse(c.inputs[0].value) || parse(c.today);
     const k = iso(cursor);
     if (c.min && k < c.min) cursor = parse(c.min);
     if (c.max && k > c.max) cursor = parse(c.max);
-    S = { root, cfg: c, trig, i, view: 'days', cursor, hover: '', pend: '' };
+    S = { root, cfg: c, trig, i, view: 'days', cursor, day: cursor.getDate(), hover: '', pend: '' };
     pop ||= buildPop();
     pop.dir = document.documentElement.dir || 'ltr';
     pop.setAttribute('aria-label', document.querySelector(`label[for="${trig.id}"]`)?.textContent.replace('*', '').trim() || '');
     document.body.append(pop);
     trig.setAttribute('aria-expanded', 'true');
+    skeleton();
     render();
     place();
     document.addEventListener('mousedown', outside, true);
@@ -247,7 +281,7 @@ function buildPop() {
     el.addEventListener('change', onTime);
     el.addEventListener('mouseover', (e) => {
         const k = e.target.closest('[data-d]')?.dataset.d;
-        if (S?.pend && k && k !== S.hover) { S.hover = k; render(null); }
+        if (S?.pend && k && k !== S.hover && !disabled(S.cfg, k)) { S.hover = k; restyle(); }
     });
     return el;
 }
@@ -263,6 +297,7 @@ function pick(k) {
     const { cfg: c } = S;
     if (disabled(c, k)) return;
     S.cursor = parse(k);
+    S.day = S.cursor.getDate();
     if (c.mode === 'range') {
         if (!S.pend) { S.pend = k; S.hover = k; return render(); }
         commitRange(S.pend, k);
@@ -274,7 +309,7 @@ function pick(k) {
 }
 
 function preset(p) {
-    const t = new Date();
+    const t = parse(S.cfg.today);
     const ranges = {
         last_7d: [addDays(t, -6), t],
         last_30d: [addDays(t, -29), t],
@@ -291,24 +326,25 @@ function preset(p) {
 }
 
 function nav(dir) {
-    const { view, cursor } = S;
-    S.cursor = view === 'days' ? addMonths(cursor, dir) : addMonths(cursor, dir * (view === 'months' ? 12 : 144));
-    render('[data-a="' + (dir < 0 ? 'prev' : 'next') + '"]');
+    const { view, cursor, day } = S;
+    S.cursor = addMonths(cursor, dir * { days: 1, months: 12, years: 144 }[view], day);
+    render(null);
 }
 
 function action(a) {
     const { cfg: c } = S;
     if (a === 'prev') return nav(-1);
     if (a === 'next') return nav(1);
-    if (a === 'title') { S.view = S.view === 'days' ? 'months' : 'years'; return render(); }
+    if (a === 'title') { S.view = S.view === 'days' ? 'months' : 'years'; return render(null); }
     if (a === 'done') return close(true);
     if (a === 'clear') {
         c.inputs.forEach((_, i) => setVal(i, ''));
         return close(true);
     }
-    const k = iso(new Date());
+    const k = c.today;
     if (c.mode === 'range') return disabled(c, k) ? close(true) : (commitRange(k, k), close(true));
-    S.cursor = new Date();
+    S.cursor = parse(k);
+    S.day = S.cursor.getDate();
     if (disabled(c, k)) return render();
     pick(k);
 }
@@ -320,8 +356,8 @@ function onClick(e) {
     if (d.d) pick(d.d);
     else if (d.a) action(d.a);
     else if (d.p) preset(d.p);
-    else if (d.m) { S.cursor = mk(S.cursor.getFullYear(), +d.m, 1); S.view = 'days'; render(); }
-    else if (d.y) { S.cursor = mk(+d.y, S.cursor.getMonth(), 1); S.view = 'months'; render(); }
+    else if (d.m) { S.cursor = at(S.cursor.getFullYear(), +d.m, S.day); S.view = 'days'; render(); }
+    else if (d.y) { S.cursor = at(+d.y, S.cursor.getMonth(), S.day); S.view = 'months'; render(); }
 }
 
 function onTime(e) {
@@ -334,20 +370,24 @@ function onTime(e) {
 }
 
 function move(e) {
-    const rtl = pop.dir === 'rtl';
-    const h = rtl ? -1 : 1;
-    const { view, cursor } = S;
-    const unit = { days: 1, months: 1, years: 12 }[view];
+    const h = pop.dir === 'rtl' ? -1 : 1;
+    const { view, cursor, day } = S;
     const row = { days: 7, months: 3, years: 3 }[view];
     const step = { ArrowRight: h, ArrowLeft: -h, ArrowDown: row, ArrowUp: -row }[e.key];
-    if (step === undefined) {
-        if (view !== 'days') return false;
-        const from = { Home: -weekPos(cursor), End: 6 - weekPos(cursor), PageUp: 0, PageDown: 0 }[e.key];
-        if (from === undefined) return false;
-        S.cursor = e.key.startsWith('Page') ? addMonths(cursor, (e.key === 'PageUp' ? -1 : 1) * (e.shiftKey ? 12 : 1)) : addDays(cursor, from);
-    } else {
-        S.cursor = view === 'days' ? addDays(cursor, step) : addMonths(cursor, step * unit);
+    if (step !== undefined && view !== 'days') {
+        S.cursor = addMonths(cursor, step * (view === 'years' ? 12 : 1), day);
+        return true;
     }
+    if (step !== undefined) S.cursor = addDays(cursor, step);
+    else if (view !== 'days') return false;
+    else if (e.key === 'Home') S.cursor = addDays(cursor, -weekPos(cursor));
+    else if (e.key === 'End') S.cursor = addDays(cursor, 6 - weekPos(cursor));
+    else if (e.key === 'PageUp' || e.key === 'PageDown') {
+        const n = (e.key === 'PageUp' ? -1 : 1) * (e.shiftKey ? 12 : 1);
+        S.cursor = addMonths(cursor, n, day);
+        return true;
+    } else return false;
+    S.day = S.cursor.getDate();
     return true;
 }
 
@@ -377,7 +417,9 @@ function guardSubmit(form) {
         if (!empty) return;
         e.preventDefault();
         const c = cfg(empty.closest('[data-dp]'));
-        c.trigs[c.inputs.indexOf(empty)].focus();
+        const i = c.inputs.indexOf(empty);
+        showErr(c, i, c.t.required);
+        c.trigs[i].focus();
     });
 }
 

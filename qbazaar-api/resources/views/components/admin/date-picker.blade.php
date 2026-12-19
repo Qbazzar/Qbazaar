@@ -12,6 +12,10 @@
     'toName' => null,
     'toLabel' => null,
     'toValue' => null,
+    // Longest allowed from/to gap in days, so an over-long range is never pickable.
+    'maxSpan' => null,
+    // The app clock is UTC; the business day is Qatar's, so "today" comes from the server.
+    'today' => null,
     'fieldClass' => null,
 ])
 
@@ -22,6 +26,18 @@
         $fields[] = ['name' => $toName, 'label' => $toLabel, 'value' => $toValue];
     }
     $fieldClass ??= $toName ? 'w-48' : 'w-full';
+    $today ??= now(\App\Services\Admin\Dashboard\DashboardPeriod::TIMEZONE)->toDateString();
+    $locale = app()->getLocale();
+    $display = function (?string $iso) use ($mode, $locale): string {
+        if (! $iso || ! \Illuminate\Support\Carbon::canBeCreatedFromFormat(substr($iso, 0, 10), 'Y-m-d')) {
+            return __('admin.datepicker.placeholder');
+        }
+        $date = \Illuminate\Support\Carbon::parse($iso)->locale($locale);
+        $text = $date->translatedFormat($locale === 'ar' ? 'j F Y' : 'j M Y') . ($mode === 'datetime' ? '  ' . $date->format('H:i') : '');
+
+        // Western digits, whichever locale data Carbon loaded.
+        return strtr($text, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
+    };
     $baseId = $id ?? str_replace(['[]', '[', ']'], ['', '-', ''], $name);
 @endphp
 
@@ -33,6 +49,8 @@
      data-dp-mode="{{ $mode }}"
      data-dp-min="{{ $min }}"
      data-dp-max="{{ $max }}"
+     data-dp-today="{{ $today }}"
+     @if ($toName && $maxSpan) data-dp-max-span="{{ $maxSpan }}" @endif
      data-dp-lang="{{ app()->getLocale() }}"
      data-dp-t="{{ json_encode(__('admin.datepicker'), JSON_UNESCAPED_UNICODE) }}"
      {{ $attributes->class(['flex flex-wrap items-end gap-2' => $toName]) }}>
@@ -46,17 +64,16 @@
             <input type="hidden" name="{{ $field['name'] }}" value="{{ $field['value'] }}" data-dp-input @required($required)>
             <button type="button" id="{{ $fid }}" data-dp-trigger
                     aria-haspopup="dialog" aria-expanded="false"
-                    @if ($required) aria-required="true" @endif
                     @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
-                    @if ($error) aria-invalid="true" @endif
                     @class([
                         'flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-cream-50 px-4 py-2.5 text-start text-sm text-ink-900 outline-hidden transition focus:border-coral-600 focus:ring-2 focus:ring-coral-600/25',
                         'border-red-600' => $error,
                         'border-ink-200' => ! $error,
                     ])>
-                <span data-dp-text class="min-w-0 truncate tabular-nums">{{ $field['value'] }}</span>
+                <span data-dp-text @class(['min-w-0 truncate tabular-nums', 'text-ink-500' => ! $field['value']])>{{ $display($field['value']) }}</span>
                 <x-admin.icon name="calendar" class="size-4 shrink-0 text-ink-500" />
             </button>
+            <p data-dp-err hidden class="mt-1 text-xs font-semibold text-red-700"></p>
         </x-admin.field>
     @endforeach
 </div>

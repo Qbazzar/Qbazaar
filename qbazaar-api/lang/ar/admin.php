@@ -2403,6 +2403,7 @@ return [
     ],
 
     'datepicker' => [
+        'required' => 'هذا الحقل مطلوب.',
         'placeholder' => 'اختر تاريخاً',
         'prev' => 'السابق',
         'next' => 'التالي',

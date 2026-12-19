@@ -17,7 +17,7 @@
         <input type="hidden" name="period" value="custom">
         <x-admin.date-picker name="from" :label="__('admin.revenue.custom.from')" :value="request('from', $revenue->window()->start->toDateString())"
             to-name="to" :to-label="__('admin.revenue.custom.to')" :to-value="request('to', $revenue->window()->end->subSecond()->toDateString())"
-            :max="now()->toDateString()" required />
+            :max="now(\App\Services\Admin\Dashboard\DashboardPeriod::TIMEZONE)->toDateString()" :max-span="\App\Services\Finance\Revenue\RevenueRange::MAX_CUSTOM_DAYS - 1" required />
         <x-admin.button variant="{{ $range === \App\Services\Finance\Revenue\RevenueRange::CUSTOM ? 'primary' : 'secondary' }}">{{ __('admin.revenue.custom.apply') }}</x-admin.button>
     </form>
 </div>

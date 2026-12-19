@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use App\Models\Page;
 use App\Models\User;
+use App\Services\Finance\Revenue\RevenueRange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 use function Pest\Laravel\actingAs;
 
@@ -15,6 +17,8 @@ beforeEach(function (): void {
     $this->withoutVite();
     app()->setLocale('ar');
 });
+
+afterEach(fn () => Carbon::setTestNow());
 
 it('renders a labelled trigger with a hidden ISO input and the limits', function (): void {
     $this->blade('<x-admin.date-picker name="starts_on" label="تاريخ البدء" value="2026-12-19" min="2026-01-01" max="2026-12-31" required />')
@@ -52,6 +56,31 @@ it('keeps the revenue period form field names and ISO values', function (): void
         ->assertSee('data-dp-mode="range"', false);
 });
 
+it('limits the revenue range to the Qatar date and the server span', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create()->assignRole('super_admin');
+    // 22:30 UTC is already the next day in Qatar.
+    Carbon::setTestNow('2026-12-19 22:30:00');
+
+    actingAs($admin)->get(route('admin.finance.revenue.index'))
+        ->assertOk()
+        ->assertSee('data-dp-max="2026-12-20"', false)
+        ->assertSee('data-dp-today="2026-12-20"', false)
+        ->assertSee('data-dp-max-span="' . (RevenueRange::MAX_CUSTOM_DAYS - 1) . '"', false);
+});
+
+it('keeps aria-required and aria-invalid off the trigger button', function (): void {
+    $html = $this->blade('<x-admin.date-picker name="starts_on" label="تاريخ" required />')->__toString();
+
+    expect($html)->not->toContain('aria-required')->not->toContain('aria-invalid');
+});
+
+it('renders the server value already formatted, never as a raw ISO string', function (): void {
+    $this->blade('<x-admin.date-picker name="starts_on" label="تاريخ" value="2026-12-19" />')
+        ->assertSee('19 ديسمبر 2026')
+        ->assertDontSee('>2026-12-19<', false);
+});
+
 it('keeps the page form published_at field and value format', function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
     $admin = User::factory()->create()->assignRole('super_admin');
@@ -72,7 +101,7 @@ it('keeps the page form published_at field and value format', function (): void 
 });
 
 it('ships every date picker string in both languages', function (): void {
-    $keys = ['placeholder', 'prev', 'next', 'today', 'clear', 'done', 'hour', 'minute', 'last_7d', 'last_30d', 'this_month', 'last_month'];
+    $keys = ['placeholder', 'required', 'prev', 'next', 'today', 'clear', 'done', 'hour', 'minute', 'last_7d', 'last_30d', 'this_month', 'last_month'];
 
     foreach (['ar', 'en'] as $locale) {
         $strings = trans('admin.datepicker', [], $locale);

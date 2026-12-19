@@ -2462,6 +2462,7 @@ return [
     ],
 
     'datepicker' => [
+        'required' => 'This field is required.',
         'placeholder' => 'Pick a date',
         'prev' => 'Previous',
         'next' => 'Next',
