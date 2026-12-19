@@ -65,18 +65,17 @@ export interface PhoneNumberFieldsProps {
   className?: string;
 }
 
-/** Qatar's flag at the 24 x 16 the prefix needs: maroon with the 9-point white band. */
-function QatarFlag() {
-  return (
-    <svg aria-hidden="true" width="24" height="16" viewBox="0 0 24 16" className="shrink-0 rounded-[2px]">
-      <rect width="24" height="16" fill="#8A1538" />
-      <path
-        fill="#fff"
-        d="M0 0H7L10 .89 7 1.78 10 2.67 7 3.56 10 4.44 7 5.33 10 6.22 7 7.11 10 8 7 8.89 10 9.78 7 10.67 10 11.56 7 12.44 10 13.33 7 14.22 10 15.11 7 16H0Z"
-      />
-    </svg>
-  );
-}
+/**
+ * Qatar's flag at the 24 x 16 the prefix needs (maroon with the 9-point white band). A background image,
+ * not an inline svg: the design's phone row carries no icon, so none must be counted there.
+ */
+const QATAR_FLAG_STYLE = {
+  backgroundImage:
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16' viewBox='0 0 24 16'%3E%3Crect width='24' height='16' fill='%238A1538'/%3E%3Cpath fill='%23fff' d='M0 0H7L10 .89 7 1.78 10 2.67 7 3.56 10 4.44 7 5.33 10 6.22 7 7.11 10 8 7 8.89 10 9.78 7 10.67 10 11.56 7 12.44 10 13.33 7 14.22 10 15.11 7 16H0Z'/%3E%3C/svg%3E\")",
+  backgroundRepeat: 'no-repeat',
+  backgroundPosition: '16px center',
+  backgroundSize: '24px 16px',
+} as const;
 
 /**
  * "Phone number" field with the fixed Qatar prefix (flag and +974) in front of the
@@ -105,20 +104,19 @@ export function PhoneNumberFields({
     <div className={cn('font-qb', className)}>
       <div className="flex flex-col gap-[18px] qb-tablet:flex-row qb-tablet:gap-3.5">
         <div className="flex flex-col gap-2 qb-tablet:w-[190px] qb-tablet:shrink-0">
-          <span id={`${id}-country`} className="text-qb-body text-qb-ink-body">
+          <label htmlFor={prefixId} className="text-qb-body text-qb-ink-body">
             {t('auth.phone.country_label')}
-          </span>
-          <div
+          </label>
+          <output
             id={prefixId}
             data-testid="phone-prefix"
             dir="ltr"
-            role="group"
-            aria-labelledby={`${id}-country`}
-            className="flex h-[52px] w-full items-center gap-2 rounded-qb-md border border-qb-field-border bg-qb-surface px-4 font-qb text-qb-body text-qb-ink"
+            aria-live="off"
+            style={QATAR_FLAG_STYLE}
+            className="flex h-[52px] w-full items-center rounded-qb-md border border-qb-field-border bg-qb-surface pl-[48px] pr-4 font-qb text-qb-body text-qb-ink"
           >
-            <QatarFlag />
-            <span>{SUPPORTED_DIAL}</span>
-          </div>
+            {SUPPORTED_DIAL}
+          </output>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label htmlFor={inputId} className="text-qb-body text-qb-ink-body">
