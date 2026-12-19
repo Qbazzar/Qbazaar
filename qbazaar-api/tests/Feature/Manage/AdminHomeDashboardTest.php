@@ -17,6 +17,7 @@ use App\Services\Admin\Dashboard\DashboardPeriod;
 use App\Services\Admin\Dashboard\DashboardStatsService;
 use App\Services\Admin\Dashboard\SchedulerHeartbeat;
 use App\Services\Admin\Dashboard\StorageProbe;
+use App\Services\Settings\SettingsService;
 use App\Support\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +40,7 @@ beforeEach(function (): void {
     $this->withoutVite();
     config(['scout.driver' => null]);
     Cache::flush();
+    config(['qbazaar.payments.enabled' => true]);
 
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->seedReferenceData();
@@ -196,6 +198,8 @@ it('keeps a fixed number of queries however many rows there are', function (): v
     $owner = User::factory()->create();
     $queries = function () use ($admin): int {
         Cache::flush();
+        // In production the settings map is a forever-cached read, so only the dashboard's own queries count.
+        app(SettingsService::class)->all();
         DB::flushQueryLog();
         DB::enableQueryLog();
         app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK);
@@ -237,7 +241,7 @@ it('caches per period and per permission set', function (): void {
     $service->forUser($admin, DashboardPeriod::MONTH);
     $service->forUser($moderator, DashboardPeriod::WEEK);
 
-    $keys = collect(['7d', '30d'])->map(fn (string $p): string => 'admin:dashboard:v3:' . $p . ':' . md5(implode(',', DashboardAccess::sectionsFor($admin))));
+    $keys = collect(['7d', '30d'])->map(fn (string $p): string => 'admin:dashboard:v3:' . $p . ':' . md5(implode(',', DashboardAccess::sectionsFor($admin))) . ':pay');
     expect(Cache::has($keys[0]))->toBeTrue()->and(Cache::has($keys[1]))->toBeTrue();
     expect(DashboardAccess::sectionsFor($moderator))->not->toBe(DashboardAccess::sectionsFor($admin));
 });
@@ -431,3 +435,88 @@ it('adds and drops the dashboard indexes', function (): void {
     $migration->up();
     expect($present())->toBeTrue();
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Runs on SQLite only.');
+
+it('links every dashboard card to its filtered admin list for a super admin', function (): void {
+    $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::WEEK);
+
+    $expected = [
+        'users_total' => route('admin.users.index', [], false),
+        'ads_active' => route('admin.ads.index', ['status' => 'active'], false),
+        'orders_total' => route('admin.finance.orders.index', [], false),
+        'orders_gmv' => route('admin.finance.orders.index', ['status' => 'completed'], false),
+        'commission_earned' => route('admin.finance.revenue.index', [], false),
+        'messages_new' => route('admin.conversations.index', [], false),
+        'ads_pending' => route('admin.ads.index', ['status' => 'pending'], false),
+        'ads_expired' => route('admin.ads.index', ['status' => 'expired'], false),
+        'ads_rejected' => route('admin.ads.index', ['status' => 'rejected'], false),
+        'users_verified' => route('admin.users.index', ['phone_verified' => '1'], false),
+        'users_active' => route('admin.users.index', ['active' => '7'], false),
+        'users_business' => route('admin.users.index', ['account_type' => 'business'], false),
+    ];
+    foreach ($expected as $key => $url) {
+        expect(tile($stats, $key)['href'])->toBe($url);
+    }
+
+    actingAs(homeStaff('super_admin'))->get(route('admin.dashboard'))->assertOk()
+        ->assertSee('href="' . e($expected['commission_earned']) . '"', false);
+});
+
+it('hides the payment tiles while payments are off but keeps the order cards linked', function (): void {
+    config(['qbazaar.payments.enabled' => false]);
+
+    $stats = app(DashboardStatsService::class)->forUser(homeStaff('super_admin'), DashboardPeriod::WEEK);
+    $keys = collect($stats['groups'])->pluck('tiles')->flatten(1)->pluck('key')->all();
+
+    expect($keys)->not->toContain('commission_earned', 'commission_owed', 'wallet_balances', 'promotions_active', 'promotions_revenue')
+        ->and($keys)->toContain('orders_total', 'orders_gmv')
+        ->and(tile($stats, 'orders_gmv')['href'])->toBe(route('admin.finance.orders.index', ['status' => 'completed'], false));
+});
+
+it('shows the settlement and withdrawal queues only while payments are on', function (): void {
+    $admin = homeStaff('super_admin');
+    $queues = fn (): array => array_column(app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['attention'], 'key');
+
+    expect($queues())->toContain('pending_settlements', 'pending_withdrawals', 'disputes');
+
+    config(['qbazaar.payments.enabled' => false]);
+    expect($queues())->not->toContain('pending_settlements', 'pending_withdrawals')->and($queues())->toContain('disputes');
+});
+
+it('drops the commission series and chart while payments are off but keeps GMV', function (): void {
+    $admin = homeStaff('super_admin');
+    $revenue = fn (): array => app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['series']['revenue'];
+
+    expect($revenue()[0])->toHaveKeys(['gmv', 'commission']);
+    actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee(__('admin.home.trends.commission'));
+
+    config(['qbazaar.payments.enabled' => false]);
+    expect($revenue())->not->toBeEmpty()->and($revenue()[0])->toHaveKey('gmv')->not->toHaveKey('commission');
+    actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+        ->assertSee(__('admin.home.trends.gmv'))
+        ->assertDontSee(__('admin.home.trends.commission'));
+});
+
+it('follows the payments switch without a cache flush', function (): void {
+    $admin = homeStaff('super_admin');
+    $keys = fn (): array => collect(app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['groups'])
+        ->pluck('tiles')->flatten(1)->pluck('key')->all();
+
+    expect($keys())->toContain('commission_earned', 'promotions_active');
+
+    config(['qbazaar.payments.enabled' => false]);
+    expect($keys())->not->toContain('commission_earned', 'promotions_active');
+
+    config(['qbazaar.payments.enabled' => true]);
+    expect($keys())->toContain('commission_earned');
+});
+
+it('gives a staff member no link to a page they may not open', function (): void {
+    $stats = app(DashboardStatsService::class)->forUser(homeStaff('moderator'), DashboardPeriod::WEEK);
+
+    expect(tile($stats, 'users_total')['href'])->toBe(route('admin.users.index', [], false))
+        ->and(collect($stats['groups'])->pluck('tiles')->flatten(1)->pluck('key')->all())->not->toContain('orders_gmv', 'commission_earned');
+
+    actingAs(homeStaff('support'))->get(route('admin.dashboard'))->assertOk()
+        ->assertDontSee('href="' . e(route('admin.finance.orders.index', [], false)) . '"', false)
+        ->assertDontSee('href="' . e(route('admin.conversations.index', [], false)) . '"', false);
+});
