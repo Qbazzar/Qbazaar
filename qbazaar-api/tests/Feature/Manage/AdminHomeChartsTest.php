@@ -104,6 +104,7 @@ it('splits ads and orders by status, finance only for orders', function (): void
 });
 
 it('keeps avatars in the recent lists as plain data', function (): void {
+    User::factory()->create();
     $stats = app(DashboardStatsService::class)->forUser(chartStaff('super_admin'), DashboardPeriod::WEEK);
     $person = $stats['recent']['signups'][0]['person'];
 

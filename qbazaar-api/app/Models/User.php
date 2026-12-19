@@ -156,6 +156,17 @@ class User extends Authenticatable implements CanResetPasswordContract, HasMedia
     }
 
     /**
+     * Customers only: the opposite of isStaff(), as one subquery on the
+     * model_has_roles (model_id, model_type) index.
+     *
+     * @param Builder<User> $query
+     */
+    public function scopeWithoutStaff(Builder $query): void
+    {
+        $query->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('name', StaffRole::names()));
+    }
+
+    /**
      * Deletion requests made at or before this moment are past their grace period.
      */
     public static function deletionCutoff(): Carbon

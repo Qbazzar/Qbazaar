@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Services\Admin\Dashboard\DashboardWindow;
 use App\Services\Admin\Dashboard\Trend;
 
-/** One pass over `users` for every user tile. */
+/** One pass over `users` for every user tile; staff accounts are never counted. */
 final class UserStats
 {
     private const int ACTIVE_DAYS = 7;
@@ -20,6 +20,7 @@ final class UserStats
     public function tiles(DashboardWindow $window): array
     {
         $row = User::query()
+            ->withoutStaff()
             ->selectRaw(
                 'COUNT(*) as total, '
                 . 'COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as new_now, '
