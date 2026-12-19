@@ -272,7 +272,9 @@ it('blocks a double submit locally, without relying on the provider header', fun
     actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('status', __('admin.mailbox.flash.replied'));
     actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('status', __('admin.mailbox.flash.reply_duplicate'));
 
-    Http::assertSentCount(2); // the thread read, then exactly one POST
+    // Thread read, one POST, and a re-read of the thread because the first send busted the cache; never a second POST.
+    Http::assertSentCount(3);
+    expect(Http::recorded(fn ($r): bool => $r->method() === 'POST'))->toHaveCount(1);
     expect(Activity::query()->where('event', 'admin.mail.reply')->count())->toBe(1);
 });
 
@@ -396,7 +398,8 @@ it('accepts a correctly signed webhook, busts the cache and notifies staff once 
     $this->call('POST', '/webhooks/resend/inbox', [], [], [], $this->transformHeadersToServerVars($headers), $body)->assertOk();
 
     actingAs($this->admin)->get('/admin/mail')->assertOk();
-    Http::assertSentCount(4);
+    // The test app is reused across requests, so its terminating callbacks re-run and refresh the badge after each bust.
+    Http::assertSentCount(5);
     Notification::assertSentToTimes($support, NewMailboxMessageNotification::class, 1);
     Notification::assertSentToTimes($this->admin, NewMailboxMessageNotification::class, 1);
 });
