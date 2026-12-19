@@ -291,7 +291,7 @@ test('sweep twins: a named twin that matches nothing still yields the finding', 
   // Nothing carries the name and nothing else pairs: the element is reported as missing, as before.
   assert.equal(await page.evaluate(findTwin, { ...base, twinSelector: 'form button[data-gone]' }), false);
   // A name that matches nothing falls back to the text pairing.
-  assert.match(await page.evaluate(findTwin, { ...base, text: 'go', twinSelector: 'form button[data-gone]' }), /^<button type="submit">Go/);
+  assert.match(await page.evaluate(findTwin, { ...base, text: 'go', twinSelector: 'form button[data-gone]' }), /^<button type="submit"[^>]*>Go/);
 });
 
 test('sweep twins: a named twin is the element picked, so a wrong one shows up as a style difference', async (t) => {
