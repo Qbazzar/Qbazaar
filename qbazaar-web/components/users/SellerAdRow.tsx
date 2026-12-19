@@ -27,7 +27,8 @@ interface SellerAdRowProps {
  * when the row is too narrow for both (phones). Like the other cards, the
  * title link is stretched over the row, so the whole row is one tab stop.
  * Type follows the individual-seller frames: desktop 20/500 title and 22/600 price,
- * tablet 16/500 and 16/600, phone 16/600 for both.
+ * tablet 16/500 and 16/600. On phones the price is the frame's orange pill on the photo
+ * instead; only one of the two prices is displayed, so it is read once.
  */
 export function SellerAdRow({ ad, headingLevel: Heading = 'h3', className }: SellerAdRowProps) {
   const locale = getLocale();
@@ -50,6 +51,9 @@ export function SellerAdRow({ ad, headingLevel: Heading = 'h3', className }: Sel
         ) : (
           <span className="flex size-full items-center justify-center text-qb-micro text-qb-ink-subtle">{t('media.no_image')}</span>
         )}
+        <span className="absolute start-3 top-3 z-10 rounded-[6px] bg-qb-brand px-2.5 py-1 text-[14px] leading-[21px] font-semibold whitespace-nowrap text-qb-on-brand qb-tablet:hidden">
+          {formatAdPrice(ad, locale)}
+        </span>
         <div className="absolute end-3 top-3 z-10">
           <FavoriteButton adId={ad.id} adTitle={ad.title} className="size-[30px] shadow-qb-soft [&_svg]:size-4 [&_svg]:stroke-[1.5]" />
         </div>
@@ -62,7 +66,7 @@ export function SellerAdRow({ ad, headingLevel: Heading = 'h3', className }: Sel
               {ad.title}
             </Link>
           </Heading>
-          <span className="shrink-0 text-qb-body font-semibold whitespace-nowrap text-qb-ink qb-desktop:text-qb-h4">{formatAdPrice(ad, locale)}</span>
+          <span className="shrink-0 text-qb-body font-semibold whitespace-nowrap text-qb-ink max-qb-tablet:hidden qb-desktop:text-qb-h4">{formatAdPrice(ad, locale)}</span>
         </div>
         {meta ? (
           <p className="mt-auto flex items-center gap-1.5 border-t border-qb-line pt-3 text-qb-caption text-qb-ink-subtle">
