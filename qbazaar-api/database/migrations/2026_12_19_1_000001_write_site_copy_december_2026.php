@@ -16,14 +16,17 @@ use Illuminate\Support\Str;
  * Writes the December 2026 website copy into the database: the CMS pages, the Help Centre
  * articles (plus the new FAQ article) and the names and descriptions of the ten root categories.
  *
- * Nobody has edited these records in /admin yet, so they are overwritten by slug; running it
- * twice leaves the same rows. Pages and articles go in as one upsert each. Category rows are
+ * Nobody has edited these records in /admin yet, so the existing ones are overwritten by slug;
+ * running it twice leaves the same rows. Pages and articles go in as one upsert each. Category rows are
  * saved quietly and the catalogue cache is flushed once at the end.
  */
 return new class extends Migration
 {
     /** The car field labels the copy renames (English only, the Arabic labels already match). */
     private const array CAR_LABELS = ['year' => ['Year', 'Model year'], 'fuel_type' => ['Fuel', 'Fuel type']];
+
+    /** The one page this migration creates; every other page is already there. */
+    private const string NEW_PAGE = 'posting-rules';
 
     public function up(): void
     {
@@ -45,8 +48,14 @@ return new class extends Migration
     {
         $now = now();
         $rows = [];
+        $existing = DB::table('pages')->whereIn('slug', array_keys(SitePages::PAGES))->pluck('slug')->all();
 
         foreach (SitePages::PAGES as $slug => $page) {
+            // about and terms on a fresh database come from PageSeeder, like contact.
+            if ($slug !== self::NEW_PAGE && ! in_array($slug, $existing, true)) {
+                continue;
+            }
+
             $rows[] = [
                 'id' => (string) Str::ulid(),
                 'slug' => $slug,
