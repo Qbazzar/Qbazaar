@@ -100,7 +100,7 @@ it('adds a summary line and localised chips to the cards of every list endpoint'
 })->with([
     'english' => ['en', [
         ['key' => 'condition', 'label' => 'Condition', 'value' => 'Used'],
-        ['key' => 'year', 'label' => 'Year', 'value' => '2020'],
+        ['key' => 'year', 'label' => 'Model year', 'value' => '2020'],
         ['key' => 'mileage_km', 'label' => 'Mileage (km)', 'value' => '85000'],
         ['key' => 'transmission', 'label' => 'Transmission', 'value' => 'Automatic'],
     ]],
@@ -283,7 +283,7 @@ it('adds the summary and chips to the signed-in lists and the chat ad too', func
         expect($card['summary'])->toBe('Single owner, full service history.', $list)
             ->and($card['spec_chips'])->toBe([
                 ['key' => 'condition', 'label' => 'Condition', 'value' => 'Used'],
-                ['key' => 'year', 'label' => 'Year', 'value' => '2020'],
+                ['key' => 'year', 'label' => 'Model year', 'value' => '2020'],
                 ['key' => 'mileage_km', 'label' => 'Mileage (km)', 'value' => '85000'],
                 ['key' => 'transmission', 'label' => 'Transmission', 'value' => 'Automatic'],
             ], $list);

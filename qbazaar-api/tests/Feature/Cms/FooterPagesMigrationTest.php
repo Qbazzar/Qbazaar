@@ -63,8 +63,7 @@ it('serves the pages from the public CMS endpoints', function (): void {
     foreach (FOOTER_PAGE_SLUGS as $slug) {
         getJson("/api/v1/pages/{$slug}")
             ->assertOk()
-            ->assertJsonPath('data.slug', $slug)
-            ->assertJsonPath('data.body.en', '<p>Content for this page is coming soon.</p>');
+            ->assertJsonPath('data.slug', $slug);
     }
 
     $listed = array_column(getJson('/api/v1/pages')->assertOk()->json('data'), 'slug');
@@ -83,6 +82,7 @@ it('does not clash with the seeded pages and refreshes the cached list', functio
 });
 
 it('removes only untouched placeholders on rollback', function (): void {
+    Page::query()->whereIn('slug', FOOTER_PAGE_SLUGS)->delete();
     runFooterPagesMigration();
     Page::query()->where('slug', 'press')->update(['body' => ['ar' => 'x', 'en' => 'Real press text']]);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Category;
+use Database\Seeders\Content\CategoryCopy;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 
@@ -37,7 +38,7 @@ class CategorySeeder extends Seeder
                 'parent_id' => null,
                 'slug' => $group['slug'],
                 'name' => $group['name'],
-                'description' => null,
+                'description' => CategoryCopy::ROOTS[$group['slug']]['description'],
                 'icon' => $group['icon'],
                 'order' => $parentOrder,
                 'is_active' => true,
@@ -79,7 +80,7 @@ class CategorySeeder extends Seeder
         return [
             [
                 'slug' => 'vehicles',
-                'name' => ['ar' => 'مركبات', 'en' => 'Vehicles'],
+                'name' => CategoryCopy::ROOTS['vehicles']['name'],
                 'icon' => 'Car',
                 'children' => [
                     [
@@ -103,7 +104,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'real-estate',
-                'name' => ['ar' => 'عقارات', 'en' => 'Real Estate'],
+                'name' => CategoryCopy::ROOTS['real-estate']['name'],
                 'icon' => 'Home',
                 'children' => [
                     [
@@ -135,7 +136,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'electronics',
-                'name' => ['ar' => 'إلكترونيات', 'en' => 'Electronics'],
+                'name' => CategoryCopy::ROOTS['electronics']['name'],
                 'icon' => 'Smartphone',
                 'children' => [
                     [
@@ -171,7 +172,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'home-and-garden',
-                'name' => ['ar' => 'منزل وحديقة', 'en' => 'Home & Garden'],
+                'name' => CategoryCopy::ROOTS['home-and-garden']['name'],
                 'icon' => 'Sofa',
                 'children' => [
                     ['slug' => 'furniture', 'name' => ['ar' => 'أثاث', 'en' => 'Furniture']],
@@ -183,7 +184,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'fashion',
-                'name' => ['ar' => 'موضة', 'en' => 'Fashion'],
+                'name' => CategoryCopy::ROOTS['fashion']['name'],
                 'icon' => 'Shirt',
                 'children' => [
                     ['slug' => 'mens-clothing', 'name' => ['ar' => 'ملابس رجالية', 'en' => "Men's Clothing"]],
@@ -197,7 +198,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'jobs',
-                'name' => ['ar' => 'وظائف', 'en' => 'Jobs'],
+                'name' => CategoryCopy::ROOTS['jobs']['name'],
                 'icon' => 'Briefcase',
                 'children' => [
                     ['slug' => 'full-time', 'name' => ['ar' => 'دوام كامل', 'en' => 'Full-time']],
@@ -208,7 +209,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'services',
-                'name' => ['ar' => 'خدمات', 'en' => 'Services'],
+                'name' => CategoryCopy::ROOTS['services']['name'],
                 'icon' => 'Wrench',
                 'children' => [
                     ['slug' => 'cleaning', 'name' => ['ar' => 'تنظيف', 'en' => 'Cleaning']],
@@ -222,7 +223,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'pets',
-                'name' => ['ar' => 'حيوانات أليفة', 'en' => 'Pets'],
+                'name' => CategoryCopy::ROOTS['pets']['name'],
                 'icon' => 'PawPrint',
                 'children' => [
                     ['slug' => 'cats', 'name' => ['ar' => 'قطط', 'en' => 'Cats']],
@@ -234,7 +235,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'hobbies-and-sports',
-                'name' => ['ar' => 'هوايات ورياضة', 'en' => 'Hobbies & Sports'],
+                'name' => CategoryCopy::ROOTS['hobbies-and-sports']['name'],
                 'icon' => 'Bike',
                 'children' => [
                     ['slug' => 'sports-equipment', 'name' => ['ar' => 'معدات رياضية', 'en' => 'Sports Equipment']],
@@ -246,7 +247,7 @@ class CategorySeeder extends Seeder
             ],
             [
                 'slug' => 'business-and-industrial',
-                'name' => ['ar' => 'أعمال وصناعة', 'en' => 'Business & Industrial'],
+                'name' => CategoryCopy::ROOTS['business-and-industrial']['name'],
                 'icon' => 'Factory',
                 'children' => [
                     ['slug' => 'office-furniture', 'name' => ['ar' => 'أثاث مكتبي', 'en' => 'Office Furniture']],
@@ -282,7 +283,7 @@ class CategorySeeder extends Seeder
                 'type' => 'number',
                 'required' => true,
                 'show_in_card' => true,
-                'label' => ['ar' => 'سنة الصنع', 'en' => 'Year'],
+                'label' => ['ar' => 'سنة الصنع', 'en' => 'Model year'],
             ],
             [
                 'key' => 'mileage_km',
@@ -316,7 +317,7 @@ class CategorySeeder extends Seeder
                     'hybrid' => ['ar' => 'هجين', 'en' => 'Hybrid'],
                     'electric' => ['ar' => 'كهرباء', 'en' => 'Electric'],
                 ],
-                'label' => ['ar' => 'الوقود', 'en' => 'Fuel'],
+                'label' => ['ar' => 'الوقود', 'en' => 'Fuel type'],
             ],
         ];
     }
