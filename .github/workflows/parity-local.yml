@@ -88,6 +88,13 @@ jobs:
       CACHE_STORE: array
       # Payments are off by default (PR #357); the pages they hide must stay in the comparison.
       PAYMENTS_ENABLED: 'true'
+      # Obviously fake, non-secret keys so the three social tiles the design shows are configured and render.
+      # The provider SDKs load only on hover, focus or touch, so the run makes no external call.
+      GOOGLE_WEB_CLIENT_ID: parity-local-google-web-client
+      GOOGLE_CLIENT_SECRET: parity-local-google-secret
+      APPLE_SERVICE_ID: parity.local.apple.service
+      FACEBOOK_APP_ID: '000000000000000'
+      FACEBOOK_APP_SECRET: parity-local-facebook-secret
       SESSION_DRIVER: file
       QUEUE_CONNECTION: sync
       SCOUT_DRIVER: collection

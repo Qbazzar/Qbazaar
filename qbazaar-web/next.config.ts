@@ -7,7 +7,8 @@ const PRIVATE_PATHS = ["/account/:path*", "/checkout/:path*", "/post-ad", "/impe
 
 // Browser protections on every response. The policy limits framing, <base>
 // and plugins only: a script policy needs a per-request nonce, which would
-// turn every statically rendered page dynamic. Browsers ignore HSTS over
+// turn every statically rendered page dynamic. If a script policy is ever added,
+// the sign-in SDKs need accounts.google.com, appleid.cdn-apple.com and connect.facebook.net. Browsers ignore HSTS over
 // plain HTTP, so local development is unaffected.
 export const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
