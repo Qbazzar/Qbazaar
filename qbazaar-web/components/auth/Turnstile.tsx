@@ -2,9 +2,10 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 
+import { useTurnstileSiteKey } from '@/components/auth/TurnstileKeyProvider';
+
 import { getLocale } from '@/lib/i18n/locale';
 import {
-  TURNSTILE_SITE_KEY,
   createTokenQueue,
   loadTurnstile,
   turnstileFailedError,
@@ -29,7 +30,9 @@ interface TurnstileProps {
  * Cloudflare decides the visitor must click. Renders nothing without a site
  * key, so forms behave exactly as before while the API switch is off.
  */
-export function Turnstile({ ref, siteKey = TURNSTILE_SITE_KEY, className }: TurnstileProps) {
+export function Turnstile({ ref, siteKey: keyOverride, className }: TurnstileProps) {
+  const configuredKey = useTurnstileSiteKey();
+  const siteKey = keyOverride ?? configuredKey;
   const containerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<TurnstileApi | null>(null);
   const widgetIdRef = useRef<string | undefined>(undefined);

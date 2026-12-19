@@ -9,7 +9,7 @@ const notFound = vi.hoisted(() =>
 vi.mock('@/lib/seo', () => ({ fetchApiData }));
 vi.mock('next/navigation', () => ({ notFound }));
 
-import { getPaymentsEnabled, notFoundUnlessPayments } from './features-server';
+import { getPaymentsEnabled, getTurnstileSiteKey, notFoundUnlessPayments } from './features-server';
 
 // Each test starts well after the failure memory of the one before.
 let now = Date.parse('2026-12-12T10:00:00Z');
@@ -64,5 +64,22 @@ describe('notFoundUnlessPayments', () => {
 
     await expect(notFoundUnlessPayments()).resolves.toBeUndefined();
     expect(notFound).not.toHaveBeenCalled();
+  });
+});
+
+describe('getTurnstileSiteKey', () => {
+  it('reads the key from the same public settings, so the admin panel controls it', async () => {
+    fetchApiData.mockResolvedValue({ antibot: { turnstile_enabled: true, turnstile_site_key: '0x4AAAA' } });
+
+    expect(await getTurnstileSiteKey()).toBe('0x4AAAA');
+    expect(fetchApiData).toHaveBeenCalledWith('/api/v1/settings/public', 60, expect.any(Object));
+  });
+
+  it('is empty while the switch is off or the API cannot be reached', async () => {
+    fetchApiData.mockResolvedValue({ antibot: { turnstile_enabled: false, turnstile_site_key: '0x4AAAA' } });
+    expect(await getTurnstileSiteKey()).toBe('');
+
+    fetchApiData.mockResolvedValue(null);
+    expect(await getTurnstileSiteKey()).toBe('');
   });
 });
