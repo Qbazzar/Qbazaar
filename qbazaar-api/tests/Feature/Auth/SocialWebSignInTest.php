@@ -11,10 +11,12 @@ use App\Services\Auth\Social\SocialIdentity;
 use App\Services\Auth\Social\SocialSignUpTicket;
 use App\Services\Auth\Social\SocialTokenVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 use function Pest\Laravel\postJson;
@@ -131,6 +133,16 @@ it('maps a Google outage to 503', function (): void {
     postJson('/api/v1/auth/social/google', ['code' => 'x'])->assertStatus(503)->assertJsonPath('error.code', 'AUTH_015');
 });
 
+it('logs only the exception class when Google is unreachable', function (): void {
+    Log::spy();
+    Http::fake(fn () => throw new ConnectionException('cURL error 28 for https://example.invalid/token?client_secret=fake-google-secret'));
+    postJson('/api/v1/auth/social/google', ['code' => 'x'])->assertStatus(503)->assertJsonPath('error.code', 'AUTH_015');
+
+    $onlyTheClass = fn (string $message, array $context): bool => $context === ['exception' => ConnectionException::class] && str_contains($message, 'fake-google-secret') === false;
+
+    Log::shouldHaveReceived('warning')->once()->withArgs($onlyTheClass);
+});
+
 it('is unavailable for the Google code flow without the web client keys', function (): void {
     Http::fake();
     config(['services.google.client_secret' => null]);
@@ -158,6 +170,20 @@ it('rejects an Apple token whose nonce differs or is missing', function (): void
     postJson('/api/v1/auth/social/apple', ['id_token' => 'no-nonce', 'nonce' => 'raw-nonce'])->assertStatus(401);
 });
 
+it('requires the nonce on the web Apple flow', function (): void {
+    postJson('/api/v1/auth/social/apple', ['id_token' => 'apple-token', 'client' => 'web'])
+        ->assertStatus(401)
+        ->assertJsonPath('error.code', 'AUTH_013');
+
+    postJson('/api/v1/auth/social/apple', ['id_token' => 'apple-token', 'client' => 'web', 'nonce' => 'raw-nonce'])
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'AUTH_011');
+});
+
+it('rejects an unknown client value', function (): void {
+    postJson('/api/v1/auth/social/apple', ['id_token' => 'apple-token', 'client' => 'tv'])->assertStatus(422);
+});
+
 it('keeps the mobile id_token call working without a nonce', function (): void {
     postJson('/api/v1/auth/social/apple', ['id_token' => 'apple-token'])->assertStatus(422)->assertJsonPath('error.code', 'AUTH_011');
 });
@@ -182,7 +208,7 @@ describe('Facebook through the real Graph verifier', function (): void {
 
     it('signs up a new person with their confirmed email', function (): void {
         Http::fake([
-            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'app_id' => '1112223334']]),
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'type' => 'USER', 'user_id' => 'fb-1', 'app_id' => '1112223334']]),
             'graph.facebook.com/*/me*' => Http::response(['id' => 'fb-1', 'name' => 'Sara Fake', 'email' => 'sara@example.qa']),
         ]);
 
@@ -198,7 +224,7 @@ describe('Facebook through the real Graph verifier', function (): void {
 
     it('answers a localized 422 when Facebook shares no email', function (): void {
         Http::fake([
-            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'app_id' => '1112223334']]),
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'type' => 'USER', 'user_id' => 'fb-1', 'app_id' => '1112223334']]),
             'graph.facebook.com/*/me*' => Http::response(['id' => 'fb-1', 'name' => 'No Mail']),
         ]);
 

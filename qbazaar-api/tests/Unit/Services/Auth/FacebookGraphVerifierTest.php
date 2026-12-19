@@ -6,7 +6,10 @@ use App\Enums\SocialProvider;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Services\Auth\Social\FacebookGraphVerifier;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 
 const FB_TEST_APP_ID = '1112223334';
@@ -23,7 +26,7 @@ function fbFails(ErrorCode $code): Closure
 function fakeFacebook(array $debug = [], array $me = [], int $debugStatus = 200): void
 {
     Http::fake([
-        'graph.facebook.com/*/debug_token*' => Http::response(['data' => [...['is_valid' => true, 'app_id' => FB_TEST_APP_ID, 'expires_at' => 0], ...$debug]], $debugStatus),
+        'graph.facebook.com/*/debug_token*' => Http::response(['data' => [...['is_valid' => true, 'type' => 'USER', 'user_id' => 'fb-sub-1', 'app_id' => FB_TEST_APP_ID, 'expires_at' => 0], ...$debug]], $debugStatus),
         'graph.facebook.com/*/me*' => Http::response([...['id' => 'fb-sub-1', 'name' => 'Sara Fake', 'email' => 'Sara@Example.qa'], ...$me]),
     ]);
 }
@@ -93,4 +96,38 @@ it('is unavailable when Facebook answers with a server error', function (): void
     fakeFacebook([], [], 503);
 
     expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE));
+});
+
+it('rejects an app or page token that is not a user token', function (): void {
+    fakeFacebook(['type' => 'APP']);
+    expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID));
+
+    fakeFacebook(['type' => 'PAGE']);
+    expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID));
+});
+
+it('rejects a token whose owner differs from the account /me returns', function (): void {
+    fakeFacebook(['user_id' => 'someone-else']);
+    expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID));
+
+    fakeFacebook(['user_id' => null]);
+    expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID));
+});
+
+it('logs only the exception class when Graph is unreachable, never the URL or secret', function (): void {
+    /** @var list<MessageLogged> $warnings */
+    $warnings = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $logged) use (&$warnings): void {
+        if ($logged->level === 'warning') {
+            $warnings[] = $logged;
+        }
+    });
+    Http::fake(fn () => throw new ConnectionException('cURL error 28 for https://example.invalid/debug_token?access_token=' . FB_TEST_APP_ID . '|fake-app-secret'));
+
+    expect(fn () => verifyFacebook())->toThrow(fbFails(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE));
+
+    $classOnly = array_filter($warnings, fn (MessageLogged $logged): bool => $logged->context === ['exception' => ConnectionException::class]);
+    $leaked = array_filter($warnings, fn (MessageLogged $logged): bool => str_contains($logged->message . json_encode($logged->context, JSON_THROW_ON_ERROR), 'fake-app-secret'));
+
+    expect($classOnly)->toHaveCount(1)->and($leaked)->toBeEmpty();
 });

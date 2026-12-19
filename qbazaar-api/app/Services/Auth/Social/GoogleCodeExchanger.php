@@ -45,7 +45,7 @@ class GoogleCodeExchanger
                 'grant_type' => 'authorization_code',
             ]);
         } catch (ConnectionException $exception) {
-            Log::warning('Google token endpoint is unreachable.', ['error' => $exception->getMessage()]);
+            Log::warning('Google token endpoint is unreachable.', ['exception' => $exception::class]);
 
             throw new DomainException(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE);
         }

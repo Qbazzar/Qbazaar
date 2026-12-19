@@ -11,7 +11,8 @@ use App\Exceptions\ErrorCode;
 /**
  * Turns whatever a client sent into a verified identity: a sign-up ticket is
  * redeemed, a Google code is exchanged first, and everything else goes
- * through the verifier. A nonce the client sent must match the token's.
+ * through the verifier. A nonce the client sent must match the token's; the web Apple flow
+ * (`client` = web) must send one, the mobile apps may omit it.
  */
 class SocialIdentityResolver
 {
@@ -32,7 +33,7 @@ class SocialIdentityResolver
 
         $token = $this->tokenFor($provider, $credential);
         $identity = $this->verifier->verify($provider, $token);
-        $this->assertNonce($identity, $credential->nonce);
+        $this->assertNonce($identity, $credential->nonce, $provider === SocialProvider::APPLE && $credential->client === 'web');
 
         return $identity->withName($credential->name);
     }
@@ -48,9 +49,13 @@ class SocialIdentityResolver
         return $token ?? throw new DomainException(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID);
     }
 
-    private function assertNonce(SocialIdentity $identity, ?string $sent): void
+    private function assertNonce(SocialIdentity $identity, ?string $sent, bool $required): void
     {
         if ($sent === null) {
+            if ($required) {
+                throw new DomainException(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID);
+            }
+
             return;
         }
 
