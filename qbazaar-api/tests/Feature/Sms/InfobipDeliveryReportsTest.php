@@ -60,6 +60,14 @@ it('marks the message delivered when Infobip calls the webhook with the right se
         ->and($row->delivered_at?->toIso8601String())->toBe('2026-12-12T10:00:00+00:00');
 });
 
+it('stores doneAt in the app timezone when Infobip sends an offset', function (): void {
+    $row = sentRow();
+
+    postJson(webhookPath(), deliveredReport('msg-1', '2026-12-19T16:29:39.000+0300'))->assertOk();
+
+    expect($row->refresh()->delivered_at?->format('Y-m-d H:i:s'))->toBe('2026-12-19 13:29:39');
+});
+
 it('hides the webhook from callers with a wrong secret', function (string $secret): void {
     $row = sentRow();
 

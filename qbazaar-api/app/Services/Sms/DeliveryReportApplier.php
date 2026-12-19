@@ -107,10 +107,11 @@ class DeliveryReportApplier
      */
     private function doneAt(array $report): Carbon
     {
+        // Infobip sends an offset; Eloquent stores the wall clock as-is, so convert to the app timezone first.
         try {
             $done = data_get($report, 'doneAt');
 
-            return is_string($done) && $done !== '' ? Carbon::parse($done) : now();
+            return is_string($done) && $done !== '' ? Carbon::parse($done)->setTimezone(config('app.timezone')) : now();
         } catch (Throwable) {
             return now();
         }
