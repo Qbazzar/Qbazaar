@@ -472,6 +472,16 @@ it('hides the payment tiles while payments are off but keeps the order cards lin
         ->and(tile($stats, 'orders_gmv')['href'])->toBe(route('admin.finance.orders.index', ['status' => 'completed'], false));
 });
 
+it('shows the settlement and withdrawal queues only while payments are on', function (): void {
+    $admin = homeStaff('super_admin');
+    $queues = fn (): array => array_column(app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['attention'], 'key');
+
+    expect($queues())->toContain('pending_settlements', 'pending_withdrawals', 'disputes');
+
+    config(['qbazaar.payments.enabled' => false]);
+    expect($queues())->not->toContain('pending_settlements', 'pending_withdrawals')->and($queues())->toContain('disputes');
+});
+
 it('follows the payments switch without a cache flush', function (): void {
     $admin = homeStaff('super_admin');
     $keys = fn (): array => collect(app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['groups'])

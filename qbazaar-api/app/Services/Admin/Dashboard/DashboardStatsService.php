@@ -104,7 +104,7 @@ class DashboardStatsService
         return [
             'generated_at' => $now->toIso8601String(),
             'groups' => $groups,
-            'attention' => $this->attention($has, $ads['pending'] ?? null),
+            'attention' => $this->attention($has, $ads['pending'] ?? null, $payments),
             'series' => $this->seriesFor($now, $has),
             'distributions' => $this->distributions($ads, $groups, $has),
             'breakdowns' => $has(DashboardAccess::CONTENT)
@@ -165,7 +165,7 @@ class DashboardStatsService
      * @param array<string, mixed>|null $pending
      * @return list<array<string, mixed>>
      */
-    private function attention(callable $has, ?array $pending): array
+    private function attention(callable $has, ?array $pending, bool $payments): array
     {
         $items = [];
 
@@ -175,8 +175,9 @@ class DashboardStatsService
         $sources = [
             [DashboardAccess::MODERATION, 'open_reports', fn (): array => $this->queues->reports()],
             [DashboardAccess::SUPPORT, 'open_tickets', fn (): array => $this->queues->tickets()],
-            [DashboardAccess::FINANCE_QUEUES, 'pending_settlements', fn (): array => $this->queues->settlements()],
-            [DashboardAccess::FINANCE_QUEUES, 'pending_withdrawals', fn (): array => $this->queues->withdrawals()],
+            // Settlements and withdrawals are money movements: hidden while payments are off.
+            [$payments ? DashboardAccess::FINANCE_QUEUES : '', 'pending_settlements', fn (): array => $this->queues->settlements()],
+            [$payments ? DashboardAccess::FINANCE_QUEUES : '', 'pending_withdrawals', fn (): array => $this->queues->withdrawals()],
             [DashboardAccess::FINANCE_QUEUES, 'disputes', fn (): array => $this->queues->disputes()],
         ];
         foreach ($sources as [$section, $key, $load]) {
