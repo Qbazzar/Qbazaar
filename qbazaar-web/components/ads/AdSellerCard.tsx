@@ -28,6 +28,7 @@ import {
 import { StartConversationButton } from '@/components/messaging/StartConversationButton';
 import { SellerTypeChip, VerifiedMark, isVerifiedSeller, sellerDisplayName } from '@/components/users/SellerBadges';
 import { formatDottedDate } from '@/lib/ads/dates';
+import { enquiryLabelKey } from '@/lib/ads/enquiry';
 import { formatRating } from '@/lib/ads/display';
 import { formatNumber } from '@/lib/i18n/format';
 import type { Locale } from '@/lib/i18n/locale';
@@ -46,6 +47,8 @@ interface AdSellerCardProps {
   seller?: PublicUser;
   isOwner: boolean;
   locale: Locale;
+  /** Slug of the ad's root category; Jobs, Services and Property word the contact button as an enquiry. */
+  rootCategorySlug?: string;
 }
 
 /**
@@ -55,12 +58,12 @@ interface AdSellerCardProps {
  */
 const actionButton = 'h-auto min-h-[52px] w-full rounded-qb-md px-3.5 text-qb-caption font-medium [&_svg]:size-[18px]';
 
-export function AdSellerCard({ ad, seller, isOwner, locale }: AdSellerCardProps) {
+export function AdSellerCard({ ad, seller, isOwner, locale, rootCategorySlug }: AdSellerCardProps) {
   return (
     <section aria-label={t('ads.detail.seller')} className={cn(detailCard, detailCardSide)}>
       {seller ? <SellerSummary seller={seller} locale={locale} /> : null}
       <div className="mt-5 flex flex-col gap-3 first:mt-0">
-        <SellerActions ad={ad} isOwner={isOwner} />
+        <SellerActions ad={ad} isOwner={isOwner} rootCategorySlug={rootCategorySlug} />
       </div>
     </section>
   );
@@ -105,7 +108,7 @@ function SellerSummary({ seller, locale }: { seller: PublicUser; locale: Locale 
   );
 }
 
-function SellerActions({ ad, isOwner }: Pick<AdSellerCardProps, 'ad' | 'isOwner'>) {
+function SellerActions({ ad, isOwner, rootCategorySlug }: Pick<AdSellerCardProps, 'ad' | 'isOwner' | 'rootCategorySlug'>) {
   if (ad.status === 'sold') {
     return (
       <Badge tone="neutral" font="label" className="min-h-[52px] justify-center rounded-qb-md text-qb-caption">
@@ -149,7 +152,7 @@ function SellerActions({ ad, isOwner }: Pick<AdSellerCardProps, 'ad' | 'isOwner'
         // A bare .qb-btn in the reference: square corners, no fill, the 4 % dim under the pointer.
         className={cn(actionButton, 'rounded-none text-qb-brand hover:bg-transparent hover:brightness-[.96]')}
       >
-        {t('ads.actions.send_message')}
+        {t(enquiryLabelKey(rootCategorySlug) ?? 'ads.actions.send_message')}
       </StartConversationButton>
     </>
   );

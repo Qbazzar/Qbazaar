@@ -85,6 +85,9 @@
       "account_type_label": "Account type",
       "account_type_private": "Personal Account",
       "account_type_business": "Business Account",
+      "account_type_private_hint": "For use as an individual.",
+      "account_type_business_hint": "For use as a business owner or an authorised representative.",
+      "password_hint": "Create a password unique to this account and follow the displayed requirements.",
       "terms_prefix": "I agree to the",
       "terms_link": "Terms of Use",
       "terms_and": ". The",
@@ -1201,7 +1204,8 @@
     "hero": {
       "eyebrow": "Qatar marketplace",
       "headline": "Qatar's friendly classifieds marketplace",
-      "cta_browse": "Browse ads",
+      "cta_browse": "Browse Listings",
+      "cta_post": "Post a Listing",
       "title_start": "Find What",
       "title_accent": "You Need",
       "title_end": "in Qatar",
@@ -1220,12 +1224,18 @@
       "best_selling_title": "Best Selling",
       "best_selling_sub": "Trending items people love."
     },
+    "post_cta": {
+      "title": "Have something to offer?",
+      "text": "Start with a clear listing and representative photos, then respond to interested people.",
+      "button": "Post a Listing"
+    },
     "trust": {
       "verified": "Verified sellers",
       "free_to_post": "Free to post"
     },
     "search": {
       "keyword": "What are you looking for?",
+      "help": "Enter the name of a product, property or service, and select a category and area to find more relevant results.",
       "category": "Choose Category",
       "location": "Location",
       "distance": "Distance",
@@ -1406,7 +1416,10 @@
       "report_soon": "Reporting lands soon",
       "buy_now": "Send Purchase Request",
       "make_offer": "Make an Offer",
-      "send_message": "Send Message"
+      "send_message": "Send Message",
+      "enquire_job": "Enquire About This Job",
+      "enquire_service": "Enquire About This Service",
+      "enquire_property": "Enquire About This Property"
     },
     "description": {
       "show_more": "Show more",

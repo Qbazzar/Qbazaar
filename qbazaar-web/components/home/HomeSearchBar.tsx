@@ -175,6 +175,7 @@ export function HomeSearchBar() {
     [adoptLocation],
   );
   const errorId = useId();
+  const helpId = useId();
   // Shares the cached tree with the "Find places" collage below.
   const { data: cities } = useQatarLocationsQuery(useRenderedQatarPlaces());
   // The category tree loads once the visitor heads for the field, not with the page.
@@ -236,6 +237,7 @@ export function HomeSearchBar() {
             className={input}
             placeholder={t('home.search.keyword', 'ابحث')}
             aria-label={t('home.search.keyword', 'ابحث')}
+            aria-describedby={helpId}
             value={q}
             onChange={(event) => setQ(event.target.value)}
           />
@@ -313,6 +315,9 @@ export function HomeSearchBar() {
           {LOCATION_ERRORS[locationError]()}
         </p>
       ) : null}
+      <p id={helpId} className="mx-auto mt-3 max-w-[760px] text-qb-caption text-qb-ink-muted">
+        {t('home.search.help', 'Enter the name of a product, property or service, and select a category and area to find more relevant results.')}
+      </p>
     </div>
   );
 }

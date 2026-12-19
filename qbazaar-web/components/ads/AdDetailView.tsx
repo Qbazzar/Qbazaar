@@ -24,6 +24,7 @@ import { FavoriteButton } from '@/components/ads/FavoriteButton';
 import type { BreadcrumbItem } from '@/components/design-system/Breadcrumb';
 import { TextBreadcrumb } from '@/components/design-system/TextBreadcrumb';
 import { useAuth } from '@/hooks/useAuth';
+import { rootCategorySlug } from '@/lib/ads/enquiry';
 import { localized, type Locale } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { useCategoryTreeQuery } from '@/lib/queries/categories';
@@ -83,7 +84,13 @@ export function AdDetailView({ ad, locale }: AdDetailViewProps) {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-5 qb-tablet:sticky qb-tablet:top-[120px] qb-tablet:w-[260px] qb-tablet:shrink-0 qb-desktop:w-auto qb-desktop:flex-[1_1_300px]">
-            <AdSellerCard ad={ad} seller={ad.user} isOwner={isOwner} locale={locale} />
+            <AdSellerCard
+              ad={ad}
+              seller={ad.user}
+              isOwner={isOwner}
+              locale={locale}
+              rootCategorySlug={rootCategorySlug(ad.category?.slug, tree)}
+            />
             <AdFactsCard ad={ad} isOwner={isOwner} />
           </aside>
         </div>

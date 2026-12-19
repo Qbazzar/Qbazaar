@@ -7,6 +7,8 @@ import { HomeCategoryStrip } from '@/components/home/HomeCategoryStrip';
 import { HomeCityTags } from '@/components/home/HomeCityTags';
 import { HomeFeaturedCompanies } from '@/components/home/HomeFeaturedCompanies';
 import { HomeFeedAds } from '@/components/home/HomeFeedAds';
+import { HomeHeroActions } from '@/components/home/HomeHeroActions';
+import { HomePostCta } from '@/components/home/HomePostCta';
 import { HomeRecentlyViewed } from '@/components/home/HomeRecentlyViewed';
 import { HomeSearchBar } from '@/components/home/HomeSearchBar';
 import { QatarPlacesProvider } from '@/components/locations/QatarPlacesProvider';
@@ -80,6 +82,7 @@ export default async function HomePage() {
           className="pb-10"
           initialFeed={feed}
         />
+        <HomePostCta />
         <FindPlaces />
       </main>
     </QatarPlacesProvider>
@@ -104,6 +107,7 @@ function HomeHero() {
         </p>
       </div>
       <HomeSearchBar />
+      <HomeHeroActions />
     </section>
   );
 }
