@@ -119,10 +119,14 @@ it('requires the sign-up details together with a ticket', function (): void {
     postJson('/api/v1/auth/social/google', ['ticket' => $ticket])->assertStatus(422);
 });
 
-it('maps a Google refusal to 401 and an outage to 503', function (): void {
+it('maps a Google refusal to 401', function (): void {
     Http::fake(['oauth2.googleapis.com/*' => Http::response(['error' => 'invalid_grant'], 400)]);
-    postJson('/api/v1/auth/social/google', ['code' => 'stale'])->assertStatus(401)->assertJsonPath('error.code', 'AUTH_013');
 
+    postJson('/api/v1/auth/social/google', ['code' => 'stale'])->assertStatus(401)->assertJsonPath('error.code', 'AUTH_013');
+});
+
+it('maps a Google outage to 503', function (): void {
+    // A second Http::fake would not replace the first stub for the same URL, hence its own test.
     Http::fake(['oauth2.googleapis.com/*' => Http::response('', 500)]);
     postJson('/api/v1/auth/social/google', ['code' => 'x'])->assertStatus(503)->assertJsonPath('error.code', 'AUTH_015');
 });
