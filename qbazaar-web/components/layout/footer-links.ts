@@ -1,6 +1,7 @@
 /**
- * Footer columns of the design (assets/app.js footerColsRaw): labels, order
- * and titles. Hrefs point at existing routes, or at a CMS page /p/{slug}.
+ * Footer columns of the design (assets/app.js footerColsRaw): same four
+ * columns, content per the December 2026 copy. Hrefs point at existing routes,
+ * or at a CMS page /p/{slug}.
  */
 export interface FooterLinkDef {
   href: string;
@@ -21,46 +22,49 @@ const cms = (slug: string, key: string): FooterLinkDef => ({
 
 export const FOOTER_COLUMNS: FooterColumnDef[] = [
   {
-    titleKey: 'classifieds',
+    titleKey: 'explore',
+    links: [
+      { href: '/search', key: 'listings' },
+      { href: '/categories', key: 'categories' },
+      { href: '/companies', key: 'businesses' },
+      cms('overview', 'overview'),
+      cms('popular-searches', 'popular_searches'),
+    ],
+  },
+  {
+    titleKey: 'about',
     links: [
       cms('about', 'about'),
+      cms('connect', 'connect'),
       cms('careers', 'careers'),
       cms('press', 'press'),
       cms('magazine', 'magazine'),
-      cms('connect', 'connect'),
       cms('mobile-apps', 'mobile_apps'),
     ],
   },
   {
-    titleKey: 'information',
+    titleKey: 'business',
+    links: [
+      cms('pro-info', 'pro_info'),
+      cms('pro-packages', 'pro_packages'),
+      cms('advertise', 'advertise'),
+      cms('real-estate-classifieds', 'real_estate'),
+      cms('vehicle-appraisal', 'vehicle_appraisal'),
+    ],
+  },
+  {
+    titleKey: 'trust',
     links: [
       { href: '/help', key: 'help' },
       cms('safety-tips', 'safety_tips'),
-      cms('report-vulnerability', 'report_vulnerability'),
-      cms('youth-protection', 'youth_protection'),
-      cms('accessibility', 'accessibility'),
+      cms('posting-rules', 'posting_rules'),
       cms('privacy', 'privacy'),
       cms('privacy-settings', 'privacy_settings'),
       cms('terms', 'terms'),
       cms('legal-notice', 'legal_notice'),
-    ],
-  },
-  {
-    titleKey: 'businesses',
-    links: [
-      cms('real-estate-classifieds', 'real_estate'),
-      cms('pro-info', 'pro_info'),
-      cms('pro-packages', 'pro_packages'),
-      cms('advertise', 'advertise'),
-    ],
-  },
-  {
-    titleKey: 'general',
-    links: [
-      cms('popular-searches', 'popular_searches'),
-      cms('overview', 'overview'),
-      { href: '/companies', key: 'company_pages' },
-      cms('vehicle-appraisal', 'vehicle_appraisal'),
+      cms('youth-protection', 'youth_protection'),
+      cms('accessibility', 'accessibility'),
+      cms('report-vulnerability', 'report_vulnerability'),
     ],
   },
 ];

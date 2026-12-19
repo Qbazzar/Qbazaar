@@ -74,7 +74,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 bg-qb-surface font-qb text-qb-ink shadow-qb-raised">
       <div className={cn(siteFrame, 'flex h-[88px] items-center justify-between gap-4')}>
-        <Link href="/" aria-label={t('brand.name', 'QBazaar')} className={cn('shrink-0', focusRing)}>
+        <Link href="/" aria-label={t('brand.name', 'Q Bazaar')} className={cn('shrink-0', focusRing)}>
           <SiteLogo width={139} height={52} eager className="block h-[52px] w-auto" />
         </Link>
 

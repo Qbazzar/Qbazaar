@@ -43,7 +43,7 @@ describe('SiteHeader', () => {
   it('offers guests the post-ad action, login and sign up', () => {
     render(<SiteHeader />);
 
-    expect(screen.getByRole('link', { name: 'QBazaar' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Q Bazaar' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Add Ads' })).toHaveAttribute('href', '/post-ad');
     expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Sign Up' })).toHaveAttribute('href', '/register');

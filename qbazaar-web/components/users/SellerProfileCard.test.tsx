@@ -37,7 +37,7 @@ describe('SellerProfileCard', () => {
 
   it('lists followers, membership date and ads count', () => {
     render(<SellerProfileCard profile={profile} locale="en" actions={null} />);
-    const info = screen.getByRole('region', { name: 'Info' });
+    const info = screen.getByRole('region', { name: 'Contact Information' });
 
     expect(within(info).getByText('Followers').closest('div')).toHaveTextContent('124');
     expect(within(info).getByText('Member Since').closest('div')).toHaveTextContent('08 Jan 2016');

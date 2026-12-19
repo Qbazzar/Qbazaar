@@ -204,7 +204,7 @@ export function RegisterForm() {
             {t('auth.register.terms_prefix')}{' '}
             <Link href="/p/terms" className={termsLinkClass}>
               {t('auth.register.terms_link')}
-            </Link>{' '}
+            </Link>
             {t('auth.register.terms_and')}{' '}
             <Link href="/p/privacy" className={termsLinkClass}>
               {t('auth.register.privacy_link')}

@@ -18,7 +18,7 @@ describe('ShareAdButton', () => {
   it('opens "Share this ad" with the four channels and the ad link', async () => {
     render(<ShareAdButton title="BMW M3" />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Share Ad' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Share Listing' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Share this ad' });
     expect(dialog).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe('ShareAdButton', () => {
     const user = userEvent.setup();
     render(<ShareAdButton title="BMW M3" />);
 
-    await user.click(screen.getByRole('button', { name: 'Share Ad' }));
+    await user.click(screen.getByRole('button', { name: 'Share Listing' }));
     await user.click(await screen.findByRole('button', { name: 'Copy' }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Link copied to clipboard'));
@@ -44,7 +44,7 @@ describe('ShareAdButton', () => {
   it('says so when the browser has no clipboard', async () => {
     const user = userEvent.setup();
     render(<ShareAdButton title="BMW M3" />);
-    await user.click(screen.getByRole('button', { name: 'Share Ad' }));
+    await user.click(screen.getByRole('button', { name: 'Share Listing' }));
     const button = await screen.findByRole('button', { name: 'Copy' });
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined as unknown as Clipboard);
 
@@ -57,7 +57,7 @@ describe('ShareAdButton', () => {
   it('closes on Escape', async () => {
     render(<ShareAdButton title="BMW M3" />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Share Ad' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Share Listing' }));
     await screen.findByRole('dialog');
     await userEvent.keyboard('{Escape}');
 

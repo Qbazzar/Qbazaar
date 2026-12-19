@@ -104,7 +104,7 @@ export function useCreateTicketMutation(): UseMutationResult<
       // Validation and Turnstile errors are surfaced by the form; bubble
       // everything else as a generic toast so the user has feedback.
       if (err.code !== 'VALIDATION_FAILED' && err.code !== AuthErrorCode.TurnstileFailed) {
-        toast.error(err.message || t('common.error', 'حدث خطأ، حاول مرة أخرى'));
+        toast.error(err.message || t('support.errors.submit_failed', 'تعذر إرسال الطلب الآن. حاول لاحقا إذا استمرت المشكلة.'));
       }
     },
   });
@@ -138,7 +138,7 @@ export function useReplyToTicketMutation(): UseMutationResult<
         return;
       }
       if (err.code !== 'VALIDATION_FAILED') {
-        toast.error(err.message || t('common.error', 'حدث خطأ، حاول مرة أخرى'));
+        toast.error(err.message || t('support.errors.submit_failed', 'تعذر إرسال الطلب الآن. حاول لاحقا إذا استمرت المشكلة.'));
       }
     },
   });

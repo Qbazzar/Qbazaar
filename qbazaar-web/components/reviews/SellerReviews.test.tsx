@@ -48,7 +48,7 @@ describe('SellerReviews', () => {
     const heading = screen.getByRole('heading', { name: 'Reviews' });
     expect(heading).not.toHaveClass('sr-only');
     expect(screen.getByRole('region', { name: 'Reviews' })).toBeInTheDocument();
-    expect(screen.getByText('No reviews yet.')).toHaveClass('mt-4');
+    expect(screen.getByText('No reviews have been published yet.')).toHaveClass('mt-4');
     expect(getUserReviews).not.toHaveBeenCalled();
   });
 
@@ -58,7 +58,7 @@ describe('SellerReviews', () => {
     expect(screen.getByRole('heading', { name: 'Reviews' })).toHaveClass('sr-only');
     expect(screen.getByRole('region', { name: 'Reviews' })).toBeInTheDocument();
     // Nothing visible above the note, so it needs no gap.
-    expect(screen.getByText('No reviews yet.')).not.toHaveClass('mt-4');
+    expect(screen.getByText('No reviews have been published yet.')).not.toHaveClass('mt-4');
   });
 
   it("shows the seller's rating with its stars and count", async () => {
