@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\Admin\NewMailboxMessageNotification;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 /**
  * Reacts to a verified inbox event: drops the cached lists so the next page
@@ -31,26 +32,43 @@ class MailboxWebhookHandler
      */
     public function handle(string $deliveryId, array $event): bool
     {
-        if (! $this->cache->add(self::SEEN_PREFIX . $deliveryId, 1, 3600)) {
+        $seenKey = self::SEEN_PREFIX . $deliveryId;
+
+        if (! $this->cache->add($seenKey, 1, 3600)) {
             return false;
         }
 
+        try {
+            $this->process($event);
+        } catch (Throwable $e) {
+            // Released so the Svix retry of this same delivery is processed, not skipped as a duplicate.
+            $this->cache->forget($seenKey);
+
+            throw $e;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     */
+    private function process(array $event): void
+    {
         if (! str_starts_with((string) ($event['type'] ?? ''), 'inbox.')) {
-            return true;
+            return;
         }
 
         $this->mailbox->bust();
 
         if ($this->isOutbound($event)) {
-            return true;
+            return;
         }
 
         // add() is atomic, so of a burst only the first mail reaches the staff query.
         if ($this->cache->add(self::NOTIFY_LOCK, 1, (int) config('qbazaar.mailbox.notify_lock_seconds'))) {
             $this->notifyStaff();
         }
-
-        return true;
     }
 
     /**
