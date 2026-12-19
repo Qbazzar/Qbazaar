@@ -11,6 +11,8 @@ runs:
   steps:
     # Read by every artisan command and by the server; an environment variable beats .env, so the copy of
     # .env.example below only supplies what is not listed here. GITHUB_ENV carries it to this job's later steps.
+    # APP_ENV=local and PAYMENTS_ENABLED=true are deliberate: the pages the payments switch hides (wallet, orders) must stay
+    # in the comparison, and the local environment is what the design's demo data and the demo login are built for.
     # CACHE_STORE=array lives for one request, so the send limits never accumulate across the gate's requests; payments
     # are off by default (PR #357), the pages they hide stay in the comparison; the request limits exist for the public
     # API, not for a throwaway stack hit by many page loads from one address.
