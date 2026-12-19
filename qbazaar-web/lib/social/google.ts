@@ -8,7 +8,7 @@ interface CodeResponse {
   error?: string;
 }
 
-interface CodeClientConfig {
+export interface CodeClientConfig {
   client_id: string;
   scope: string;
   ux_mode: 'popup';

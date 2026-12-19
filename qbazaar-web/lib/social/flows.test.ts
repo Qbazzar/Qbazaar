@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { CodeClientConfig } from './google';
+
 const scripts = () => Array.from(document.head.querySelectorAll('script'));
 const finishLoading = () => scripts().forEach((script) => script.dispatchEvent(new Event('load')));
 
@@ -55,7 +57,7 @@ describe('google', () => {
     window.google = {
       accounts: {
         oauth2: {
-          initCodeClient: vi.fn((config) => {
+          initCodeClient: vi.fn((config: CodeClientConfig) => {
             callback = config.callback;
             return { requestCode };
           }),
@@ -78,7 +80,7 @@ describe('google', () => {
     window.google = {
       accounts: {
         oauth2: {
-          initCodeClient: (config) => {
+          initCodeClient: (config: CodeClientConfig) => {
             fail = config.error_callback;
             return { requestCode: () => undefined };
           },
@@ -130,7 +132,7 @@ describe('apple', () => {
   it('uses a different nonce for every attempt', async () => {
     const { appleFlow } = await import('./apple');
     const init = vi.fn();
-    window.AppleID = { auth: { init, signIn: () => new Promise(() => undefined) } };
+    window.AppleID = { auth: { init, signIn: () => new Promise<never>(() => undefined) } };
 
     void appleFlow.start('service.id');
     void appleFlow.start('service.id');
