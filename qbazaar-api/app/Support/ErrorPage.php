@@ -99,7 +99,7 @@ final class ErrorPage
 
     private static function retryAfter(?Throwable $exception): ?int
     {
-        if (! method_exists($exception, 'getHeaders')) {
+        if ($exception === null || ! method_exists($exception, 'getHeaders')) {
             return null;
         }
         $value = $exception->getHeaders()['Retry-After'] ?? null;
