@@ -482,6 +482,20 @@ it('shows the settlement and withdrawal queues only while payments are on', func
     expect($queues())->not->toContain('pending_settlements', 'pending_withdrawals')->and($queues())->toContain('disputes');
 });
 
+it('drops the commission series and chart while payments are off but keeps GMV', function (): void {
+    $admin = homeStaff('super_admin');
+    $revenue = fn (): array => app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['series']['revenue'];
+
+    expect($revenue()[0])->toHaveKeys(['gmv', 'commission']);
+    actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee(__('admin.home.trends.commission'));
+
+    config(['qbazaar.payments.enabled' => false]);
+    expect($revenue())->not->toBeEmpty()->and($revenue()[0])->toHaveKey('gmv')->not->toHaveKey('commission');
+    actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+        ->assertSee(__('admin.home.trends.gmv'))
+        ->assertDontSee(__('admin.home.trends.commission'));
+});
+
 it('follows the payments switch without a cache flush', function (): void {
     $admin = homeStaff('super_admin');
     $keys = fn (): array => collect(app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK)['groups'])

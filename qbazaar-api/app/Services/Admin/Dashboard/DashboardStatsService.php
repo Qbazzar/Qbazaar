@@ -105,7 +105,7 @@ class DashboardStatsService
             'generated_at' => $now->toIso8601String(),
             'groups' => $groups,
             'attention' => $this->attention($has, $ads['pending'] ?? null, $payments),
-            'series' => $this->seriesFor($now, $has),
+            'series' => $this->seriesFor($now, $has, $payments),
             'distributions' => $this->distributions($ads, $groups, $has),
             'breakdowns' => $has(DashboardAccess::CONTENT)
                 ? ['categories' => $this->breakdowns->categories(), 'locations' => $this->breakdowns->locations()]
@@ -175,11 +175,13 @@ class DashboardStatsService
         $sources = [
             [DashboardAccess::MODERATION, 'open_reports', fn (): array => $this->queues->reports()],
             [DashboardAccess::SUPPORT, 'open_tickets', fn (): array => $this->queues->tickets()],
-            // Settlements and withdrawals are money movements: hidden while payments are off.
-            [$payments ? DashboardAccess::FINANCE_QUEUES : '', 'pending_settlements', fn (): array => $this->queues->settlements()],
-            [$payments ? DashboardAccess::FINANCE_QUEUES : '', 'pending_withdrawals', fn (): array => $this->queues->withdrawals()],
             [DashboardAccess::FINANCE_QUEUES, 'disputes', fn (): array => $this->queues->disputes()],
         ];
+        // Settlements and withdrawals are money movements: hidden while payments are off.
+        if ($payments) {
+            $sources[] = [DashboardAccess::FINANCE_QUEUES, 'pending_settlements', fn (): array => $this->queues->settlements()];
+            $sources[] = [DashboardAccess::FINANCE_QUEUES, 'pending_withdrawals', fn (): array => $this->queues->withdrawals()];
+        }
         foreach ($sources as [$section, $key, $load]) {
             if ($has($section)) {
                 $items[] = ['key' => $key] + $load();
@@ -195,7 +197,7 @@ class DashboardStatsService
      *
      * @return array<string, list<array<string, mixed>>>
      */
-    private function seriesFor(CarbonImmutable $now, callable $has): array
+    private function seriesFor(CarbonImmutable $now, callable $has, bool $payments): array
     {
         return array_filter([
             'users' => $has(DashboardAccess::USERS) ? $this->series->users($now) : [],
@@ -204,7 +206,7 @@ class DashboardStatsService
             'messages' => $has(DashboardAccess::CONVERSATIONS) ? $this->series->messages($now) : [],
             'conversations' => $has(DashboardAccess::CONVERSATIONS) ? $this->series->conversations($now) : [],
             'follows' => $has(DashboardAccess::USERS) ? $this->series->follows($now) : [],
-            'revenue' => $has(DashboardAccess::FINANCE) ? $this->series->revenue($now) : [],
+            'revenue' => $has(DashboardAccess::FINANCE) ? $this->revenueSeries($now, $payments) : [],
         ]);
     }
 
@@ -253,5 +255,17 @@ class DashboardStatsService
         }
 
         return $recent;
+    }
+
+    /**
+     * GMV always; the commission column only while payments are on.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function revenueSeries(CarbonImmutable $now, bool $payments): array
+    {
+        $points = $this->series->revenue($now);
+
+        return $payments ? $points : array_map(static fn (array $point): array => array_diff_key($point, ['commission' => true]), $points);
     }
 }
