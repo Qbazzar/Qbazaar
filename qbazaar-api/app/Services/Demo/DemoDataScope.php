@@ -88,6 +88,7 @@ class DemoDataScope
         return false;
     }
 
+    /** @param QueryBuilder|Builder<User> $query */
     private function matchDemo(QueryBuilder|Builder $query): void
     {
         $query->where('is_demo', true);

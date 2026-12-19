@@ -127,7 +127,9 @@ class DemoDataPurger
     /**
      * Models are deleted one by one so the media library removes their files.
      *
-     * @param EloquentBuilder<Model> $query
+     * @template TModel of Model
+     *
+     * @param EloquentBuilder<TModel> $query
      */
     private function deleteEach(EloquentBuilder $query): void
     {
