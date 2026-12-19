@@ -72,12 +72,14 @@ describe('RegisterForm', () => {
   it('says what each account type is for and what the password needs', () => {
     render(<RegisterForm />);
 
-    expect(screen.getByRole('radio', { name: /Personal Account/ })).toHaveAccessibleDescription('For use as an individual.');
-    expect(screen.getByRole('radio', { name: /Business Account/ })).toHaveAccessibleDescription(
-      'For use as a business owner or an authorised representative.',
+    expect(screen.getByRole('radio', { name: label('auth.register.account_type_private') })).toHaveAccessibleDescription(
+      t('auth.register.account_type_private_hint'),
+    );
+    expect(screen.getByRole('radio', { name: label('auth.register.account_type_business') })).toHaveAccessibleDescription(
+      t('auth.register.account_type_business_hint'),
     );
     expect(screen.getByLabelText(label('auth.register.password_label'), { selector: 'input' })).toHaveAccessibleDescription(
-      'Create a password unique to this account and follow the displayed requirements.',
+      t('auth.register.password_hint'),
     );
   });
 
