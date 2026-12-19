@@ -16,7 +16,6 @@ use App\Services\Demo\DemoDataPurger;
 use App\Services\Demo\DemoDataScope;
 use App\Services\Demo\OrphanMediaSweeper;
 use App\Services\Ledger\LedgerReconciler;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
@@ -34,8 +33,7 @@ beforeEach(function (): void {
     Storage::fake('public');
     Storage::fake('local');
     $this->seedReferenceData();
-    $this->seed(RolesAndPermissionsSeeder::class);
-    $this->runDemoAccountsCommand();
+    $this->provisionDemoAccounts();
 });
 
 /** @param array<string, mixed> $extra */
@@ -223,6 +221,7 @@ it('shows how many selected rows involve real users, and counts only demo staff 
 });
 
 it('keeps the sign-in list for the re-run and reports the failure when a user cannot be erased', function (): void {
+    app(DemoAccountList::class)->replace([['role' => 'buyer_1', 'identifier' => DemoAccount::BUYER_1->email(), 'password' => 'x', 'sign_in' => 'site', 'admin_url' => null]]);
     $this->mock(AccountEraser::class, fn ($mock) => $mock->shouldReceive('erase')->andThrow(new RuntimeException('boom')));
 
     expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(1)
