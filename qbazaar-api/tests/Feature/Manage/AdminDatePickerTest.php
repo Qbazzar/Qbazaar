@@ -41,7 +41,6 @@ it('renders a linked range with one hidden input per end', function (): void {
         ->assertSee('<label for="to"', false);
 });
 
-
 it('keeps the revenue period form field names and ISO values', function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
     $admin = User::factory()->create()->assignRole('super_admin');
