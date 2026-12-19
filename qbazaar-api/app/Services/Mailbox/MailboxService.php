@@ -6,6 +6,7 @@ namespace App\Services\Mailbox;
 
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogger;
+use Closure;
 use Illuminate\Contracts\Cache\Repository as Cache;
 
 /**
@@ -139,10 +140,10 @@ class MailboxService
 
     /**
      * @template T
-     * @param callable(): T $load
+     * @param Closure(): T $load
      * @return T
      */
-    private function remember(string $key, callable $load): mixed
+    private function remember(string $key, Closure $load): mixed
     {
         return $this->cache->remember($key, $this->ttl(), $load);
     }

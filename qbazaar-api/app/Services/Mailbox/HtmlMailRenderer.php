@@ -6,6 +6,7 @@ namespace App\Services\Mailbox;
 
 use DOMDocument;
 use DOMElement;
+use DOMNode;
 use DOMXPath;
 
 /**
@@ -69,7 +70,9 @@ class HtmlMailRenderer
     {
         foreach (self::DROPPED as $tag) {
             foreach (iterator_to_array($xpath->query('//' . $tag) ?: []) as $node) {
-                $node->parentNode?->removeChild($node);
+                if ($node instanceof DOMNode) {
+                    $node->parentNode?->removeChild($node);
+                }
             }
         }
     }
