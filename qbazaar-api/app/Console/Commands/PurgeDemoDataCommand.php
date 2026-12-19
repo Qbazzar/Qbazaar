@@ -43,7 +43,7 @@ class PurgeDemoDataCommand extends Command
                 return $this->finishDryRun($sweeper, $files);
             }
 
-            return $this->execute($purger, $sweeper, $before ?? [], $filesOnly, $files);
+            return $this->purgeAndReport($purger, $sweeper, $before ?? [], $filesOnly, $files);
         } catch (DemoPurgeAborted $aborted) {
             $this->components->error($aborted->getMessage());
 
@@ -52,7 +52,7 @@ class PurgeDemoDataCommand extends Command
     }
 
     /** @param array<string, int> $before */
-    private function execute(DemoDataPurger $purger, OrphanMediaSweeper $sweeper, array $before, bool $filesOnly, bool $files): int
+    private function purgeAndReport(DemoDataPurger $purger, OrphanMediaSweeper $sweeper, array $before, bool $filesOnly, bool $files): int
     {
         $failures = [];
 
