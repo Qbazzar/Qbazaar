@@ -1321,6 +1321,7 @@
     },
     "detail": {
       "description": "Description",
+      "verified": "Verified Ad",
       "views": {
         "one": "{count} view",
         "other": "{count} views"

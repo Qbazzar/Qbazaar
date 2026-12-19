@@ -1409,6 +1409,7 @@
     },
     "detail": {
       "description": "الوصف",
+      "verified": "إعلان موثّق",
       "views": {
         "zero": "{count} مشاهدة",
         "one": "مشاهدة واحدة",

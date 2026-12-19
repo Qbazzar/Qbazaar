@@ -6,7 +6,7 @@
     "home.hero.search": "form[role=search] input[name=\"q\"]"
   },
   "flows": {
-    "offer.btn.send": "main form button[type=\"submit\"]",
-    "buynow.btn.send": "main form button[type=\"submit\"]"
+    "offer.btn.send": "main form[data-testid=\"make-offer-form\"] button[type=\"submit\"]",
+    "buynow.btn.send": "main form[data-testid=\"buy-now-form\"] button[type=\"submit\"]"
   }
 }

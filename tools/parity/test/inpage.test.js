@@ -280,3 +280,48 @@ test('a normal line height is read in the element\'s own font, even where the pa
   assert.equal(unit.styles['font-size'], '30px');
   assert.equal(unit.styles['line-height'], drawn);
 });
+
+// twins.json names the target element a reference element pairs with when the approved copy broke the text pairing.
+// The name only picks the element; what is measured on it afterwards is unchanged.
+test('sweep twins: a named twin that matches nothing still yields the finding', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html('<main><form><button type="submit">Go</button></form></main>'));
+  const base = { text: 'send', label: '', landmark: 'main', ordinal: -1, centre: null, clickable: 'a, button', roleSelector: 'a, button', toggle: false, kind: 'button' };
+  // Nothing carries the name and nothing else pairs: the element is reported as missing, as before.
+  assert.equal(await page.evaluate(findTwin, { ...base, twinSelector: 'form button[data-gone]' }), false);
+  // A name that matches nothing falls back to the text pairing.
+  assert.match(await page.evaluate(findTwin, { ...base, text: 'go', twinSelector: 'form button[data-gone]' }), /^<button type="submit">Go/);
+});
+
+test('sweep twins: a named twin is the element picked, so a wrong one shows up as a style difference', async (t) => {
+  if (!needsChrome(t)) return;
+  const button = 'font:600 15px Poppins,Arial;border:0;border-radius:10px;padding:12px 24px;color:#fff';
+  await page.setContent(html(`
+    <main id="ref"><button style="${button};background:rgb(243,128,87)">Send</button></main>
+    <main id="tgt"><form id="other"><button data-id="other" style="${button};background:rgb(27,173,7)">Search</button></form>
+      <form id="own"><button data-id="own" style="${button};background:rgb(243,128,87)">Submit</button></form></main>`));
+  const base = { text: 'send', label: '', landmark: '#tgt', ordinal: -1, centre: null, clickable: 'a, button', roleSelector: 'a, button', toggle: false, kind: 'button' };
+  const read = (selector) => page.evaluate(inpage.readUnit, { selector, descendants: false });
+  const refStyles = (await read('#ref button')).styles;
+  // The right twin has the reference's look: nothing to report.
+  assert.match(await page.evaluate(findTwin, { ...base, twinSelector: '#own button' }), /data-id="own"/);
+  assert.deepEqual(diffStyles(refStyles, (await read('[data-pgf]')).styles, { kind: 'button', ownText: true }), []);
+  // A selector that reaches another form's button pairs with it, and its own colour is reported.
+  assert.match(await page.evaluate(findTwin, { ...base, twinSelector: '#other button' }), /data-id="other"/);
+  const wrong = diffStyles(refStyles, (await read('[data-pgf]')).styles, { kind: 'button', ownText: true });
+  assert.ok(wrong.some((d) => d.property === 'background-color'), JSON.stringify(wrong));
+});
+
+test('sweep twins: size and spacing differences on a named twin still fail', async (t) => {
+  if (!needsChrome(t)) return;
+  const look = (extra) => `font:600 15px Poppins,Arial;border:0;border-radius:10px;color:#fff;background:rgb(243,128,87);${extra}`;
+  await page.setContent(html(`
+    <main id="ref"><button style="${look('padding:12px 24px')}">Send</button></main>
+    <main id="tgt"><label id="twin"><input type="checkbox" style="margin:0 0 0 30px"></label><button data-id="twin" style="${look('padding:6px 10px;font-size:18px')}">Submit</button></main>`));
+  const base = { text: 'send', label: '', landmark: '#tgt', ordinal: -1, centre: null, clickable: 'a, button', roleSelector: 'a, button', toggle: false, kind: 'button' };
+  const read = (selector) => page.evaluate(inpage.readUnit, { selector, descendants: false });
+  assert.match(await page.evaluate(findTwin, { ...base, twinSelector: '#tgt button' }), /data-id="twin"/);
+  const diffs = diffStyles((await read('#ref button')).styles, (await read('[data-pgf]')).styles, { kind: 'button', ownText: true }).map((d) => d.property);
+  assert.ok(diffs.includes('padding'), diffs.join());
+  assert.ok(diffs.includes('font-size'), diffs.join());
+});
