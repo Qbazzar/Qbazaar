@@ -13,6 +13,7 @@ use App\Services\Mailbox\ResendClient;
 use App\Services\Settings\IntegrationSettings;
 use App\Services\Settings\WorkerRestarter;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -309,7 +310,7 @@ it('never logs the inbox id when a provider call fails', function (): void {
     configureMailbox($this->admin);
     Http::fake(['api.resend.com/*' => Http::response('boom', 503)]);
     $reported = [];
-    app(\Illuminate\Contracts\Debug\ExceptionHandler::class)->reportable(function (MailboxException $e) use (&$reported): void {
+    app(ExceptionHandler::class)->reportable(function (MailboxException $e) use (&$reported): void {
         $reported[] = $e;
     })->stop();
 
@@ -420,7 +421,7 @@ it('processes a webhook again after a failed attempt', function (): void {
     $this->mock(MailboxService::class, function ($mock) use (&$calls): void {
         $mock->shouldReceive('bust')->twice()->andReturnUsing(function () use (&$calls): void {
             if (++$calls === 1) {
-                throw new RuntimeException('cache down');
+                throw new MailboxException('cache down');
             }
         });
     });
