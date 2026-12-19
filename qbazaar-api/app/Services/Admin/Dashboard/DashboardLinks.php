@@ -6,7 +6,6 @@ namespace App\Services\Admin\Dashboard;
 
 use App\Enums\AdStatus;
 use App\Enums\OrderStatus;
-use App\Services\Payments\PaymentsSwitch;
 
 /**
  * Where each dashboard card leads: tile key => admin route and its query.
@@ -32,12 +31,9 @@ final class DashboardLinks
         'orders_total' => ['admin.finance.orders.index', []],
         'orders_gmv' => ['admin.finance.orders.index', ['status' => OrderStatus::COMPLETED->value]],
         'messages_new' => ['admin.conversations.index', []],
+        // Absent from the payload while payments are off, so it is never linked then.
+        'commission_earned' => ['admin.finance.revenue.index', []],
     ];
-
-    /** Linked only while payments are on: the revenue statement is a payments feature. */
-    private const array PAYMENT_ONLY = ['commission_earned' => ['admin.finance.revenue.index', []]];
-
-    public function __construct(private readonly PaymentsSwitch $payments) {}
 
     /**
      * @param list<array{key: string, icon: string, tiles: list<array<string, mixed>>}> $groups
@@ -45,11 +41,9 @@ final class DashboardLinks
      */
     public function apply(array $groups): array
     {
-        $targets = self::TARGETS + ($this->payments->enabled() ? self::PAYMENT_ONLY : []);
-
         foreach ($groups as &$group) {
             foreach ($group['tiles'] as &$tile) {
-                $target = $targets[$tile['key']] ?? null;
+                $target = self::TARGETS[$tile['key']] ?? null;
                 $tile['href'] = $target ? route($target[0], $target[1], false) : ($tile['href'] ?? null);
             }
             unset($tile);

@@ -17,6 +17,7 @@ use App\Services\Admin\Dashboard\DashboardPeriod;
 use App\Services\Admin\Dashboard\DashboardStatsService;
 use App\Services\Admin\Dashboard\SchedulerHeartbeat;
 use App\Services\Admin\Dashboard\StorageProbe;
+use App\Services\Settings\SettingsService;
 use App\Support\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -196,6 +197,8 @@ it('keeps a fixed number of queries however many rows there are', function (): v
     $owner = User::factory()->create();
     $queries = function () use ($admin): int {
         Cache::flush();
+        // In production the settings map is a forever-cached read, so only the dashboard's own queries count.
+        app(SettingsService::class)->all();
         DB::flushQueryLog();
         DB::enableQueryLog();
         app(DashboardStatsService::class)->forUser($admin, DashboardPeriod::WEEK);
@@ -224,8 +227,8 @@ it('keeps a fixed number of queries however many rows there are', function (): v
     $few = $queries();
     $seed(12);
 
-    // 47, plus the follow tile, the follow and new-chat series and the most-followed list (AD-17.6), plus the payments-switch read behind the commission link.
-    expect($queries())->toBe($few)->and($few)->toBeLessThanOrEqual(52);
+    // 47, plus the follow tile, the follow and new-chat series and the most-followed list (AD-17.6).
+    expect($queries())->toBe($few)->and($few)->toBeLessThanOrEqual(51);
 });
 
 it('caches per period and per permission set', function (): void {
