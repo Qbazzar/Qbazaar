@@ -4,20 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Demo;
 
-use App\Enums\PlatformSetting;
 use App\Models\IntegrationSettingRow;
-use App\Services\Settings\SettingsService;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /**
- * The accounts and passwords shown in the sign-in box. Stored as one
- * encrypted row of the integration settings table (never a plain setting),
- * and handed to the public endpoint only while the admin switch is on.
- * The cache keeps the ciphertext, so a cache dump holds no passwords.
+ * The list the retired sign-in box used to show, kept only so it can be read
+ * and emptied. One encrypted row of the integration settings table; the cache
+ * keeps the ciphertext, so a cache dump holds no passwords. Nothing exposes it.
  *
  * @phpstan-type Entry array{role: string, identifier: string, password: string, sign_in: 'site'|'admin', admin_url: string|null}
  */
@@ -26,8 +22,6 @@ class DemoAccountList
     private const string ROW_KEY = 'demo_accounts';
 
     private const string CACHE_KEY = 'demo_accounts_list';
-
-    public function __construct(private readonly SettingsService $settings) {}
 
     /**
      * @param list<Entry> $entries
@@ -60,36 +54,6 @@ class DemoAccountList
         );
 
         return $ciphertext === '' ? [] : $this->decode($ciphertext);
-    }
-
-    /**
-     * What the public settings endpoint may show: nothing while the switch is off.
-     *
-     * @return list<Entry>
-     */
-    public function visibleEntries(): array
-    {
-        try {
-            return $this->settings->enabled(PlatformSetting::DEMO_ACCOUNTS_VISIBLE) ? $this->withAdminUrls($this->entries()) : [];
-        } catch (Throwable $e) {
-            report($e);
-
-            return [];
-        }
-    }
-
-    /**
-     * The panel address follows the host that answers, not the console's APP_URL.
-     *
-     * @param list<Entry> $entries
-     * @return list<Entry>
-     */
-    private function withAdminUrls(array $entries): array
-    {
-        return array_map(
-            fn (array $entry): array => $entry['sign_in'] === 'admin' ? [...$entry, 'admin_url' => route('admin.login')] : $entry,
-            $entries,
-        );
     }
 
     /**

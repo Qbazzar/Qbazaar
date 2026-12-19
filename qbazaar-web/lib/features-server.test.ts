@@ -9,7 +9,7 @@ const notFound = vi.hoisted(() =>
 vi.mock('@/lib/seo', () => ({ fetchApiData }));
 vi.mock('next/navigation', () => ({ notFound }));
 
-import { getDemoAccounts, getPaymentsEnabled, notFoundUnlessPayments } from './features-server';
+import { getPaymentsEnabled, notFoundUnlessPayments } from './features-server';
 
 // Each test starts well after the failure memory of the one before.
 let now = Date.parse('2026-12-12T10:00:00Z');
@@ -64,17 +64,5 @@ describe('notFoundUnlessPayments', () => {
 
     await expect(notFoundUnlessPayments()).resolves.toBeUndefined();
     expect(notFound).not.toHaveBeenCalled();
-  });
-});
-
-describe('getDemoAccounts', () => {
-  it('lists the accounts the public settings carry and nothing when they are absent', async () => {
-    fetchApiData.mockResolvedValue({
-      demo_accounts: [{ role: 'buyer_1', identifier: 'b@demo.example', password: 'pw', sign_in: 'site', admin_url: null }],
-    });
-    expect(await getDemoAccounts()).toHaveLength(1);
-
-    fetchApiData.mockResolvedValue({ features: { payments: false } });
-    expect(await getDemoAccounts()).toEqual([]);
   });
 });

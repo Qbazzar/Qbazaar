@@ -67,13 +67,14 @@ enum PlatformSetting: string
      * Whether this user may see and change the setting. The payments switch
      * turns money flows on for the whole platform, so it is super_admin only
      * (the same permission that guards the bank and gateway credentials).
-     * The demo accounts box prints shared passwords on the sign-in page, so it
-     * is held to the same permission.
+     * The demo accounts switch is retired: nobody can change it from the panel;
+     * only the demo purge writes it, to turn it off.
      */
     public function editableBy(?User $user): bool
     {
         return match ($this) {
-            self::PAYMENTS_ENABLED, self::DEMO_ACCOUNTS_VISIBLE => $user?->can('integrations.manage') ?? false,
+            self::PAYMENTS_ENABLED => $user?->can('integrations.manage') ?? false,
+            self::DEMO_ACCOUNTS_VISIBLE => false,
             default => true,
         };
     }

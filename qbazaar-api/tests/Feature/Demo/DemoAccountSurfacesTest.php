@@ -6,7 +6,6 @@ use App\Enums\DemoAccount;
 use App\Enums\PlatformSetting;
 use App\Models\User;
 use App\Services\Auth\DeviceFingerprintService;
-use App\Services\Demo\DemoAccountList;
 use App\Services\Settings\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -17,11 +16,10 @@ use Illuminate\Testing\TestResponse;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
-use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\ProvisionsDemoAccounts;
 
-// The public settings box, the sign-in rules and the admin panel limits
-// that go with the shared demo accounts.
+// The public settings, the sign-in rules and the admin panel limits that
+// still protect any account flagged `is_demo`.
 uses(RefreshDatabase::class, ProvisionsDemoAccounts::class);
 
 beforeEach(function (): void {
@@ -31,47 +29,23 @@ beforeEach(function (): void {
     $this->provisionDemoAccounts();
 });
 
-function switchDemoBox(bool $on): void
-{
-    test()->actingAs(User::factory()->create()->assignRole('super_admin'), 'web');
-    $values = [];
-
-    foreach (PlatformSetting::cases() as $setting) {
-        $values[$setting->value] = $setting->definition()->defaultValue();
-    }
-
-    test()->put(route('admin.settings.update'), [...$values, 'demo_accounts_visible' => $on ? '1' : '0'])
-        ->assertSessionHasNoErrors();
-}
-
 describe('public settings', function (): void {
-    it('hides the list while the switch is off', function (): void {
+    it('never lists accounts, even with the stored switch on and a list stored', function (): void {
+        app(SettingsService::class)->put(PlatformSetting::DEMO_ACCOUNTS_VISIBLE, 1, null);
+
         getJson('/api/v1/settings/public')->assertOk()->assertJsonMissingPath('data.demo_accounts');
     });
 
-    it('shows all six accounts once the switch is on and follows the list', function (): void {
-        switchDemoBox(true);
+    it('does not offer the retired switch in the panel and ignores a forced value', function (): void {
+        $admin = User::factory()->create()->assignRole('super_admin');
+        $values = [];
 
-        $accounts = getJson('/api/v1/settings/public')->assertOk()->json('data.demo_accounts');
-        $staff = collect($accounts)->firstWhere('role', 'moderator');
-        expect($accounts)->toHaveCount(6)
-            ->and($staff['admin_url'])->toBe(route('admin.login'))
-            ->and(collect($accounts)->pluck('role')->all())->toContain('buyer_1', 'moderator');
+        foreach (PlatformSetting::cases() as $setting) {
+            $values[$setting->value] = $setting->definition()->defaultValue();
+        }
 
-        app(DemoAccountList::class)->clear();
-        getJson('/api/v1/settings/public')->assertJsonMissingPath('data.demo_accounts');
-    });
-
-    it('records the switch in the audit log', function (): void {
-        switchDemoBox(true);
-
-        expect(Activity::query()->where('log_name', 'settings')->where('properties->key', 'demo_accounts_visible')->exists())->toBeTrue();
-    });
-
-    it('lets only a super admin flip the switch', function (): void {
-        $this->actingAs($this->demoUser(DemoAccount::MODERATOR), 'web')
-            ->put(route('admin.settings.update'), ['demo_accounts_visible' => '1'])
-            ->assertSessionHas('error', __('admin.demo.restricted'));
+        $this->actingAs($admin, 'web')->get(route('admin.settings.edit'))->assertOk()->assertDontSee('demo_accounts_visible');
+        $this->put(route('admin.settings.update'), [...$values, 'demo_accounts_visible' => '1'])->assertSessionHasNoErrors();
 
         expect(app(SettingsService::class)->enabled(PlatformSetting::DEMO_ACCOUNTS_VISIBLE))->toBeFalse();
     });
