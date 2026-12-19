@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe('LoginForm', () => {
   it('labels both fields and announces the validation errors', async () => {
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: t('auth.login.submit') }));
 
@@ -66,7 +66,7 @@ describe('LoginForm', () => {
   it('signs in for this browser session and returns to the page the user came from', async () => {
     searchParams = new URLSearchParams('from=/account/ads');
     mockLogin.mockResolvedValue(signedIn);
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
 
     expect(screen.getByRole('checkbox', { name: t('auth.login.remember') })).not.toBeChecked();
     fillAndSubmit();
@@ -77,7 +77,7 @@ describe('LoginForm', () => {
 
   it('keeps the sign-in when "Remember me" is ticked', async () => {
     mockLogin.mockResolvedValue(signedIn);
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('checkbox', { name: t('auth.login.remember') }));
     fillAndSubmit();
@@ -89,7 +89,7 @@ describe('LoginForm', () => {
     const challenge = { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 };
     mockLogin.mockResolvedValue({ status: 'device_check', challenge });
     const onDeviceCheck = vi.fn();
-    render(<LoginForm onDeviceCheck={onDeviceCheck} />);
+    render(<LoginForm onDeviceCheck={onDeviceCheck} onSocialSignUp={vi.fn()} />);
 
     fillAndSubmit();
 
@@ -104,13 +104,13 @@ describe('LoginForm', () => {
   });
 
   it('shows the social row once the API reports a provider, and not before', () => {
-    const { unmount } = render(<LoginForm onDeviceCheck={vi.fn()} />);
+    const { unmount } = render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
     expect(screen.queryByText(t('auth.social.divider'))).not.toBeInTheDocument();
     unmount();
 
     render(
       <SocialSignInProvider config={ONLY_GOOGLE}>
-        <LoginForm onDeviceCheck={vi.fn()} />
+        <LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />
       </SocialSignInProvider>,
     );
 
@@ -120,14 +120,14 @@ describe('LoginForm', () => {
 
   it('explains a just-deactivated account', () => {
     searchParams = new URLSearchParams('deactivated=1');
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
 
     expect(screen.getByRole('status')).toHaveTextContent(t('auth.login.deactivated_notice'));
   });
 
   it('keeps the page the visitor came from on the link to create an account', () => {
     searchParams = new URLSearchParams('from=/ads/42');
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
 
     expect(screen.getByRole('link', { name: t('auth.login.go_to_register') })).toHaveAttribute('href', '/register?from=%2Fads%2F42');
   });
@@ -135,7 +135,7 @@ describe('LoginForm', () => {
   it.each(['https://evil.example/steal', '//evil.example'])('ignores an outside address (%s) after sign-in and opens the home page', async (from) => {
     searchParams = new URLSearchParams({ from });
     mockLogin.mockResolvedValue(signedIn);
-    render(<LoginForm onDeviceCheck={vi.fn()} />);
+    render(<LoginForm onDeviceCheck={vi.fn()} onSocialSignUp={vi.fn()} />);
 
     fillAndSubmit();
 

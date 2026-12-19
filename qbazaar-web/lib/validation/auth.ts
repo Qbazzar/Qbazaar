@@ -42,6 +42,17 @@ export const registerSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
+/** What a person adds after a first social sign-in: the provider already vouched for the email. */
+export const socialSignUpSchema = registerSchema.pick({
+  full_name: true,
+  phone: true,
+  account_type: true,
+  language: true,
+  accepted_terms: true,
+});
+
+export type SocialSignUpInput = z.infer<typeof socialSignUpSchema>;
+
 export const loginSchema = z.object({
   // The backend accepts either email or Qatari phone — we accept either shape.
   identifier: z

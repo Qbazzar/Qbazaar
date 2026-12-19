@@ -8,16 +8,19 @@ import { t } from '@/lib/i18n/messages';
 import { AuthFormSkeleton } from './AuthFormSkeleton';
 import { DeviceVerificationStep, type PendingDeviceCheck } from './DeviceVerificationStep';
 import { LoginForm } from './LoginForm';
+import { SocialCompletionStep, type SocialSignUpPending } from './SocialCompletionStep';
 
 /** How long the password may wait in memory for the "Resend" of the device check. */
 export const DEVICE_CHECK_TTL_MS = 5 * 60 * 1000;
 
 /**
  * login.html, then verify-identity.html when the API holds the sign-in at
- * its new-device check. The welcome heading is rendered on the server.
+ * its new-device check, or the details step after a first social sign-in.
+ * The welcome heading is rendered on the server.
  */
 export function LoginJourney({ welcome }: { welcome: ReactNode }) {
   const [pending, setPending] = useState<PendingDeviceCheck | null>(null);
+  const [signUp, setSignUp] = useState<SocialSignUpPending | null>(null);
 
   const credentials = pending?.credentials;
 
@@ -32,6 +35,21 @@ export function LoginJourney({ welcome }: { welcome: ReactNode }) {
     return () => window.clearTimeout(id);
   }, [credentials]);
 
+  if (signUp) {
+    return (
+      <Suspense fallback={null}>
+        <SocialCompletionStep
+          pending={signUp}
+          onDeviceCheck={(next) => {
+            setSignUp(null);
+            setPending(next);
+          }}
+          onRestart={() => setSignUp(null)}
+        />
+      </Suspense>
+    );
+  }
+
   // useSearchParams() in the forms needs a Suspense boundary so the page can stream during static generation.
   if (pending) {
     return (
@@ -45,7 +63,7 @@ export function LoginJourney({ welcome }: { welcome: ReactNode }) {
     <>
       {welcome}
       <Suspense fallback={<AuthFormSkeleton fields={2} />}>
-        <LoginForm onDeviceCheck={setPending} />
+        <LoginForm onDeviceCheck={setPending} onSocialSignUp={setSignUp} />
       </Suspense>
     </>
   );
