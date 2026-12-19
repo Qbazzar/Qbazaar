@@ -6,6 +6,7 @@ use App\Enums\DemoAccount;
 use App\Enums\SettlementStatus;
 use App\Models\Ad;
 use App\Models\AdPromotion;
+use App\Models\Conversation;
 use App\Models\LedgerAccount;
 use App\Models\Order;
 use App\Models\User;
@@ -241,5 +242,34 @@ it('aborts with nothing deleted when a reversal outside the demo set undoes a de
 
     expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs()))->toBe(1)
         ->and(Artisan::output())->toContain('reverses a demo transaction')
+        ->and(User::withTrashed()->count())->toBe($users);
+});
+
+it('keeps a real user that sits on a demo address when asked to, with its role and its own ad', function (): void {
+    $world = $this->seedDemoWorld();
+    $owner = User::factory()->create(['email' => 'owner@demo.qbazaar.qa']);
+    $owner->assignRole('super_admin');
+    $ownAd = $this->makeAd($owner, ['status' => 'active']);
+    Conversation::factory()->create(['ad_id' => $world['demoAd']->id, 'buyer_id' => $owner->id, 'seller_id' => $world['demoSeller']->id]);
+
+    Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--dry-run' => true, '--keep' => ' Owner@Demo.qbazaar.qa ']));
+    expect(Artisan::output())->toContain('Kept by --keep')->toContain('owner@demo.qbazaar.qa');
+
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--keep' => ' Owner@Demo.qbazaar.qa '])))->toBe(0)
+        ->and(User::query()->whereKey($owner->id)->exists())->toBeTrue()
+        ->and($owner->fresh()->hasRole('super_admin'))->toBeTrue()
+        ->and(Ad::query()->whereKey($ownAd->id)->exists())->toBeTrue()
+        ->and(Conversation::query()->count())->toBe(0)
+        ->and(User::withTrashed()->where('email', 'like', '%@demo.qbazaar.qa')->pluck('email')->all())->toBe(['owner@demo.qbazaar.qa']);
+});
+
+it('aborts with nothing deleted when --keep names an unknown address or a sign-in demo account', function (): void {
+    $this->seedDemoWorld();
+    $users = User::withTrashed()->count();
+
+    expect(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--keep' => 'nobody@example.com'])))->toBe(1)
+        ->and(Artisan::output())->toContain('no user has the address')
+        ->and(Artisan::call('qbazaar:purge-demo-data', purgeArgs(['--keep' => DemoAccount::BUYER_1->email()])))->toBe(1)
+        ->and(Artisan::output())->toContain('cannot be kept')
         ->and(User::withTrashed()->count())->toBe($users);
 });

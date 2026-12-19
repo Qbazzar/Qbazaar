@@ -78,6 +78,7 @@ class DemoDataPurger
      */
     public function preflight(): void
     {
+        $this->scope->assertKeepable();
         $this->scope->assertSafe();
         $this->ledger->assertClosed();
     }

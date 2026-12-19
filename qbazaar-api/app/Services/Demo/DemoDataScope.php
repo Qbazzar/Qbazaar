@@ -28,15 +28,62 @@ class DemoDataScope
     /** A real person's account: the one that must stay whatever happens. */
     private const string SUPER_ADMIN_ROLE = 'super_admin';
 
+    /** @var list<string> lower-case e-mails the operator asked to keep */
+    private array $kept = [];
+
+    /** @param list<string> $emails */
+    public function keep(array $emails): void
+    {
+        $this->kept = array_values(array_unique(array_filter(array_map(fn (string $email): string => strtolower(trim($email)), $emails))));
+    }
+
+    /**
+     * Kept users must exist and be real (is_demo = 0): the flag is for a real
+     * account that merely sits on a demo address.
+     *
+     * @return list<string> the kept e-mails
+     * @throws DemoPurgeAborted
+     */
+    public function assertKeepable(): array
+    {
+        foreach ($this->kept as $email) {
+            $user = User::withTrashed()->whereRaw('LOWER(email) = ?', [$email])->first();
+
+            if ($user === null) {
+                throw new DemoPurgeAborted("--keep: no user has the address {$email}; nothing was deleted.");
+            }
+
+            if ($user->is_demo) {
+                throw new DemoPurgeAborted("--keep: {$email} is a sign-in demo account (is_demo) and cannot be kept; nothing was deleted.");
+            }
+        }
+
+        return $this->kept;
+    }
+
     public function userIds(): QueryBuilder
     {
-        return DB::table('users')->select('id')->where(fn (QueryBuilder $query) => $this->matchDemo($query));
+        $query = DB::table('users')->select('id')->where(fn (QueryBuilder $group) => $this->matchDemo($group));
+        $this->withoutKept($query);
+
+        return $query;
     }
 
     /** @return Builder<User> */
     public function users(): Builder
     {
-        return User::withTrashed()->where(fn ($query) => $this->matchDemo($query));
+        $query = User::withTrashed()->where(fn ($group) => $this->matchDemo($group));
+        $this->withoutKept($query);
+
+        return $query;
+    }
+
+    /** @param QueryBuilder|Builder<User> $query */
+    private function withoutKept(QueryBuilder|Builder $query): void
+    {
+        if ($this->kept !== []) {
+            $query->whereRaw('LOWER(email) NOT IN (' . implode(', ', array_fill(0, count($this->kept), '?')) . ')', $this->kept);
+        }
     }
 
     /** @return array<string, int> demo users by kind */

@@ -18,12 +18,19 @@ class PurgeDemoDataCommand extends Command
         {--confirm-database= : Required for a real run: the configured database name, typed back}
         {--with-orphan-files : Also delete media files whose database row no longer exists}
         {--only-orphan-files : Only delete orphaned media files, no rows}
+        {--keep= : Comma-separated e-mails of real (is_demo = 0) users on a demo address to leave alone}
         {--confirm-bucket= : With orphan files on a real run: comma-separated buckets of every s3 disk that is swept}';
 
     protected $description = 'Delete all demo data (demo accounts, demo members and staff, load-test fixtures) with everything they own, and optionally the media files nobody points at. Real accounts are never touched.';
 
-    public function handle(DemoDataPurger $purger, DemoDataScope $scope, OrphanMediaSweeper $sweeper): int
+    public function handle(OrphanMediaSweeper $sweeper): int
     {
+        // One shared scope, so the purger and the ledger purger see the same --keep list.
+        $this->laravel->singleton(DemoDataScope::class);
+        $scope = $this->laravel->make(DemoDataScope::class);
+        $scope->keep(explode(',', (string) $this->option('keep')));
+        $purger = $this->laravel->make(DemoDataPurger::class);
+
         $dryRun = (bool) $this->option('dry-run');
         $filesOnly = (bool) $this->option('only-orphan-files');
         $files = $filesOnly || $this->option('with-orphan-files');
@@ -108,6 +115,11 @@ class PurgeDemoDataCommand extends Command
     private function printSelection(DemoDataScope $scope, DemoDataPurger $purger, array $counts): void
     {
         $kinds = $scope->userKinds();
+        $kept = $scope->assertKeepable();
+
+        if ($kept !== []) {
+            $this->table(['Kept by --keep'], array_map(fn (string $email): array => [$email], $kept));
+        }
 
         $this->table(['Demo users', 'Count'], array_map(fn (string $kind, int $count): array => [$kind, $count], array_keys($kinds), $kinds));
         $this->table(['Table', 'Rows to delete'], array_map(fn (string $table, int $count): array => [$table, $count], array_keys($counts), $counts));
