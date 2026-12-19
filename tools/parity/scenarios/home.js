@@ -10,7 +10,7 @@ const panelOf = (label, role) => `form[role=search] div:has(> [role=combobox][ar
 const CATEGORY_PANEL = { ref: '.qb-ddpanel', target: panelOf('Choose Category', 'tree') };
 const DISTANCE_PANEL = { ref: '.qb-ddpanel', target: panelOf('Distance', 'listbox') };
 const SUBMENU = { ref: '.qb-ddsub.open', target: '[role=tree] [role=group], [role=listbox] [role=listbox], [role=menu] [role=menu], [data-dropdown-sub]' };
-const RECOMMENDED = { ref: '#recTrack', target: 'ul[aria-label="Recommended for you"]' };
+const RECOMMENDED = { ref: '#recTrack', target: 'section[aria-labelledby="home-recommended"] ul[aria-label]' };
 const SLIDER_NEXT = { ref: '#recTrack ~ .qb-slide-next, .qb-slide-host:has(#recTrack) .qb-slide-next', target: 'button[aria-label="Next"]' };
 const SLIDER_PREV = { ref: '.qb-slide-host:has(#recTrack) .qb-slide-prev', target: 'button[aria-label="Previous"]' };
 
