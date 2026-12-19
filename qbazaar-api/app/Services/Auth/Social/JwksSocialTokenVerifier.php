@@ -60,12 +60,14 @@ final class JwksSocialTokenVerifier implements SocialTokenVerifier
         }
 
         $name = $claims['name'] ?? null;
+        $nonce = $claims['nonce'] ?? null;
 
         return new SocialIdentity(
             provider: $provider,
             subject: $subject,
             email: strtolower($email),
             name: is_string($name) && $name !== '' ? $name : null,
+            nonce: is_string($nonce) && $nonce !== '' ? $nonce : null,
         );
     }
 
