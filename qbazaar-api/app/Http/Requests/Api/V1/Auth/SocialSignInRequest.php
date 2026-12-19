@@ -19,6 +19,7 @@ use Illuminate\Foundation\Http\FormRequest;
  * @bodyParam id_token string The OpenID Connect id_token from Google / Apple sign-in.
  * @bodyParam access_token string Facebook only. The user access token from the Facebook SDK.
  * @bodyParam nonce string Optional. The nonce given to the Apple SDK; the token must carry it.
+ * @bodyParam client string Optional. `web` from the browser; Apple then requires the nonce.
  * @bodyParam name string Optional. Apple only shares the name on the first sign-in.
  * @bodyParam ticket string Sign-up completion. The `details.ticket` of the AUTH_011 answer, sent instead of the code or token.
  * @bodyParam full_name string Sign-up only. Example: Ahmed Al-Ali
@@ -48,6 +49,7 @@ class SocialSignInRequest extends FormRequest
             'ticket' => ['sometimes', 'string', 'max:2048'],
             'nonce' => ['sometimes', 'nullable', 'string', 'max:255'],
             'name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'client' => ['sometimes', 'nullable', 'string', 'in:web'],
             ...$this->registrationRules(),
             ...($this->filled('ticket') && ! $this->hasAny(['full_name', 'phone', 'account_type', 'accepted_terms']) ? ['full_name' => ['required']] : []),
         ];
@@ -73,6 +75,7 @@ class SocialSignInRequest extends FormRequest
             ticket: $string('ticket'),
             nonce: $string('nonce'),
             name: $string('name'),
+            client: $string('client'),
         );
     }
 

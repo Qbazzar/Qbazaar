@@ -3,7 +3,7 @@ import type { SocialProviderId } from '@/lib/social-sign-in';
 /** What a provider's popup hands back; the API turns it into a verified identity. */
 export type SocialCredential =
   | { provider: 'google'; code: string }
-  | { provider: 'apple'; id_token: string; nonce: string; name?: string }
+  | { provider: 'apple'; id_token: string; nonce: string; client: 'web'; name?: string }
   | { provider: 'facebook'; access_token: string };
 
 /** The visitor closed the popup or declined: nothing to report. */

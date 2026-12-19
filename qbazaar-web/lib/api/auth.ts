@@ -213,7 +213,7 @@ export interface SocialSignUpDetails {
 /** What the browser SDKs hand over (see lib/social), or the sign-up details that complete a first sign-in. */
 export type SocialSignInBody =
   | { code: string }
-  | { id_token: string; nonce: string; name?: string }
+  | { id_token: string; nonce: string; client?: 'web'; name?: string }
   | { access_token: string }
   | SocialSignUpDetails;
 

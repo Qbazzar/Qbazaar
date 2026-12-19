@@ -67,6 +67,25 @@ it('drops the password and sessions of whoever pre-registered an unverified emai
         ->and(PersonalAccessToken::findToken($squatterSession->accessToken))->toBeNull();
 });
 
+it('revokes the Sanctum tokens of an unverified account when it is linked', function (): void {
+    $user = User::factory()->create(['email' => 'owner@example.qa', 'email_verified' => false]);
+    $user->createToken('squatter');
+
+    postJson('/api/v1/auth/social/google', ['id_token' => 'good-token'])->assertOk();
+
+    expect(PersonalAccessToken::query()->where('tokenable_id', $user->id)->where('name', 'squatter')->exists())->toBeFalse();
+});
+
+it('keeps the password and sessions of an account whose email was already verified', function (): void {
+    $user = User::factory()->create(['email' => 'owner@example.qa', 'email_verified' => true]);
+    $session = app(RefreshTokenService::class)->issue($user);
+
+    postJson('/api/v1/auth/social/google', ['id_token' => 'good-token'])->assertOk();
+
+    expect($user->fresh()->password)->not->toBeNull()
+        ->and(PersonalAccessToken::findToken($session->accessToken))->not->toBeNull();
+});
+
 it('does not touch an account whose email differs from the provider email', function (): void {
     $user = User::factory()->create(['email' => 'renamed@example.qa', 'email_verified' => false]);
     SocialAccount::query()->create([

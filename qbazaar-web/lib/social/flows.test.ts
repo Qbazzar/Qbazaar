@@ -132,6 +132,7 @@ describe('apple', () => {
       provider: 'apple',
       id_token: 'apple-id-token',
       nonce: config.nonce,
+      client: 'web',
       name: 'Sara Ali',
     });
   });
