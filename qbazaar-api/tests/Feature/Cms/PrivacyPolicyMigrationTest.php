@@ -115,6 +115,6 @@ it('puts the placeholder back on rollback only while the text is untouched', fun
 it('seeds the same policy on a fresh install', function (): void {
     seed(PageSeeder::class);
 
-    expect(privacyPage()->body['en'])->toContain('Deleting your account')
-        ->and(privacyPage()->body['ar'])->toContain('حذف حسابك');
+    expect(privacyPage()->body['en'])->toContain('Data and Purposes of Processing')
+        ->and(privacyPage()->body['ar'])->toContain('البيانات وأغراض المعالجة');
 });

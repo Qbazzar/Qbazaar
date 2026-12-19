@@ -5702,11 +5702,11 @@ paths:
         a published page. Returns CMS_PAGE_NOT_FOUND if the slug is unknown or
         the page is unpublished. Cached for 1 hour per slug. No auth required.
 
-        The site footer links to these slugs (placeholder content until the owner
-        edits them in /admin/pages). Classifieds: `careers`, `press`, `magazine`,
+        The site footer links to these slugs (the owner edits them in /admin/pages).
+        Classifieds: `careers`, `press`, `magazine`,
         `connect`, `mobile-apps`. Information: `safety-tips`, `report-vulnerability`,
         `youth-protection`, `accessibility`, `privacy-settings`, `legal-notice`
-        (plus the existing `terms`, `privacy`). Businesses: `real-estate-classifieds`,
+        `posting-rules` (plus the existing `about`, `terms`, `privacy`). Businesses: `real-estate-classifieds`,
         `pro-info`, `pro-packages`, `advertise`. General: `popular-searches`,
         `overview`, `vehicle-appraisal`.
       operationId: pagesShow
