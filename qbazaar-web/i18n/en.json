@@ -64,23 +64,7 @@
       "success": "Welcome back to Q Bazaar!",
       "deactivated_notice": "Your account is deactivated. Sign in to reactivate it.",
       "deleted_notice": "Your account is scheduled for deletion. Sign in within 30 days to cancel.",
-      "remember": "Remember me",
-      "demo": {
-        "title": "Demo accounts",
-        "hint": "Shared accounts for trying the site only. Do not put personal data in them.",
-        "identifier": "Sign-in",
-        "password": "Password",
-        "use": "Use",
-        "admin_link": "Admin panel",
-        "roles": {
-          "buyer_1": "Buyer 1",
-          "buyer_2": "Buyer 2",
-          "seller_individual": "Individual seller",
-          "seller_business": "Business seller",
-          "moderator": "Moderator",
-          "support": "Support"
-        }
-      }
+      "remember": "Remember me"
     },
     "register": {
       "heading": "Create an account",
