@@ -268,8 +268,9 @@ export function AvatarUploader({
         onDragLeave={() => setDragOver(false)}
         onDrop={handleDrop}
         className={cn(
-          'flex cursor-pointer flex-col items-center gap-3.5 rounded-qb-lg',
-          'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-qb-brand-active',
+          'flex cursor-pointer flex-col items-center gap-3.5',
+          // The design's photo link is square; the radius only shapes the focus ring.
+          'has-[:focus-visible]:rounded-qb-lg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-qb-brand-active',
           uploading && 'pointer-events-none opacity-60',
         )}
       >
