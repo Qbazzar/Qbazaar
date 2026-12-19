@@ -270,7 +270,7 @@ it('blocks a double submit locally, without relying on the provider header', fun
     $body = ['body' => 'Hi', 'message_id' => 'em-1', 'idempotency' => '3f2a7c1e-9b1d-4c1e-8a55-0c7d1b0b9a11'];
 
     actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('status', __('admin.mailbox.flash.replied'));
-    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('status', __('admin.mailbox.flash.reply_duplicate'));
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/reply', $body)->assertSessionHas('error', __('admin.mailbox.flash.reply_duplicate'));
 
     // Thread read, one POST, and a re-read of the thread because the first send busted the cache; never a second POST.
     Http::assertSentCount(3);

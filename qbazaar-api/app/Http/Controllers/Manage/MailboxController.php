@@ -100,7 +100,8 @@ class MailboxController extends Controller
         try {
             $this->mailbox->reply($staff, $thread, $data['message_id'], str_replace("\r\n", "\n", $data['body']), $data['idempotency']);
         } catch (DuplicateReplyException) {
-            return back()->with('status', __('admin.mailbox.flash.reply_duplicate'));
+            // Flashed as an error on purpose: the generic admin audit skips it, so the repeated body is never copied there.
+            return back()->with('error', __('admin.mailbox.flash.reply_duplicate'));
         } catch (MailboxUnavailableException) {
             $this->logFailure();
 
