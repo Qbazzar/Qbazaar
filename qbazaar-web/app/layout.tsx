@@ -8,7 +8,8 @@ import { ImpersonationBanner } from '@/components/layout/ImpersonationBanner';
 import { MAIN_CONTENT_ID } from '@/components/layout/main-content';
 import { FeaturesProvider } from '@/components/features/FeaturesProvider';
 import { LocaleProvider } from '@/components/i18n/LocaleProvider';
-import { getPaymentsEnabled } from '@/lib/features-server';
+import { TurnstileKeyProvider } from '@/components/auth/TurnstileKeyProvider';
+import { getPaymentsEnabled, getTurnstileSiteKey } from '@/lib/features-server';
 import { dirFor } from '@/lib/i18n/locale';
 import { t } from '@/lib/i18n/messages';
 import { resolveServerLocale } from '@/lib/i18n/server';
@@ -47,7 +48,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [locale, payments] = await Promise.all([resolveServerLocale(), getPaymentsEnabled()]);
+  const [locale, payments, turnstileKey] = await Promise.all([
+    resolveServerLocale(),
+    getPaymentsEnabled(),
+    getTurnstileSiteKey(),
+  ]);
 
   return (
     <html
@@ -63,14 +68,16 @@ export default async function RootLayout({
           <ThemeProvider attribute="class" forcedTheme="light">
             <Providers>
               <FeaturesProvider payments={payments}>
-                <SiteHeaderGate />
-                <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">
-                  {children}
-                </div>
-                <SiteFooterGate>
-                  <SiteFooter />
-                </SiteFooterGate>
-                <ImpersonationBanner />
+                <TurnstileKeyProvider siteKey={turnstileKey}>
+                  <SiteHeaderGate />
+                  <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 outline-none">
+                    {children}
+                  </div>
+                  <SiteFooterGate>
+                    <SiteFooter />
+                  </SiteFooterGate>
+                  <ImpersonationBanner />
+                </TurnstileKeyProvider>
               </FeaturesProvider>
             </Providers>
             <LazyToaster />
