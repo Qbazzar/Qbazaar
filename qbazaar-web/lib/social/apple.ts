@@ -66,7 +66,7 @@ export const appleFlow: SocialFlow = {
     return auth.signIn().then(
       (response) => {
         if (response.authorization.state !== state) throw new SocialCancelledError();
-        return { provider: 'apple', id_token: response.authorization.id_token, nonce, name: displayName(response.user) } as const;
+        return { provider: 'apple', id_token: response.authorization.id_token, nonce, client: 'web', name: displayName(response.user) } as const;
       },
       (error: { error?: string }) => {
         throw error?.error === 'popup_blocked_by_browser' ? new SocialPopupBlockedError() : new SocialCancelledError();

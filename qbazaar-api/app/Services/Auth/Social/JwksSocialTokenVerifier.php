@@ -116,7 +116,7 @@ final class JwksSocialTokenVerifier implements SocialTokenVerifier
         } catch (ConnectionException|RequestException $exception) {
             Log::warning('Social sign-in key set is unreachable.', [
                 'provider' => $provider->value,
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             throw new DomainException(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE);

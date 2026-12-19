@@ -30,7 +30,7 @@ final class FacebookGraphVerifier implements SocialTokenVerifier
         $appId = $this->setting('app_id');
         $secret = $this->setting('app_secret');
 
-        $this->assertTokenIssuedToUs($idToken, $appId, $secret);
+        $tokenOwner = $this->assertTokenIssuedToUs($idToken, $appId, $secret);
 
         $me = $this->get('/me', [
             'fields' => 'id,name,email',
@@ -39,6 +39,7 @@ final class FacebookGraphVerifier implements SocialTokenVerifier
         ]);
 
         $id = $me['id'] ?? null;
+        $this->assertTokenBelongsTo($id, $tokenOwner);
         $email = $me['email'] ?? null;
 
         if (! is_string($id) || $id === '') {
@@ -54,7 +55,7 @@ final class FacebookGraphVerifier implements SocialTokenVerifier
         return new SocialIdentity(SocialProvider::FACEBOOK, $id, strtolower($email), is_string($name) && $name !== '' ? $name : null);
     }
 
-    private function assertTokenIssuedToUs(string $token, string $appId, string $secret): void
+    private function assertTokenIssuedToUs(string $token, string $appId, string $secret): string
     {
         $data = $this->get('/debug_token', ['input_token' => $token, 'access_token' => $appId . '|' . $secret])['data'] ?? null;
         $data = is_array($data) ? $data : [];
@@ -62,7 +63,20 @@ final class FacebookGraphVerifier implements SocialTokenVerifier
         $expiresAt = $data['expires_at'] ?? 0;
         $expired = is_int($expiresAt) && $expiresAt > 0 && $expiresAt < time();
 
-        if (($data['is_valid'] ?? false) !== true || (string) ($data['app_id'] ?? '') !== $appId || $expired) {
+        $userId = (string) ($data['user_id'] ?? '');
+
+        if (($data['is_valid'] ?? false) !== true || ($data['type'] ?? null) !== 'USER' || $userId === ''
+            || (string) ($data['app_id'] ?? '') !== $appId || $expired) {
+            throw new DomainException(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID);
+        }
+
+        return $userId;
+    }
+
+    /** The token must belong to the very account /me describes, not an app or page token. */
+    private function assertTokenBelongsTo(mixed $meId, string $tokenOwner): void
+    {
+        if (! is_string($meId) || $meId === '' || ! hash_equals($tokenOwner, $meId)) {
             throw new DomainException(ErrorCode::AUTH_SOCIAL_TOKEN_INVALID);
         }
     }
@@ -89,7 +103,8 @@ final class FacebookGraphVerifier implements SocialTokenVerifier
         try {
             $response = $this->http->timeout(5)->get('https://graph.facebook.com/' . $version . $path, $query);
         } catch (ConnectionException $exception) {
-            Log::warning('Facebook Graph API is unreachable.', ['error' => $exception->getMessage()]);
+            // The message of a connection error can carry the request URL, and that URL carries the app secret.
+            Log::warning('Facebook Graph API is unreachable.', ['exception' => $exception::class]);
 
             throw new DomainException(ErrorCode::AUTH_SOCIAL_PROVIDER_UNAVAILABLE);
         }
