@@ -14,8 +14,6 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
   login: vi.fn(),
 }));
 
-import { toast } from '@/lib/toast';
-
 import { login } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
 import { LoginForm } from './LoginForm';
