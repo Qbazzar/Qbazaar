@@ -43,6 +43,8 @@ it('turns Google on once its client id is stored', function (): void {
 it('keeps a provider off when only its unrelated fields are set', function (): void {
     storeSocialSetting(IntegrationSetting::APPLE_TEAM_ID, 'TEAM123456', $this->admin);
     storeSocialSetting(IntegrationSetting::GOOGLE_CLIENT_SECRET, 'google-secret-value', $this->admin);
+    storeSocialSetting(IntegrationSetting::APPLE_KEY_ID, 'FAKEKEYID1', $this->admin);
+    storeSocialSetting(IntegrationSetting::APPLE_PRIVATE_KEY, "-----BEGIN PRIVATE KEY-----\nFAKE-NOT-A-REAL-KEY\n-----END PRIVATE KEY-----", $this->admin);
     app(IntegrationConfigApplier::class)->apply();
 
     getJson('/api/v1/settings/public')

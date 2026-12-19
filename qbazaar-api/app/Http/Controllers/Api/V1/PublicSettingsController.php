@@ -13,11 +13,12 @@ use Throwable;
 
 /**
  * Read-only public values (contact details, social links, GA4 id, Turnstile
- * site key, which social sign-ins are usable) for the web footer and contact page. Credentials never appear
- * here: the payload is built from fields flagged public only. The feature
- * flags come from the settings map, which is cache-busted on every save; the
- * short max-age lets a change reach the CDN within a minute. If the cache or
- * database cannot be read the endpoint still answers, with payments off.
+ * site key, which social sign-ins are usable) for the web footer and contact
+ * page. Credentials never appear here: the payload is built from fields
+ * flagged public only. The feature flags come from the settings map, which is
+ * cache-busted on every save; the short max-age lets a change reach the CDN
+ * within a minute. If the cache or database cannot be read the endpoint still
+ * answers, with payments off.
  */
 class PublicSettingsController extends Controller
 {
