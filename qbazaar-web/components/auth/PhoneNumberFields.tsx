@@ -11,10 +11,24 @@ import { authInputClass } from './AuthFooter';
 const SUPPORTED_DIAL = '+974';
 const LOCAL_DIGITS = 8;
 
-/** The 8 local digits of a `+974…` value (or of whatever was typed or pasted). */
+/** The 8 local digits of a pasted or stored number: "+974…", "00974…", "974…" or just the local part. */
 export function localDigitsOf(value: string): string {
-  const digits = value.replace(/\D/g, '');
+  const digits = value.replace(/\D/g, '').replace(/^00/, '');
   return (digits.startsWith('974') && digits.length > LOCAL_DIGITS ? digits.slice(3) : digits).slice(0, LOCAL_DIGITS);
+}
+
+/**
+ * What the box shows for the value it holds. A stored "+974…" loses exactly its prefix, so
+ * local digits that happen to begin with 974 are never read as a second country code.
+ */
+export function displayDigitsOf(value: string): string {
+  if (value.startsWith(SUPPORTED_DIAL)) return value.slice(SUPPORTED_DIAL.length).replace(/\D/g, '').slice(0, LOCAL_DIGITS);
+  return localDigitsOf(value);
+}
+
+/** Typing and deleting only ever edit the local digits; a pasted or auto-filled full number is reduced. */
+function digitsFromTyping(raw: string): string {
+  return /^\s*(\+|00)/.test(raw) ? localDigitsOf(raw) : raw.replace(/\D/g, '').slice(0, LOCAL_DIGITS);
 }
 
 /** "+974 ••• ••45": the number on the code screen, all but its last two digits hidden. */
@@ -101,8 +115,12 @@ export function PhoneNumberFields({
           inputMode="numeric"
           autoComplete="tel-national"
           dir="ltr"
-          value={localDigitsOf(value)}
-          onChange={(event) => onChange(toQatarPhone(localDigitsOf(event.target.value)))}
+          value={displayDigitsOf(value)}
+          onChange={(event) => onChange(toQatarPhone(digitsFromTyping(event.target.value)))}
+          onPaste={(event) => {
+            event.preventDefault();
+            onChange(toQatarPhone(localDigitsOf(event.clipboardData.getData('text'))));
+          }}
           onBlur={onBlur}
           placeholder={placeholder}
           aria-invalid={error ? true : undefined}

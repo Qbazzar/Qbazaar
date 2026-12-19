@@ -1,27 +1,85 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PhoneNumberFields, localDigitsOf, toQatarPhone } from './PhoneNumberFields';
+import { PhoneNumberFields, displayDigitsOf, localDigitsOf, toQatarPhone } from './PhoneNumberFields';
+
+function Harness({ initial = '', spy }: { initial?: string; spy?: (v: string) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <PhoneNumberFields
+      value={value}
+      onChange={(next) => {
+        spy?.(next);
+        setValue(next);
+      }}
+    />
+  );
+}
+
+const box = () => screen.getByRole('textbox') as HTMLInputElement;
+const typeInto = (text: string) => fireEvent.change(box(), { target: { value: text } });
+const paste = (text: string) => fireEvent.paste(box(), { clipboardData: { getData: () => text } });
 
 describe('PhoneNumberFields', () => {
   it('shows the fixed Qatar prefix and no country picker', () => {
-    render(<PhoneNumberFields value="" onChange={() => {}} />);
+    render(<Harness />);
 
     expect(screen.getByTestId('phone-prefix')).toHaveTextContent('+974');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('reports the typed digits as a +974 number', () => {
-    const onChange = vi.fn();
-    render(<PhoneNumberFields value="" onChange={onChange} />);
+  it('sends +974 and the typed digits', () => {
+    const spy = vi.fn();
+    render(<Harness spy={spy} />);
 
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '5551 2345' } });
+    typeInto('5551 2345');
 
-    expect(onChange).toHaveBeenCalledWith('+97455512345');
+    expect(spy).toHaveBeenLastCalledWith('+97455512345');
+    expect(box().value).toBe('55512345');
   });
 
-  it('keeps only 8 local digits and strips a pasted country code', () => {
-    expect(localDigitsOf('+974 5551 2345')).toBe('55512345');
-    expect(toQatarPhone('')).toBe('');
+  it('never re-inserts 974 while typing digits that start with 974', () => {
+    render(<Harness />);
+
+    for (const typed of ['9', '97', '974', '9749', '97497', '974974', '9749749', '97497497']) typeInto(typed);
+
+    expect(box().value).toBe('97497497');
+  });
+
+  it('backspaces down to empty without 974 coming back', () => {
+    render(<Harness initial="+97497497497" />);
+    expect(box().value).toBe('97497497');
+
+    for (const left of ['9749749', '974974', '97497', '9749', '974', '97', '9', '']) {
+      typeInto(left);
+      expect(box().value).toBe(left);
+    }
+  });
+
+  it.each(['+97455123456', '0097455123456', '97455123456', '5512 3456', '+974 5512 3456'])(
+    'reduces the pasted %s to 8 local digits',
+    (text) => {
+      const spy = vi.fn();
+      render(<Harness spy={spy} />);
+
+      paste(text);
+
+      expect(box().value).toHaveLength(8);
+      expect(spy).toHaveBeenLastCalledWith(`+974${box().value}`);
+    },
+  );
+
+  it('shows a stored E.164 number without its prefix', () => {
+    render(<Harness initial="+97455123456" />);
+
+    expect(box().value).toBe('55123456');
+  });
+
+  it('round-trips between the E.164 value and the display', () => {
+    for (const local of ['55123456', '97497497', '974']) {
+      expect(displayDigitsOf(toQatarPhone(local))).toBe(local);
+    }
+    expect(localDigitsOf('97455123456')).toBe('55123456');
   });
 });
