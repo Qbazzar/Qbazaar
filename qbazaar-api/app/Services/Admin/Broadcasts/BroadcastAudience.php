@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * The users a broadcast reaches, always active accounts only.
  *
- *  - all: the users (status, deleted_at) index.
+ *  - all: members only, staff accounts are left out like on the dashboard.
  *  - businesses: users_directory_idx (account_type, status, …).
  *  - city: users with a publicly listed ad in the city or any district or
  *    area under it (ads_location_status_published_idx), since users store
@@ -34,7 +34,7 @@ class BroadcastAudience
         $users = User::query()->where('status', UserStatus::ACTIVE->value);
 
         return match ($broadcast->segment) {
-            BroadcastSegment::ALL => $users,
+            BroadcastSegment::ALL => $users->withoutStaff(),
             BroadcastSegment::BUSINESSES => $users->where('account_type', AccountType::BUSINESS->value),
             BroadcastSegment::CITY => $users->whereIn('id', $this->sellersIn((string) $broadcast->location_id)),
         };

@@ -13,6 +13,7 @@ use App\Models\Report;
 use App\Models\User;
 use App\Services\Admin\Conversations\ConversationAccessService;
 use App\Services\Messaging\AdminTranscriptBuilder;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,8 @@ class ConversationController extends Controller
     public function index(Request $request): View
     {
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
         $adId = Str::isUlid($request->string('ad')->toString()) ? $request->string('ad')->toString() : '';
 
         $conversations = Conversation::query()
@@ -35,11 +38,11 @@ class ConversationController extends Controller
             // Served by conversations_ad_last_msg_idx, which also gives the newest-first order.
             ->when($adId !== '', fn ($query) => $query->where('ad_id', $adId))
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->whereHas('ad', fn ($ad) => $ad->where('title', 'like', "%{$search}%"))
-                        ->orWhereHas('buyer', fn ($user) => $user->where('full_name', 'like', "%{$search}%"))
-                        ->orWhereHas('seller', fn ($user) => $user->where('full_name', 'like', "%{$search}%"));
+                $term !== null,
+                fn ($query) => $query->where(function ($inner) use ($like): void {
+                    $inner->whereHas('ad', fn ($ad) => $ad->where('title', 'like', $like))
+                        ->orWhereHas('buyer', fn ($user) => $user->where('full_name', 'like', $like))
+                        ->orWhereHas('seller', fn ($user) => $user->where('full_name', 'like', $like));
                 }),
             )
             ->orderByDesc('last_message_at')

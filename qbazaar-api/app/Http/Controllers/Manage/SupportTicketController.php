@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\Admin\EntityTimeline;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,8 @@ class SupportTicketController extends Controller
         $status = $request->string('status')->toString();
         $priority = $request->string('priority')->toString();
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
 
         $tickets = SupportTicket::query()
             ->with(['user.avatarMedia', 'assignee.avatarMedia'])
@@ -40,10 +43,10 @@ class SupportTicketController extends Controller
                 fn ($query) => $query->where('priority', $priority),
             )
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->where('subject', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('full_name', 'like', "%{$search}%"));
+                $term !== null,
+                fn ($query) => $query->where(function ($inner) use ($like): void {
+                    $inner->where('subject', 'like', $like)
+                        ->orWhereHas('user', fn ($u) => $u->where('full_name', 'like', $like));
                 }),
             )
             ->latest()

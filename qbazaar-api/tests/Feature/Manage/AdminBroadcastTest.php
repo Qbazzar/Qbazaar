@@ -65,18 +65,23 @@ describe('the composer page', function (): void {
             ->assertSee(__('admin.broadcasts.compose_title'))
             ->assertSee(__('admin.broadcasts.history_title'))
             ->assertSee(broadcastCity()->getLocalizedName(app()->getLocale()));
-    })->with(['super_admin', 'moderator', 'support']);
+    })->with(['super_admin', 'moderator']);
 
-    it('is refused to staff whose role lost notifications.broadcast', function (): void {
-        $support = User::factory()->create()->assignRole('support');
-        $support->roles->first()->revokePermissionTo('notifications.broadcast');
-        actingAs($support);
+    it('is refused to support, and to staff whose role lost notifications.broadcast', function (string $role, bool $revoke): void {
+        $staff = User::factory()->create()->assignRole($role);
+        if ($revoke) {
+            $staff->roles->first()->revokePermissionTo('notifications.broadcast');
+        }
+        actingAs($staff);
 
         $this->get(route('admin.broadcasts.index'))->assertForbidden();
         $this->post(route('admin.broadcasts.store'), broadcastPayload())->assertForbidden();
 
         expect(StaffBroadcast::query()->count())->toBe(0);
-    });
+    })->with([
+        'support by default' => ['support', false],
+        'moderator after a revoke' => ['moderator', true],
+    ]);
 
     it('keeps its query count flat as the history grows', function (): void {
         actingAs($this->sender);
@@ -131,7 +136,7 @@ describe('sending', function (): void {
         Notification::fake();
         $active = User::factory()->count(3)->create();
         $suspended = User::factory()->create(['status' => UserStatus::SUSPENDED]);
-        $audience = User::query()->where('status', UserStatus::ACTIVE->value)->count();
+        $audience = User::query()->withoutStaff()->where('status', UserStatus::ACTIVE->value)->count();
         actingAs($this->sender);
 
         $this->post(route('admin.broadcasts.store'), broadcastPayload())
@@ -139,8 +144,8 @@ describe('sending', function (): void {
             ->assertSessionHas('status', __('admin.broadcasts.flash.queued'));
 
         $broadcast = StaffBroadcast::query()->sole();
-        // Every active account, staff included; the suspended one is skipped.
-        expect($audience)->toBeGreaterThanOrEqual(4)
+        // Every active member; staff accounts and the suspended one are skipped.
+        expect($audience)->toBeGreaterThanOrEqual(3)
             ->and($broadcast->status)->toBe(BroadcastStatus::SENT)
             ->and($broadcast->sender_id)->toBe($this->sender->id)
             ->and($broadcast->recipients_count)->toBe($audience)
@@ -150,7 +155,7 @@ describe('sending', function (): void {
         Notification::assertSentTo($active, SystemAnnouncementNotification::class, function (SystemAnnouncementNotification $notification, array $channels) use ($broadcast): bool {
             return $notification->broadcastId === $broadcast->id && ! in_array('mail', $channels, true);
         });
-        Notification::assertNotSentTo($suspended, SystemAnnouncementNotification::class);
+        Notification::assertNotSentTo([$suspended, $this->sender], SystemAnnouncementNotification::class);
 
         $audit = Activity::query()->where('event', 'admin.broadcasts.sent')->sole();
         expect($audit->causer_id)->toBe($this->sender->id)
@@ -232,7 +237,7 @@ describe('sending limits', function (): void {
         expect(StaffBroadcast::query()->count())->toBe(2);
 
         // Another sender has their own allowance.
-        actingAs(User::factory()->create()->assignRole('support'));
+        actingAs(User::factory()->create()->assignRole('moderator'));
         $this->post(route('admin.broadcasts.store'), broadcastPayload())->assertSessionHasNoErrors();
 
         actingAs($this->sender);
@@ -262,8 +267,8 @@ describe('delivery', function (): void {
         Queue::fake();
         $this->freezeTime();
         config(['qbazaar.admin.broadcasts.chunk_size' => 2, 'qbazaar.admin.broadcasts.chunk_spacing_seconds' => 10]);
-        User::factory()->count(3)->create();
-        $audience = User::query()->where('status', UserStatus::ACTIVE->value)->count();
+        User::factory()->count(5)->create();
+        $audience = User::query()->withoutStaff()->where('status', UserStatus::ACTIVE->value)->count();
         $chunks = (int) ceil($audience / 2);
         $broadcast = StaffBroadcast::query()->forceCreate(['segment' => 'all', 'title_ar' => 'عنوان', 'body_ar' => 'نص', 'status' => 'queued']);
 
@@ -287,6 +292,7 @@ describe('delivery', function (): void {
 
     it('never fans the same broadcast out twice', function (): void {
         Queue::fake();
+        User::factory()->create();
         $broadcast = StaffBroadcast::query()->forceCreate(['segment' => 'all', 'title_ar' => 'عنوان', 'body_ar' => 'نص', 'status' => 'queued']);
 
         app(BroadcastDelivery::class)->fanOut($broadcast);

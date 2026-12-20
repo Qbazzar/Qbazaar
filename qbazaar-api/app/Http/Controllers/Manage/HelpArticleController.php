@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Manage;
 use App\Http\Controllers\Controller;
 use App\Models\HelpArticle;
 use App\Models\HelpCategory;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -18,16 +19,18 @@ class HelpArticleController extends Controller
     public function index(Request $request): View
     {
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
         $categoryId = $request->string('category_id')->toString();
 
         $articles = HelpArticle::query()
             ->with('category')
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->where('title->ar', 'like', "%{$search}%")
-                        ->orWhere('title->en', 'like', "%{$search}%")
-                        ->orWhere('slug', 'like', "%{$search}%");
+                $term !== null,
+                fn ($query) => $query->where(function ($inner) use ($like): void {
+                    $inner->where('title->ar', 'like', $like)
+                        ->orWhere('title->en', 'like', $like)
+                        ->orWhere('slug', 'like', $like);
                 }),
             )
             ->when(
@@ -96,8 +99,8 @@ class HelpArticleController extends Controller
     public function bulkDestroy(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => ['string'],
+            'ids' => ['required', 'array', 'max:' . (int) config('qbazaar.admin.bulk_action_max')],
+            'ids.*' => ['string', 'ulid', 'distinct'],
         ]);
 
         $count = HelpArticle::whereIn('id', $data['ids'])->delete();

@@ -17,6 +17,7 @@ use App\Services\Catalog\Taxonomy\TaxonomyEditor;
 use App\Services\Catalog\Taxonomy\TaxonomyKind;
 use App\Services\Catalog\Taxonomy\TaxonomyTreeOptions;
 use App\Services\Catalog\Taxonomy\TaxonomyUsageCounter;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ class LocationController extends Controller
     public function index(Request $request): View
     {
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
         $type = $request->string('type')->toString();
         $status = $request->string('status')->toString();
 
@@ -43,11 +46,11 @@ class LocationController extends Controller
                 fn ($query) => $query->where('is_active', $status === 'active'),
             )
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->where('slug', 'like', "%{$search}%")
-                        ->orWhere('name->ar', 'like', "%{$search}%")
-                        ->orWhere('name->en', 'like', "%{$search}%");
+                $term !== null,
+                fn ($query) => $query->where(function ($inner) use ($like): void {
+                    $inner->where('slug', 'like', $like)
+                        ->orWhere('name->ar', 'like', $like)
+                        ->orWhere('name->en', 'like', $like);
                 }),
             )
             ->orderBy('order')

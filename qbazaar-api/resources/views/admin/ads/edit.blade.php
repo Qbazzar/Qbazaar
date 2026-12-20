@@ -98,7 +98,9 @@
                 <x-admin.meta-list>
                     <x-admin.meta-item label="حالة الإعلان"><x-admin.badge :status="$ad->status" /></x-admin.meta-item>
                 </x-admin.meta-list>
-                <x-admin.checkbox name="featured" label="إعلان مميّز" :checked="old('featured', $ad->featured)" unchecked-value="0" class="mt-4" />
+                @if ($staff->can('ads.feature'))
+                    <x-admin.checkbox name="featured" label="إعلان مميّز" :checked="old('featured', $ad->featured)" unchecked-value="0" class="mt-4" />
+                @endif
                 <p class="mt-2 text-xs text-ink-500">تتغير الحالة من أزرار الإجراءات في صفحة الإعلان.</p>
             </x-admin.side-card>
 

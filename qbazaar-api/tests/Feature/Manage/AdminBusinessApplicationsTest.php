@@ -188,6 +188,19 @@ describe('the application page', function (): void {
         $this->get($url)->assertForbidden();
     });
 
+    it('records who opened a document, with the application and document ids', function (): void {
+        $application = $this->applicationWithDocument();
+        $document = $application->documents()->sole();
+
+        actingAs($this->admin);
+        $this->get(route('admin.business-applications.document', [$application, $document->id]))->assertOk();
+
+        $entry = Activity::query()->where('event', 'admin.business_applications.document_viewed')->sole();
+        expect($entry->causer_id)->toBe($this->admin->id)
+            ->and($entry->subject_id)->toBe($application->id)
+            ->and($entry->properties['document_id'])->toBe($document->id);
+    });
+
     it('opens an image inside a sandbox', function (): void {
         $application = BusinessApplication::factory()->create();
         $image = $application->addMedia(UploadedFile::fake()->image('licence.png'))->toMediaCollection(BusinessApplication::DOCUMENTS_COLLECTION);

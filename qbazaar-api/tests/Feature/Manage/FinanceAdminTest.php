@@ -116,6 +116,9 @@ it('streams the receipt to finance staff only', function (): void {
     $moderator = User::factory()->create();
     $moderator->assignRole('moderator');
     actingAs($moderator)->get(route('admin.finance.settlements.proof', $settlement))->assertForbidden();
+
+    $entry = Activity::query()->where('event', 'admin.settlements.proof_viewed')->sole();
+    expect($entry->causer_id)->toBe($this->admin->id)->and($entry->subject_id)->toBe($settlement->id);
 });
 
 it('marks a withdrawal paid out of the bank with the transfer reference', function (): void {

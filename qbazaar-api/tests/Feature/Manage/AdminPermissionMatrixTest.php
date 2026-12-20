@@ -85,8 +85,8 @@ dataset('admin actions', [
     'finance orders' => ['get', '/admin/finance/orders', ['super_admin']],
     'reset staff two-factor' => ['delete', '/admin/users/{user}/two-factor', ['super_admin']],
     'permission matrix' => ['get', '/admin/roles/permissions', ['super_admin']],
-    'broadcasts' => ['get', '/admin/broadcasts', ['super_admin', 'moderator', 'support']],
-    'send broadcast' => ['post', '/admin/broadcasts', ['super_admin', 'moderator', 'support']],
+    'broadcasts' => ['get', '/admin/broadcasts', ['super_admin', 'moderator']],
+    'send broadcast' => ['post', '/admin/broadcasts', ['super_admin', 'moderator']],
 
     // Moderation tools (AD-17.4, AD-17.10)
     'review queue' => ['get', '/admin/moderation/queue', ['super_admin', 'moderator']],

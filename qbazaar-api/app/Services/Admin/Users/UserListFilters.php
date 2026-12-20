@@ -6,6 +6,7 @@ namespace App\Services\Admin\Users;
 
 use App\Enums\AccountType;
 use App\Models\User;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,8 @@ use Illuminate\Http\Request;
 final class UserListFilters
 {
     private const int ACTIVE_DAYS = 7;
+
+    private const string QATAR_PREFIX = '+974';
 
     /** audience=members leaves staff out, like the dashboard's user cards. */
     public const string MEMBERS = 'members';
@@ -37,5 +40,31 @@ final class UserListFilters
                 $request->string('active')->toString() === (string) self::ACTIVE_DAYS,
                 fn (Builder $q) => $q->where('last_login_at', '>=', now()->subDays(self::ACTIVE_DAYS)),
             );
+    }
+
+    /**
+     * Emails and phones match from their first character, so they read one
+     * range of their unique index; only a name may match anywhere in it.
+     *
+     * @param Builder<User> $query
+     * @return Builder<User>
+     */
+    public function search(Builder $query, SearchTerm $term): Builder
+    {
+        if ($term->isEmail()) {
+            return $query->where('email', 'like', $term->prefix());
+        }
+
+        if ($term->isPhone()) {
+            $digits = $term->digits();
+
+            return $query->where(fn (Builder $phone) => $phone
+                ->where('phone', 'like', '+' . $digits . '%')
+                ->orWhere('phone', 'like', self::QATAR_PREFIX . $digits . '%'));
+        }
+
+        return $query->where(fn (Builder $match) => $match
+            ->where('full_name', 'like', $term->contains())
+            ->orWhere('email', 'like', $term->prefix()));
     }
 }

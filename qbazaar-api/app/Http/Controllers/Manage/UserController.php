@@ -19,6 +19,7 @@ use App\Services\Admin\UserDetailTabs;
 use App\Services\Admin\Users\UserListFilters;
 use App\Services\Moderation\SanctionService;
 use App\Services\Users\UserModerationService;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class UserController extends Controller
         $status = $request->string('status')->toString();
         $role = $request->string('role')->toString();
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
 
         $users = User::query()
             ->with(['roles', 'avatarMedia'])
@@ -51,12 +53,8 @@ class UserController extends Controller
                 fn ($query) => $query->whereHas('roles', fn ($inner) => $inner->where('name', $role)),
             )
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->where('full_name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
-                }),
+                $term,
+                fn ($query, SearchTerm $term) => $this->listFilters->search($query, $term),
             )
             ->tap(fn ($query) => $this->listFilters->apply($query, $request))
             ->latest()

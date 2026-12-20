@@ -19,9 +19,11 @@ use App\Rules\NoMarkup;
 use App\Services\Admin\Ads\AdDetailPanels;
 use App\Services\Ads\AdLifecycleService;
 use App\Services\Moderation\SanctionService;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\View\View;
@@ -34,6 +36,7 @@ class AdController extends Controller
     {
         $status = $request->string('status')->toString();
         $search = $request->string('q')->toString();
+        $like = SearchTerm::from($search)?->contains();
 
         $ads = Ad::query()
             ->with(['user.avatarMedia', 'category', 'primaryImage'])
@@ -43,8 +46,8 @@ class AdController extends Controller
             )
             ->when(
                 $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->where('title', 'like', "%{$search}%")
+                fn ($query) => $query->where(function ($inner) use ($search, $like): void {
+                    $inner->when($like !== null, fn ($titles) => $titles->where('title', 'like', $like))
                         ->orWhere('id', $search);
                 }),
             )
@@ -89,9 +92,11 @@ class AdController extends Controller
             'featured' => ['boolean'],
         ]);
 
+        // Featuring has its own permission, so an edit alone never changes it.
+        $canFeature = (bool) $request->user()?->can('ads.feature');
         $ad->update([
-            ...$data,
-            'featured' => $request->boolean('featured'),
+            ...Arr::except($data, 'featured'),
+            ...($canFeature ? ['featured' => $request->boolean('featured')] : []),
         ]);
 
         return redirect()

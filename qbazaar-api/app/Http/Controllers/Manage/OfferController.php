@@ -12,6 +12,7 @@ use App\Models\Offer;
 use App\Models\User;
 use App\Services\Admin\Offers\OfferDetail;
 use App\Services\Moderation\OfferCancellation;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,8 @@ class OfferController extends Controller
     {
         $status = $request->string('status')->toString();
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
         $adId = Str::isUlid($request->string('ad')->toString()) ? $request->string('ad')->toString() : '';
 
         $offers = Offer::query()
@@ -35,10 +38,10 @@ class OfferController extends Controller
                 fn ($query) => $query->where('status', $status),
             )
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->whereHas('ad', fn ($ad) => $ad->where('title', 'like', "%{$search}%"))
-                        ->orWhereHas('buyer', fn ($user) => $user->where('full_name', 'like', "%{$search}%"));
+                $term !== null,
+                fn ($query) => $query->where(function ($inner) use ($like): void {
+                    $inner->whereHas('ad', fn ($ad) => $ad->where('title', 'like', $like))
+                        ->orWhereHas('buyer', fn ($user) => $user->where('full_name', 'like', $like));
                 }),
             )
             ->latest()

@@ -11,6 +11,7 @@ use App\Http\Requests\Manage\BusinessApplications\BusinessApplicationNoteRequest
 use App\Http\Requests\Manage\BusinessApplications\ListBusinessApplicationsRequest;
 use App\Models\BusinessApplication;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
 use App\Services\Admin\EntityTimeline;
 use App\Services\Business\ApplicationDocumentResponse;
 use App\Services\Business\BusinessApplicationQueue;
@@ -65,9 +66,18 @@ class BusinessApplicationController extends Controller
     /**
      * One document, streamed from the private disk to reviewing staff only.
      */
-    public function document(BusinessApplication $application, int $document, ApplicationDocumentResponse $response): StreamedResponse
-    {
-        return $response->stream($application->document($document) ?? abort(404));
+    public function document(
+        BusinessApplication $application,
+        int $document,
+        ApplicationDocumentResponse $response,
+        AdminAuditLogger $audit,
+        #[CurrentUser]
+        User $actor,
+    ): StreamedResponse {
+        $media = $application->document($document) ?? abort(404);
+        $audit->record($actor, 'admin.business_applications.document_viewed', $application, ['document_id' => $media->getKey()]);
+
+        return $response->stream($media);
     }
 
     public function approve(
