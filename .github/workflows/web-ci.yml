@@ -5,11 +5,15 @@ on:
     paths:
       - 'qbazaar-web/**'
       - '.github/workflows/web-ci.yml'
+      - '.github/actions/web-serve/**'
+      - '.github/actions/local-stack/**'
   push:
     branches: [main, develop]
     paths:
       - 'qbazaar-web/**'
       - '.github/workflows/web-ci.yml'
+      - '.github/actions/web-serve/**'
+      - '.github/actions/local-stack/**'
   workflow_call:
 
 concurrency:
@@ -68,3 +72,51 @@ jobs:
           # static routes when the API is slow or down.
           NEXT_PUBLIC_API_URL: https://api.qbazaar.qa
           NEXT_PUBLIC_APP_URL: https://qbazaar.qa
+
+  # Proof for qbazaar-web/proxy.ts on the built app under `next start` (the production runtime), against the local API
+  # seeded with the design's demo data, so pages render as they do for a visitor. Decides whether Next keeps the
+  # Cache-Control the proxy sets; nothing here touches production.
+  edge-cache:
+    name: Web · edge cache headers
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      API: http://localhost:8000
+      TARGET: http://localhost:3000
+      DEMO_EMAIL: buyer@demo.qbazaar.qa
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: qbazaar_parity
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Boot the local stack
+        uses: ./.github/actions/local-stack
+
+      - name: Build and serve the web for the local API
+        uses: ./.github/actions/web-serve
+        with:
+          api-url: ${{ env.API }}
+          app-url: ${{ env.TARGET }}
+          cache-scope: edge-
+
+      - name: Cache headers of public, private and RSC requests
+        shell: bash
+        run: |
+          ad="$(sed -n 's/.*"ad":"\([^"]*\)".*/\1/p' "$QB_PARITY_IDS")"
+          # One plain request first, so the first checked answer is not a cold start.
+          curl -s -o /dev/null "$TARGET/"
+          AD_ID="$ad" bash qbazaar-web/scripts/edge-cache-check.sh | tee "$GITHUB_STEP_SUMMARY"
