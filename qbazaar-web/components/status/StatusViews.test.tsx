@@ -9,13 +9,13 @@ import { NotFoundView } from './NotFoundView';
 describe('NotFoundView', () => {
   beforeEach(() => setClientLocale('en'));
 
-  it('explains the missing page and links home and to the help center', () => {
+  it('explains the missing page and links home and to search', () => {
     render(<NotFoundView />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: "We couldn't find this page" })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Help center' })).toHaveAttribute('href', '/help');
+    expect(screen.getByRole('link', { name: 'Search QBazaar' })).toHaveAttribute('href', '/search');
   });
 
   it('takes a page-specific message, trail and actions', () => {
@@ -38,6 +38,8 @@ describe('NotFoundView', () => {
     render(<NotFoundView />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'الصفحة غير موجودة' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'العودة إلى الرئيسية' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'ابحث في QBazaar' })).toHaveAttribute('href', '/search');
   });
 });
 
@@ -62,6 +64,18 @@ describe('ErrorView', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).not.toBeDisabled();
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('shows only the digest, never error details', () => {
+    render(<ErrorView onRetry={vi.fn()} digest="abc123" />);
+
+    expect(screen.getByText('Reference: abc123')).toBeInTheDocument();
+  });
+
+  it('shows no reference line without a digest', () => {
+    render(<ErrorView onRetry={vi.fn()} />);
+
+    expect(screen.queryByText(/Reference:/)).toBeNull();
   });
 
   it('names the tab after the failure, not the page that failed', () => {

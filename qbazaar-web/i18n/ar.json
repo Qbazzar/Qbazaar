@@ -2544,7 +2544,9 @@
     "not_found_title": "الصفحة غير موجودة",
     "not_found_heading": "لم نعثر على هذه الصفحة",
     "not_found_body": "ربما الرابط غير صحيح، أو نُقلت الصفحة أو حُذفت.",
-    "back_home": "العودة إلى الرئيسية"
+    "back_home": "العودة إلى الرئيسية",
+    "search_site": "ابحث في QBazaar",
+    "reference": "رمز المرجع: {code}"
   },
   "session": {
     "unavailable": "تعذّر استعادة جلستك الآن.",

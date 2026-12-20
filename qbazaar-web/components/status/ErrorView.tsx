@@ -11,12 +11,14 @@ interface ErrorViewProps {
   onRetry: () => void;
   /** A retry is in flight. */
   retrying?: boolean;
+  /** Next's opaque error id, safe to show so support can find the log line. */
+  digest?: string;
   /** Crumbs before the current page; the trail always starts at Home. */
   trail?: BreadcrumbItem[];
 }
 
 /** Failed page with a retry, in the same panel as the not-found screens. */
-export function ErrorView({ onRetry, retrying = false, trail = [] }: ErrorViewProps) {
+export function ErrorView({ onRetry, retrying = false, digest, trail = [] }: ErrorViewProps) {
   const title = t('errors.generic_title');
 
   return (
@@ -26,6 +28,7 @@ export function ErrorView({ onRetry, retrying = false, trail = [] }: ErrorViewPr
       <RetryPanel
         onRetry={onRetry}
         retrying={retrying}
+        reference={digest}
         secondaryAction={
           <Link href="/" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             {t('errors.back_home')}
