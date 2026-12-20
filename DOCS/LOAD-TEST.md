@@ -165,3 +165,14 @@ Afterwards: `deploy/scripts/mysql-slow-digest.sh` for the slow log summary.
 ## 7. Recording the baseline
 
 Copy [LOAD-TEST-BASELINE.md](LOAD-TEST-BASELINE.md) into the PR that closes OPS-18.17 and fill it in. The numbers feed back into `deploy/php/api.php-fpm.yaml`, `deploy/mariadb/zz-qbazaar.cnf`, the Reverb limits (OPS-18.14) and steps 4, 5, 6 and 8 of [M5-LAUNCH-RUNBOOK.md](M5-LAUNCH-RUNBOOK.md).
+
+## 8. Capacity run on a throwaway stack (issue #191)
+
+When there is no staging box, the workflow **Load test (capacity baseline)** builds a production-like stack inside a GitHub runner and climbs each critical path until it breaks. Nothing touches production or Cloudflare, and no synthetic data reaches production.
+
+- **Stack** (`tools/load/capacity/`): PHP 8.4 with production's OPcache file and PHP-FPM pool behind Apache's event MPM, MariaDB 10.11 with `deploy/mariadb/zz-qbazaar.cnf`, the queue and cache Redis roles (`deploy/redis/`), Meilisearch 1.12.8 with `deploy/meilisearch/limits.toml`, Reverb with a raised file limit, Horizon with production's supervisors. The server side is pinned to 2 cores (the production box has 2 vCPU, 7.9 GB RAM) and k6 to the other 2.
+- **Data**: `qbazaar:load-fixtures` (100k listings, about 1M media rows, bulk inserts), `qbazaar:load-users` (2000 members with a token, a conversation and a draft listing), then the Meilisearch import. Photos are uploaded to the local disk; nothing goes to R2.
+- **Scenarios** (`tools/load/k6/capacity.js`, one per run of `SCENARIO`): `feed` (home, a feed page, an ad), `search` (suggestions and a search), `chat` (sockets that connect and subscribe, plus messages through the API, and the send-to-socket delivery time), `upload` (multipart photo batches). Each climbs ten steps of 70 s. A step breaks when a p95 passes its target or more than 1% of requests fail; the first such step is the breaking point.
+- **Report**: `report.md` in the run's artifact (and in the job summary): p95 and p99 per step, requests per second, server CPU and the busiest processes per step, counters (tmp tables, buffer pool reads, evictions, FPM `max_children` warnings, queue depth left) and the slowest statements of the MariaDB slow log. The runner is not the production VPS, so read the numbers as a baseline to compare against, not as production's capacity.
+
+Run it from Actions → Load test (capacity baseline) → Run workflow. Tick `smoke` first: it uses 2000 listings and two short steps per scenario, and proves the pipeline in about 20 minutes. The full run takes about 90 minutes. The report's findings belong in `qbazaar-contracts/reports/`.
