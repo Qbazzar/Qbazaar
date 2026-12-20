@@ -22,6 +22,7 @@ The examples below use `$API` and `$WEB` for the two hosts: `source ~/.qbazaar-d
 - [ ] **Storage and env backups:** `tar czf ~/backups/storage-$(date +%F).tgz -C ~/qbazaar/qbazaar-api storage/app`, plus copies of `qbazaar-api/.env` and `qbazaar-web/.env.production`.
 - [ ] **Disk:** about 2× the dump, plus about 1.5 GB for `composer`, `npm` and `next build`: `df -h /home /var/lib/mysql /var/lib/meilisearch`.
 - [ ] **Services are up:** `systemctl status meilisearch qbazaar-horizon qbazaar-reverb qbazaar-scheduler qbazaar-web`; `curl -s 127.0.0.1:7700/health` → `{"status":"available"}`; `redis-cli -a "$REDIS_PASSWORD" ping` → `PONG`.
+- [ ] **Server-side API calls stay on the box:** `getent hosts $API_HOST` prints one of the addresses from `hostname -I`. A root-owned `/etc/hosts` line (outside the repo) maps the API host to the box itself, so the web's server reads reach the local Apache without the Cloudflare round trip. cPanel rewrites `/etc/hosts` from time to time and can fold that line into the hostname line; if the name resolves to Cloudflare again, put the line back.
 - [ ] **Runtime versions (only if the release bumps a requirement):** `/opt/cpanel/ea-php84/root/usr/bin/php -v` is 8.4; `mysql --version` is MariaDB ≥ 10.6 (10.11 today); Meilisearch ≥ 1.4 (1.12.8 today, pinned by glibc 2.34). Required PHP extensions are listed in the runbook (§2).
 - [ ] **Backfill size**, if the release adds data migrations: count the affected tables (`SELECT COUNT(*) …`). Under about 200k rows each, the normal workflow path (§4A) is fine; above that use the manual path (§4B), because the workflow job has a 15-minute limit.
 
@@ -50,7 +51,7 @@ Values that must hold in production:
 | `TRUSTED_PROXIES` | *(empty)* | Empty trusts Cloudflare's ranges; set only for another proxy |
 | `AUTH_PASSWORD_LOGIN_ENABLED` | `true` | The web signs in with passwords; `false` locks everyone out |
 | Web `NEXT_PUBLIC_APP_URL` | `https://$WEB_HOST` | Canonical, OG and sitemap URLs. `NEXT_PUBLIC_*` is compiled in, so a change needs a web deploy |
-| Web `QBAZAAR_API_URL` | *(unset, not empty)* | An empty value counts as set |
+| Web `QBAZAAR_API_URL` | *(unset, not empty)* | Server reads then use the public API URL, which `/etc/hosts` already resolves to the box itself (§1). Set it only for a separate local origin. An empty value counts as set |
 | `QBAZAAR_WEB_PROXY_KEY`, API and web | the same value in both (`render-env.sh` generates it) | Without it the web refreshes every browser's session from the server's one address, and the API's per-IP refresh limit signs web visitors out under load |
 
 Switches that stay off until their credentials exist (R2, Turnstile, new-device check, Google/Apple sign-in, Twilio) are in the templates; turn each on only with its own PR. While no SMS provider is configured (Twilio empty, Infobip not picked in the admin, see "Set up Infobip SMS" in `README.md`) the phone OTP code only goes to `storage/logs/laravel.log` outside production and is masked there in production, and `phone.verified` gates publishing, chatting and offers.
