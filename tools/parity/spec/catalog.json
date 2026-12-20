@@ -3476,7 +3476,7 @@
    "page": "saved-search.html",
    "id": "ss.notif.on",
    "component": "Notification toggle pill (ON state, default)",
-   "refSelector": "[data-screen-label=\"Saved Search\"] span[style*=\"padding:7px 12px\"], [data-screen-label=\"Saved Search\"] span[style*=\"padding: 7px 12px\"]",
+   "refSelector": "[data-screen-label=\"Saved Search\"] [data-dc-tpl=\"1342\"]",
    "kind": "toggle/switch",
    "interactive": true,
    "viewports": [
@@ -3503,7 +3503,7 @@
    "page": "saved-search.html",
    "id": "ss.notif.track",
    "component": "Notification toggle track",
-   "refSelector": "[data-screen-label=\"Saved Search\"] span[style*=\"padding:7px 12px\"] > span, [data-screen-label=\"Saved Search\"] span[style*=\"padding: 7px 12px\"] > span",
+   "refSelector": "[data-screen-label=\"Saved Search\"] [data-dc-tpl=\"1343\"]",
    "kind": "toggle/switch",
    "interactive": false,
    "viewports": [
@@ -3520,7 +3520,7 @@
    "page": "saved-search.html",
    "id": "ss.notif.knob",
    "component": "Notification toggle knob",
-   "refSelector": "[data-screen-label=\"Saved Search\"] span[style*=\"padding:7px 12px\"] > span > span, [data-screen-label=\"Saved Search\"] span[style*=\"padding: 7px 12px\"] > span > span",
+   "refSelector": "[data-screen-label=\"Saved Search\"] [data-dc-tpl=\"1344\"]",
    "kind": "toggle/switch",
    "interactive": false,
    "viewports": [
@@ -3537,7 +3537,7 @@
    "page": "saved-search.html",
    "id": "ss.notif.off",
    "component": "Notification toggle pill (OFF state)",
-   "refSelector": "[data-screen-label=\"Saved Search\"] span[style*=\"padding:7px 12px\"], [data-screen-label=\"Saved Search\"] span[style*=\"padding: 7px 12px\"]",
+   "refSelector": "[data-screen-label=\"Saved Search\"] [data-dc-tpl=\"1342\"]",
    "kind": "toggle/switch",
    "interactive": true,
    "viewports": [
@@ -3561,7 +3561,7 @@
    "page": "saved-search.html",
    "id": "ss.notif.knobOff",
    "component": "Notification toggle knob (OFF)",
-   "refSelector": "[data-screen-label=\"Saved Search\"] span[style*=\"padding:7px 12px\"] > span > span, [data-screen-label=\"Saved Search\"] span[style*=\"padding: 7px 12px\"] > span > span",
+   "refSelector": "[data-screen-label=\"Saved Search\"] [data-dc-tpl=\"1344\"]",
    "kind": "toggle/switch",
    "interactive": false,
    "viewports": [

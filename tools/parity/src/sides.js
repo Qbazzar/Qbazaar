@@ -4,14 +4,24 @@ const { Probe } = require('./capture');
 
 const onLoginPage = (url) => /^\/(?:[a-z]{2}\/)?login(?:\/|$)/.test(new URL(url).pathname);
 
+// The prototype draws Login and Sign Up in its header until its auth flow ran (mobilemenu.js guestHeader). A signed-in
+// target has neither. They are hidden after load, not stopped at the source: the script inserts them into the template
+// before the engine numbers its nodes, and the inventories were taken with that numbering.
+const GUEST_BUTTONS = '.qb-guest-btns';
+
+async function hideGuestButtons(page) {
+  await page.addStyleTag({ content: `${GUEST_BUTTONS} { display: none !important; }` });
+}
+
 async function openOnce(env, side, pageDef, viewport, needsLogin) {
   const { browser, config } = env;
-  const context = await browserTools.newContext(browser, config, viewport, { side, storageState: needsLogin ? env.storageState : undefined, locale: config.locale, signedIn: side === 'reference' && Boolean(pageDef.login) });
+  const context = await browserTools.newContext(browser, config, viewport, { side, storageState: needsLogin ? env.storageState : undefined, locale: config.locale });
   const page = await context.newPage();
   const base = side === 'reference' ? config.reference : config.target;
   const probe = await Probe.attach(context, page, side, config.reference);
   const url = side === 'reference' ? base + pageDef.reference : base + pageDef.route;
   const landed = await browserTools.open(page, url);
+  if (side === 'reference' && pageDef.login) await hideGuestButtons(page);
   return { context, page, probe, landed, loggedIn: Boolean(needsLogin && env.storageState) };
 }
 
