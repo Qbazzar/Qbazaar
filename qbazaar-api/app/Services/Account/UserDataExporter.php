@@ -164,7 +164,7 @@ class UserDataExporter
         // Codes are keyed by recipient rather than user, so this covers the
         // current phone and email; the code hashes stay out.
         yield 'one_time_codes' => $this->rows(
-            DB::table('otp_codes')->whereIn('recipient', [$user->phone, $user->email])
+            DB::table('otp_codes')->whereIn('recipient', array_filter([$user->phone, $user->email]))
                 ->select(['id', 'purpose', 'expires_at', 'used_at', 'attempts', 'created_at']),
         );
 

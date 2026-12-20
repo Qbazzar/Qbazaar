@@ -7,7 +7,6 @@ namespace App\Actions\Auth;
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
-use App\Models\User;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
 use App\Services\Auth\OtpService;
@@ -31,6 +30,7 @@ class VerifyEmailSignInCodeAction
         private readonly RegisterUserAction $registerUser,
         private readonly CompleteSignInAction $completeSignIn,
         private readonly ConfirmEmailOwnershipAction $confirmEmailOwnership,
+        private readonly ReleaseUnverifiedPhoneAction $releasePhone,
     ) {}
 
     /**
@@ -53,7 +53,7 @@ class VerifyEmailSignInCodeAction
         if ($user === null) {
             $this->otpService->verify($email, $code, OtpPurpose::EMAIL_SIGN_IN, consume: false);
 
-            if (User::query()->withTrashed()->where('phone', $registration['phone'])->exists()) {
+            if ($this->releasePhone->isVerifiedElsewhere($registration['phone'])) {
                 throw new DomainException(ErrorCode::AUTH_PHONE_EXISTS);
             }
         }

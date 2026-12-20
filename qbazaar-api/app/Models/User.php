@@ -42,7 +42,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $id
  * @property string $full_name
  * @property string $email
- * @property string $phone
+ * @property string|null $phone
  * @property string|null $password
  * @property bool $is_demo
  * @property AccountType $account_type

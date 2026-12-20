@@ -242,11 +242,23 @@ it('refuses to verify a phone change that was never requested', function (): voi
 });
 
 it('refuses a phone that already belongs to another account', function (): void {
-    User::factory()->create(['phone' => '+97455000003']);
+    User::factory()->phoneVerified()->create(['phone' => '+97455000003']);
 
     postJson('/api/v1/account/phone', ['phone' => '+97455000003', 'reauth_code' => $this->requestReauthCode($this->user)])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['phone'], 'error.details');
+});
+
+it('lets a phone change take a number from an account that never verified it', function (): void {
+    $squatter = User::factory()->create(['phone' => '+97455000004', 'phone_verified' => false]);
+
+    postJson('/api/v1/account/phone', ['phone' => '+97455000004', 'reauth_code' => $this->requestReauthCode($this->user)])
+        ->assertStatus(202);
+    postJson('/api/v1/account/phone/verify', ['code' => '654321'])->assertOk();
+
+    expect($this->user->fresh()->phone)->toBe('+97455000004')
+        ->and($squatter->fresh()->phone)->toBeNull()
+        ->and($squatter->fresh()->phone_verified)->toBeFalse();
 });
 
 it('does not let a phone verification code confirm a phone change', function (): void {

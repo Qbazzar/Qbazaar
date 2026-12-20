@@ -45,7 +45,7 @@ class RegisterRequest extends FormRequest
                 'required',
                 'string',
                 'regex:' . config('qbazaar.phone_regex'),
-                'unique:users,phone',
+                Rule::unique('users', 'phone')->where('phone_verified', true),
             ],
             'password' => [
                 'required',

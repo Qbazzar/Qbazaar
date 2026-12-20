@@ -230,7 +230,7 @@ describe('POST /auth/email-otp/verify', function (): void {
     });
 
     it('tells only the owner of the code that a phone is taken, and keeps the code', function (): void {
-        User::factory()->create(['phone' => '+97455123456']);
+        User::factory()->phoneVerified()->create(['phone' => '+97455123456']);
         $code = issueEmailCode('new@example.qa');
 
         postJson('/api/v1/auth/email-otp/verify', ['email' => 'new@example.qa', 'code' => '000000', ...signUpDetails()])

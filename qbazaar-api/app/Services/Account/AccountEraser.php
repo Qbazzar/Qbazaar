@@ -64,7 +64,7 @@ class AccountEraser
             $this->follows->detachAll($user);
             $this->removeFavorites($user);
             $this->removeReviewsWritten($user);
-            OtpCode::query()->whereIn('recipient', [$user->phone, $user->email])->delete();
+            OtpCode::query()->whereIn('recipient', array_filter([$user->phone, $user->email]))->delete();
             $user->notifications()->delete();
             $user->tokens()->delete();
             $user->roles()->detach();

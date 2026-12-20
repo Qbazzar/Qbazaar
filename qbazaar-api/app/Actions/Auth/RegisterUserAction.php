@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  * token pair. Used by password registration, the email-code flow and
  * Google / Apple sign-up; the latter two prove the email and set no password.
  *
+ * A number held by an account that never verified it passes to the new one.
+ *
  * The welcome notification goes out after the commit so a flaky mail driver
  * cannot roll back the sign-up.
  */
@@ -31,6 +33,7 @@ class RegisterUserAction
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
         private readonly TrustedDeviceService $trustedDevices,
+        private readonly ReleaseUnverifiedPhoneAction $releasePhone,
     ) {}
 
     /**
@@ -53,6 +56,9 @@ class RegisterUserAction
         try {
             /** @var array{user: User, tokens: TokenPair} $result */
             $result = DB::transaction(function () use ($data, $email, $device, $emailVerified): array {
+                // An unproven claim on this number must not keep its real owner out.
+                $this->releasePhone->execute($data['phone']);
+
                 $user = User::query()->forceCreate([
                     'full_name' => $data['full_name'],
                     'email' => $email,
@@ -70,7 +76,7 @@ class RegisterUserAction
                 $tokens = $this->refreshTokens->issue($user, $device->hash, $device->ip, $device->label, $trust->deviceId);
 
                 return ['user' => $user, 'tokens' => $tokens];
-            });
+            }, attempts: 3);
         } catch (UniqueConstraintViolationException) {
             throw new DomainException(User::query()->where('email', $email)->exists()
                 ? ErrorCode::AUTH_EMAIL_EXISTS

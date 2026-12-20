@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Services\Auth\OtpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -138,4 +139,46 @@ it('requires accepted_terms to be true', function (): void {
                 ->has('error.details.accepted_terms')
                 ->etc(),
         );
+});
+
+function registerPayload(string $email, string $phone): array
+{
+    return [
+        'full_name' => 'Real Owner',
+        'email' => $email,
+        'phone' => $phone,
+        'password' => 'Str0ng!Pass',
+        'account_type' => 'private',
+        'accepted_terms' => true,
+    ];
+}
+
+it('gives the number to the new registrant when the earlier holder never verified it', function (): void {
+    $squatter = User::factory()->create(['phone' => '+97455444555', 'phone_verified' => false]);
+
+    postJson('/api/v1/auth/register', registerPayload('owner@example.qa', '+97455444555'))->assertCreated();
+
+    expect($squatter->fresh()->phone)->toBeNull()
+        ->and($squatter->fresh()->phone_verified)->toBeFalse()
+        ->and(User::query()->where('phone', '+97455444555')->value('email'))->toBe('owner@example.qa');
+});
+
+it('refuses a number another account has verified', function (): void {
+    User::factory()->phoneVerified()->create(['phone' => '+97455444555']);
+
+    postJson('/api/v1/auth/register', registerPayload('late@example.qa', '+97455444555'))
+        ->assertStatus(422)
+        ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+        ->assertJsonValidationErrors(['phone'], 'error.details');
+});
+
+it('verifies only the account that holds the number once the squatter has lost it', function (): void {
+    $squatter = User::factory()->create(['phone' => '+97455444555', 'phone_verified' => false]);
+    postJson('/api/v1/auth/register', registerPayload('owner@example.qa', '+97455444555'))->assertCreated();
+
+    $code = app(OtpService::class)->issue('+97455444555')->rawCode;
+    postJson('/api/v1/auth/verify-otp', ['phone' => '+97455444555', 'code' => $code])->assertOk();
+
+    expect(User::query()->where('email', 'owner@example.qa')->value('phone_verified'))->toBeTruthy()
+        ->and($squatter->fresh()->phone_verified)->toBeFalse();
 });
