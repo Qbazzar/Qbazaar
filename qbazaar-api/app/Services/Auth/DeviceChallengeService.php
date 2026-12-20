@@ -12,6 +12,7 @@ use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Notifications\NewDeviceEmailCodeNotification;
 use App\Notifications\OtpNotification;
+use App\Services\Sms\SmsBudget;
 use App\Services\Sms\SmsDriverManager;
 use App\Services\Sms\SmsSendException;
 use Closure;
@@ -36,6 +37,7 @@ class DeviceChallengeService
         private readonly ThrottledOtpIssuer $issuer,
         private readonly OtpService $otpService,
         private readonly SmsDriverManager $drivers,
+        private readonly SmsBudget $smsBudget,
     ) {}
 
     /**
@@ -108,10 +110,42 @@ class DeviceChallengeService
             throw new DomainException(ErrorCode::AUTH_DEVICE_NO_CHANNEL);
         }
 
-        $challenge = $this->deliver($user, $token, $preferred, fallback: $requested === null);
+        $this->claimResend($token);
+
+        try {
+            $challenge = $this->deliver($user, $token, $preferred, fallback: $requested === null);
+        } catch (Throwable $e) {
+            // A code that never left must not use up one of the challenge's resends.
+            Cache::decrement($this->resendKey($token));
+
+            throw $e;
+        }
+
         $this->remember($token, $user->id, $pending->device, $challenge->channel);
 
         return SignInResult::challenged($user, $challenge);
+    }
+
+    /**
+     * Every resend renews the challenge, so without a cap of its own one token
+     * could be kept alive and resent for as long as the hourly ceiling allows.
+     *
+     * @throws DomainException AUTH_006 when the challenge has used its resends
+     */
+    private function claimResend(string $token): void
+    {
+        $key = $this->resendKey($token);
+
+        Cache::add($key, 0, $this->ttlSeconds() * 2);
+
+        if ((int) Cache::increment($key) > (int) config('qbazaar.otp.max_device_resends', 5)) {
+            throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
+        }
+    }
+
+    private function resendKey(string $token): string
+    {
+        return 'auth:device-resends:' . hash('sha256', $token);
     }
 
     /**
@@ -235,6 +269,10 @@ class DeviceChallengeService
      */
     private function canSend(DeviceCodeChannel $channel): bool
     {
+        if ($channel === DeviceCodeChannel::SMS && ! $this->smsBudget->isOpen()) {
+            return false;
+        }
+
         if (! app()->isProduction()) {
             return true;
         }

@@ -266,7 +266,9 @@ Route::prefix('account')
         Route::middleware('throttle:contact-change')->group(function (): void {
             Route::post('/reauth-code', [ContactChangeController::class, 'sendReauthCode'])->name('reauth-code');
             Route::post('/email', [ContactChangeController::class, 'requestEmailChange'])->name('email.change');
-            Route::post('/phone', [ContactChangeController::class, 'requestPhoneChange'])->name('phone.change');
+            Route::post('/phone', [ContactChangeController::class, 'requestPhoneChange'])
+                ->middleware('throttle:phone-change-send')
+                ->name('phone.change');
         });
         Route::post('/phone/verify', [ContactChangeController::class, 'confirmPhoneChange'])
             ->middleware('throttle:otp-verify')
@@ -693,7 +695,7 @@ Route::prefix('account/notifications')
 //   GET /account/reports[/{id}] — the reporter's own reports (status and outcome).
 //   The moderation queue itself lives in the admin panel.
 Route::post('/reports', [ReportsController::class, 'store'])
-    ->middleware(['auth:sanctum', 'active.user', 'throttle:api'])
+    ->middleware(['auth:sanctum', 'active.user', 'throttle:api', 'throttle:reports-create'])
     ->name('api.v1.reports.store');
 
 Route::prefix('users')
@@ -754,7 +756,7 @@ Route::prefix('help')->name('api.v1.help.')->middleware('throttle:api')->group(f
 // under /account/support/* manage the caller's tickets + replies. Admin
 // staff workflow lives in the admin panel (/admin/support).
 Route::post('/support/tickets', [SupportController::class, 'store'])
-    ->middleware(['throttle:api', 'turnstile'])
+    ->middleware(['throttle:api', 'throttle:support-tickets', 'turnstile'])
     ->name('api.v1.support.tickets.store');
 
 Route::prefix('account/support/tickets')

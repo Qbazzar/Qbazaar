@@ -7,7 +7,9 @@ namespace App\Services\Auth;
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
+use App\Services\Sms\SmsBudget;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * Issues a code only when the recipient is outside its resend cooldown and
@@ -40,7 +42,16 @@ class ThrottledOtpIssuer
             throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
         }
 
-        $result = $this->otpService->issue($recipient, $purpose);
+        $dayKeys = $this->dayCounterKeys($recipient, $purpose, $scope);
+        $this->claimDailySlots($dayKeys);
+
+        try {
+            $result = $this->otpService->issue($recipient, $purpose);
+        } catch (Throwable $e) {
+            $this->returnDailySlots($dayKeys);
+
+            throw $e;
+        }
 
         Cache::put($this->cooldownKey($recipient, $purpose, $scope), true, $result->canResendIn);
 
@@ -55,6 +66,59 @@ class ThrottledOtpIssuer
     {
         $this->otpService->discardActive($recipient, $purpose);
         Cache::forget($this->cooldownKey($recipient, $purpose, $scope));
+        $this->returnDailySlots($this->dayCounterKeys($recipient, $purpose, $scope));
+    }
+
+    /**
+     * One counter per recipient (every route that texts or mails a number
+     * shares it, so no route can skip the daily ceiling) and, for sends tied
+     * to an account, one for the account.
+     *
+     * @return array<string, int> counter key => ceiling
+     */
+    private function dayCounterKeys(string $recipient, OtpPurpose $purpose, ?string $scope): array
+    {
+        $day = SmsBudget::day();
+        $keys = ['otp:day:recipient:' . $day . ':' . sha1($recipient) => (int) config('qbazaar.otp.max_per_day_per_phone', 10)];
+
+        if ($scope !== null) {
+            $keys['otp:day:account:' . $day . ':' . $purpose->value . ':' . $scope] = (int) config('qbazaar.otp.max_device_codes_per_day', 10);
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @param array<string, int> $keys
+     *
+     * @throws DomainException AUTH_006 when a daily ceiling is used up
+     */
+    private function claimDailySlots(array $keys): void
+    {
+        $claimed = [];
+
+        foreach ($keys as $key => $ceiling) {
+            Cache::add($key, 0, now()->addDay());
+            $claimed[$key] = $ceiling;
+
+            if ((int) Cache::increment($key) > $ceiling) {
+                $this->returnDailySlots($claimed);
+
+                throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, int> $keys
+     */
+    private function returnDailySlots(array $keys): void
+    {
+        foreach (array_keys($keys) as $key) {
+            if ((int) Cache::get($key, 0) > 0) {
+                Cache::decrement($key);
+            }
+        }
     }
 
     private function cooldownKey(string $recipient, OtpPurpose $purpose, ?string $scope): string

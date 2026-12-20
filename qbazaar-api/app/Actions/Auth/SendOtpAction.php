@@ -11,6 +11,7 @@ use App\Notifications\OtpNotification;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\OtpIssueResult;
 use App\Services\Auth\ThrottledOtpIssuer;
+use App\Services\Sms\SmsBudget;
 use App\Support\IdentifierNormalizer;
 use Illuminate\Support\Facades\Notification;
 
@@ -24,6 +25,7 @@ class SendOtpAction
     public function __construct(
         private readonly ThrottledOtpIssuer $issuer,
         private readonly AccountFinder $accounts,
+        private readonly SmsBudget $budget,
     ) {}
 
     /**
@@ -31,6 +33,9 @@ class SendOtpAction
      */
     public function execute(string $phone, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): OtpIssueResult
     {
+        // Refused up front: a queued SMS that is blocked later would leave the caller waiting for nothing.
+        $this->budget->ensureOpen();
+
         $phone = IdentifierNormalizer::normalize($phone);
 
         $result = $this->issuer->issue($phone, $purpose);
