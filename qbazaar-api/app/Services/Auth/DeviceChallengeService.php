@@ -86,7 +86,7 @@ class DeviceChallengeService
     public function locked(string $token, Closure $work): mixed
     {
         try {
-            return Cache::lock('auth:device-challenge-lock:' . hash('sha256', $token), 15)->block(3, $work);
+            return Cache::lock('auth:device-challenge-lock:' . hash('sha256', $token), 30)->block(3, $work);
         } catch (LockTimeoutException) {
             throw new DomainException(ErrorCode::REQUEST_IN_PROGRESS);
         }
@@ -214,12 +214,13 @@ class DeviceChallengeService
         $recipient = $this->recipientFor($user, $channel);
         $otp = $this->issuer->issue($recipient, OtpPurpose::NEW_DEVICE, $user->id, $recipients);
 
-        // Only the code that was just sent may be answered.
-        foreach (array_diff($recipients, [$recipient]) as $other) {
-            $this->otpService->expireAllFor($other, OtpPurpose::NEW_DEVICE);
-        }
-
         if ($this->send($user, $channel, $otp)) {
+            // Only the code that was just sent may be answered; the others die
+            // once it is out, so a failed switch leaves the old code alive.
+            foreach (array_diff($recipients, [$recipient]) as $other) {
+                $this->otpService->expireAllFor($other, OtpPurpose::NEW_DEVICE);
+            }
+
             return $otp;
         }
 

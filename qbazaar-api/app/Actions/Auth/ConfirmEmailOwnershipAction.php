@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * Runs when someone proves they own an account's email with an email code or
  * a Google / Apple token. While the email was unverified, whoever registered
  * it may not have owned it (pre-registering a victim's address), so that
- * person's password, sessions and trusted devices are dropped before the
+ * person's password, sessions, trusted devices and phone verification are dropped before the
  * proven owner gets in.
  */
 class ConfirmEmailOwnershipAction
@@ -32,7 +32,9 @@ class ConfirmEmailOwnershipAction
         }
 
         DB::transaction(function () use ($user): void {
-            $user->forceFill(['email_verified' => true, 'password' => null])->save();
+            // The phone was verified by the registrant, who may be the one who
+            // pre-registered this address; it cannot vouch for the new owner.
+            $user->forceFill(['email_verified' => true, 'phone_verified' => false, 'password' => null])->save();
 
             $this->refreshTokens->revokeAllSessions($user);
 

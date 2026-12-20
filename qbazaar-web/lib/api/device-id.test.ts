@@ -9,7 +9,7 @@ function configFor(url: string): InternalAxiosRequestConfig {
 }
 
 function clearCookie() {
-  document.cookie = `${DEVICE_COOKIE_NAME}=; Max-Age=0; Path=/`;
+  document.cookie = `${DEVICE_COOKIE_NAME}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/`;
 }
 
 beforeEach(clearCookie);
@@ -41,7 +41,6 @@ describe('addDeviceId()', () => {
     const config = addDeviceId(configFor('/api/v1/ads'));
 
     expect(config.headers.get('X-Device-Id')).toBeFalsy();
-    // An emptied cookie may linger in the jar; what matters is that no id was made.
-    expect(document.cookie).not.toMatch(new RegExp(`${DEVICE_COOKIE_NAME}=[^;]`));
+    expect(document.cookie).not.toContain(DEVICE_COOKIE_NAME);
   });
 });

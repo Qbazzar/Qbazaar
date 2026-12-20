@@ -36,6 +36,11 @@ class TrustedDeviceService
      */
     public function trust(User $user, DeviceContext $device): TrustOutcome
     {
+        // With the check on, a hash that isTrusted() ignores is not worth a row.
+        if (! $device->stable && config('qbazaar.auth.new_device_check.enabled')) {
+            return new TrustOutcome(null, true);
+        }
+
         $trusted = TrustedDevice::query()->firstOrCreate(
             ['user_id' => $user->id, 'device_hash' => $device->hash],
             ['label' => $device->label, 'last_ip' => $device->ip, 'last_used_at' => Carbon::now()],

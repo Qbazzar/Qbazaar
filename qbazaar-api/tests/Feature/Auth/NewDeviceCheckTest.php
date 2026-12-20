@@ -514,13 +514,41 @@ it('never trusts the server-side fallback fingerprint, even when a matching row 
     $noHeader()->assertStatus(202);
 });
 
-it('challenges a takeover sign-in when the phone on the account is verified', function (): void {
-    $this->user->forceFill(['email_verified' => false])->save();
+it('drops the pre-registrant\'s verified phone when the email owner takes the account over', function (): void {
+    $this->user->forceFill(['email_verified' => false, 'phone_verified' => true])->save();
 
     emailCodeSignIn('owner@example.qa', UNKNOWN_TEST_DEVICE_ID)
+        ->assertOk()
+        ->assertJsonStructure(['data' => ['tokens' => ['access_token']]]);
+
+    Notification::assertNotSentTo($this->user, OtpNotification::class);
+    expect($this->user->refresh()->phone_verified)->toBeFalse()
+        ->and($this->user->email_verified)->toBeTrue();
+});
+
+it('keeps the old code alive when a switch to the other channel cannot be sent', function (): void {
+    $token = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $smsCode = smsCodeSentTo($this->user);
+
+    $this->travel(2)->minutes();
+    config(['mail.default' => 'log']);
+    app()->instance('env', 'production');
+
+    postJson('/api/v1/auth/device/resend', ['challenge_token' => $token, 'channel' => 'email'])
+        ->assertStatus(503)
+        ->assertJsonPath('error.code', 'AUTH_017');
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => $smsCode])->assertOk();
+});
+
+it('does not store a trusted-device row for a client without a device id', function (): void {
+    $token = postJson('/api/v1/auth/login', ['identifier' => 'owner@example.qa', 'password' => 'Str0ng!Pass'])
         ->assertStatus(202)
-        ->assertJsonPath('data.channel', 'sms')
-        ->assertJsonMissingPath('data.tokens');
+        ->json('data.challenge_token');
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => smsCodeSentTo($this->user)])->assertOk();
+
+    expect(TrustedDevice::query()->where('user_id', $this->user->id)->count())->toBe(1);
 });
 
 it('forgets every trusted device when the password is reset', function (): void {
