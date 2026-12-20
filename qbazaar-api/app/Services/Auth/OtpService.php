@@ -155,6 +155,17 @@ class OtpService
     }
 
     /**
+     * Removes the active codes outright, for a code that was never delivered:
+     * unlike a burnt one it does not count toward the hourly ceiling.
+     */
+    public function discardActive(string $recipient, OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION): void
+    {
+        $query = $this->queryFor($recipient, $purpose)->whereNull('used_at');
+
+        OtpCode::query()->whereKey($this->exactRows($query, $recipient)->modelKeys())->delete();
+    }
+
+    /**
      * How many codes have been issued for this recipient within the rolling
      * hour — used by the hourly send ceiling.
      */

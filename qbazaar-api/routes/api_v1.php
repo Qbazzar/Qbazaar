@@ -223,11 +223,11 @@ Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
         ->name('email-otp.verify');
 
     Route::post('/device/verify', DeviceVerificationController::class)
-        ->middleware('throttle:otp-verify')
+        ->middleware('throttle:device-verify')
         ->name('device.verify');
 
     Route::post('/device/resend', DeviceCodeResendController::class)
-        ->middleware('throttle:otp')
+        ->middleware('throttle:device-resend')
         ->name('device.resend');
 
     Route::post('/social/{provider}', SocialSignInController::class)

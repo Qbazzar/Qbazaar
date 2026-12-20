@@ -41,6 +41,7 @@ class RefreshTokenService
     public function __construct(
         private readonly RefreshTokenHasher $hasher,
         private readonly RotatedTokenWindow $window,
+        private readonly TrustedDeviceService $trustedDevices,
     ) {}
 
     /**
@@ -52,15 +53,15 @@ class RefreshTokenService
      * endpoint can render a useful "this is your Chrome / 1.2.3.4" line
      * per session.
      */
-    public function issue(User $user, ?string $deviceFingerprint = null, ?string $ip = null, ?string $deviceLabel = null): TokenPair
+    public function issue(User $user, ?string $deviceFingerprint = null, ?string $ip = null, ?string $deviceLabel = null, ?string $trustedDeviceId = null): TokenPair
     {
-        return $this->mint($user, $deviceFingerprint, $ip, $deviceLabel)[0];
+        return $this->mint($user, $deviceFingerprint, $ip, $deviceLabel, $trustedDeviceId)[0];
     }
 
     /**
      * @return array{0: TokenPair, 1: RefreshToken}
      */
-    private function mint(User $user, ?string $deviceFingerprint, ?string $ip, ?string $deviceLabel): array
+    private function mint(User $user, ?string $deviceFingerprint, ?string $ip, ?string $deviceLabel, ?string $trustedDeviceId = null): array
     {
         $accessTtlMinutes = (int) config('qbazaar.auth.access_token_ttl_minutes', 15);
         $refreshTtlDays = (int) config('qbazaar.auth.refresh_token_ttl_days', 30);
@@ -95,6 +96,7 @@ class RefreshTokenService
             'personal_access_token_id' => $newAccessToken->accessToken->getKey(),
             'token_hash' => $this->hasher->hash($rawRefresh),
             'device_fingerprint' => $deviceFingerprint,
+            'trusted_device_id' => $trustedDeviceId,
             'expires_at' => Carbon::now()->addDays($refreshTtlDays),
         ])->save();
 
@@ -239,7 +241,7 @@ class RefreshTokenService
             // would not reach the refresh token that keeps the device in.
             PersonalAccessToken::query()->whereKey($fresh->personal_access_token_id)->delete();
 
-            [$tokens, $next] = $this->mint($user, $deviceFingerprint, $ip, $deviceLabel);
+            [$tokens, $next] = $this->mint($user, $deviceFingerprint, $ip, $deviceLabel, $fresh->trusted_device_id);
 
             // The devices this session registered keep receiving pushes.
             DeviceToken::query()
@@ -257,6 +259,10 @@ class RefreshTokenService
         }
 
         [$tokens, $nextId] = $rotated;
+
+        if ($candidate->trusted_device_id !== null) {
+            $this->trustedDevices->touch($candidate->trusted_device_id);
+        }
 
         $this->rememberRotation($candidate->id, $nextId, $tokens);
 

@@ -14,8 +14,8 @@ export const DEVICE_COOKIE_NAME = 'qb_did';
 // The same shape the API accepts in X-Device-Id.
 export const DEVICE_ID_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
 
-// Browsers cap cookie lifetime at 400 days anyway.
-export const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
+// Matches the API's trusted_device_days: an id that outlives the trust only lingers.
+export const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
 
 function readCookie(): string | undefined {
   const match = document.cookie.split('; ').find((part) => part.startsWith(`${DEVICE_COOKIE_NAME}=`));
@@ -36,7 +36,11 @@ function writeCookie(id: string): void {
 export function getDeviceId(): string | undefined {
   if (typeof document === 'undefined' || typeof crypto?.randomUUID !== 'function') return undefined;
   const existing = readCookie();
-  if (existing) return existing;
+  if (existing) {
+    // Slides the expiry forward while the browser keeps signing in.
+    writeCookie(existing);
+    return existing;
+  }
   writeCookie(crypto.randomUUID());
   return readCookie();
 }

@@ -142,6 +142,7 @@ export const AuthErrorCode = {
   SocialProviderUnavailable: 'AUTH_015',
   SocialEmailMissing: 'AUTH_016',
   DeviceSmsUnavailable: 'AUTH_017',
+  DeviceNoChannel: 'AUTH_018',
   ValidationFailed: 'VALIDATION_FAILED',
   RateLimited: 'RATE_LIMIT_EXCEEDED',
   TurnstileFailed: 'TURNSTILE_001',

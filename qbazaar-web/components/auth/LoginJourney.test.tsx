@@ -7,7 +7,7 @@ vi.mock('./LoginForm', () => ({
       type="button"
       onClick={() =>
         onDeviceCheck({
-          challenge: { challenge_token: 'c', sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 },
+          challenge: { challenge_token: 'c', channel: 'sms', sent_to: '+974*****345', available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }], expires_in: 600, can_resend_in: 60 },
           remember: false,
         })
       }

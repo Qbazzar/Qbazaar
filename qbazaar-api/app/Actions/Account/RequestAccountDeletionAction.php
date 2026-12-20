@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Account\AccountDeletionGuard;
 use App\Services\Account\StepUpVerifier;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Auth\TrustedDeviceService;
 use App\Services\Demo\DemoAccountGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -41,6 +42,7 @@ class RequestAccountDeletionAction
 {
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
+        private readonly TrustedDeviceService $trustedDevices,
         private readonly AccountDeletionGuard $guard,
         private readonly StepUpVerifier $stepUp,
         private readonly DemoAccountGuard $demo,
@@ -80,6 +82,7 @@ class RequestAccountDeletionAction
 
             $this->refreshTokens->burnAllForUser($user);
             $user->tokens()->delete();
+            $this->trustedDevices->forgetAll($user);
 
             // Pushes must stop when sessions are burned — drop FCM tokens too.
             $user->deviceTokens()->delete();

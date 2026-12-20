@@ -12,8 +12,8 @@ use Illuminate\Http\Request;
  * Clients send a stable random id in the X-Device-Id header (generated once
  * and kept in secure storage). Only its hash is stored. Older clients that do
  * not send it fall back to a server-side fingerprint (platform + truncated UA
- * + IP); that one changes with the network, so those clients see the
- * new-device check more often.
+ * + IP). That one is never trusted for the new-device check, so those clients
+ * are challenged on every sign-in.
  */
 class DeviceFingerprintService
 {
@@ -23,21 +23,19 @@ class DeviceFingerprintService
 
     public function contextFromRequest(Request $request): DeviceContext
     {
+        $deviceId = (string) $request->header(self::HEADER);
+        $stable = preg_match(self::DEVICE_ID_PATTERN, $deviceId) === 1;
+
         return new DeviceContext(
-            hash: $this->fingerprintFromRequest($request),
+            hash: $stable ? hash('sha256', 'device-id|' . $deviceId) : $this->fallbackFingerprint($request),
             label: $this->labelFromRequest($request),
             ip: (string) $request->ip(),
+            stable: $stable,
         );
     }
 
-    private function fingerprintFromRequest(Request $request): string
+    private function fallbackFingerprint(Request $request): string
     {
-        $deviceId = (string) $request->header(self::HEADER);
-
-        if (preg_match(self::DEVICE_ID_PATTERN, $deviceId) === 1) {
-            return hash('sha256', 'device-id|' . $deviceId);
-        }
-
         $platform = $request->attributes->get('client_platform');
         $platform = is_string($platform) ? $platform : 'unknown';
 

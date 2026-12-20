@@ -29,7 +29,12 @@ final readonly class SignInResponse
             return response()->json([
                 'device_verification_required' => true,
                 'challenge_token' => $challenge->token,
-                'sent_to' => $challenge->maskedPhone,
+                'channel' => $challenge->channel->value,
+                'sent_to' => $challenge->maskedDestination,
+                'available_channels' => collect($challenge->destinations)
+                    ->map(fn (string $masked, string $channel): array => ['channel' => $channel, 'destination' => $masked])
+                    ->values()
+                    ->all(),
                 'expires_in' => $challenge->expiresIn,
                 'can_resend_in' => $challenge->canResendIn,
             ], Response::HTTP_ACCEPTED);

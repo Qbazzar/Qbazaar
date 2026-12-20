@@ -6,7 +6,13 @@ import { toast } from '@/lib/toast';
 import { Button } from '@/components/design-system/Button';
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
-import { ApiClientError, resendDeviceCode, verifyNewDevice, type DeviceChallenge } from '@/lib/api/auth';
+import {
+  ApiClientError,
+  resendDeviceCode,
+  verifyNewDevice,
+  type DeviceChallenge,
+  type DeviceCodeChannel,
+} from '@/lib/api/auth';
 import { retryAfterSeconds } from '@/lib/api/retry-after';
 import { AuthErrorCode } from '@/lib/api/types';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
@@ -41,6 +47,19 @@ function maskedPhone(sentTo: string): string {
   return `+974 ••• ••${lastTwo}`;
 }
 
+/** The subtitle names where the code went: the design's phone mask, or the masked email. */
+function subtitleFor(challenge: DeviceChallenge): string {
+  if (challenge.channel === 'email') {
+    return t('auth.device_check.subtitle_email', { email: `⁦${challenge.sent_to}⁩` });
+  }
+  return t('auth.device_check.subtitle', { phone: `⁦${maskedPhone(challenge.sent_to)}⁩` });
+}
+
+/** The other verified destination, when the account has one. */
+function otherChannel(challenge: DeviceChallenge): DeviceCodeChannel | undefined {
+  return challenge.available_channels.find((option) => option.channel !== challenge.channel)?.channel;
+}
+
 /**
  * verify-identity.html after a login: six boxes for the code the API texted
  * to the account's phone, the red "Resend" line and "Verify". "Resend" asks
@@ -62,6 +81,7 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
   }, [now, resendAt]);
 
   const resendSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const switchTo = otherChannel(pending.challenge);
 
   const submit = async (value: string) => {
     if (value.length !== CODE_LENGTH) {
@@ -107,10 +127,10 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
     }
   };
 
-  const resend = async () => {
+  const resend = async (channel?: DeviceCodeChannel) => {
     setResending(true);
     try {
-      const challenge = await resendDeviceCode(pending.challenge.challenge_token);
+      const challenge = await resendDeviceCode(pending.challenge.challenge_token, channel);
       setCode('');
       setCodeError(null);
       const at = Date.now();
@@ -129,7 +149,7 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
     <div className="text-center">
       <AuthHeading
         title={t('auth.verify_otp.heading')}
-        subtitle={t('auth.device_check.subtitle', { phone: `⁦${maskedPhone(pending.challenge.sent_to)}⁩` })}
+        subtitle={subtitleFor(pending.challenge)}
       />
       <form
         method="post"
@@ -171,6 +191,18 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
             <span className="ms-1 tabular-nums">{t('auth.verify_otp.resend_wait', { seconds: resendSeconds })}</span>
           ) : null}
         </p>
+        {switchTo ? (
+          <p className="mt-2 text-start text-qb-body font-medium text-qb-auth-resend">
+            <button
+              type="button"
+              onClick={() => void resend(switchTo)}
+              disabled={resendSeconds > 0 || resending || submitting}
+              className="cursor-pointer underline disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {t(switchTo === 'email' ? 'auth.device_check.switch_to_email' : 'auth.device_check.switch_to_sms')}
+            </button>
+          </p>
+        ) : null}
 
         <Button
           type="submit"

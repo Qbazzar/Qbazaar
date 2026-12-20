@@ -52,7 +52,7 @@ describe('login()', () => {
   });
 
   it('returns the new-device challenge of a 202 without storing anything', async () => {
-    const challenge = { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 };
+    const challenge = { challenge_token: 'c'.repeat(64), channel: 'sms', sent_to: '+974*****345', available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }], expires_in: 600, can_resend_in: 60 };
     vi.spyOn(api, 'post').mockResolvedValue({
       status: 202,
       data: { success: true, data: { device_verification_required: true, ...challenge } },
@@ -79,7 +79,7 @@ describe('verifyNewDevice()', () => {
 
 describe('resendDeviceCode()', () => {
   it('asks for a fresh code on the same challenge and returns the new timings', async () => {
-    const challenge = { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 };
+    const challenge = { challenge_token: 'c'.repeat(64), channel: 'sms', sent_to: '+974*****345', available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }], expires_in: 600, can_resend_in: 60 };
     const post = vi.spyOn(api, 'post').mockResolvedValue({
       status: 202,
       data: { success: true, data: { device_verification_required: true, ...challenge } },
@@ -87,5 +87,23 @@ describe('resendDeviceCode()', () => {
 
     expect(await resendDeviceCode(challenge.challenge_token)).toEqual(challenge);
     expect(post).toHaveBeenCalledWith('/api/v1/auth/device/resend', { challenge_token: challenge.challenge_token });
+  });
+
+  it('asks for the other channel when told to', async () => {
+    const challenge = {
+      challenge_token: 'c'.repeat(64),
+      channel: 'email',
+      sent_to: 'o***@example.qa',
+      available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }],
+      expires_in: 600,
+      can_resend_in: 60,
+    };
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      status: 202,
+      data: { success: true, data: { device_verification_required: true, ...challenge } },
+    });
+
+    expect(await resendDeviceCode(challenge.challenge_token, 'email')).toEqual(challenge);
+    expect(post).toHaveBeenCalledWith('/api/v1/auth/device/resend', { challenge_token: challenge.challenge_token, channel: 'email' });
   });
 });

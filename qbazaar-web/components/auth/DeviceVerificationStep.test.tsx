@@ -23,7 +23,7 @@ import { useAuthStore } from '@/store/auth';
 import { DeviceVerificationStep, type PendingDeviceCheck } from './DeviceVerificationStep';
 
 const pending: PendingDeviceCheck = {
-  challenge: { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 },
+  challenge: { challenge_token: 'c'.repeat(64), channel: 'sms', sent_to: '+974*****345', available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }], expires_in: 600, can_resend_in: 60 },
   remember: true,
 };
 
@@ -44,6 +44,35 @@ describe('DeviceVerificationStep', () => {
     expect(screen.getByRole('heading', { name: t('auth.verify_otp.heading') })).toBeInTheDocument();
     expect(screen.getByText(/\+974 ••• ••45/)).toBeInTheDocument();
     expect(screen.getAllByRole('textbox')).toHaveLength(6);
+  });
+
+  it('shows the masked email when the code went there, and offers the SMS instead', () => {
+    const emailed = { ...pending, challenge: { ...pending.challenge, channel: 'email' as const, sent_to: 'o***@example.qa' } };
+    render(<DeviceVerificationStep pending={emailed} onChallenge={vi.fn()} onRestart={vi.fn()} />);
+
+    expect(screen.getByText(/o\*\*\*@example\.qa/)).toBeInTheDocument();
+    expect(screen.queryByText(/\+974 ••• ••45/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('auth.device_check.switch_to_sms') })).toBeInTheDocument();
+  });
+
+  it('offers the email when the code went by SMS and switches to it', async () => {
+    const switched = { ...pending.challenge, channel: 'email' as const, sent_to: 'o***@example.qa', can_resend_in: 60 };
+    vi.mocked(resendDeviceCode).mockResolvedValue(switched);
+    const onChallenge = vi.fn();
+    const ready = { ...pending, challenge: { ...pending.challenge, can_resend_in: 0 } };
+    render(<DeviceVerificationStep pending={ready} onChallenge={onChallenge} onRestart={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: t('auth.device_check.switch_to_email') }));
+
+    await waitFor(() => expect(onChallenge).toHaveBeenCalledWith({ ...ready, challenge: switched }));
+    expect(resendDeviceCode).toHaveBeenCalledWith(pending.challenge.challenge_token, 'email');
+  });
+
+  it('shows no switch when the account has only one verified destination', () => {
+    const only = { ...pending, challenge: { ...pending.challenge, available_channels: [{ channel: 'sms' as const, destination: '+974*****345' }] } };
+    render(<DeviceVerificationStep pending={only} onChallenge={vi.fn()} onRestart={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: t('auth.device_check.switch_to_email') })).not.toBeInTheDocument();
   });
 
   it('finishes the sign-in with the code and keeps the remember choice', async () => {
@@ -126,6 +155,6 @@ describe('DeviceVerificationStep', () => {
     fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.resend_now') }));
 
     await waitFor(() => expect(onChallenge).toHaveBeenCalledWith({ ...ready, challenge: fresh }));
-    expect(resendDeviceCode).toHaveBeenCalledWith(pending.challenge.challenge_token);
+    expect(resendDeviceCode).toHaveBeenCalledWith(pending.challenge.challenge_token, undefined);
   });
 });

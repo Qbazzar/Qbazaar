@@ -203,7 +203,7 @@ describe('POST /api/auth/refresh', () => {
     expect(line).not.toMatch(/HttpOnly/i);
     expect(line).toMatch(/SameSite=lax/i);
     expect(line).toMatch(/Path=\//);
-    expect(line).toMatch(/Max-Age=34560000/);
+    expect(line).toMatch(/Max-Age=15552000/);
 
     const kept = await POST(requestWith(`qb_refresh_token=${RT1}; qb_did=a1b2c3d4-e5f6-4789-a012-3456789abcde`));
     expect(kept.cookies.get('qb_did')).toBeUndefined();

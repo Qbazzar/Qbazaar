@@ -39,7 +39,8 @@ requested locale.
 | `AUTH_014` | Password sign-in is turned off (`AUTH_PASSWORD_LOGIN_ENABLED=false`) — use the email code | 403 |
 | `AUTH_016` | The Facebook account shares no email address, so it cannot be linked or used to sign up — add a confirmed email on Facebook or use another sign-in method | 422 |
 | `AUTH_015` | That social provider is not configured on the server, or its key endpoint is unreachable | 503 |
-| `AUTH_017` | The new-device SMS code could not be sent (SMS provider down or not configured). No tokens are issued; try again shortly | 503 |
+| `AUTH_018` | The account has neither a verified phone nor a verified email, so the new-device code has nowhere safe to go — contact support (no tokens are issued) | 403 |
+| `AUTH_017` | The new-device code could not be sent by any verified channel (SMS provider or mailer down or not configured). No tokens are issued; try again shortly | 503 |
 
 ## Bot protection (Cloudflare Turnstile)
 

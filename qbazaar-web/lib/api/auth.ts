@@ -160,12 +160,25 @@ export interface SignInOptions {
 
 /**
  * The 202 of a sign-in held at the API's new-device check: a code went by
- * SMS to the account's phone and `POST /auth/device/verify` finishes it.
+ * SMS to the account's phone, or by email when that is how it could be sent,
+ * and `POST /auth/device/verify` finishes it.
  */
+export type DeviceCodeChannel = 'sms' | 'email';
+
+export interface DeviceChannelOption {
+  channel: DeviceCodeChannel;
+  /** Masked by the API. */
+  destination: string;
+}
+
 export interface DeviceChallenge {
   challenge_token: string;
-  /** The account's phone, masked by the API. */
+  /** Where the code went. */
+  channel: DeviceCodeChannel;
+  /** That destination, masked by the API. */
   sent_to: string;
+  /** Every verified destination the code could go to, masked. */
+  available_channels: DeviceChannelOption[];
   expires_in: number;
   can_resend_in: number;
 }
@@ -189,8 +202,8 @@ function isDeviceChallenge(body: AuthResponseEnvelope | DeviceChallengeEnvelope)
 }
 
 function challengeOf(body: DeviceChallengeEnvelope): DeviceChallenge {
-  const { challenge_token, sent_to, expires_in, can_resend_in } = body.data;
-  return { challenge_token, sent_to, expires_in, can_resend_in };
+  const { challenge_token, channel, sent_to, available_channels, expires_in, can_resend_in } = body.data;
+  return { challenge_token, channel, sent_to, available_channels, expires_in, can_resend_in };
 }
 
 /** A 200/201 session or the 202 new-device challenge, as the sign-in endpoints answer them. */
@@ -264,11 +277,15 @@ export async function verifyNewDevice(
   }
 }
 
-/** Texts a fresh code for a challenge that is still open; the token stays the same. */
-export async function resendDeviceCode(challengeToken: string): Promise<DeviceChallenge> {
+/**
+ * Sends a fresh code for a challenge that is still open; the token stays the
+ * same. `channel` moves it to the other verified destination.
+ */
+export async function resendDeviceCode(challengeToken: string, channel?: DeviceCodeChannel): Promise<DeviceChallenge> {
   try {
     const { data } = await api.post<DeviceChallengeEnvelope>('/api/v1/auth/device/resend', {
       challenge_token: challengeToken,
+      ...(channel ? { channel } : {}),
     });
     return challengeOf(data);
   } catch (err) {

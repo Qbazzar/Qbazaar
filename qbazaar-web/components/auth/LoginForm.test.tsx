@@ -86,7 +86,7 @@ describe('LoginForm', () => {
   });
 
   it('hands a new-device challenge to the verify step', async () => {
-    const challenge = { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 };
+    const challenge = { challenge_token: 'c'.repeat(64), channel: 'sms', sent_to: '+974*****345', available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }], expires_in: 600, can_resend_in: 60 };
     mockLogin.mockResolvedValue({ status: 'device_check', challenge });
     const onDeviceCheck = vi.fn();
     render(<LoginForm onDeviceCheck={onDeviceCheck} onSocialSignUp={vi.fn()} />);

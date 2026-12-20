@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\LoginAttemptLimiter;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Auth\TrustedDeviceService;
 use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -37,6 +38,7 @@ class ResetPasswordAction
 {
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
+        private readonly TrustedDeviceService $trustedDevices,
         private readonly LoginAttemptLimiter $loginAttempts,
         private readonly AccountFinder $accounts,
         private readonly DemoAccountGuard $demo,
@@ -73,6 +75,7 @@ class ResetPasswordAction
 
                 $this->refreshTokens->burnAllForUser($user);
                 $user->tokens()->delete();
+                $this->trustedDevices->forgetAll($user);
 
                 // Pushes must stop when sessions are burned — drop FCM tokens too.
                 $user->deviceTokens()->delete();

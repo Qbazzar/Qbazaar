@@ -32,6 +32,7 @@ beforeEach(function (): void {
         'phone' => '+97455222444',
         'password' => Hash::make('Str0ng!Pass'),
         'phone_verified' => true,
+        'email_verified' => false,
         'language' => Language::ENGLISH,
         'last_login_at' => Carbon::now()->subDay(),
     ]);
@@ -111,4 +112,50 @@ it('does not pretend to send from the log driver in production', function (): vo
     deliveryLogin()->assertStatus(503)->assertJsonPath('error.code', 'AUTH_017');
 
     expect(SmsMessage::query()->count())->toBe(0);
+});
+
+it('falls back to email when the SMS cannot be sent', function (): void {
+    $this->owner->forceFill(['email_verified' => true])->save();
+    config(['mail.default' => 'array']);
+    useInfobip(['api_key' => null]);
+
+    deliveryLogin()
+        ->assertStatus(202)
+        ->assertJsonPath('data.channel', 'email')
+        ->assertJsonPath('data.sent_to', 's***@example.qa');
+
+    $mail = collect(app('mail.manager')->mailer('array')->getSymfonyTransport()->messages())->last();
+    $body = $mail->getOriginalMessage()->getTextBody();
+
+    expect($body)->toMatch('/\b\d{6}\b/');
+    expect(SmsMessage::query()->sole()->status->value)->toBe('failed');
+});
+
+it('stays closed when neither the SMS nor the email can go out', function (): void {
+    $this->owner->forceFill(['email_verified' => true])->save();
+    config(['mail.default' => 'log', 'services.sms.driver' => 'log']);
+    app()->instance('env', 'production');
+
+    deliveryLogin()->assertStatus(503)->assertJsonPath('error.code', 'AUTH_017');
+
+    expect(PersonalAccessToken::query()->count())->toBe(0)
+        ->and(OtpCode::query()->where('purpose', OtpPurpose::NEW_DEVICE)->whereNull('used_at')->count())->toBe(0);
+});
+
+it('does not count failed sends toward the hourly ceiling', function (): void {
+    config(['qbazaar.otp.max_per_hour' => 2]);
+    useInfobip(['api_key' => null]);
+
+    foreach (range(1, 4) as $attempt) {
+        deliveryLogin()->assertStatus(503)->assertJsonPath('error.code', 'AUTH_017');
+    }
+
+    expect(OtpCode::query()->where('purpose', OtpPurpose::NEW_DEVICE)->count())->toBe(0);
+});
+
+it('treats any failure of the sender as a closed door, not a server error', function (): void {
+    useInfobip();
+    Http::fake(fn () => throw new RuntimeException('socket closed'));
+
+    deliveryLogin()->assertStatus(503)->assertJsonPath('error.code', 'AUTH_017');
 });

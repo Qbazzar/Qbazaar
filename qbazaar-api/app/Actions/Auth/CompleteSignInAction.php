@@ -32,8 +32,8 @@ class CompleteSignInAction
 
     /**
      * `$takenOver`: the person just proved the account's email while its
-     * registrant had not, and the phone on file may be that registrant's, so
-     * it cannot vouch for the device.
+     * registrant had not, and the phone on file was never verified, so nothing
+     * on the account can vouch for the device.
      *
      * @throws DomainException
      */
@@ -43,7 +43,9 @@ class CompleteSignInAction
             throw new DomainException(ErrorCode::AUTH_ACCOUNT_SUSPENDED);
         }
 
-        if (! $takenOver && $this->needsDeviceCheck($user, $device)) {
+        // A takeover only waives the check when the phone cannot vouch either;
+        // a verified phone still gets its code.
+        if (! ($takenOver && ! $user->phone_verified) && $this->needsDeviceCheck($user, $device)) {
             return SignInResult::challenged($user, $this->challenges->start($user, $device));
         }
 
@@ -77,11 +79,11 @@ class CompleteSignInAction
             'last_login_at' => Carbon::now(),
         ])->save();
 
-        $isNewDevice = $this->trustedDevices->trust($user, $device);
+        $trust = $this->trustedDevices->trust($user, $device);
 
-        $tokens = $this->refreshTokens->issue($user, $device->hash, $device->ip, $device->label);
+        $tokens = $this->refreshTokens->issue($user, $device->hash, $device->ip, $device->label, $trust->deviceId);
 
-        if ($isNewDevice && $hasSignedInBefore) {
+        if ($trust->isNew && $hasSignedInBefore) {
             $user->notify(new SecurityAlertNotification(
                 deviceLabel: $device->label,
                 ip: $device->ip,
