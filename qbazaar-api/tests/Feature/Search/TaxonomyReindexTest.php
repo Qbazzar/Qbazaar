@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Enums\AdStatus;
 use App\Jobs\Search\ReindexTaxonomyAdsJob;
-use App\Models\Ad;
 use App\Models\Category;
 use App\Models\User;
 use App\Services\Catalog\Taxonomy\TaxonomyEditor;
