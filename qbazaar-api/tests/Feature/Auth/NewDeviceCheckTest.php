@@ -247,6 +247,8 @@ function emailCodeSignIn(string $email, string $deviceId): TestResponse
 }
 
 it('holds an email-code sign-in from a new device at the SMS challenge', function (): void {
+    $this->user->forceFill(['email_verified' => true])->save();
+
     emailCodeSignIn('owner@example.qa', UNKNOWN_TEST_DEVICE_ID)
         ->assertStatus(202)
         ->assertJsonPath('data.device_verification_required', true)
