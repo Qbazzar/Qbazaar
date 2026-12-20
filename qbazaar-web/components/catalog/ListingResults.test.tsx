@@ -74,7 +74,7 @@ describe('ListingResults', () => {
     expect(screen.getAllByRole('button', { name: /^Save / })).toHaveLength(3);
     const images = document.querySelectorAll('img');
     expect(images).toHaveLength(3);
-    expect([...images].map((image) => image.getAttribute('loading'))).toEqual(['eager', 'eager', 'lazy']);
+    expect([...images].map((image) => image.getAttribute('loading'))).toEqual(['eager', 'lazy', 'lazy']);
   });
 
   it('names places from the location tree, or from the slug before it loads', () => {

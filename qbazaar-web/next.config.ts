@@ -22,10 +22,6 @@ export const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: {
-    // The stylesheet ships in the first HTML instead of three render-blocking requests (Lighthouse: ~540 ms).
-    inlineCss: true,
-  },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

@@ -23,6 +23,8 @@ interface ListingResultsProps {
 
 /** The cards a phone can show before scrolling: the rest are below the fold there. */
 const EAGER_CARDS = 2;
+/** Only the LCP photo is preloaded with the document; the second card's lazy photo is in view and still loads at once, without competing with the page's scripts. */
+const PRELOADED_CARDS = 1;
 const SKELETON_CARDS = 4;
 
 /** One list card per line; the grid view has three columns, 18 px apart as the list cards (category.html). */
@@ -49,7 +51,7 @@ export function ListingResults({ ads, view, isLoading, isFetching = false, empty
           <CatalogAdCard
             ad={ad}
             layout={view === 'grid' ? 'grid' : 'row'}
-            eager={index < EAGER_CARDS}
+            eager={index < PRELOADED_CARDS}
             priority={index === 0}
             deferPhoto={index >= EAGER_CARDS}
           />
