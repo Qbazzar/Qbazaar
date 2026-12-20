@@ -253,7 +253,7 @@ describe('other sessions', function (): void {
     it('keeps the remember-me cookie of the session that made the change working', function (): void {
         $name = Auth::guard('web')->getRecallerName();
         $login = $this->post('/admin/login', ['email' => 'staff@qbazaar.qa', 'password' => 'correct-horse', 'remember' => '1']);
-        $old = $login->getCookie($name, false);
+        $old = $login->getCookie($name);
         expect($old)->not->toBeNull();
 
         // Only the cookie, as a browser that lost its session would send it.
@@ -268,8 +268,9 @@ describe('other sessions', function (): void {
             'password_confirmation' => 'a-new-strong-pass',
         ]);
         $change->assertSessionHasNoErrors();
+        expect(Hash::check('a-new-strong-pass', $this->staff->fresh()->password))->toBeTrue();
 
-        $fresh = $change->getCookie($name, false);
+        $fresh = $change->getCookie($name);
         expect($fresh)->not->toBeNull()
             ->and($fresh->getValue())->not->toBe($old->getValue());
 
