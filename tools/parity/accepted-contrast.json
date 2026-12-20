@@ -22,6 +22,12 @@
     { "fg": "#e64646", "bg": "#ffffff", "tokens": "qb-danger on qb-surface", "where": "form field errors (login with empty fields)" },
     { "fg": "#e64646", "bg": "#ffebeb", "tokens": "qb-danger on qb-danger-soft", "where": "the red company card and danger badges (the design's company colours)" },
     { "fg": "#1bad07", "bg": "#f9f9f9", "tokens": "qb-success on qb-page", "where": "the catalogue header's positive figure (the design's green +2,000 stat) on the page background; owner decision 2026-12-12 (FE-16.7): exact design colours, never darkened" },
+    { "fg": "#909090", "bg": "#ffffff", "tokens": "qb-ink-label on qb-surface", "where": "the seller profile card: field labels and the 'Member since' line; found by the FE-16.7 audit of the seller page (owner rule of 2026-10-08)" },
+    { "fg": "#909090", "bg": "#f9f9f9", "tokens": "qb-ink-label on qb-page", "where": "the seller profile card labels on the page background (same Figma card)" },
+    { "fg": "#f38057", "bg": "#fff3ef", "tokens": "qb-brand on qb-brand-faint", "where": "the seller profile card's highlight chips (Figma's faint orange fill)" },
+    { "fg": "#9e9696", "bg": "#f9f9f9", "tokens": "qb-ink-faint on qb-page", "where": "the seller page's secondary text on the page background" },
+    { "fg": "#d3664c", "bg": "#fff4ef", "tokens": "qb-brand-active on qb-promo-active", "where": "the selected promotion row of the post-ad page (the design's add-ads.html draws that fill and text colour)" },
+    { "fg": "#9e9e9e", "bg": "#fff4ef", "tokens": "qb-ink-subtle on qb-promo-active", "where": "the secondary text of that selected promotion row" },
     { "fg": "#1bad07", "bg": "#e8ffec", "tokens": "qb-success on qb-success-soft", "where": "the green company card and success badges (the design's company colours)" }
   ]
 }

@@ -41,6 +41,8 @@ jobs:
     env:
       # The FE-16.7 pages: home, a category, search results, an ad and login (tools/parity/src/a11y/pages.js).
       AUDIT_PAGES: home,category,search,product,login
+      # axe is cheap, so it also covers the other main pages, the signed-in ones included (the demo member signs in below).
+      AXE_PAGES: home,category,search,product,seller,companies,login,account,post-ad
       QUALITY_OUT: ${{ github.workspace }}/quality-out
 
     services:
@@ -89,11 +91,15 @@ jobs:
           done
 
       # axe on the pages and their opened states (phone menu, filter sheet, login errors), ar and en, 390 and 1440.
-      # The RTL mirroring check is the parity gate's Arabic leg.
+      # The mirroring table of the Arabic pages is reported, not judged: the judge is the parity gate's Arabic leg.
       - name: axe
         if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         working-directory: tools/parity
-        run: npm run a11y -- --target "$TARGET" --api "$API" --pages "$AUDIT_PAGES" --skip-rtl --out "$QUALITY_OUT"
+        env:
+          QB_DEMO_EMAIL: ${{ env.DEMO_EMAIL }}
+        run: |
+          export QB_DEMO_PASSWORD="$(cat "$RUNNER_TEMP/demo-password")"
+          npm run a11y -- --target "$TARGET" --api "$API" --pages "$AXE_PAGES" --out "$QUALITY_OUT"
 
       # The pinned Lighthouse, installed once for the 30 runs below instead of going through npx for each of them.
       - name: Install Lighthouse
