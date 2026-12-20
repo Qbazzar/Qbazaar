@@ -267,8 +267,8 @@ describe('delivery', function (): void {
         Queue::fake();
         $this->freezeTime();
         config(['qbazaar.admin.broadcasts.chunk_size' => 2, 'qbazaar.admin.broadcasts.chunk_spacing_seconds' => 10]);
-        User::factory()->count(3)->create();
-        $audience = User::query()->where('status', UserStatus::ACTIVE->value)->count();
+        User::factory()->count(5)->create();
+        $audience = User::query()->withoutStaff()->where('status', UserStatus::ACTIVE->value)->count();
         $chunks = (int) ceil($audience / 2);
         $broadcast = StaffBroadcast::query()->forceCreate(['segment' => 'all', 'title_ar' => 'عنوان', 'body_ar' => 'نص', 'status' => 'queued']);
 
@@ -292,6 +292,7 @@ describe('delivery', function (): void {
 
     it('never fans the same broadcast out twice', function (): void {
         Queue::fake();
+        User::factory()->create();
         $broadcast = StaffBroadcast::query()->forceCreate(['segment' => 'all', 'title_ar' => 'عنوان', 'body_ar' => 'نص', 'status' => 'queued']);
 
         app(BroadcastDelivery::class)->fanOut($broadcast);

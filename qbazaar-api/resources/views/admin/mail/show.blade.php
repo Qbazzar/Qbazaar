@@ -79,7 +79,7 @@
 @if (! empty($markReadUrl))
     @push('admin-scripts')
         <script>
-            fetch(@json($markReadUrl), {
+            fetch(@json($markReadUrl, JSON_UNESCAPED_SLASHES), {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
