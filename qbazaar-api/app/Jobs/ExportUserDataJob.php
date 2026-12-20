@@ -37,7 +37,7 @@ class ExportUserDataJob implements ShouldQueue
     public function __construct(
         public readonly string $exportId,
     ) {
-        $this->onQueue(QueueName::LOW);
+        $this->onQueue(QueueName::LONG);
     }
 
     public function handle(UserDataExporter $exporter): void

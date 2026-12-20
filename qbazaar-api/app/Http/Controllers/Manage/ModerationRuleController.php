@@ -102,6 +102,8 @@ class ModerationRuleController extends Controller
         ]);
 
         $count = ModerationRule::whereIn('id', $data['ids'])->delete();
+        // A query-builder delete fires no model events, so the cached rules would linger.
+        ModerationRule::flushCache();
 
         return back()->with('status', __('admin.flash.items_deleted', ['count' => $count]));
     }

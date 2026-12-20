@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Search;
 
+use App\Enums\AccountType;
+use App\Enums\AdShipping;
+use App\Enums\AdType;
 use App\Enums\Condition;
 use App\Enums\PriceType;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,6 +48,13 @@ class SaveSearchRequest extends FormRequest
             'query_params.price_max' => ['nullable', 'numeric', 'min:0'],
             'query_params.condition' => ['nullable', Rule::enum(Condition::class)],
             'query_params.price_type' => ['nullable', Rule::enum(PriceType::class)],
+            'query_params.ad_type' => ['nullable', Rule::enum(AdType::class)],
+            'query_params.shipping' => ['nullable', Rule::enum(AdShipping::class)],
+            'query_params.seller_type' => ['nullable', Rule::enum(AccountType::class)],
+            'query_params.buy_now' => ['nullable', 'boolean'],
+            'query_params.lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:query_params.lng,query_params.radius_km'],
+            'query_params.lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:query_params.lat,query_params.radius_km'],
+            'query_params.radius_km' => ['nullable', 'numeric', 'min:0.1', 'max:' . (int) config('qbazaar.search.geo_max_radius_km')],
             'query_params.custom_fields' => ['nullable', 'array', 'max:20'],
             'alerts_enabled' => ['sometimes', 'boolean'],
         ];

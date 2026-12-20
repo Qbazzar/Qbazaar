@@ -39,7 +39,7 @@ class ReconcileLedgerJob implements ShouldBeUnique, ShouldQueue
 
     public function __construct()
     {
-        $this->onQueue(QueueName::LOW);
+        $this->onQueue(QueueName::LONG);
     }
 
     public function handle(LedgerReconciler $reconciler, StaffDirectory $staff): void
