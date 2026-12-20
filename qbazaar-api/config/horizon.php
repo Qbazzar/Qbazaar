@@ -107,6 +107,7 @@ return [
         'redis:search' => 300,
         'redis-long:media' => 600,
         'redis-long:low' => 1800,
+        'redis-long:long' => 1800,
     ],
 
     /*
@@ -309,6 +310,19 @@ return [
             'timeout' => 1800,
             'nice' => 10,
         ],
+        'supervisor-long' => [
+            'connection' => 'redis-long',
+            'queue' => ['long'],
+            'balance' => 'simple',
+            'minProcesses' => 1,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 3,
+            'timeout' => 1800,
+            'nice' => 10,
+        ],
     ],
 
     'environments' => [
@@ -320,6 +334,7 @@ return [
             'supervisor-search' => ['maxProcesses' => 2, 'balanceMaxShift' => 1, 'balanceCooldown' => 3],
             'supervisor-media' => ['maxProcesses' => 2, 'balanceMaxShift' => 1, 'balanceCooldown' => 5],
             'supervisor-low' => [],
+            'supervisor-long' => [],
         ],
 
         'local' => [
@@ -330,6 +345,7 @@ return [
             'supervisor-search' => [],
             'supervisor-media' => [],
             'supervisor-low' => [],
+            'supervisor-long' => [],
         ],
     ],
 

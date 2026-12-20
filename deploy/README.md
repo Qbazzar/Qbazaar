@@ -109,7 +109,8 @@ Horizon runs one supervisor per queue (`config/horizon.php`), so a backlog on on
 | `default` | chat screening and other listeners | `redis` | 1–2 | 60 s |
 | `search` | Scout index writes | `redis` | 1–2 | 60 s |
 | `media` | image conversions, hashes, original downscale, ad auto-moderation | `redis-long` | 1–2 | 300 s |
-| `low` | expiry sweeps, exports, account deletion, view-count sync | `redis-long` | 1 | 1800 s |
+| `low` | expiry sweeps, account deletion, view-count sync, cache warmer | `redis-long` | 1 | 1800 s |
+| `long` | data exports, the due-deletion sweep, the ledger reconcile (minutes long, kept off `low`) | `redis-long` | 1 | 1800 s |
 
 `redis-long` reads the same Redis lists as `redis` with a longer `retry_after` (`REDIS_LONG_QUEUE_RETRY_AFTER`, 1900 s), so a job is never started twice while it is still running. Both connections push only after the surrounding database transaction commits. Peak memory is about 14 workers × 128–512 MB; lower `maxProcesses` in `config/horizon.php` on a smaller box.
 

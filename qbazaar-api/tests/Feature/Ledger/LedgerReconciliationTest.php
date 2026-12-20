@@ -192,9 +192,9 @@ it('refuses an entry with both sides or neither side set on MySQL and MariaDB', 
 })->with('entries without exactly one side')
     ->skip(fn (): bool => DB::getDriverName() !== 'mysql', 'Only the MySQL and MariaDB schema carries the CHECK constraint.');
 
-it('runs on the low queue once at a time', function (): void {
+it('runs on the long queue once at a time', function (): void {
     $job = new ReconcileLedgerJob;
 
-    expect($job->queue)->toBe('low')
+    expect($job->queue)->toBe('long')
         ->and($job)->toBeInstanceOf(ShouldBeUnique::class);
 });

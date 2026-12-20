@@ -61,7 +61,57 @@ class SavedSearchMatcher
     public function matchesDetails(Ad $ad, array $params): bool
     {
         return $this->matchesKeyword($ad, $params['q'] ?? null)
+            && $this->matchesAdFlags($ad, $params)
+            && $this->matchesRadius($ad, $params)
             && $this->matchesCustomFields($ad, $params['custom_fields'] ?? null);
+    }
+
+    /**
+     * Plain column filters of `/search`: a blank value never narrows, and
+     * `buy_now=false` is the same as not asking.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function matchesAdFlags(Ad $ad, array $params): bool
+    {
+        $columns = ['ad_type' => $ad->ad_type->value, 'shipping' => $ad->shipping->value, 'seller_type' => $ad->seller_type->value];
+
+        foreach ($columns as $key => $actual) {
+            $wanted = $params[$key] ?? null;
+
+            if (is_string($wanted) && $wanted !== '' && $wanted !== $actual) {
+                return false;
+            }
+        }
+
+        return ! filter_var($params['buy_now'] ?? false, FILTER_VALIDATE_BOOLEAN) || $ad->acceptsBuyNow();
+    }
+
+    /**
+     * An ad without coordinates is outside any radius, as in the search engine's geo filter.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function matchesRadius(Ad $ad, array $params): bool
+    {
+        if (! is_numeric($params['lat'] ?? null) || ! is_numeric($params['lng'] ?? null) || ! is_numeric($params['radius_km'] ?? null)) {
+            return true;
+        }
+
+        if ($ad->latitude === null || $ad->longitude === null) {
+            return false;
+        }
+
+        return $this->distanceKm((float) $params['lat'], (float) $params['lng'], (float) $ad->latitude, (float) $ad->longitude) <= (float) $params['radius_km'];
+    }
+
+    private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return 6371.0 * 2 * asin(min(1.0, sqrt($a)));
     }
 
     /**

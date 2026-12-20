@@ -29,7 +29,7 @@ class SweepDueAccountDeletionsJob implements ShouldQueue
 
     public function __construct()
     {
-        $this->onQueue(QueueName::LOW);
+        $this->onQueue(QueueName::LONG);
     }
 
     public function handle(): void

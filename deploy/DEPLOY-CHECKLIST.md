@@ -144,7 +144,7 @@ Scheduler: `php artisan schedule:list` must list every task in [README → Data 
 | Home and categories | `$API/api/v1/home`, `$API/api/v1/categories/tree` | Non-zero `ads_count`; fast on the second call |
 | Realtime chat | Two browsers, two users: send a message, then a photo | Message appears live over `wss://$API_HOST/app`; the unread badge updates; the photo preview appears after the `media` job |
 | Admin and permissions | `/admin/login` as super_admin, then as a moderator | Super_admin sees Settings and Roles; a moderator does not; forbidden pages return 403 |
-| Horizon | `php artisan horizon:status` → running; `php artisan horizon:supervisors` | **Six supervisors**: realtime, notifications, default, search, media, low. `/horizon` returns 403 in production (empty `viewHorizon` list), so check from the CLI. `failed_jobs` does not grow |
+| Horizon | `php artisan horizon:status` → running; `php artisan horizon:supervisors` | **Eight supervisors**: realtime, otp, notifications, default, search, media, low, long. `/horizon` returns 403 in production (empty `viewHorizon` list), so check from the CLI. `failed_jobs` does not grow |
 | Scheduler | `systemctl status qbazaar-scheduler`; after 2–3 min `LLEN <prefix>queues:low` drains | `catalog.warm-cache` and `ads.flush-view-counts` show recent runs |
 | Logs | `tail -n 100 storage/logs/laravel.log`, `journalctl -u qbazaar-horizon -u qbazaar-reverb -n 50` | No new errors |
 

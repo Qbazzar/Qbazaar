@@ -27,6 +27,9 @@ enum QueueName: string
     /** CPU-bound image work. */
     case MEDIA = 'media';
 
-    /** Sweeps, exports and account deletion: long-running, never urgent. */
+    /** Short sweeps and batches that run every few minutes: never urgent. */
     case LOW = 'low';
+
+    /** Exports, the deletion sweep and the ledger reconcile: minutes long, so they never hold up {@see self::LOW}. */
+    case LONG = 'long';
 }

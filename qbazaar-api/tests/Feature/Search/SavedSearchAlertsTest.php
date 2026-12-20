@@ -104,6 +104,31 @@ it('matches the filters with the same meaning as search', function (array $query
     'everything' => [['q' => 'cruiser', 'category_id' => fn ($t) => $t->parent->id, 'price_max' => 150000, 'custom_fields' => ['make' => 'Toyota']], true],
 ]);
 
+it('matches the ad type, shipping, seller type, buy now and radius filters', function (array $adAttributes, array $queryParams, bool $expected): void {
+    $this->ad->forceFill($adAttributes)->save();
+    $owner = User::factory()->create();
+    saveSearchFor($owner, $queryParams);
+
+    publish($this->ad->refresh());
+
+    $expected
+        ? Notification::assertSentTo($owner, SavedSearchMatchNotification::class)
+        : Notification::assertNotSentTo($owner, SavedSearchMatchNotification::class);
+})->with([
+    'wanted ad, offering search' => [['ad_type' => 'wanted'], ['ad_type' => 'offering'], false],
+    'offering ad, offering search' => [['ad_type' => 'offering'], ['ad_type' => 'offering'], true],
+    'pickup ad, delivery search' => [['shipping' => 'pickup_only'], ['shipping' => 'delivery'], false],
+    'delivery ad, delivery search' => [['shipping' => 'delivery'], ['shipping' => 'delivery'], true],
+    'private seller, business search' => [['seller_type' => 'private'], ['seller_type' => 'business'], false],
+    'business seller, business search' => [['seller_type' => 'business'], ['seller_type' => 'business'], true],
+    'buy now search, no stock' => [['quantity' => 0], ['buy_now' => true], false],
+    'buy now search, in stock' => [['quantity' => 1], ['buy_now' => true], true],
+    'buy now off' => [['quantity' => 0], ['buy_now' => false], true],
+    'inside radius' => [['latitude' => 25.2854, 'longitude' => 51.5310], ['lat' => 25.29, 'lng' => 51.53, 'radius_km' => 5], true],
+    'outside radius' => [['latitude' => 25.2854, 'longitude' => 51.5310], ['lat' => 25.9, 'lng' => 51.0, 'radius_km' => 5], false],
+    'no coordinates, radius search' => [['latitude' => null, 'longitude' => null], ['lat' => 25.29, 'lng' => 51.53, 'radius_km' => 5], false],
+]);
+
 it('stops alerting once alerts are switched off with PATCH', function (): void {
     $owner = User::factory()->create();
     $search = saveSearchFor($owner, ['q' => 'toyota']);

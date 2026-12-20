@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Catalog\Taxonomy;
 
+use App\Jobs\Search\ReindexTaxonomyAdsJob;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\User;
@@ -64,6 +65,10 @@ class TaxonomyEditor
         }
 
         $node->save();
+
+        if (array_intersect_key($changes, ['parent_id' => 1, 'slug' => 1]) !== []) {
+            ReindexTaxonomyAdsJob::dispatch(TaxonomyKind::of($node), (string) $node->getKey());
+        }
 
         $this->audit->record($actor, $this->event(TaxonomyKind::of($node), $action), $node, ['changes' => $changes]);
     }
