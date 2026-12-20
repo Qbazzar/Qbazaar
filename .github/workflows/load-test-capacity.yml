@@ -1,0 +1,187 @@
+name: Load test (capacity baseline)
+
+# Issue #191: a k6 capacity baseline on an ephemeral, production-like stack
+# built inside the runner, never against production and never through
+# Cloudflare. Started by hand only; it is not part of any pull request.
+#
+# The stack mirrors the deploy/ files: PHP 8.4 with production's OPcache and
+# PHP-FPM pool behind Apache's event MPM, MariaDB 10.11 (zz-qbazaar.cnf), the
+# queue and cache Redis roles, Meilisearch 1.12.8 (limits.toml), Reverb and
+# Horizon. The server side is pinned to 2 cores (the production box has 2
+# vCPU) and k6 to the other 2. tools/load/capacity/ holds the scripts,
+# DOCS/LOAD-TEST.md the method.
+on:
+  workflow_dispatch:
+    inputs:
+      ads:
+        description: 'Listings to generate (the baseline uses 100000; media rows follow at media_per_ad)'
+        required: true
+        default: '100000'
+        type: string
+      media_per_ad:
+        description: 'Average photo rows per listing (10 gives about 1M media rows at 100k listings)'
+        required: true
+        default: '10'
+        type: string
+      scenarios:
+        description: 'Which scenarios to run, comma separated'
+        required: true
+        default: 'feed,search,chat,upload'
+        type: string
+      step_seconds:
+        description: 'Seconds each load step holds (10 steps per scenario)'
+        required: true
+        default: '70'
+        type: string
+      smoke:
+        description: 'Debug the pipeline: 2000 listings, two short steps per scenario'
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  K6_IMAGE: grafana/k6:0.54.0
+  SERVER_CPUS: '0,1'
+  LOAD_CPUS: '2,3'
+  WORK: /mnt/qb-capacity
+  REPO: ${{ github.workspace }}
+  OUT: ${{ github.workspace }}/capacity-out
+  PRIV: /home/runner/capacity-private
+
+jobs:
+  capacity:
+    name: Capacity · k6 on a local production-like stack
+    # 24.04, not -latest: the ondrej PHP repository has no packages for the newest image yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The target is the runner's own loopback; this is the same guard the staging workflow uses.
+      - name: Refuse production
+        run: tools/load/refuse-production.sh BASE_URL http://127.0.0.1 'https?'
+
+      - name: Choose the scale
+        env:
+          ADS: ${{ inputs.ads }}
+          MEDIA: ${{ inputs.media_per_ad }}
+          STEPS: ${{ inputs.step_seconds }}
+          SMOKE: ${{ inputs.smoke }}
+        run: |
+          [[ "$ADS" =~ ^[0-9]+$ && "$MEDIA" =~ ^[0-9]+$ && "$STEPS" =~ ^[0-9]+$ ]] || { echo '::error::ads, media_per_ad and step_seconds are whole numbers'; exit 1; }
+          mkdir -p "$OUT" "$PRIV"
+          chmod 777 "$OUT"
+          if [ "$SMOKE" = true ]; then
+            {
+              echo ADS=2000 MEDIA_PER_AD=3 USERS=100 STEP_SECONDS=15 SOCKETS_MAX=50 IMAGES_PER_BATCH=2
+              echo RATES_FEED=2,5 RATES_SEARCH=2,5 RATES_CHAT=2,5 RATES_UPLOAD=1,2
+            } | tr ' ' '\n' >> "$GITHUB_ENV"
+          else
+            {
+              echo "ADS=$ADS"
+              echo "MEDIA_PER_AD=$MEDIA"
+              echo "USERS=2000"
+              echo "STEP_SECONDS=$STEPS"
+              echo "SOCKETS_MAX=2000"
+              echo "IMAGES_PER_BATCH=4"
+            } >> "$GITHUB_ENV"
+          fi
+          {
+            echo "nproc=$(nproc)"
+            echo "mem_total_mb=$(free -m | awk '/Mem:/ {print $2}')"
+            echo "cpu_model=$(lscpu | sed -n 's/^Model name: *//p' | head -1)"
+            echo "disk_free_mnt_gb=$(df -BG --output=avail /mnt | tail -1 | tr -dc 0-9)"
+          } | tee "$OUT/runner.txt"
+
+      - name: Install PHP 8.4 and Apache
+        run: tools/load/capacity/install.sh
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: qbazaar-api/vendor
+          key: capacity-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
+
+      # The reference seeders use the model factories, so the data steps need the dev packages; app-up.sh drops them again before serving.
+      - name: Install Composer dependencies
+        working-directory: qbazaar-api
+        run: composer install --prefer-dist --optimize-autoloader --no-progress --no-interaction
+
+      # Secrets exist for this run only and are masked.
+      - name: Make the run's secrets
+        run: |
+          key="$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+          echo "MEILI_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Start MariaDB, Redis (queue and cache) and Meilisearch
+        run: tools/load/capacity/data-services.sh up
+
+      - name: Write the application's .env
+        run: tools/load/capacity/app-env.sh
+
+      - name: Load the scale data and index it
+        run: tools/load/capacity/prepare-data.sh
+
+      - name: Start Apache, PHP-FPM, Reverb and Horizon
+        run: tools/load/capacity/app-up.sh
+
+      - name: Capacity scenarios
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          REVERB_KEY="$(sed -n 's/^REVERB_APP_KEY=//p' qbazaar-api/.env)"
+          export REVERB_KEY
+          {
+            echo "php=$(php -r 'echo PHP_VERSION;')"
+            echo "mariadb=$(docker exec qb-mariadb mariadb --version | sed 's/,.*//')"
+            echo "redis=$(docker exec qb-redis-queue redis-server --version | cut -d' ' -f3)"
+            echo "meilisearch=1.12.8"
+            echo "apache=$(apache2 -v | sed -n 's/.*Apache\///p' | head -1)"
+            echo "k6=${K6_IMAGE##*:}"
+          } > "$OUT/stack.txt"
+          IFS=',' read -ra wanted <<< "$SCENARIOS"
+          for scenario in "${wanted[@]}"; do
+            case "$scenario" in
+              feed | search | chat | upload) tools/load/capacity/run-scenario.sh "$scenario" ;;
+              *) echo "::warning::unknown scenario $scenario" ;;
+            esac
+          done
+
+      - name: Write the report
+        if: always()
+        run: |
+          python3 tools/load/capacity/report.py "$OUT" --commit "$GITHUB_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || true
+          [ -f "$OUT/report.md" ] && cat "$OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the logs
+        if: always()
+        run: |
+          mkdir -p "$OUT/logs"
+          cp qbazaar-api/storage/logs/*.log "$OUT/logs/" 2> /dev/null || true
+          sudo cp /var/log/php8.4-fpm.log /var/log/php8.4-fpm-slow.log /var/log/apache2/qbazaar-error.log "$OUT/logs/" 2> /dev/null || true
+          for name in qb-mariadb qb-meili qb-redis-queue qb-redis-cache; do docker logs --tail 200 "$name" > "$OUT/logs/$name.log" 2>&1 || true; done
+          sudo chown -R "$USER" "$OUT" || true
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capacity-${{ github.run_id }}
+          path: ${{ env.OUT }}
+          if-no-files-found: warn
+          retention-days: 90

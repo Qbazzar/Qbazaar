@@ -136,6 +136,11 @@ jobs:
             inspect "/scripts/$script.js"
             echo "$script.js: ok"
           done
+          # The capacity script builds its options for each scenario (issue #191).
+          for scenario in feed search chat upload; do
+            inspect -e SCENARIO="$scenario" /scripts/capacity.js
+            echo "capacity.js ($scenario): ok"
+          done
           # Every load profile of the journey scripts builds its options.
           for profile in load stress soak; do
             for script in mix sockets; do
