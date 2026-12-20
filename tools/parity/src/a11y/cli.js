@@ -28,7 +28,9 @@ async function openState(page, state) {
   await page.waitForTimeout(600);
 }
 
-async function auditPage(browser, config, pageDef, locale, viewport, storageState) {
+// The session rotates its token on every use (as in rtl.js), so each signed-in context hands the fresh state on.
+async function auditPage(browser, config, pageDef, locale, viewport, signedIn) {
+  const storageState = signedIn.state;
   const base = { page: pageDef.id, locale, viewport: viewport.width, route: pageDef.route };
   const context = await newContext(browser, config, viewport, { side: 'target', storageState: pageDef.login ? storageState : undefined, locale });
   try {
@@ -37,6 +39,7 @@ async function auditPage(browser, config, pageDef, locale, viewport, storageStat
     const page = await context.newPage();
     const { status, url } = await open(page, config.target + pageDef.route);
     if (pageDef.login && new URL(url).pathname.startsWith('/login')) throw new Error('the session was sent to /login');
+    if (pageDef.login && storageState) signedIn.state = await context.storageState();
     if (pageDef.click) await openState(page, pageDef);
     const facts = await page.evaluate(readDocumentFacts);
     const violations = await runAxe(page);
@@ -83,14 +86,14 @@ async function main(argv) {
   fs.mkdirSync(config.out, { recursive: true });
 
   const browser = await launch(config);
-  const storageState = await loginDemo(browser, config);
-  const session = storageState ? 'demo account' : 'browser-only stub session (no demo account in the environment)';
+  const signedIn = { state: await loginDemo(browser, config) };
+  const session = signedIn.state ? 'demo account' : 'browser-only stub session (no demo account in the environment)';
 
   const runs = [];
   for (const pageDef of pages) {
     for (const locale of locales) {
       for (const viewport of config.viewports) {
-        runs.push(await auditPage(browser, config, pageDef, locale, viewport, storageState));
+        runs.push(await auditPage(browser, config, pageDef, locale, viewport, signedIn));
         logRun(runs.at(-1));
       }
     }
@@ -99,7 +102,7 @@ async function main(argv) {
     for (const state of selectAuditStates(config.pages)) {
       for (const locale of locales) {
         for (const viewport of config.viewports.filter((v) => state.viewports.includes(v.width))) {
-          runs.push(await auditPage(browser, config, state, locale, viewport, storageState));
+          runs.push(await auditPage(browser, config, state, locale, viewport, signedIn));
           logRun(runs.at(-1));
         }
       }
