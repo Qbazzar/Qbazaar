@@ -13,6 +13,7 @@ use App\Services\Auth\DeviceFingerprintService;
 use App\Services\Auth\OtpService;
 use App\Services\Auth\Social\SocialIdentity;
 use App\Services\Auth\Social\SocialTokenVerifier;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -27,6 +28,14 @@ use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class);
+
+final class DeviceCheckSocialVerifier implements SocialTokenVerifier
+{
+    public function verify(SocialProvider $provider, string $idToken): SocialIdentity
+    {
+        return new SocialIdentity($provider, 'sub-1', 'owner@example.qa', 'Owner');
+    }
+}
 
 const TRUSTED_TEST_DEVICE_ID = 'known-device-0123456789';
 const UNKNOWN_TEST_DEVICE_ID = 'new-device-0123456789ab';
@@ -283,13 +292,7 @@ it('does not send the SMS to a phone that may belong to whoever pre-registered t
 });
 
 it('holds a Google or Apple sign-in from a new device at the SMS challenge', function (): void {
-    app()->instance(SocialTokenVerifier::class, new class implements SocialTokenVerifier
-    {
-        public function verify(SocialProvider $provider, string $idToken): SocialIdentity
-        {
-            return new SocialIdentity($provider, 'sub-1', 'owner@example.qa', 'Owner');
-        }
-    });
+    app()->instance(SocialTokenVerifier::class, new DeviceCheckSocialVerifier);
 
     $this->user->forceFill(['email_verified' => true])->save();
 
@@ -376,7 +379,7 @@ it('queues the new-device alert for mail and the in-app inbox', function (): voi
 it('leaves the admin panel sign-in alone while the check is on', function (): void {
     $this->withoutVite();
     config(['scout.driver' => null]);
-    $this->seed(Database\Seeders\RolesAndPermissionsSeeder::class);
+    $this->seed(RolesAndPermissionsSeeder::class);
     $this->user->assignRole('moderator');
 
     $this->post('/admin/login', ['email' => 'owner@example.qa', 'password' => 'Str0ng!Pass'])
