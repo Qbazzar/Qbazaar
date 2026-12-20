@@ -93,6 +93,16 @@ describe('phone change', function (): void {
     });
 });
 
+describe('phone change per IP', function (): void {
+    it('has a daily ceiling per IP whatever numbers are tried', function (): void {
+        config(['qbazaar.otp.max_per_day_per_ip' => 1]);
+        Sanctum::actingAs(User::factory()->create());
+
+        postJson('/api/v1/account/phone', ['phone' => '+97455999881', 'reauth_code' => '000000']);
+        postJson('/api/v1/account/phone', ['phone' => '+97455999882', 'reauth_code' => '000000'])->assertStatus(429);
+    });
+});
+
 describe('device challenge resends', function (): void {
     it('stops resending after the per-challenge cap', function (): void {
         config([
@@ -124,6 +134,25 @@ describe('device challenge resends', function (): void {
 });
 
 describe('support tickets and reports', function (): void {
+    it('limits signed-in tickets per user per day', function (): void {
+        config(['qbazaar.support.tickets_per_day_per_user' => 2]);
+        Sanctum::actingAs(User::factory()->create());
+        $payload = ['subject' => 'Hello there', 'category' => SupportTicketCategory::cases()[0]->value, 'body' => 'A long enough question body.'];
+
+        postJson('/api/v1/support/tickets', $payload)->assertStatus(201);
+        postJson('/api/v1/support/tickets', $payload)->assertStatus(201);
+        postJson('/api/v1/support/tickets', $payload)->assertStatus(429);
+    });
+
+    it('limits reports per user per day', function (): void {
+        config(['qbazaar.reports.max_per_user_per_day' => 2]);
+        Sanctum::actingAs(User::factory()->create());
+
+        postJson('/api/v1/reports', []);
+        postJson('/api/v1/reports', []);
+        postJson('/api/v1/reports', [])->assertStatus(429);
+    });
+
     it('limits guest tickets per IP per hour', function (): void {
         config(['qbazaar.support.tickets_per_hour_per_ip' => 2]);
         $payload = ['subject' => 'Hello there', 'category' => SupportTicketCategory::cases()[0]->value, 'body' => 'A long enough question body.', 'email' => 'guest@example.qa'];

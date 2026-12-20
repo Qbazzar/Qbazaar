@@ -1299,7 +1299,7 @@ return [
         'fields' => [
             'sms_daily_budget' => [
                 'label' => 'Daily SMS budget',
-                'help' => 'The most text messages the platform sends in one day, whoever asks for them. Past it, sending stops until the next day and staff are told once. 0 turns the limit off.',
+                'help' => 'The most text messages the platform sends in one day, whoever asks for them. Past it, sending stops until the next day and staff are told once. 0 turns the limit off. Only a super admin can change this.',
                 'unit' => 'SMS',
             ],
             'sms_paused' => [

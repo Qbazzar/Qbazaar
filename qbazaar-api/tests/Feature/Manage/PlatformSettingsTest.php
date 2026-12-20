@@ -238,3 +238,30 @@ it('returns to the tab the admin was on after saving', function (): void {
 it('keeps emails, urls and phones left-to-right inside the admin form components', function (): void {
     $this->get('/admin/login')->assertOk()->assertSee('type="email"', false)->assertSee('dir="ltr"', false);
 });
+
+it('keeps the SMS budget and pause switch away from staff without integration access', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $moderator->givePermissionTo('settings.manage');
+
+    actingAs($moderator)
+        ->put('/admin/settings', validSettingsPayload(['sms_daily_budget' => 0, 'sms_paused' => 1]))
+        ->assertRedirect('/admin/settings');
+
+    $settings = app(SettingsService::class);
+
+    expect($settings->integer(PlatformSetting::SMS_DAILY_BUDGET))->toBe((int) config('qbazaar.sms.daily_budget'))
+        ->and($settings->enabled(PlatformSetting::SMS_PAUSED))->toBeFalse();
+});
+
+it('saves the other settings when the SMS fields are absent from the form', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $moderator->givePermissionTo('settings.manage');
+    $payload = validSettingsPayload();
+    unset($payload['sms_daily_budget'], $payload['sms_paused']);
+
+    actingAs($moderator)->put('/admin/settings', $payload)->assertRedirect('/admin/settings')->assertSessionHasNoErrors();
+
+    expect(app(SettingsService::class)->integer(PlatformSetting::AD_EXPIRY_WARNING_DAYS))->toBe(5);
+});

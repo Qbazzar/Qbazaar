@@ -7,6 +7,7 @@ namespace App\Services\Auth;
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
+use App\Services\Sms\SmsBudget;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -77,7 +78,7 @@ class ThrottledOtpIssuer
      */
     private function dayCounterKeys(string $recipient, OtpPurpose $purpose, ?string $scope): array
     {
-        $day = now()->format('Ymd');
+        $day = SmsBudget::day();
         $keys = ['otp:day:recipient:' . $day . ':' . sha1($recipient) => (int) config('qbazaar.otp.max_per_day_per_phone', 10)];
 
         if ($scope !== null) {

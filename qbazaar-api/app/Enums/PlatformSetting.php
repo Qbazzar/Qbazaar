@@ -77,7 +77,7 @@ enum PlatformSetting: string
     public function editableBy(?User $user): bool
     {
         return match ($this) {
-            self::PAYMENTS_ENABLED, self::SMS_PAUSED => $user?->can('integrations.manage') ?? false,
+            self::PAYMENTS_ENABLED, self::SMS_PAUSED, self::SMS_DAILY_BUDGET => $user?->can('integrations.manage') ?? false,
             self::DEMO_ACCOUNTS_VISIBLE => false,
             default => true,
         };
