@@ -24,7 +24,8 @@ interface AdRowProps {
   ref?: Ref<HTMLUListElement>;
 }
 
-const EAGER_CARDS = 2;
+/** Only the first card's photo is preloaded with the page; the next one is in view and loads right after. */
+const PRELOADED_CARDS = 1;
 
 const LAYOUTS = {
   grid: {
@@ -51,7 +52,7 @@ export function AdRow({ ads, label, desktop, desktopLimit = ads.length, leading 
       {ads.map((ad, index) => (
         <li key={ad.id} className={cn(layout.item, index >= desktopLimit && layout.hidden)}>
           {desktop === 'grid' ? (
-            <CatalogAdCard ad={ad} layout="tile" eager={leading && index < EAGER_CARDS} priority={leading && index === 0} />
+            <CatalogAdCard ad={ad} layout="tile" eager={leading && index < PRELOADED_CARDS} priority={leading && index === 0} />
           ) : (
             // The row becomes a column of list cards on desktop (655:55973); CSS shows one of the two.
             // The LCP hints go to the phone and tablet tile only: hinting both copies would fetch every leading photo
@@ -61,7 +62,7 @@ export function AdRow({ ads, label, desktop, desktopLimit = ads.length, leading 
                 ad={ad}
                 layout="tile"
                 className="qb-desktop:hidden"
-                eager={leading && index < EAGER_CARDS}
+                eager={leading && index < PRELOADED_CARDS}
                 priority={leading && index === 0}
               />
               <CatalogAdCard ad={ad} layout="row" className="hidden qb-desktop:flex" />
