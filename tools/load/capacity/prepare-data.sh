@@ -17,7 +17,7 @@ mark() { printf '%s %s\n' "$1" "$(( $(date +%s) - started ))" >> "$OUT/timings.t
 sql() { docker exec qb-mariadb mariadb -uroot qbazaar_app -N -B -e "$1"; }
 started=$(date +%s)
 
-php artisan migrate --seed --force --no-interaction > /dev/null
+php artisan migrate --seed --force --no-interaction 2>&1 | tail -n 15
 mark migrate_and_seed_reference_data
 
 php artisan qbazaar:load-fixtures --ads="$ADS" --media-per-ad="$MEDIA_PER_AD" --chunk=1000 --no-interaction | tail -n 8
