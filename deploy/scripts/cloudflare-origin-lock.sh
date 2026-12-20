@@ -134,8 +134,7 @@ smoke_once() {
 }
 
 smoke() {
-    local try
-    for try in 1 2 3; do
+    for _ in 1 2 3; do
         sleep 3
         smoke_once && return 0
     done
