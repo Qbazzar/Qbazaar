@@ -76,7 +76,7 @@ class RegisterUserAction
                 $tokens = $this->refreshTokens->issue($user, $device->hash, $device->ip, $device->label, $trust->deviceId);
 
                 return ['user' => $user, 'tokens' => $tokens];
-            });
+            }, attempts: 3);
         } catch (UniqueConstraintViolationException) {
             throw new DomainException(User::query()->where('email', $email)->exists()
                 ? ErrorCode::AUTH_EMAIL_EXISTS
