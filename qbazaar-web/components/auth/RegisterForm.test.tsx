@@ -69,6 +69,20 @@ describe('RegisterForm', () => {
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
+  it('says what each account type is for and what the password needs', () => {
+    render(<RegisterForm />);
+
+    expect(screen.getByRole('radio', { name: t('auth.register.account_type_private') })).toHaveAccessibleDescription(
+      t('auth.register.account_type_private_hint'),
+    );
+    expect(screen.getByRole('radio', { name: t('auth.register.account_type_business') })).toHaveAccessibleDescription(
+      t('auth.register.account_type_business_hint'),
+    );
+    expect(screen.getByLabelText(label('auth.register.password_label'), { selector: 'input' })).toHaveAccessibleDescription(
+      t('auth.register.password_hint'),
+    );
+  });
+
   it('refuses a weak password before anything is sent', async () => {
     render(<RegisterForm />);
 

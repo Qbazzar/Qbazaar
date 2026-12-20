@@ -88,6 +88,14 @@ describe('HomeSearchBar', () => {
     expect(push).toHaveBeenCalledWith('/search?q=camera');
   });
 
+  it('explains the fields in a sentence the keyword field is described by', () => {
+    render(<HomeSearchBar />);
+
+    const help = 'Enter the name of a product, property or service, and select a category and area to find more relevant results.';
+    expect(screen.getByText(help)).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveAccessibleDescription(help);
+  });
+
   it('focuses the location input when the empty part of its field is clicked', async () => {
     const user = userEvent.setup();
     render(<HomeSearchBar />);

@@ -84,6 +84,23 @@ describe('AdSellerCard', () => {
   });
 
   it.each([
+    ['jobs', 'Enquire About This Job'],
+    ['services', 'Enquire About This Service'],
+    ['real-estate', 'Enquire About This Property'],
+  ])('words the contact button as an enquiry on a %s ad (%s)', (rootCategorySlug, name) => {
+    renderCard({ rootCategorySlug });
+
+    expect(screen.getByRole('button', { name })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Send Message' })).toBeNull();
+  });
+
+  it('keeps "Send Message" on any other category', () => {
+    renderCard({ rootCategorySlug: 'vehicles' });
+
+    expect(screen.getByRole('button', { name: 'Send Message' })).toBeInTheDocument();
+  });
+
+  it.each([
     ['without a price', { price: null, price_type: 'contact' }],
     ['given away', { price: null, price_type: 'free' }],
     ['looking to buy', { ad_type: 'wanted' }],

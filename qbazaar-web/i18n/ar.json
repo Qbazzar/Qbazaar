@@ -85,6 +85,9 @@
       "account_type_label": "نوع الحساب",
       "account_type_private": "حساب شخصي",
       "account_type_business": "حساب تجاري",
+      "account_type_private_hint": "لاستخدامك بصفتك فردا.",
+      "account_type_business_hint": "لاستخدامك بصفتك صاحب نشاط تجاري أو مخولا بتمثيله.",
+      "password_hint": "اختر كلمة مرور خاصة بهذا الحساب، واتبع المتطلبات الموضحة.",
       "terms_prefix": "أوافق على",
       "terms_link": "شروط الاستخدام",
       "terms_and": ". توضح",
@@ -1289,7 +1292,8 @@
     "hero": {
       "eyebrow": "سوق قطر",
       "headline": "سوق قطر الودود للإعلانات المبوبة",
-      "cta_browse": "تصفّح الإعلانات",
+      "cta_browse": "تصفح الإعلانات",
+      "cta_post": "أضف إعلانا",
       "title_start": "اعثر على",
       "title_accent": "ما تحتاجه",
       "title_end": "في قطر",
@@ -1308,12 +1312,18 @@
       "best_selling_title": "الأكثر مبيعاً",
       "best_selling_sub": "منتجات رائجة يحبها الناس."
     },
+    "post_cta": {
+      "title": "لديك ما تعرضه؟",
+      "text": "ابدأ بإعلان واضح وصور تعبر عنه، ثم تابع تواصل المهتمين معك.",
+      "button": "أضف إعلانا"
+    },
     "trust": {
       "verified": "بائعون موثّقون",
       "free_to_post": "النشر مجاني"
     },
     "search": {
       "keyword": "ما الذي تبحث عنه؟",
+      "help": "اكتب اسم المنتج أو العقار أو الخدمة، واختر القسم والمنطقة لتقريب النتائج إلى احتياجك.",
       "category": "اختر القسم",
       "location": "الموقع",
       "distance": "المسافة",
@@ -1502,7 +1512,10 @@
       "report_soon": "الإبلاغ متاح قريباً",
       "buy_now": "أرسل طلب شراء",
       "make_offer": "قدم عرض سعر",
-      "send_message": "أرسل رسالة"
+      "send_message": "أرسل رسالة",
+      "enquire_job": "تواصل بشأن الوظيفة",
+      "enquire_service": "استفسر عن الخدمة",
+      "enquire_property": "تواصل بشأن العقار"
     },
     "description": {
       "show_more": "عرض المزيد",

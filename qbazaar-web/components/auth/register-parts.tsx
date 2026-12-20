@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils';
 import { FieldError } from './FieldError';
 
 const ACCOUNT_TYPES = [
-  { value: 'private', labelKey: 'auth.register.account_type_private' },
-  { value: 'business', labelKey: 'auth.register.account_type_business' },
+  { value: 'private', labelKey: 'auth.register.account_type_private', hintKey: 'auth.register.account_type_private_hint' },
+  { value: 'business', labelKey: 'auth.register.account_type_business', hintKey: 'auth.register.account_type_business_hint' },
 ] as const;
 
 /** `.qb-sec`: 500 20 px section title, 26 px above and 6 px below. */
@@ -31,7 +31,7 @@ export function AccountTypeRadios({ field }: { field: UseFormRegisterReturn }) {
         {t('auth.register.usage_question')}
       </h2>
       <div className="mt-3.5 flex gap-3.5">
-        {ACCOUNT_TYPES.map(({ value, labelKey }) => (
+        {ACCOUNT_TYPES.map(({ value, labelKey, hintKey }) => (
           <label
             key={value}
             className={cn(
@@ -40,8 +40,20 @@ export function AccountTypeRadios({ field }: { field: UseFormRegisterReturn }) {
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-qb-brand-active',
             )}
           >
-            <input type="radio" value={value} className="size-[18px] shrink-0 accent-qb-brand" {...field} />
-            {t(labelKey)}
+            <input
+              type="radio"
+              value={value}
+              aria-labelledby={`${usageId}-${value}-name`}
+              aria-describedby={`${usageId}-${value}-hint`}
+              className="size-[18px] shrink-0 accent-qb-brand"
+              {...field}
+            />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span id={`${usageId}-${value}-name`}>{t(labelKey)}</span>
+              <span id={`${usageId}-${value}-hint`} className="text-qb-ink-secondary">
+                {t(hintKey)}
+              </span>
+            </span>
           </label>
         ))}
       </div>
