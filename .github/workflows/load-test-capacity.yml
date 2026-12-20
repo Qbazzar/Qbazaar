@@ -53,7 +53,7 @@ env:
   WORK: /mnt/qb-capacity
   REPO: ${{ github.workspace }}
   OUT: ${{ github.workspace }}/capacity-out
-  PRIV: ${{ runner.temp }}/capacity-private
+  PRIV: /home/runner/capacity-private
 
 jobs:
   capacity:
