@@ -4,7 +4,11 @@
     "signup.radio.private": "[role=radiogroup] label:has(input[type=radio][value=\"private\"])",
     "signup.terms": "label:has(input[type=checkbox][name=\"accepted_terms\"])",
     "home.hero.search": "form[role=search] input[name=\"q\"]",
-    "enterCode.resend.link": "[data-testid=\"resend-code\"]"
+    "enterCode.resend.link": "[data-testid=\"resend-code\"]",
+    "ss.notif.track": "article button[role=\"switch\"] > span[aria-hidden=\"true\"]",
+    "ss.notif.knob": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
+    "ss.notif.knobOff": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
+    "addads.input.description": "main textarea"
   },
   "texts": {
     "enter-code": { "resend": "resend code" }

@@ -6,7 +6,7 @@ const onLoginPage = (url) => /^\/(?:[a-z]{2}\/)?login(?:\/|$)/.test(new URL(url)
 
 async function openOnce(env, side, pageDef, viewport, needsLogin) {
   const { browser, config } = env;
-  const context = await browserTools.newContext(browser, config, viewport, { side, storageState: needsLogin ? env.storageState : undefined, locale: config.locale });
+  const context = await browserTools.newContext(browser, config, viewport, { side, storageState: needsLogin ? env.storageState : undefined, locale: config.locale, signedIn: side === 'reference' && Boolean(pageDef.login) });
   const page = await context.newPage();
   const base = side === 'reference' ? config.reference : config.target;
   const probe = await Probe.attach(context, page, side, config.reference);

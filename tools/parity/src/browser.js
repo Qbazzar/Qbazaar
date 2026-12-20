@@ -35,7 +35,7 @@ async function proxyApiWithCors(context, config) {
 }
 
 // prefers-reduced-motion stays OFF: motion is under test.
-async function newContext(browser, config, { width, height }, { side, storageState, locale }) {
+async function newContext(browser, config, { width, height }, { side, storageState, locale, signedIn }) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
@@ -48,6 +48,8 @@ async function newContext(browser, config, { width, height }, { side, storageSta
     if (config.localTarget) await proxyApiWithCors(context, config);
   } else {
     await serveReferenceScripts(context);
+    // The prototype draws Login and Sign Up in its header until its demo auth flag is set (mobilemenu.js guestHeader).
+    if (signedIn) await context.addInitScript(() => localStorage.setItem('qbAuth', '1'));
   }
   watchContext(context, side);
   await context.addInitScript((css) => {
