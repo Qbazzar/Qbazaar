@@ -17,6 +17,8 @@ export const DEVICE_ID_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
 // Matches the API's trusted_device_days: an id that outlives the trust only lingers.
 export const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
 
+let expiryExtended = false;
+
 function readCookie(): string | undefined {
   const match = document.cookie.split('; ').find((part) => part.startsWith(`${DEVICE_COOKIE_NAME}=`));
   const value = match?.slice(DEVICE_COOKIE_NAME.length + 1);
@@ -37,11 +39,15 @@ export function getDeviceId(): string | undefined {
   if (typeof document === 'undefined' || typeof crypto?.randomUUID !== 'function') return undefined;
   const existing = readCookie();
   if (existing) {
-    // Slides the expiry forward while the browser keeps signing in.
-    writeCookie(existing);
+    // Slides the expiry forward, once per page load, while the browser keeps signing in.
+    if (!expiryExtended) {
+      writeCookie(existing);
+      expiryExtended = true;
+    }
     return existing;
   }
   writeCookie(crypto.randomUUID());
+  expiryExtended = true;
   return readCookie();
 }
 
