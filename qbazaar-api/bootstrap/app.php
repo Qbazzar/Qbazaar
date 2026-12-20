@@ -15,6 +15,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HideStaffFromDemoAccounts;
 use App\Http\Middleware\Idempotent;
 use App\Http\Middleware\LocaleMiddleware;
+use App\Http\Middleware\ScopeImpersonationTokens;
 use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\TrackClient;
 use App\Http\Middleware\TrustWebAppClientAddress;
@@ -102,7 +103,8 @@ return Application::configure(basePath: dirname(__DIR__))
     // clients expect the raw `{auth}` body, not the success envelope.
     ->withBroadcasting(
         __DIR__ . '/../routes/channels.php',
-        ['prefix' => 'api/v1', 'middleware' => ['auth:sanctum', 'active.user', 'throttle:api']],
+        // Channel auth would hand a borrowed session the member's live messages.
+        ['prefix' => 'api/v1', 'middleware' => ['auth:sanctum', ScopeImpersonationTokens::class, 'active.user', 'throttle:api']],
     )
     ->withSchedule(function (Schedule $schedule): void {
         // Hourly, so each run only sees one hour of expiries. The sweeps
@@ -281,6 +283,9 @@ return Application::configure(basePath: dirname(__DIR__))
             LocaleMiddleware::class,
             ApiResponseWrapper::class,
         ]);
+
+        // Looks only at the token, so one place in the group covers every route.
+        $middleware->api(append: [ScopeImpersonationTokens::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Reports unhandled exceptions to Sentry. Without SENTRY_LARAVEL_DSN

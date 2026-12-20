@@ -569,7 +569,9 @@ return [
         'login_max_attempts_per_ip' => 40,
         'login_lockout_seconds' => 900,
         'bulk_action_max' => 100,
-        'impersonation_ttl_minutes' => 20,
+        'impersonation_ttl_minutes' => 15,
+        // The hand-off code is single use and only has to survive one redirect.
+        'impersonation_code_ttl_seconds' => 60,
         'impersonation_reason_min_length' => 10,
         'impersonation_reason_max_length' => 500,
         'pending_review_count_cache_seconds' => 300,

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { User } from '@/lib/api/types';
+import { isImpersonating } from '@/lib/auth/impersonation';
 import {
   clearAuthNonReactive,
   getAccessToken,
@@ -79,5 +80,24 @@ describe('auth store', () => {
   it('setPhoneVerified is a no-op without a signed-in user', () => {
     setPhoneVerifiedNonReactive(true);
     expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  describe('impersonation flag', () => {
+    it('is set only by a borrowed sign-in', () => {
+      useAuthStore.getState().setAuth({ user: fakeUser, accessToken: 'AT', impersonating: 'Tester' });
+      expect(isImpersonating()).toBe(true);
+    });
+
+    it('ends with the sign-out', () => {
+      useAuthStore.getState().setAuth({ user: fakeUser, accessToken: 'AT', impersonating: 'Tester' });
+      clearAuthNonReactive();
+      expect(isImpersonating()).toBe(false);
+    });
+
+    it('ends when a normal sign-in replaces the session', () => {
+      useAuthStore.getState().setAuth({ user: fakeUser, accessToken: 'AT', impersonating: 'Tester' });
+      useAuthStore.getState().setAuth({ user: fakeUser, accessToken: 'OTHER' });
+      expect(isImpersonating()).toBe(false);
+    });
   });
 });

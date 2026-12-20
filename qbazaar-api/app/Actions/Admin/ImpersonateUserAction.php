@@ -6,36 +6,36 @@ namespace App\Actions\Admin;
 
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogger;
-use Illuminate\Support\Carbon;
-use Laravel\Sanctum\NewAccessToken;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
- * Mints a short-lived access token for browsing the marketplace as a user.
- * No refresh token is issued, so the borrowed session cannot outlive the TTL.
+ * Starts a borrowed session: records the staff member's reason and returns a
+ * one-time code. The web app trades the code for the short-lived token
+ * (ExchangeImpersonationCodeAction), so no bearer token ever travels in a URL.
  */
 class ImpersonateUserAction
 {
-    public const TOKEN_NAME = 'impersonation';
+    public const CODE_CACHE_PREFIX = 'impersonation:code:';
 
     public function __construct(private readonly AdminAuditLogger $audit) {}
 
-    public function execute(User $admin, User $user, string $reason, ?string $ip): NewAccessToken
+    public function execute(User $admin, User $user, string $reason, ?string $ip): string
     {
-        $expiresAt = Carbon::now()->addMinutes((int) config('qbazaar.admin.impersonation_ttl_minutes'));
+        $code = Str::random(64);
 
-        $token = $user->createToken(self::TOKEN_NAME, ['*'], $expiresAt);
-        $token->accessToken->forceFill([
-            'ip_address' => $ip,
-            'device_label' => self::TOKEN_NAME,
-        ])->save();
+        // Only a hash is stored: a cache dump must not yield a usable code.
+        Cache::put(
+            self::CODE_CACHE_PREFIX . hash('sha256', $code),
+            ['admin_id' => $admin->getKey(), 'user_id' => $user->getKey()],
+            now()->addSeconds((int) config('qbazaar.admin.impersonation_code_ttl_seconds')),
+        );
 
         $this->audit->record($admin, 'admin.users.impersonated', $user, [
             'reason' => $reason,
-            'token_id' => $token->accessToken->getKey(),
-            'expires_at' => $expiresAt->toIso8601String(),
             'ip' => $ip,
         ]);
 
-        return $token;
+        return $code;
     }
 }

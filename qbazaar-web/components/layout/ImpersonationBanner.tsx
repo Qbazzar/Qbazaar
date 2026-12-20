@@ -10,15 +10,17 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { logout } from '@/lib/api/auth';
 import { IMPERSONATION_KEY } from '@/lib/auth/impersonation';
-import { clearAuthNonReactive } from '@/store/auth';
+import { clearAuthNonReactive, useAuthStore } from '@/store/auth';
 import { t } from '@/lib/i18n/messages';
 
 export function ImpersonationBanner() {
   const [name, setName] = useState<string | null>(null);
+  const user = useAuthStore((s) => s.user);
 
+  // Re-read on every sign-in or sign-out so the bar follows the session.
   useEffect(() => {
     setName(sessionStorage.getItem(IMPERSONATION_KEY));
-  }, []);
+  }, [user]);
 
   if (!name) return null;
 

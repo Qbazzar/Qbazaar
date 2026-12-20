@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\V1\Auth\DeviceCodeResendController;
 use App\Http\Controllers\Api\V1\Auth\DeviceVerificationController;
 use App\Http\Controllers\Api\V1\Auth\EmailCodeController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
+use App\Http\Controllers\Api\V1\Auth\ImpersonationExchangeController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
@@ -229,6 +230,10 @@ Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
     Route::post('/device/resend', DeviceCodeResendController::class)
         ->middleware('throttle:device-resend')
         ->name('device.resend');
+
+    Route::post('/impersonation/exchange', ImpersonationExchangeController::class)
+        ->middleware('throttle:auth')
+        ->name('impersonation.exchange');
 
     Route::post('/social/{provider}', SocialSignInController::class)
         ->middleware('throttle:auth')
