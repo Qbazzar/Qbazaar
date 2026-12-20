@@ -11,6 +11,18 @@
       "head": "c4cc9cbbd1043d1ec12989b05ed2665c04c54dcc"
     },
     "findings": {
+      "28daefb4179a": {"severity":"medium","what":"enter-code 1440 en auth-card > t:resend opacity"},
+      "043226e64e85": {"severity":"medium","what":"enter-code 1440 en inv:enterCode.resend.link cursor"},
+      "fafcbfba173e": {"severity":"medium","what":"enter-code 1440 en inv:enterCode.resend.link opacity"},
+      "00f8e3487f6d": {"severity":"medium","what":"enter-code 1440 en text:resend cursor"},
+      "e6722d51a1db": {"severity":"medium","what":"enter-code 390 en auth-card > t:resend opacity"},
+      "8a73cb5d1937": {"severity":"medium","what":"enter-code 390 en inv:enterCode.resend.link cursor"},
+      "744280299c0d": {"severity":"medium","what":"enter-code 390 en inv:enterCode.resend.link opacity"},
+      "cee7a8ad790f": {"severity":"medium","what":"enter-code 390 en text:resend cursor"},
+      "e70d3553e949": {"severity":"medium","what":"enter-code 744 en auth-card > t:resend opacity"},
+      "cc595420a606": {"severity":"medium","what":"enter-code 744 en inv:enterCode.resend.link cursor"},
+      "b53415c64485": {"severity":"medium","what":"enter-code 744 en inv:enterCode.resend.link opacity"},
+      "09993ca76617": {"severity":"medium","what":"enter-code 744 en text:resend cursor"},
       "ba9e47d2708b": {"severity":"medium","what":"account 390 en footer pixel-mismatch","why":"Footer content (link groups, wording, contact lines) replaced per the owner's PDF; only the pixels of the changed content differ, footer styling is unchanged."},
       "5cd4fe3ecae3": {"severity":"medium","what":"account 390 en inv:acct.nav.profile missing-control"},
       "140a318cc016": {"severity":"medium","what":"account 390 en text:profile settings border-radius"},
