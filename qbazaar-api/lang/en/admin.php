@@ -21,6 +21,8 @@ return [
         'account_inactive' => 'This account is not active. Contact an administrator.',
         'password_change_required' => 'Choose a new password before continuing.',
         'password_reused' => 'The new password must differ from the current one.',
+        'current_password_required' => 'Enter your current password to change your email or password.',
+        'current_password_wrong' => 'The current password is incorrect.',
     ],
 
     'dashboard' => [

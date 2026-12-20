@@ -9,6 +9,7 @@ use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\LoginAttemptLimiter;
+use App\Services\Auth\MemberSignInThrottle;
 use App\Services\Auth\RefreshTokenService;
 use App\Services\Auth\TrustedDeviceService;
 use App\Services\Demo\DemoAccountGuard;
@@ -16,6 +17,7 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 
 /**
  * Completes the password-reset flow.
@@ -39,7 +41,7 @@ class ResetPasswordAction
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
         private readonly TrustedDeviceService $trustedDevices,
-        private readonly LoginAttemptLimiter $loginAttempts,
+        private readonly MemberSignInThrottle $signInThrottle,
         private readonly AccountFinder $accounts,
         private readonly DemoAccountGuard $demo,
     ) {}
@@ -71,6 +73,8 @@ class ResetPasswordAction
 
                 $user->forceFill([
                     'password' => $plain, // hashed via $casts
+                    // A remember-me cookie minted before the reset must not keep signing in.
+                    'remember_token' => Str::random(60),
                 ])->save();
 
                 $this->refreshTokens->burnAllForUser($user);
@@ -80,7 +84,10 @@ class ResetPasswordAction
                 // Pushes must stop when sessions are burned — drop FCM tokens too.
                 $user->deviceTokens()->delete();
 
-                $this->loginAttempts->clearForUser($user);
+                foreach (array_filter([$user->email, $user->phone]) as $identifier) {
+                    $this->signInThrottle->clearForAccount($identifier);
+                }
+
                 LoginAttemptLimiter::forStepUp()->clear($user->id);
 
                 Event::dispatch(new PasswordReset($user));

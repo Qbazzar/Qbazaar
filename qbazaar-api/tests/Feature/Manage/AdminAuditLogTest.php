@@ -67,6 +67,7 @@ it('never stores submitted passwords in the audit log', function (): void {
     actingAs($this->admin)->put('/admin/profile', [
         'full_name' => 'New Name',
         'email' => $this->admin->email,
+        'current_password' => 'password',
         'password' => 'a-brand-new-secret',
         'password_confirmation' => 'a-brand-new-secret',
     ])->assertRedirect();
@@ -75,6 +76,7 @@ it('never stores submitted passwords in the audit log', function (): void {
 
     expect($input)->toHaveKey('full_name')
         ->not->toHaveKey('password')
+        ->not->toHaveKey('current_password')
         ->not->toHaveKey('password_confirmation')
         ->not->toHaveKey('_token');
 });

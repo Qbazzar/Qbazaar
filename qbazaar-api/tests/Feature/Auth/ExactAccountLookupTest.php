@@ -19,7 +19,7 @@ use App\Notifications\OtpNotification;
 use App\Notifications\PasswordResetNotification;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
-use App\Services\Auth\LoginAttemptLimiter;
+use App\Services\Auth\MemberSignInThrottle;
 use App\Services\Auth\OtpService;
 use App\Services\Auth\Social\SocialIdentity;
 use App\Services\Auth\Social\SocialTokenVerifier;
@@ -115,23 +115,23 @@ describe('password sign-in', function (): void {
 
 describe('keys and lookups share one normaliser', function (): void {
     it('counts spellings of the same typed address as one lock', function (): void {
-        $limiter = app(LoginAttemptLimiter::class);
+        $throttle = app(MemberSignInThrottle::class);
 
         foreach (range(1, (int) config('qbazaar.auth.max_login_attempts')) as $ignored) {
-            $limiter->recordFailure(' Login@Example.qa');
+            $throttle->recordFailure(' Login@Example.qa', '127.0.0.1');
         }
 
-        expect(exactErrorCode(fn () => $limiter->ensureNotLockedOut('login@example.qa')))->toBe(ErrorCode::AUTH_RATE_LIMITED);
+        expect($throttle->lockedForSeconds('login@example.qa', '127.0.0.1'))->toBeGreaterThan(0);
     });
 
     it('keeps an alternate spelling on its own lock', function (): void {
-        $limiter = app(LoginAttemptLimiter::class);
+        $throttle = app(MemberSignInThrottle::class);
 
         foreach (range(1, (int) config('qbazaar.auth.max_login_attempts')) as $ignored) {
-            $limiter->recordFailure('lógin@example.qa');
+            $throttle->recordFailure('lógin@example.qa', '127.0.0.1');
         }
 
-        expect(exactErrorCode(fn () => $limiter->ensureNotLockedOut('login@example.qa')))->toBeNull();
+        expect($throttle->lockedForSeconds('login@example.qa', '127.0.0.1'))->toBeNull();
     });
 
     it('finds only the exact account', function (): void {

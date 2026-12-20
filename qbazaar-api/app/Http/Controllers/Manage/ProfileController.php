@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Manage;
 
+use App\Actions\Admin\UpdateStaffProfileAction;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Admin\TwoFactor\StaffTwoFactorService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -32,7 +32,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request, UpdateStaffProfileAction $updateProfile): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -40,6 +40,7 @@ class ProfileController extends Controller
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'current_password' => ['nullable', 'string'],
             'password' => [
                 Rule::requiredIf($user->must_change_password),
                 'nullable',
@@ -53,15 +54,13 @@ class ProfileController extends Controller
             ],
         ]);
 
-        $user->full_name = $data['full_name'];
-        $user->email = $data['email'];
-
-        if (! empty($data['password'])) {
-            $user->password = Hash::make($data['password']);
-            $user->must_change_password = false;
-        }
-
-        $user->save();
+        $updateProfile->execute(
+            $user,
+            $data['full_name'],
+            $data['email'],
+            $data['password'] ?? null,
+            $data['current_password'] ?? null,
+        );
 
         return back()->with('status', __('admin.flash.profile_updated'));
     }

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Manage;
 use App\Actions\Admin\LoginStaffAction;
 use App\Enums\StaffLoginOutcome;
 use App\Http\Controllers\Controller;
+use App\Services\Admin\AdminAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,8 +45,14 @@ class AuthController extends Controller
         return redirect()->intended(route('admin.dashboard'));
     }
 
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request, AdminAuditLogger $audit): RedirectResponse
     {
+        $user = $request->user();
+
+        if ($user !== null) {
+            $audit->recordSignIn('admin.logout', $user, (string) $request->ip());
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

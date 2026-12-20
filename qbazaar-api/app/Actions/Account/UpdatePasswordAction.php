@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Account\StepUpVerifier;
 use App\Services\Auth\RefreshTokenService;
 use App\Services\Demo\DemoAccountGuard;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -50,7 +51,7 @@ class UpdatePasswordAction
 
         // Mutate password — the 'hashed' cast on User does the hashing for us.
         // Using forceFill so this works regardless of $fillable hygiene.
-        $user->forceFill(['password' => $newPassword])->save();
+        $user->forceFill(['password' => $newPassword, 'remember_token' => Str::random(60)])->save();
 
         // The current session's refresh token survives, or this device would
         // be signed out as soon as its access token expires.

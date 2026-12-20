@@ -64,7 +64,11 @@ return [
         'refresh_lock_wait_seconds' => 3,
         // How stale a session's last_used_at may get before a request rewrites it.
         'token_last_used_write_minutes' => 5,
+        // Failed password sign-ins per account + IP, per account from any IP
+        // and per IP across accounts, each within the lockout window.
         'max_login_attempts' => 5,
+        'max_login_attempts_per_account' => 20,
+        'max_login_attempts_per_ip' => 40,
         'login_lockout_minutes' => 15,
 
         // Password sign-in stays on while the clients move to email codes;
@@ -552,9 +556,13 @@ return [
     |--------------------------------------------------------------------------
     | Failed sign-ins are counted per email + IP, so an attacker guessing a
     | password cannot also lock the real staff member out from their network.
+    | The wider per-email and per-IP ceilings slow guessing spread over many
+    | addresses or many emails.
     */
     'admin' => [
         'login_max_attempts' => 5,
+        'login_max_attempts_per_account' => 20,
+        'login_max_attempts_per_ip' => 40,
         'login_lockout_seconds' => 900,
         'bulk_action_max' => 100,
         'impersonation_ttl_minutes' => 20,

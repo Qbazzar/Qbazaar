@@ -6,18 +6,13 @@ namespace App\Services\Auth;
 
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
-use App\Models\User;
 use App\Support\IdentifierNormalizer;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * Locks an account identifier after repeated failed sign-ins, whatever IP
- * they come from, so credential stuffing spread across many addresses still
- * stops after a few guesses. The per-IP `auth` route limiter covers the
- * opposite case.
- *
- * forStepUp() keeps a separate count, per account, of wrong current
- * passwords typed to confirm an account change.
+ * Locks a key after repeated wrong passwords typed to confirm an account
+ * change. forStepUp() keeps that count per account, whatever IP it comes
+ * from. Password sign-in has its own throttle (MemberSignInThrottle).
  */
 class LoginAttemptLimiter
 {
@@ -62,17 +57,6 @@ class LoginAttemptLimiter
     public function clear(string $identifier): void
     {
         RateLimiter::clear($this->key($identifier));
-    }
-
-    /**
-     * Lifts the lock on every name the account can be signed in by, for
-     * flows that prove ownership more strongly than a password does.
-     */
-    public function clearForUser(User $user): void
-    {
-        foreach (array_filter([$user->email, $user->phone]) as $identifier) {
-            $this->clear($identifier);
-        }
     }
 
     private function maxAttempts(): int

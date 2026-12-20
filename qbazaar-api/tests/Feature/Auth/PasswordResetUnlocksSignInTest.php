@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Services\Auth\LoginAttemptLimiter;
+use App\Services\Auth\MemberSignInThrottle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -15,10 +16,10 @@ uses(RefreshDatabase::class);
 
 function lockOut(string $identifier): void
 {
-    $limiter = app(LoginAttemptLimiter::class);
+    $throttle = app(MemberSignInThrottle::class);
 
     foreach (range(1, (int) config('qbazaar.auth.max_login_attempts')) as $ignored) {
-        $limiter->recordFailure($identifier);
+        $throttle->recordFailure($identifier, '127.0.0.1');
     }
 }
 
@@ -87,4 +88,12 @@ it('lifts a locked step-up password check as well', function (): void {
 
     $stepUp->ensureNotLockedOut($this->user->id);
     expect($stepUp->lockedForSeconds($this->user->id))->toBe(0);
+});
+
+it('retires remember-me cookies minted before the reset', function (): void {
+    $before = $this->user->fresh()->remember_token;
+
+    resetPasswordFor($this->user);
+
+    expect($this->user->fresh()->remember_token)->not->toBe($before)->not->toBeNull();
 });

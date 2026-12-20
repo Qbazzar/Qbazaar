@@ -325,6 +325,7 @@ describe('trusted browsers', function (): void {
             $this->put(route('admin.profile.update'), [
                 'full_name' => $user->full_name,
                 'email' => $user->email,
+                'current_password' => 'correct-horse',
                 'password' => 'battery-staple-horse',
                 'password_confirmation' => 'battery-staple-horse',
             ])->assertSessionHasNoErrors();

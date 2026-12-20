@@ -6,16 +6,18 @@ namespace App\Actions\Admin;
 
 use App\Enums\StaffLoginOutcome;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
 use App\Services\Admin\TwoFactor\PendingTwoFactorLogin;
 use App\Services\Admin\TwoFactor\StaffTwoFactorService;
 use App\Services\Admin\TwoFactor\TrustedBrowser;
 use App\Services\Auth\AccountFinder;
+use App\Services\Auth\StaffSignInThrottle;
+use App\Support\DummyPasswordCheck;
 use App\Support\IdentifierNormalizer;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -34,6 +36,9 @@ class LoginStaffAction
         private readonly TrustedBrowser $trustedBrowser,
         private readonly PendingTwoFactorLogin $pending,
         private readonly AccountFinder $accounts,
+        private readonly StaffSignInThrottle $throttle,
+        private readonly DummyPasswordCheck $dummyCheck,
+        private readonly AdminAuditLogger $audit,
     ) {}
 
     /**
@@ -41,9 +46,9 @@ class LoginStaffAction
      */
     public function execute(Request $request, string $email, string $password, bool $remember): StaffLoginOutcome
     {
-        $throttleKey = $this->throttleKey($email, (string) $request->ip());
+        $ip = (string) $request->ip();
 
-        $this->ensureNotLockedOut($request, $throttleKey);
+        $this->ensureNotLockedOut($request, $email, $ip);
 
         $guard = Auth::guard('web');
         if (! $guard instanceof SessionGuard) {
@@ -51,19 +56,15 @@ class LoginStaffAction
         }
 
         $credentials = ['email' => IdentifierNormalizer::normalize($email), 'password' => $password];
-        $user = $this->accounts->byEmail($email);
+        $user = $this->verifiedStaff($guard, $credentials);
 
-        if ($user !== null && ! $guard->getProvider()->validateCredentials($user, $credentials)) {
-            $user = null;
-        }
-
-        if (! $user instanceof User || ! $user->isStaff() || ! $user->status->canLogin()) {
-            RateLimiter::hit($throttleKey, (int) config('qbazaar.admin.login_lockout_seconds'));
+        if ($user === null) {
+            $this->recordFailure($email, $ip);
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
-        RateLimiter::clear($throttleKey);
+        $this->throttle->clear($email, $ip);
         $guard->getProvider()->rehashPasswordIfRequired($user, $credentials);
         $request->session()->regenerate();
 
@@ -75,26 +76,54 @@ class LoginStaffAction
         }
 
         $guard->login($user, $remember);
+        $this->audit->recordSignIn('admin.login.succeeded', $user, $ip);
 
         return StaffLoginOutcome::AUTHENTICATED;
     }
 
-    private function ensureNotLockedOut(Request $request, string $throttleKey): void
+    /**
+     * Wrong password, unknown email, non-staff and inactive accounts all come
+     * back as null; an unknown email still pays for a password check.
+     *
+     * @param array{email: string, password: string} $credentials
+     */
+    private function verifiedStaff(SessionGuard $guard, array $credentials): ?User
     {
-        if (! RateLimiter::tooManyAttempts($throttleKey, (int) config('qbazaar.admin.login_max_attempts'))) {
+        $user = $this->accounts->byEmail($credentials['email']);
+
+        if ($user === null) {
+            $this->dummyCheck->run($credentials['password']);
+
+            return null;
+        }
+
+        if (! $guard->getProvider()->validateCredentials($user, $credentials)) {
+            return null;
+        }
+
+        return $user->isStaff() && $user->status->canLogin() ? $user : null;
+    }
+
+    private function recordFailure(string $email, string $ip): void
+    {
+        $this->audit->recordSignIn('admin.login.failed', null, $ip, $email);
+
+        // Logged once, by the miss that closes the door, not by every refused try.
+        if ($this->throttle->recordFailure($email, $ip)) {
+            $this->audit->recordSignIn('admin.login.locked_out', null, $ip, $email);
+        }
+    }
+
+    private function ensureNotLockedOut(Request $request, string $email, string $ip): void
+    {
+        $seconds = $this->throttle->lockedForSeconds($email, $ip);
+
+        if ($seconds === null) {
             return;
         }
 
         event(new Lockout($request));
 
-        throw ValidationException::withMessages([
-            'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($throttleKey)]),
-        ]);
-    }
-
-    private function throttleKey(string $email, string $ip): string
-    {
-        // Hashed so the key is the same for every spelling of the address.
-        return 'admin-login:' . hash('sha256', IdentifierNormalizer::normalize($email)) . '|' . $ip;
+        throw ValidationException::withMessages(['email' => __('auth.throttle', ['seconds' => $seconds])]);
     }
 }
