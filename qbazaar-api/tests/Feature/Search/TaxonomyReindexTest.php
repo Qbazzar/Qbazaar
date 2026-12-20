@@ -23,15 +23,15 @@ beforeEach(function (): void {
 it('queues a reindex of the ads below a category that moves or changes its slug', function (array $changes, bool $queued): void {
     Queue::fake();
 
-    app(TaxonomyEditor::class)->update(User::factory()->create(), $this->child, $changes($this));
+    app(TaxonomyEditor::class)->update(User::factory()->create(), $this->child, $changes);
 
     $queued
         ? Queue::assertPushed(ReindexTaxonomyAdsJob::class, fn (ReindexTaxonomyAdsJob $job): bool => $job->nodeId === $this->child->id)
         : Queue::assertNotPushed(ReindexTaxonomyAdsJob::class);
 })->with([
-    'new parent' => [fn ($t) => ['parent_id' => null], true],
-    'new slug' => [fn ($t) => ['slug' => 'renamed-slug'], true],
-    'order only' => [fn ($t) => ['order' => 99], false],
+    'new parent' => [['parent_id' => null], true],
+    'new slug' => [['slug' => 'renamed-slug'], true],
+    'order only' => [['order' => 99], false],
 ]);
 
 it('sends the active ads of the whole subtree to the index', function (): void {
