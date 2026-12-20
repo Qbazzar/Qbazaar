@@ -65,7 +65,7 @@ class ScopeImpersonationTokens
     private function record(Request $request, PersonalAccessToken $token, int $status): void
     {
         $adminId = $this->staffId($token);
-        $admin = $adminId === null ? null : User::find($adminId);
+        $admin = $adminId === null ? null : User::query()->find($adminId);
 
         if (! $admin instanceof User) {
             return;
@@ -79,11 +79,11 @@ class ScopeImpersonationTokens
         ]);
     }
 
-    private function staffId(PersonalAccessToken $token): ?int
+    private function staffId(PersonalAccessToken $token): ?string
     {
         foreach ((array) $token->abilities as $ability) {
             if (is_string($ability) && str_starts_with($ability, Impersonation::STAFF_ABILITY_PREFIX)) {
-                return (int) substr($ability, strlen(Impersonation::STAFF_ABILITY_PREFIX));
+                return substr($ability, strlen(Impersonation::STAFF_ABILITY_PREFIX));
             }
         }
 
