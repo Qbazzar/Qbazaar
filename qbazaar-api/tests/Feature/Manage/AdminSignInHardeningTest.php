@@ -191,6 +191,8 @@ describe('other sessions', function (): void {
         $this->get(route('admin.dashboard'))->assertOk();
 
         $this->staff->forceFill(['password' => 'brand-new-password-1'])->save();
+        // A real second request starts with no user loaded; the test app keeps one.
+        $this->app['auth']->forgetGuards();
 
         $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
     });

@@ -72,7 +72,8 @@ describe('sign-in', function (): void {
         demoLogin($email, $this->demoPassword(DemoAccount::BUYER_1), '203.0.113.10')->assertOk();
     });
 
-    it('still locks a real account after repeated failures', function (): void {
+    it('still locks a real account after repeated failures from many addresses', function (): void {
+        config(['qbazaar.auth.max_login_attempts_per_account' => 6]);
         $real = User::factory()->create(['email' => 'real@example.qa']);
 
         foreach (range(1, 6) as $i) {
