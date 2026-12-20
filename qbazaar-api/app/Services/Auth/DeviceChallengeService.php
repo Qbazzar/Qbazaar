@@ -248,7 +248,7 @@ class DeviceChallengeService
     {
         try {
             $user->notifyNow($channel === DeviceCodeChannel::SMS
-                ? new OtpNotification($user->phone, $otp->rawCode, $otp->expiresIn, OtpPurpose::NEW_DEVICE, reportFailure: true)
+                ? new OtpNotification((string) $user->phone, $otp->rawCode, $otp->expiresIn, OtpPurpose::NEW_DEVICE, reportFailure: true)
                 : new NewDeviceEmailCodeNotification($otp->rawCode, $otp->expiresIn));
         } catch (SmsSendException) {
             return false;

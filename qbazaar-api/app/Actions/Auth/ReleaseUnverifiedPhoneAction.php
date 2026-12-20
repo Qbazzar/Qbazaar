@@ -17,7 +17,7 @@ class ReleaseUnverifiedPhoneAction
     /**
      * @return int how many accounts lost the number
      */
-    public function execute(string $phone, ?int $exceptUserId = null): int
+    public function execute(string $phone, string|int|null $exceptUserId = null): int
     {
         return User::query()
             ->withTrashed()
@@ -27,7 +27,7 @@ class ReleaseUnverifiedPhoneAction
             ->update(['phone' => null]);
     }
 
-    public function isVerifiedElsewhere(string $phone, ?int $exceptUserId = null): bool
+    public function isVerifiedElsewhere(string $phone, string|int|null $exceptUserId = null): bool
     {
         return User::query()
             ->withTrashed()
