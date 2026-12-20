@@ -32,7 +32,7 @@ it('answers AUTH_007 when a concurrent sign-up already took the email', function
 });
 
 it('answers AUTH_008 when a concurrent sign-up already took the phone', function (): void {
-    User::factory()->create(['phone' => '+97455000111']);
+    User::factory()->phoneVerified()->create(['phone' => '+97455000111']);
 
     expect(fn () => registerViaAction('new@example.qa', '+97455000111'))
         ->toThrow(fn (DomainException $e) => expect($e->errorCode)->toBe(ErrorCode::AUTH_PHONE_EXISTS));

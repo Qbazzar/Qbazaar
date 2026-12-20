@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Account;
 
+use App\Actions\Auth\ReleaseUnverifiedPhoneAction;
 use App\Enums\OtpPurpose;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
@@ -19,7 +20,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ConfirmPhoneChangeAction
 {
-    public function __construct(private readonly OtpService $otp) {}
+    public function __construct(
+        private readonly OtpService $otp,
+        private readonly ReleaseUnverifiedPhoneAction $releasePhone,
+    ) {}
 
     public function execute(User $user, string $code): User
     {
@@ -35,9 +39,11 @@ class ConfirmPhoneChangeAction
             DB::transaction(function () use ($user, $newPhone): void {
                 User::query()->whereKey($user->id)->lockForUpdate()->value('id');
 
-                if (User::query()->withTrashed()->where('phone', $newPhone)->whereKeyNot($user->id)->exists()) {
+                if ($this->releasePhone->isVerifiedElsewhere($newPhone, $user->id)) {
                     throw new DomainException(ErrorCode::AUTH_PHONE_EXISTS);
                 }
+
+                $this->releasePhone->execute($newPhone, $user->id);
 
                 $user->forceFill(['phone' => $newPhone, 'phone_verified' => true])->save();
             });

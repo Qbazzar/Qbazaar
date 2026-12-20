@@ -148,7 +148,7 @@ class DeviceChallengeService
      */
     public function recipientFor(User $user, DeviceCodeChannel $channel): string
     {
-        return $channel === DeviceCodeChannel::SMS ? $user->phone : strtolower($user->email);
+        return $channel === DeviceCodeChannel::SMS ? (string) $user->phone : strtolower($user->email);
     }
 
     /**
@@ -160,7 +160,7 @@ class DeviceChallengeService
     {
         $channels = [];
 
-        if ($user->phone_verified && $user->phone !== '') {
+        if ($user->phone_verified && (string) $user->phone !== '') {
             $channels[] = DeviceCodeChannel::SMS;
         }
 
@@ -308,7 +308,9 @@ class DeviceChallengeService
     private function mask(User $user, DeviceCodeChannel $channel): string
     {
         if ($channel === DeviceCodeChannel::SMS) {
-            return substr($user->phone, 0, 4) . str_repeat('*', max(0, strlen($user->phone) - 7)) . substr($user->phone, -3);
+            $phone = (string) $user->phone;
+
+            return substr($phone, 0, 4) . str_repeat('*', max(0, strlen($phone) - 7)) . substr($phone, -3);
         }
 
         [$local, $domain] = explode('@', $user->email, 2) + [1 => ''];

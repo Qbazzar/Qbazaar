@@ -93,7 +93,7 @@ it('spends a ticket only once', function (): void {
 });
 
 it('keeps the ticket usable when the first phone number was taken', function (): void {
-    User::factory()->create(['phone' => '+97455777888']);
+    User::factory()->phoneVerified()->create(['phone' => '+97455777888']);
     $ticket = app(SocialSignUpTicket::class)->issue($this->verifier->identities['google:good-token']);
 
     postJson('/api/v1/auth/social/google', ['ticket' => $ticket, ...webSignUpDetails()])->assertStatus(422);
