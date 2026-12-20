@@ -24,18 +24,18 @@ const STATIC_TTL: CacheTtl = { sMaxAge: 3600, staleWhileRevalidate: 86400 };
 /**
  * The allow-list: a path pattern per public page and its TTL. Anything not
  * matching (api, account, checkout, post-ad, auth pages, search, /ads/{id}/buy
- * and /offer, help search ...) is never marked.
+ * and /offer, help search, `.rsc` files ...) is never marked.
  */
 const ROUTES: ReadonlyArray<{ pattern: RegExp; ttl: CacheTtl }> = [
   { pattern: /^\/$/, ttl: LISTING_TTL },
   { pattern: /^\/categories$/, ttl: LISTING_TTL },
-  { pattern: /^\/c\/[^/]+$/, ttl: LISTING_TTL },
-  { pattern: /^\/ads\/[^/]+$/, ttl: RECORD_TTL },
-  { pattern: /^\/u\/[^/]+$/, ttl: RECORD_TTL },
+  { pattern: /^\/c\/[^/.]+$/, ttl: LISTING_TTL },
+  { pattern: /^\/ads\/[^/.]+$/, ttl: RECORD_TTL },
+  { pattern: /^\/u\/[^/.]+$/, ttl: RECORD_TTL },
   { pattern: /^\/companies$/, ttl: RECORD_TTL },
-  { pattern: /^\/p\/[^/]+$/, ttl: STATIC_TTL },
+  { pattern: /^\/p\/[^/.]+$/, ttl: STATIC_TTL },
   { pattern: /^\/help$/, ttl: STATIC_TTL },
-  { pattern: /^\/help\/(articles|c)\/[^/]+$/, ttl: STATIC_TTL },
+  { pattern: /^\/help\/(articles|c)\/[^/.]+$/, ttl: STATIC_TTL },
 ];
 
 /** The only query strings that are cached: the first listing pages. */

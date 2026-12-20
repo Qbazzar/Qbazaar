@@ -59,6 +59,8 @@ describe('edgeCacheTtl: what stays private', () => {
     '/help/search',
     '/c/cars/extra',
     '/p/a/b',
+    '/c/cars.segment.rsc',
+    '/ads/01HZ.rsc',
     '/unknown',
   ])('never marks %s', (pathname) => {
     expect(edgeCacheTtl(request({ pathname }))).toBeNull();

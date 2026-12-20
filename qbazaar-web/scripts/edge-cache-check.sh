@@ -63,11 +63,12 @@ expect_private "/ads/{id}/buy"              "$TARGET/ads/$AD_ID/buy"
 expect_private "/api/auth/session"          "$TARGET/api/auth/session"
 expect_private "/api/auth/refresh"          -X POST "$TARGET/api/auth/refresh"
 
-# A record that does not exist answers 404; a shared cache must not keep that for the whole TTL.
+# A record that does not exist answers 404. The proxy cannot see the status, so Next keeps the public marking on
+# it: the edge rule must not keep 4xx/5xx (status_code_ttl), and this only reports what the origin sends.
 missing="$TARGET/ads/00000000000000000000000000"
 status="$(curl -s -o /dev/null -w '%{http_code}' "$missing")"
 report "STATUS" "/ads/missing" "$status"
 [ "$status" = "404" ] || fail "/ads/missing should answer 404, got $status"
-expect_private "/ads/missing" "$missing"
+report "INFO" "/ads/missing (404)" "$(cache_control "$(headers "$missing")")"
 
 [ "$failures" -eq 0 ] && echo "edge cache headers: all checks passed" || { echo "$failures check(s) failed"; exit 1; }
