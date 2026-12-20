@@ -16,6 +16,8 @@ Type=simple
 User=qbazaar
 Group=qbazaar
 WorkingDirectory=/home/qbazaar/qbazaar/qbazaar-api
+# Non-fatal (leading "-"): a missing ev.so only logs a warning and Reverb falls back to the 1024-socket loop.
+ExecStartPre=-/bin/sh -c '/opt/cpanel/ea-php84/root/usr/bin/php -d extension=/usr/local/lib/qbazaar-php/ev.so -r "exit(extension_loaded(\"ev\")?0:1);" || echo "WARNING: ev.so not loaded, Reverb capped at 1024 sockets" >&2'
 ExecStart=/opt/cpanel/ea-php84/root/usr/bin/php -d extension=/usr/local/lib/qbazaar-php/ev.so /home/qbazaar/qbazaar/qbazaar-api/artisan reverb:start --host=127.0.0.1 --port=8080
 Restart=always
 RestartSec=5
