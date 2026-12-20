@@ -46,9 +46,8 @@ use App\Services\Admin\UserDetailTabs;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// The API host has no public page of its own: its root leads staff to the panel.
+Route::redirect('/', '/admin');
 
 /*
 |--------------------------------------------------------------------------
