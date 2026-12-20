@@ -21,7 +21,7 @@ const SQUARE_CAPS = { strokeLinecap: 'butt', strokeLinejoin: 'miter' } as const;
 
 /** The reference's rows (`.qb-btn`): 1.15 line height, and they dim slightly under the pointer. */
 const row = cn(
-  'flex w-full cursor-pointer items-center gap-3 rounded-qb-md bg-qb-surface px-3 py-[11px] text-start text-qb-body-sm leading-[1.15] qb-motion hover:brightness-[.96]',
+  'flex w-full cursor-pointer items-center gap-3 rounded-qb-md px-3 py-[11px] text-start text-qb-body-sm leading-[1.15] qb-motion hover:brightness-[.96]',
   focusRing,
   'focus-visible:-outline-offset-2',
 );
