@@ -9,6 +9,10 @@ name: Cloudflare rules
 #   rollback  puts back the backup of an earlier apply run (apply_run_id)
 # Setup (API token, the cloudflare environment and its two secrets) and the
 # order of runs: deploy/cloudflare/README.md, "Applying from GitHub Actions".
+# The cloudflare environment must exist, with a required reviewer and main as
+# its only deployment branch, BEFORE the two secrets are added: an environment
+# created by the first run has neither, and a manual run could then start from
+# any branch. Creating it is a repository-settings step, not done in code.
 on:
   workflow_dispatch:
     inputs:
@@ -82,7 +86,7 @@ jobs:
           fi
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -104,7 +108,7 @@ jobs:
 
       - name: Upload the backup
         if: inputs.mode != 'plan'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cloudflare-backup-${{ github.run_id }}
           path: ${{ runner.temp }}/cloudflare/now/artifact/cloudflare-backup.json.enc
@@ -120,7 +124,7 @@ jobs:
 
       - name: Download the backup to put back
         if: inputs.mode == 'rollback'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: cloudflare-backup-${{ inputs.apply_run_id }}
           run-id: ${{ inputs.apply_run_id }}
