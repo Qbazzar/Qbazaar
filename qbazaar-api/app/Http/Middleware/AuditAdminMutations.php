@@ -30,6 +30,9 @@ class AuditAdminMutations
 
     private const MAX_VALUE_LENGTH = 500;
 
+    // Routes that only flip a read flag; they would bury the real entries.
+    private const SILENT_ROUTES = ['admin.mail.read'];
+
     public function __construct(private readonly AdminAuditLogger $audit) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -57,7 +60,7 @@ class AuditAdminMutations
 
     private function shouldRecord(Request $request, Response $response): bool
     {
-        if ($request->isMethodSafe() || $this->audit->hasRecorded()) {
+        if ($request->isMethodSafe() || $this->audit->hasRecorded() || in_array($request->route()?->getName(), self::SILENT_ROUTES, true)) {
             return false;
         }
 

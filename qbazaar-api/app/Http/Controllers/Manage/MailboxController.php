@@ -14,6 +14,7 @@ use App\Services\Mailbox\MailboxUnavailableException;
 use App\Services\Mailbox\MailMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -64,10 +65,6 @@ class MailboxController extends Controller
 
         abort_if($messages === [], 404);
 
-        if (collect($messages)->contains(fn (MailMessage $m): bool => ! $m->read)) {
-            $this->mailbox->markRead($thread);
-        }
-
         $imagesFor = (string) $request->query('images');
 
         return view('admin.mail.show', [
@@ -81,7 +78,19 @@ class MailboxController extends Controller
             'subject' => $messages[0]->subject,
             'replyTo' => $this->replyTarget($messages),
             'idempotency' => (string) Str::uuid(),
+            'markReadUrl' => collect($messages)->contains(fn (MailMessage $m): bool => ! $m->read)
+                ? route('admin.mail.read', $thread)
+                : null,
         ]);
+    }
+
+    /** Opening a thread is a GET and must not change anything; the page calls this once it has rendered. */
+    public function markRead(string $thread): Response
+    {
+        $this->guard($thread);
+        $this->mailbox->markRead($thread);
+
+        return response()->noContent();
     }
 
     public function reply(Request $request, string $thread): RedirectResponse

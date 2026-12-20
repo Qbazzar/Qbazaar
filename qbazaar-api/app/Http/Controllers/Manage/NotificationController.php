@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\View\View;
@@ -15,14 +16,16 @@ class NotificationController extends Controller
     public function index(Request $request): View
     {
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
         $read = $request->string('read')->toString();
 
         $notifications = DatabaseNotification::query()
             ->when(
-                $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
-                    $inner->where('data->title', 'like', "%{$search}%")
-                        ->orWhere('type', 'like', "%{$search}%");
+                $term !== null,
+                fn ($query) => $query->where(function ($inner) use ($like): void {
+                    $inner->where('data->title', 'like', $like)
+                        ->orWhere('type', 'like', $like);
                 }),
             )
             ->when($read === 'read', fn ($query) => $query->whereNotNull('read_at'))

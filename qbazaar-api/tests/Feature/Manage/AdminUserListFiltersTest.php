@@ -51,3 +51,21 @@ it('filters users active within seven days', function (): void {
 
     expect(listedUserIds(['active' => '9999']))->toContain($stale->id);
 });
+
+it('ignores a one-letter search instead of scanning every account', function (): void {
+    $first = User::factory()->create(['full_name' => 'Zed Alpha']);
+    $second = User::factory()->create(['full_name' => 'Omar Beta']);
+
+    expect(listedUserIds(['q' => 'Z']))->toContain($first->id, $second->id)
+        ->and(listedUserIds(['q' => 'Zed']))->toContain($first->id)->not->toContain($second->id);
+});
+
+it('matches an email or a phone from its first character', function (): void {
+    $wanted = User::factory()->create(['email' => 'rania@example.test', 'phone' => '+97455123456']);
+    $other = User::factory()->create(['email' => 'omar@example.test', 'phone' => '+97466000111']);
+
+    expect(listedUserIds(['q' => 'rania@']))->toContain($wanted->id)->not->toContain($other->id)
+        ->and(listedUserIds(['q' => 'ania@']))->not->toContain($wanted->id)
+        ->and(listedUserIds(['q' => '55123']))->toContain($wanted->id)->not->toContain($other->id)
+        ->and(listedUserIds(['q' => '+97455']))->toContain($wanted->id)->not->toContain($other->id);
+});

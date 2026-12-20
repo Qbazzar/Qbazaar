@@ -8,6 +8,7 @@ use App\Enums\ModerationRuleLanguage;
 use App\Enums\ModerationRuleType;
 use App\Http\Controllers\Controller;
 use App\Models\ModerationRule;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -19,6 +20,8 @@ class ModerationRuleController extends Controller
         $type = $request->string('type')->toString();
         $language = $request->string('language')->toString();
         $search = $request->string('q')->toString();
+        $term = SearchTerm::from($search);
+        $like = $term?->contains();
 
         $rules = ModerationRule::query()
             ->when(
@@ -30,8 +33,8 @@ class ModerationRuleController extends Controller
                 fn ($query) => $query->where('language', $language),
             )
             ->when(
-                $search !== '',
-                fn ($query) => $query->where('value', 'like', "%{$search}%"),
+                $term !== null,
+                fn ($query) => $query->where('value', 'like', $like),
             )
             ->latest('updated_at')
             ->paginate(20)
@@ -97,8 +100,8 @@ class ModerationRuleController extends Controller
     public function bulkDestroy(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => ['string'],
+            'ids' => ['required', 'array', 'max:' . (int) config('qbazaar.admin.bulk_action_max')],
+            'ids.*' => ['string', 'ulid', 'distinct'],
         ]);
 
         $count = ModerationRule::whereIn('id', $data['ids'])->delete();

@@ -288,6 +288,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('permission:inbox.view')->group(function () {
             Route::get('mail', [MailboxController::class, 'index'])->name('mail.index');
             Route::get('mail/{thread}', [MailboxController::class, 'show'])->name('mail.show');
+            Route::post('mail/{thread}/read', [MailboxController::class, 'markRead'])->name('mail.read');
             Route::get('mail/{thread}/attachments/{message}/{attachment}', [MailboxController::class, 'attachment'])->name('mail.attachment');
         });
         Route::post('mail/{thread}/reply', [MailboxController::class, 'reply'])->middleware(['permission:inbox.reply', 'throttle:mailbox-reply'])->name('mail.reply');

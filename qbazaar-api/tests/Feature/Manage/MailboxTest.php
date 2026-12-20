@@ -210,7 +210,7 @@ it('retries a server error once and a client error not at all', function (): voi
     Http::assertSentCount(3);
 });
 
-it('opens a thread oldest first, marks it read and offers attachments', function (): void {
+it('opens a thread oldest first and offers attachments without changing its read state', function (): void {
     configureMailbox($this->admin);
     fakeResend();
 
@@ -219,8 +219,19 @@ it('opens a thread oldest first, marks it read and offers attachments', function
     expect(strpos($html, 'buyer@example.test'))->toBeLessThan(strpos($html, 'We are checking.'))
         ->and($html)->toContain('receipt.pdf')->toContain('/attachments/em-1/att-1')
         ->and($html)->toContain('sandbox="allow-popups allow-popups-to-escape-sandbox"')
-        ->and($html)->not->toContain('allow-scripts')->not->toContain('allow-same-origin');
+        ->and($html)->not->toContain('allow-scripts')->not->toContain('allow-same-origin')
+        ->and($html)->toContain(route('admin.mail.read', FAKE_THREAD));
+    Http::assertNotSent(fn ($r) => $r->method() === 'PATCH');
+});
+
+it('marks a thread read on an explicit POST and keeps it out of the audit log', function (): void {
+    configureMailbox($this->admin);
+    fakeResend();
+
+    actingAs($this->admin)->post('/admin/mail/' . FAKE_THREAD . '/read')->assertNoContent();
+
     Http::assertSent(fn ($r) => $r->method() === 'PATCH' && $r['read'] === true);
+    expect(Activity::query()->where('event', 'admin.mail.read')->count())->toBe(0);
 });
 
 it('never lets a script or a remote image reach the page', function (): void {

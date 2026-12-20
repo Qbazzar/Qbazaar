@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use function Pest\Laravel\actingAs;
 
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Concerns\CreatesAds;
 
 uses(RefreshDatabase::class, CreatesAds::class);
@@ -283,6 +284,26 @@ describe('ads.edit', function (): void {
 
         $fresh = $this->ad->fresh();
         expect($fresh->title)->toBe('آيفون 15')->and($fresh->featured)->toBeTrue();
+    });
+
+    it('leaves featured alone when the role may edit ads but not feature them', function (): void {
+        $editor = User::factory()->create()->assignRole('moderator');
+        $editor->roles->first()->revokePermissionTo('ads.feature');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        actingAs($editor);
+
+        $this->get(route('admin.ads.edit', $this->ad))->assertOk()->assertDontSee('name="featured"', false);
+        $this->put(route('admin.ads.update', $this->ad), [
+            'title' => 'آيفون 16',
+            'description' => 'وصف محدّث',
+            'category_id' => $this->ad->category_id,
+            'location_id' => $this->ad->location_id,
+            'price_type' => $this->ad->price_type->value,
+            'featured' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $fresh = $this->ad->fresh();
+        expect($fresh->title)->toBe('آيفون 16')->and($fresh->featured)->toBeFalse();
     });
 
     it('stays within a fixed query budget whatever the length of the history', function (): void {

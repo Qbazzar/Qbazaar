@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Manage\Finance\RejectFinanceRequest;
 use App\Models\CommissionSettlement;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
 use App\Services\Finance\FinanceQueues;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,9 +40,10 @@ class SettlementController extends Controller
     /**
      * The transfer receipt, streamed from the private disk to staff only.
      */
-    public function proof(CommissionSettlement $settlement): StreamedResponse
+    public function proof(CommissionSettlement $settlement, Request $request, AdminAuditLogger $audit): StreamedResponse
     {
         $proof = $settlement->proof() ?? abort(404);
+        $audit->record($this->admin($request), 'admin.settlements.proof_viewed', $settlement, ['media_id' => $proof->getKey()]);
 
         return Storage::disk($proof->disk)->response($proof->getPathRelativeToRoot(), $proof->file_name, [
             'Cache-Control' => 'private, no-store',

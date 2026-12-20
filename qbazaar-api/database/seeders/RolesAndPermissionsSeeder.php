@@ -167,7 +167,6 @@ class RolesAndPermissionsSeeder extends Seeder
         'support.reply',
         'inbox.view',
         'inbox.reply',
-        'notifications.broadcast',
         'companies.view',
     ];
 

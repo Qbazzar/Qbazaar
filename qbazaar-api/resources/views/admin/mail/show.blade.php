@@ -75,3 +75,15 @@
         @endif
     </x-admin.page>
 @endsection
+
+@if (! empty($markReadUrl))
+    @push('admin-scripts')
+        <script>
+            fetch(@json($markReadUrl), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            });
+        </script>
+    @endpush
+@endif

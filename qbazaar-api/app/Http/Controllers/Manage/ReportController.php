@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Admin\Reports\ReportDetailPanels;
 use App\Services\Moderation\ReportSanctions;
 use App\Services\Moderation\ReportWorkflow;
+use App\Support\Admin\SearchTerm;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class ReportController extends Controller
         $status = $request->string('status')->toString();
         $category = $request->string('category')->toString();
         $search = $request->string('q')->toString();
+        $like = SearchTerm::from($search)?->contains();
         $assignee = $request->string('assignee')->toString();
         $escalated = $request->string('escalated')->toString();
 
@@ -58,11 +60,11 @@ class ReportController extends Controller
             )
             ->when(
                 $search !== '',
-                fn ($query) => $query->where(function ($inner) use ($search): void {
+                fn ($query) => $query->where(function ($inner) use ($search, $like): void {
                     $inner->where('target_id', $search)
                         ->orWhere('id', $search)
                         ->orWhere('reference', strtoupper($search))
-                        ->orWhereHas('reporter', fn ($r) => $r->where('full_name', 'like', "%{$search}%"));
+                        ->when($like !== null, fn ($match) => $match->orWhereHas('reporter', fn ($r) => $r->where('full_name', 'like', $like)));
                 }),
             )
             ->latest()

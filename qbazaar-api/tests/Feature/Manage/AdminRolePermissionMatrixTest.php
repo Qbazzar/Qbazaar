@@ -63,7 +63,7 @@ it('refuses the matrix to every role but super_admin', function (string $role): 
     $this->get(route('admin.roles.permissions.edit'))->assertForbidden();
     $this->put(route('admin.roles.permissions.update'), ['permissions' => ['support' => ['users.view']]])->assertForbidden();
 
-    expect(rolePermissions('support'))->toContain('notifications.broadcast');
+    expect(rolePermissions('support'))->toContain('inbox.reply');
 })->with(['moderator', 'support']);
 
 it('keeps the matrix closed to a role that somehow holds roles.manage', function (): void {
@@ -83,19 +83,19 @@ it('saves granted and revoked permissions per role and audits each change', func
     actingAs($this->admin);
     $matrix = currentMatrix();
     $matrix['support'][] = 'conversations.view';
-    $matrix['support'] = array_values(array_diff($matrix['support'], ['notifications.broadcast']));
+    $matrix['support'] = array_values(array_diff($matrix['support'], ['inbox.reply']));
 
     $this->put(route('admin.roles.permissions.update'), ['permissions' => $matrix])
         ->assertRedirect(route('admin.roles.permissions.edit'))
         ->assertSessionHas('status', __('admin.permission_matrix.flash.saved'));
 
-    expect(rolePermissions('support'))->toContain('conversations.view')->not->toContain('notifications.broadcast');
+    expect(rolePermissions('support'))->toContain('conversations.view')->not->toContain('inbox.reply');
 
     $audit = Activity::query()->where('event', 'admin.roles.permissions_changed')->sole();
     expect($audit->causer_id)->toBe($this->admin->id)
         ->and($audit->properties['role'])->toBe('support')
         ->and($audit->properties['granted'])->toBe(['conversations.view'])
-        ->and($audit->properties['revoked'])->toBe(['notifications.broadcast']);
+        ->and($audit->properties['revoked'])->toBe(['inbox.reply']);
 });
 
 it('applies a change to staff with the role right away', function (): void {
