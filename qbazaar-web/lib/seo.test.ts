@@ -1,12 +1,24 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DeadlineError, fetchApiData, fetchApiJson, fetchApiPage, fetchApiRecord, withDeadline } from './seo';
+import { DeadlineError, apiOrigin, fetchApiData, fetchApiJson, fetchApiPage, fetchApiRecord, withDeadline } from './seo';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe('apiOrigin', () => {
+  it('prefers the server-only origin and falls back to the public one', () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.test/');
+    vi.stubEnv('QBAZAAR_API_URL', '');
+    expect(apiOrigin()).toBe('https://api.example.test');
+
+    vi.stubEnv('QBAZAAR_API_URL', 'http://127.0.0.1:8000/');
+    expect(apiOrigin()).toBe('http://127.0.0.1:8000');
+  });
 });
 
 describe('fetchApiData', () => {
