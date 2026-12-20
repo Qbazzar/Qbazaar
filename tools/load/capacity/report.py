@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the files of a capacity run into the markdown report (issue #191).
 
-    report.py OUT_DIR --commit SHA [--run-url URL] [--prod-vcpu 2] [--prod-ram-mb 7935]
+    report.py OUT_DIR --commit SHA [--run-url URL] [--prod-vcpu 2]
 
 Reads the per-scenario files that run-scenario.sh and capacity.js wrote
 (<scenario>-breakpoint.json, -cpu.jsonl, -server-before/after.txt, -queues.txt,
@@ -164,7 +164,7 @@ def main():
     parser.add_argument("--commit", default="")
     parser.add_argument("--run-url", default="")
     parser.add_argument("--prod-vcpu", default="2")
-    parser.add_argument("--prod-ram-mb", default="7935")
+    parser.add_argument("--prod-ram-mb", default="not stated")
     args = parser.parse_args()
     out = Path(args.out)
 
@@ -185,7 +185,7 @@ def main():
            "What differs: no TLS and no Cloudflare in front, the runner's CPU model and disk are not the production VPS's, and the runner has more RAM, so the page cache is bigger than production's.", "",
            "| | Production box | This runner |", "|---|---|---|",
            f"| vCPU | {args.prod_vcpu} | {read_keyvalues(out / 'runner.txt').get('nproc', '?')} (server pinned to 2, k6 to 2) |",
-           f"| RAM | {args.prod_ram_mb} MB | {read_keyvalues(out / 'runner.txt').get('mem_total_mb', '?')} MB |", ""]
+           f"| RAM | {args.prod_ram_mb} | {read_keyvalues(out / 'runner.txt').get('mem_total_mb', '?')} MB |", ""]
     md += ["## Data", "", "| | |", "|---|---|"] + [f"| {k} | {v} |" for k, v in data.items()] + [""]
     if timings:
         md += ["Setup time in seconds: " + ", ".join(f"{k} {v}" for k, v in timings.items()), ""]

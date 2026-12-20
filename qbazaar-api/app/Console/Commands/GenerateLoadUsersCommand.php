@@ -23,6 +23,12 @@ class GenerateLoadUsersCommand extends Command
 
     public function handle(LoadUserTokens $tokens): int
     {
+        if ($this->laravel->isProduction()) {
+            $this->components->error('Refusing to create load-test users in production. Run this on a throwaway stack only.');
+
+            return self::FAILURE;
+        }
+
         $count = filter_var($this->option('count'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2, 'max_range' => 20_000]]);
 
         if ($count === false) {

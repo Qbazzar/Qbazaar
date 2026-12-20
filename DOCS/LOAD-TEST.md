@@ -80,20 +80,7 @@ Check: `SELECT COUNT(*) FROM ads` ≈ 100 000, `SELECT COUNT(*) FROM media` ≈ 
 
 ## 3. Test users for `chat.js` and `upload.js`
 
-The API limits each user (120 requests/min, 30 messages/min, 20 uploads/min), so chat and upload load must come from many users. `mix.js` and `sockets.js` do not need this. Create the tokens on staging only and write them to a file that never leaves the test machine:
-
-```bash
-qbazaar$ php artisan tinker --execute='
-  $rows = App\Models\User::query()->limit(2100)->get()->reject(fn ($u) => $u->isStaff())->take(2000)->map(fn ($u) => [
-      "token" => $u->createToken("k6")->plainTextToken,
-      "user_id" => $u->id,
-      "conversation_id" => DB::table("conversation_participants")->where("user_id", $u->id)->value("conversation_id"),
-      "ad_id" => $u->ads()->where("status", "draft")->value("id"),
-  ])->values();
-  file_put_contents(storage_path("app/k6-users.json"), $rows->toJson());'
-```
-
-A sketch, not a tested command: users need a conversation for `chat.js` and a draft ad of their own for `upload.js` (the demo data from `php artisan qbazaar:demo` has both). Copy `k6-users.json` to the test machine, delete it from the server, and revoke the tokens after the run (`DELETE FROM personal_access_tokens WHERE name = 'k6'`). Rule of thumb: twice the peak arrival rate in users for `search.js`, 4 × `MSG_RATE` users with a conversation for `chat.js`.
+The API limits each user (120 requests/min, 30 messages/min, 20 uploads/min), so chat and upload load must come from many users. `mix.js` and `sockets.js` do not need this. On a throwaway stack, `php artisan qbazaar:load-users --count=2000` creates the members, their conversations, a draft listing each and the Sanctum tokens, and writes `storage/app/k6-users.json` (mode 0600). It refuses to run in production. Keep the file on the test machine and revoke the tokens after the run (`DELETE FROM personal_access_tokens WHERE name = 'k6'`). Rule of thumb: twice the peak arrival rate in users for `search.js`, 4 x `MSG_RATE` users with a conversation for `chat.js`.
 
 ## 4. Running
 

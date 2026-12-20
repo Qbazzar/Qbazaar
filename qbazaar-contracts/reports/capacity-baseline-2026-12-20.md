@@ -9,7 +9,7 @@ This is a **relative baseline**, not production's capacity. Nothing was run agai
 | | Production box | This runner |
 |---|---|---|
 | vCPU | 2 | 4 (server pinned to 2, k6 to 2) |
-| RAM | 7935 MB | 15701 MB |
+| RAM | not stated | 15701 MB |
 
 ## Data
 

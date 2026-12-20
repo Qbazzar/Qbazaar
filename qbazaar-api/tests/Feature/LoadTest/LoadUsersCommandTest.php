@@ -77,3 +77,11 @@ it('makes each member a participant of the conversation it names', function (): 
 it('rejects a count it cannot serve', function (): void {
     runCommand('qbazaar:load-users', ['--count' => 1, '--file' => usersFile()])->assertExitCode(2);
 });
+
+it('refuses to run in production, before looking at the options', function (): void {
+    app()->detectEnvironment(fn (): string => 'production');
+
+    runCommand('qbazaar:load-users', ['--count' => 1, '--file' => usersFile()])->assertExitCode(1);
+
+    expect(file_exists(usersFile()))->toBeFalse();
+});
