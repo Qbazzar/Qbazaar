@@ -169,6 +169,24 @@ describe('POST /api/auth/refresh', () => {
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
+  it('wipes the cookie when the API says the account is suspended', async () => {
+    const body = { success: false, error: { code: 'AUTH_002' } };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body, { status: 403 })));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.status).toBe(403);
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+
+  it('keeps the cookie on a 403 page from the edge', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>blocked</html>', { status: 403 })));
+
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
+
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
   it('forwards the browser device id to the API, from whatever address the request comes', async () => {
     const fetchSpy = upstreamOk();
     vi.stubGlobal('fetch', fetchSpy);

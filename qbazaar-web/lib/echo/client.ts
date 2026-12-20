@@ -40,9 +40,20 @@ type EchoInstance = {
   leave: (channel: string) => void;
   leaveChannel: (channel: string) => void;
   disconnect: () => void;
+  connector?: { pusher?: { connection?: PusherConnection } };
+};
+
+type PusherConnection = {
+  state?: string;
+  bind: (event: string, cb: (states: { previous: string; current: string }) => void) => void;
+  unbind: (event: string, cb: (states: { previous: string; current: string }) => void) => void;
 };
 
 let echoInstance: EchoInstance | null = null;
+// Callers mount in the same tick: they must share one build, not start several.
+let echoPromise: Promise<EchoInstance | null> | null = null;
+// Bumped by every sign-out: a build that started before it must not become the shared instance.
+let generation = 0;
 let pusherAttached = false;
 
 function envConfigured(): boolean {
@@ -89,11 +100,21 @@ function createAuthorizer(channelName: string) {
  * Returns `null` on the server, when env vars are missing, or when the
  * dynamic import fails (keeps the rest of the app working in offline mode).
  */
-export async function getEcho(): Promise<EchoInstance | null> {
-  if (typeof window === 'undefined') return null;
-  if (!envConfigured()) return null;
-  if (echoInstance) return echoInstance;
+export function getEcho(): Promise<EchoInstance | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (!envConfigured()) return Promise.resolve(null);
+  if (echoInstance) return Promise.resolve(echoInstance);
+  if (!echoPromise) {
+    const mine: Promise<EchoInstance | null> = createEcho(generation).finally(() => {
+      // A failed build is not remembered, so a later call can try again.
+      if (echoPromise === mine && !echoInstance) echoPromise = null;
+    });
+    echoPromise = mine;
+  }
+  return echoPromise;
+}
 
+async function createEcho(startedAt: number): Promise<EchoInstance | null> {
   try {
     const [{ default: Echo }, pusherModule] = await Promise.all([
       import('laravel-echo'),
@@ -127,8 +148,14 @@ export async function getEcho(): Promise<EchoInstance | null> {
       authorizer: (channel: { name: string }) => createAuthorizer(channel.name),
     } as unknown as ConstructorParameters<typeof Echo>[0]);
 
-    echoInstance = instance as unknown as EchoInstance;
-    return echoInstance;
+    const built = instance as unknown as EchoInstance;
+    if (startedAt !== generation) {
+      // Signed out while this was being built: close it, hand out nothing.
+      built.disconnect();
+      return null;
+    }
+    echoInstance = built;
+    return built;
   } catch {
     // Bundle loaded but socket setup failed — fall back to polling.
     return null;
@@ -141,6 +168,8 @@ export async function getEcho(): Promise<EchoInstance | null> {
  * authenticated channels.
  */
 export function disconnectEcho(): void {
+  generation += 1;
+  echoPromise = null;
   if (!echoInstance) return;
   try {
     echoInstance.disconnect();
@@ -148,4 +177,29 @@ export function disconnectEcho(): void {
     // ignore — best effort
   }
   echoInstance = null;
+}
+
+/**
+ * Calls `onReconnect` each time the socket comes back after a drop (not on
+ * the first connect), so a view can fetch what it missed meanwhile.
+ * Returns the unbind function.
+ */
+export function onEchoReconnect(echo: EchoInstance, onReconnect: () => void): () => void {
+  const connection = echo.connector?.pusher?.connection;
+  if (!connection) return () => {};
+  let dropped = false;
+  const handler = ({ previous, current }: { previous: string; current: string }) => {
+    // A lost socket goes connected -> connecting and retries; `unavailable` only
+    // shows after ~10 s, so any step away from connected counts as a drop.
+    if (previous === 'connected' && current !== 'connected') {
+      dropped = true;
+    } else if (current === 'unavailable' || current === 'disconnected' || current === 'failed') {
+      dropped = true;
+    } else if (current === 'connected' && dropped) {
+      dropped = false;
+      onReconnect();
+    }
+  };
+  connection.bind('state_change', handler);
+  return () => connection.unbind('state_change', handler);
 }

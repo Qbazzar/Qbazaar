@@ -49,6 +49,29 @@ describe('refresh()', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each([400, 403, 404, 408])('does not sign anyone out on a %i from the edge', async (status) => {
+    vi.useFakeTimers();
+    stubFetch(() => Promise.resolve(new Response(null, { status })));
+
+    expect(await settle(refresh())).toEqual({ status: 'unavailable' });
+  });
+
+  it('signs out on a 403 the API answers with a terminal auth code', async () => {
+    vi.useFakeTimers();
+    const body = { success: false, error: { code: 'AUTH_002' } };
+    const fetchMock = stubFetch(() => Promise.resolve(Response.json(body, { status: 403 })));
+
+    expect(await settle(refresh())).toEqual({ status: 'anonymous' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not sign out on an HTML 403 from the edge', async () => {
+    vi.useFakeTimers();
+    stubFetch(() => Promise.resolve(new Response('<html>blocked</html>', { status: 403 })));
+
+    expect(await settle(refresh())).toEqual({ status: 'unavailable' });
+  });
+
   it('runs one request for callers that overlap', async () => {
     const fetchMock = stubFetch(() => Promise.resolve(Response.json({ success: true, data: { token } })));
 

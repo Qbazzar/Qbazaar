@@ -13,7 +13,9 @@
  * Auto-cleans on unmount and on conversation switch.
  */
 import { useEffect, useRef } from 'react';
-import { getEcho } from './client';
+import { useQueryClient } from '@tanstack/react-query';
+import { messagingKeys } from '@/lib/queries/messaging';
+import { getEcho, onEchoReconnect } from './client';
 import type { Message, Offer } from '@/lib/api/types';
 
 interface MessageSentPayload {
@@ -51,6 +53,7 @@ export function useConversationChannel(
   // Stash the handlers in a ref so we can keep them up to date without
   // re-subscribing on every render (Echo channel teardown is expensive
   // because it round-trips through `/broadcasting/auth`).
+  const qc = useQueryClient();
   const handlersRef = useRef<ConversationChannelHandlers>({});
   handlersRef.current =
     typeof handlers === 'function' ? { onMessage: handlers } : handlers;
@@ -104,7 +107,15 @@ export function useConversationChannel(
         offerListeners.push({ name: dotted, handler }, { name: event, handler });
       }
 
+      // Messages pushed while the socket was down never arrive again: fetch them.
+      const unbindReconnect = onEchoReconnect(echo, () => {
+        qc.invalidateQueries({ queryKey: messagingKeys.messages(conversationId) });
+        qc.invalidateQueries({ queryKey: messagingKeys.lists() });
+        qc.invalidateQueries({ queryKey: messagingKeys.unread() });
+      });
+
       cleanup = () => {
+        unbindReconnect();
         try {
           channel.stopListening('.message.sent');
           channel.stopListening('message.sent');
@@ -122,5 +133,5 @@ export function useConversationChannel(
       cancelled = true;
       cleanup?.();
     };
-  }, [conversationId]);
+  }, [conversationId, qc]);
 }
