@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AdStatus;
+use App\Enums\UserStatus;
 use App\Models\Ad;
 use App\Models\Review;
 use App\Models\User;
@@ -91,8 +92,8 @@ it('lists reviews whose ad and reviewer were soft-deleted, in a fixed number of 
         ->assertJsonFragment(['id' => $deletedAd->id, 'title' => $deletedAd->title])
         ->assertJsonFragment(['id' => $deletedBuyer->id, 'full_name' => $deletedBuyer->full_name]);
 
-    // count + page + reviewers + their avatars + ads
-    expect(DB::getQueryLog())->toHaveCount(5);
+    // seller status + count + page + reviewers + their avatars + ads
+    expect(DB::getQueryLog())->toHaveCount(6);
 });
 
 it('pages reviews written in the same second without overlap', function (): void {
@@ -177,4 +178,21 @@ it('allows one review per order instead of one per reviewer and ad', function ()
     expect($indexes->get('reviews_order_unique'))->toMatchArray(['columns' => ['order_id'], 'unique' => true])
         ->and($indexes->get('reviews_reviewer_idx'))->toMatchArray(['columns' => ['reviewer_id'], 'unique' => false])
         ->and($indexes->has('reviews_reviewer_id_ad_id_unique'))->toBeFalse();
+});
+
+it('hides the reviews of a seller who is not active, like the profile', function (UserStatus $status): void {
+    $seller = User::factory()->create(['status' => $status->value]);
+    legacyReview($seller, User::factory()->create(), 5);
+
+    getJson("/api/v1/users/{$seller->id}/reviews")
+        ->assertNotFound()
+        ->assertJsonPath('error.code', 'USER_001');
+})->with([
+    'suspended' => [UserStatus::SUSPENDED],
+    'deactivated' => [UserStatus::DEACTIVATED],
+    'pending deletion' => [UserStatus::PENDING_DELETION],
+]);
+
+it('answers not found for a seller id that does not exist', function (): void {
+    getJson('/api/v1/users/01HZZZZZZZZZZZZZZZZZZZZZZZ/reviews')->assertNotFound();
 });

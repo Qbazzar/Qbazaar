@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Media\AdImageProcessor;
 use App\Services\Media\BlurHashGeneratorService;
 use App\Services\Media\PerceptualHashService;
+use Illuminate\Contracts\Queue\Job as QueueJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -124,4 +125,41 @@ it('downscales an original above the configured longest side and records the new
         ->and($fresh->size)->toBe(filesize($fresh->getPath()))
         ->and($fresh->getCustomProperty('width'))->toBe(16)
         ->and($fresh->phash)->toMatch('/^[0-9a-f]{16}$/');
+});
+
+function failingProcessor(): AdImageProcessor
+{
+    $processor = Mockery::mock(AdImageProcessor::class);
+    $processor->shouldReceive('process')->andThrow(new RuntimeException('corrupt image'));
+
+    return $processor;
+}
+
+function jobOnAttempt(Media $media, int $attempt): ProcessAdImagesJob
+{
+    $queueJob = Mockery::mock(QueueJob::class);
+    $queueJob->shouldReceive('attempts')->andReturn($attempt);
+
+    $job = new ProcessAdImagesJob([(string) $media->getKey()]);
+    $job->setJob($queueJob);
+
+    return $job;
+}
+
+it('rethrows a processing failure so the queue retries it', function (): void {
+    $ad = Ad::withoutSyncingToSearch(fn () => $this->makeAd($this->seller));
+    $media = $ad->addMedia(makeTempPng('retry_test_'))->usingFileName('test.png')->toMediaCollection('images');
+
+    expect(fn () => jobOnAttempt($media, 1)->handle(failingProcessor()))->toThrow(RuntimeException::class);
+
+    expect($media->fresh()?->getCustomProperty('processing_failed'))->toBeNull();
+});
+
+it('records a failure on the last attempt and lets the chain go on', function (): void {
+    $ad = Ad::withoutSyncingToSearch(fn () => $this->makeAd($this->seller));
+    $media = $ad->addMedia(makeTempPng('final_test_'))->usingFileName('test.png')->toMediaCollection('images');
+
+    jobOnAttempt($media, 3)->handle(failingProcessor());
+
+    expect($media->fresh()?->getCustomProperty('processing_failed'))->toBeTrue();
 });

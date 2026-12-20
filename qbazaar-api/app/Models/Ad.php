@@ -13,6 +13,8 @@ use App\Enums\Condition;
 use App\Enums\OfferStatus;
 use App\Enums\PriceType;
 use App\Enums\PromotionType;
+use App\Enums\ReportTarget;
+use App\Enums\SanctionAction;
 use App\Enums\UserStatus;
 use App\Enums\WebpConversion;
 use App\Http\Resources\Api\V1\Media\MediaResource;
@@ -25,6 +27,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -85,7 +88,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class Ad extends Model implements HasMedia
 {
     /** @use HasFactory<AdFactory> */
-    use HasFactory, HasUlids, InteractsWithMedia, Searchable, SoftDeletes;
+    use HasFactory, HasUlids, InteractsWithMedia, Prunable, Searchable, SoftDeletes;
 
     /**
      * Columns read by {@see toSearchableArray()} or {@see shouldBeSearchable()}.
@@ -224,6 +227,35 @@ class Ad extends Model implements HasMedia
         return $this->hasOne(Offer::class)
             ->where('status', OfferStatus::ACCEPTED->value)
             ->latest('accepted_at');
+    }
+
+    /**
+     * Ads the owner deleted long enough ago, with nothing that must outlive
+     * them hanging on them. Orders, offers, purchase requests, reviews and
+     * promotions keep their ad row; conversations would take the chat history
+     * with them; reports and sanctions point at the ad by name with no key, so
+     * purging would orphan the moderation evidence. Favourites, recent views
+     * and home-section picks go with the ad on purpose, and notification and
+     * activity-log text is not linked by key at all. The pruner force-deletes
+     * one ad at a time, which lets the media library drop the files and Scout
+     * the search document.
+     *
+     * @return Builder<Ad>
+     */
+    public function prunable(): Builder
+    {
+        $cutoff = now()->subDays(max(1, (int) config('qbazaar.retention.deleted_ads_days')));
+        $query = static::onlyTrashed()->where('deleted_at', '<', $cutoff);
+
+        foreach (['orders', 'offers', 'purchase_requests', 'reviews', 'conversations', 'ad_promotions'] as $table) {
+            $query->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from($table)->whereColumn("{$table}.ad_id", 'ads.id'));
+        }
+
+        return $query
+            ->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('reports')
+                ->where('reports.target_type', ReportTarget::AD->value)->whereColumn('reports.target_id', 'ads.id'))
+            ->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('moderation_sanctions')
+                ->where('moderation_sanctions.subject_type', SanctionAction::SUBJECT_AD)->whereColumn('moderation_sanctions.subject_id', 'ads.id'));
     }
 
     /** @return HasMany<Conversation, $this> */

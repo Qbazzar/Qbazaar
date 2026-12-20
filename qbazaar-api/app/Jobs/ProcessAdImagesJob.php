@@ -23,7 +23,9 @@ use Throwable;
  * ad waiting for review is re-checked once its hashes exist.
  *
  * Each image is processed on its own so one bad file never poisons the
- * batch: errors are logged, the fields stay null and the resources cope.
+ * batch. A failure is retried with the backoff below; on the last attempt
+ * it is recorded on the media (`processing_failed`) and logged, and the job
+ * ends so the ad still reaches moderation with the fields left null.
  */
 class ProcessAdImagesJob implements ShouldQueue
 {
@@ -58,6 +60,7 @@ class ProcessAdImagesJob implements ShouldQueue
         $mediaItems = Media::query()->whereIn('id', $this->mediaIds)->get();
 
         $adIdsTouched = [];
+        $failures = [];
 
         foreach ($mediaItems as $media) {
             try {
@@ -74,15 +77,36 @@ class ProcessAdImagesJob implements ShouldQueue
                     $adIdsTouched[$media->model_id] = true;
                 }
             } catch (Throwable $e) {
-                Log::warning('ProcessAdImagesJob: failed to process media', [
-                    'media_id' => $media->getKey(),
-                    'error' => $e->getMessage(),
-                ]);
+                $failures[] = [$media, $e];
             }
         }
 
         if ($adIdsTouched !== []) {
             Ad::query()->whereIn('id', array_keys($adIdsTouched))->update(['updated_at' => now()]);
+        }
+
+        $this->settleFailures($failures);
+    }
+
+    /**
+     * @param list<array{0: Media, 1: Throwable}> $failures
+     */
+    private function settleFailures(array $failures): void
+    {
+        if ($failures === []) {
+            return;
+        }
+
+        if ($this->attempts() < $this->tries) {
+            throw $failures[0][1];
+        }
+
+        foreach ($failures as [$media, $error]) {
+            $media->setCustomProperty('processing_failed', true)->save();
+            Log::error('ProcessAdImagesJob: giving up on media', [
+                'media_id' => $media->getKey(),
+                'error' => $error->getMessage(),
+            ]);
         }
     }
 }

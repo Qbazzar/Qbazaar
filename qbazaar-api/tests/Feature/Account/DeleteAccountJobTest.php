@@ -330,3 +330,33 @@ it('keeps a due account pending while a withdrawal or settlement waits for revie
     runDeleteJob($user);
     expect(User::query()->find($user->id))->toBeNull();
 });
+
+it('scrubs what the user typed on their orders and keeps the financial record', function (): void {
+    config()->set('scout.driver', null);
+    $user = userPendingDeletionFor(31);
+    $address = ['full_name' => 'Sara Ali', 'phone' => '+97455500000', 'street' => 'Main St'];
+
+    $bought = Order::factory()->status(OrderStatus::COMPLETED)->create([
+        'ad_id' => null,
+        'buyer_id' => $user->id,
+        'delivery_address' => $address,
+    ]);
+    $cancelled = Order::factory()->status(OrderStatus::CANCELLED)->create([
+        'ad_id' => null,
+        'seller_id' => $user->id,
+        'cancelled_by' => $user->id,
+        'cancellation_reason' => 'call me on 55500000',
+    ]);
+    $otherBuyer = Order::factory()->status(OrderStatus::COMPLETED)->create([
+        'ad_id' => null,
+        'seller_id' => $user->id,
+        'delivery_address' => $address,
+    ]);
+
+    runDeleteJob($user);
+
+    expect($bought->fresh()?->delivery_address)->toBeNull()
+        ->and($bought->fresh()?->total)->toBe($bought->total)
+        ->and($cancelled->fresh()?->cancellation_reason)->toBeNull()
+        ->and($otherBuyer->fresh()?->delivery_address)->toBe($address);
+});

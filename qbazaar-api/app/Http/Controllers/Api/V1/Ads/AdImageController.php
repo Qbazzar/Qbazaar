@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Ads;
 
 use App\Actions\Ads\AttachAdImagesAction;
+use App\Enums\AdStatus;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Http\Controllers\Controller;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -121,7 +123,13 @@ class AdImageController extends Controller
 
         $this->authorize('manage-images', $ad);
 
-        $media->delete();
+        // The ad row is locked so two parallel deletes cannot both pass the floor.
+        DB::transaction(function () use ($ad, $media): void {
+            $locked = Ad::query()->whereKey($ad->getKey())->lockForUpdate()->firstOrFail();
+            $this->ensureKeepsMinimumImages($locked);
+
+            $media->delete();
+        });
 
         // `has_images` is indexed and deleting an image does not save the ad.
         if ($ad->shouldBeSearchable()) {
@@ -129,6 +137,28 @@ class AdImageController extends Controller
         }
 
         return response()->noContent();
+    }
+
+    /**
+     * Publishing needs `min_images`; once past draft the ad must keep them.
+     *
+     * @throws DomainException
+     */
+    private function ensureKeepsMinimumImages(Ad $ad): void
+    {
+        if ($ad->status === AdStatus::DRAFT) {
+            return;
+        }
+
+        $minimum = (int) config('qbazaar.ads.min_images');
+        $count = $ad->media()->where('collection_name', 'images')->count();
+
+        if ($count - 1 < $minimum) {
+            throw new DomainException(
+                ErrorCode::AD_IMAGES_REQUIRED,
+                details: ['min' => $minimum, 'current' => $count],
+            );
+        }
     }
 
     /**

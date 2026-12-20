@@ -84,6 +84,7 @@ it('refreshes the search document when a live ad loses an image', function (): v
     $seller = User::factory()->create();
     $ad = $this->makeAd($seller, ['status' => 'active']);
     $media = $ad->addMedia(UploadedFile::fake()->image('cover.jpg'))->toMediaCollection('images');
+    $ad->addMedia(UploadedFile::fake()->image('second.jpg'))->toMediaCollection('images');
     Queue::fake();
 
     Sanctum::actingAs($seller, ['*']);

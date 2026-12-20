@@ -162,6 +162,8 @@ The scheduler keeps the fast-growing tables bounded. All jobs need the scheduler
 | `sms.prune` | daily 03:30 | SMS delivery-log rows older than 90 days |
 | `sms.poll-infobip-reports` | every 5 min | nothing; fetches Infobip delivery reports (webhook fallback), and only calls Infobip while a message is still waiting for its report |
 | `retention.prune-history` | daily 03:30 | guest recently-viewed rows older than 30 days, notifications read more than `READ_NOTIFICATIONS_RETENTION_DAYS` (90) days ago |
+| `ads.purge-deleted` | daily 03:20 | ads deleted more than `DELETED_ADS_RETENTION_DAYS` (90) days ago, with their photos; ads that still have orders, offers, purchase requests or reviews stay |
+| `retention.prune-pulse` | daily 03:25 | Pulse rows older than `PULSE_RETENTION_DAYS` (7) days |
 | `retention.clean-activity-log` | daily 03:45 | activity log older than `ACTIVITY_LOG_RETENTION_DAYS` (365), in batches of 1000 |
 | `retention.prune-failed-jobs` | daily 04:00 | failed jobs older than 7 days |
 | `auth.clear-password-resets` | every 15 min | expired password reset tokens |
