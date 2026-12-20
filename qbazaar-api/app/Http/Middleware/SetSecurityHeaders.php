@@ -33,6 +33,7 @@ class SetSecurityHeaders
         if ($this->isHtml($headers)) {
             $this->setDefault($headers, 'X-Frame-Options', 'SAMEORIGIN');
             $this->setDefault($headers, 'Content-Security-Policy', "frame-ancestors 'self'");
+            $this->forbidEdgeRewrites($headers);
         }
 
         // Browsers ignore it over plain HTTP, where local development runs.
@@ -46,6 +47,24 @@ class SetSecurityHeaders
     private function isHtml(ResponseHeaderBag $headers): bool
     {
         return str_starts_with(strtolower((string) $headers->get('Content-Type')), 'text/html');
+    }
+
+    /**
+     * Cloudflare's email obfuscation swaps each address in a page for a
+     * /cdn-cgi link that only its own script turns back, so panel addresses
+     * could show as "[email protected]" and open a Cloudflare page instead.
+     * The panel is staff-only: the obfuscation protects nothing here.
+     */
+    private function forbidEdgeRewrites(ResponseHeaderBag $headers): void
+    {
+        if ($headers->hasCacheControlDirective('no-transform')) {
+            return;
+        }
+
+        // Appended to the current policy: adding the directive alone would
+        // replace Laravel's default "no-cache" on these pages.
+        $policy = (string) $headers->get('Cache-Control');
+        $headers->set('Cache-Control', $policy === '' ? 'no-transform' : $policy . ', no-transform');
     }
 
     private function setDefault(ResponseHeaderBag $headers, string $name, string $value): void
