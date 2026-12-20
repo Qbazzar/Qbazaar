@@ -26,6 +26,8 @@ mark load_fixtures
 mkdir -p "$PRIV"
 php artisan qbazaar:load-users --count="$USERS" --file="$PRIV/k6-users.json" --no-interaction
 php "$REPO/tools/load/capacity/make-photo.php" "$PRIV/photo.jpg"
+# The k6 container runs as another user; the runner is thrown away after the job.
+chmod a+r "$PRIV"/*
 mark load_users
 
 SCOUT_QUEUE=false php artisan scout:sync-index-settings --no-interaction > /dev/null
