@@ -9,12 +9,13 @@ use App\Services\Admin\AdminAuditLogger;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\PersonalAccessToken;
-use Spatie\Activitylog\Models\Activity;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
+
+use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
