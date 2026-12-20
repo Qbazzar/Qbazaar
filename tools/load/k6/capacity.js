@@ -20,7 +20,7 @@ import http from 'k6/http';
 import ws from 'k6/ws';
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
-import { Rate, Trend } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 import { BASE_URL, headers, nextUser, pick, requireUsers } from './lib/config.js';
 import { refuseProduction } from './lib/target.js';
 import { buildReport, currentStep, stepOfMoment, stepStages, stepThresholds, textSummary } from './lib/breakpoint.js';
@@ -47,6 +47,7 @@ const TOTAL_SECONDS = LEVELS.length * STEP_SECONDS + 10;
 
 const wsFailed = new Rate('ws_failed');
 const delivery = new Trend('chat_delivery_ms', true);
+const delivered = new Counter('chat_delivered');
 
 function requestSeries(name, p95Max) {
   return {
@@ -65,7 +66,12 @@ const SERIES = {
   search: [requestSeries('suggestions', 200), requestSeries('search', 400)],
   chat: [
     requestSeries('send', 500),
-    { label: 'delivery', trend: { metric: 'chat_delivery_ms', tags: '' }, p95Max: 1500 },
+    {
+      label: 'delivery',
+      trend: { metric: 'chat_delivery_ms', tags: '' },
+      count: { metric: 'chat_delivered', tags: '' },
+      p95Max: 1500,
+    },
     { label: 'socket', rate: { metric: 'ws_failed', tags: '' } },
   ],
   upload: [requestSeries('upload', 8000)],
@@ -76,6 +82,8 @@ const pool = NEEDS_USERS ? requireUsers(SCENARIO === 'chat' ? 'conversation_id' 
 const PHOTO = SCENARIO === 'upload' ? open(__ENV.IMAGE_FILE, 'b') : null;
 const PER_BATCH = Math.min(10, Number(__ENV.IMAGES_PER_BATCH || 4));
 const SOCKETS_MAX = Math.min(pool.length, Number(__ENV.SOCKETS_MAX || 2000));
+// Sockets held at each step: they grow with the message rate, to SOCKETS_MAX at the last step.
+const SOCKET_LEVELS = LEVELS.map((_, i) => Math.round((SOCKETS_MAX * (i + 1)) / LEVELS.length));
 const WS_BASE = SCENARIO === 'chat' ? (__ENV.WS_URL || BASE_URL.replace(/^http/, 'ws')).replace(/\/+$/, '') : '';
 
 if (SCENARIO === 'chat') {
@@ -101,13 +109,12 @@ function scenarios() {
   if (SCENARIO !== 'chat') {
     return { [SCENARIO]: arrival(SCENARIO) };
   }
-  const socketLevels = LEVELS.map((_, i) => Math.round((SOCKETS_MAX * (i + 1)) / LEVELS.length));
   return {
     sockets: {
       executor: 'ramping-vus',
       exec: 'holdSocket',
       startVUs: 0,
-      stages: stepStages(socketLevels, STEP_SECONDS),
+      stages: stepStages(SOCKET_LEVELS, STEP_SECONDS),
       gracefulRampDown: '10s',
       gracefulStop: '10s',
     },
@@ -176,7 +183,8 @@ export function upload() {
 }
 
 export function sendMessage() {
-  const user = nextUser(pool);
+  // Only members whose socket is open send, so every message can be timed on its way back.
+  const user = pool[exec.scenario.iterationInTest % Math.max(1, SOCKET_LEVELS[Math.min(currentStep(STEP_SECONDS), LEVELS.length - 1)])];
   const sent = http.post(
     `${BASE_URL}/api/v1/conversations/${user.conversation_id}/messages`,
     JSON.stringify({ body: `load test lt:${Date.now()}` }),
@@ -204,7 +212,7 @@ function subscribe(socket, user, socketId, channel) {
 }
 
 export function holdSocket() {
-  const user = pool[(__VU - 1) % pool.length];
+  const user = pool[exec.scenario.iterationInTest % pool.length];
   const step = String(currentStep(STEP_SECONDS));
   const channel = `private-conversation.${user.conversation_id}`;
   const url = `${WS_BASE}/app/${__ENV.REVERB_KEY}?protocol=7&client=k6&version=8.4.0&flash=false`;
@@ -225,7 +233,9 @@ export function holdSocket() {
         const marker = /lt:(\d{13})/.exec(String(frame.data));
         if (marker) {
           const sentAt = Number(marker[1]);
-          delivery.add(Date.now() - sentAt, { step: String(stepOfMoment(sentAt, STEP_SECONDS)) });
+          const sentStep = { step: String(stepOfMoment(sentAt, STEP_SECONDS)) };
+          delivery.add(Date.now() - sentAt, sentStep);
+          delivered.add(1, sentStep);
         }
       }
     });

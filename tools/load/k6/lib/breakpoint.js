@@ -65,11 +65,14 @@ function value(metrics, metricKey, stat) {
 }
 
 function readSeries(metrics, item, step, stepSeconds) {
-  const requests = item.count ? value(metrics, key(item.count.metric, item.count.tags, step), 'count') : null;
+  const passes = item.rate ? value(metrics, key(item.rate.metric, item.rate.tags, step), 'passes') : null;
+  const fails = item.rate ? value(metrics, key(item.rate.metric, item.rate.tags, step), 'fails') : null;
+  const counted = item.count ? value(metrics, key(item.count.metric, item.count.tags, step), 'count') : null;
+  // A rate-only series (the sockets) is counted by its samples.
+  const requests = counted !== null ? counted : passes !== null ? passes + fails : null;
   const p95 = item.trend ? value(metrics, key(item.trend.metric, item.trend.tags, step), 'p(95)') : null;
   const p99 = item.trend ? value(metrics, key(item.trend.metric, item.trend.tags, step), 'p(99)') : null;
   const failed = item.rate ? value(metrics, key(item.rate.metric, item.rate.tags, step), 'rate') : null;
-  const samples = item.rate ? value(metrics, key(item.rate.metric, item.rate.tags, step), 'passes') : null;
 
   return {
     label: item.label,
@@ -78,7 +81,7 @@ function readSeries(metrics, item, step, stepSeconds) {
     p95: p95 === null ? null : Math.round(p95),
     p99: p99 === null ? null : Math.round(p99),
     failureRate: failed === null ? null : Math.round(failed * 10000) / 10000,
-    failures: samples,
+    failures: passes,
   };
 }
 
