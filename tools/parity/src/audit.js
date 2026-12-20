@@ -4,6 +4,7 @@ const inpage = require('./inpage');
 const { markComponents } = require('./marking');
 const { UnitComparer } = require('./unit');
 const { pairTexts, isUserData, referenceOnlyText } = require('./matching');
+const textTwins = require('../twins.json').texts;
 const { compareKeyframes } = require('./motion');
 const componentsFile = require('../components.json');
 const targetsFile = require('../targets.json');
@@ -40,7 +41,7 @@ async function markUnits(refSide, targetSide, components) {
   return { refFound, tgtFound };
 }
 
-function componentUnits(components, found, config, width) {
+function componentUnits(components, found, config, width, textAliases = {}) {
   const tgtIds = new Set(found.tgtFound.map((f) => f.id));
   const states = statesForViewport(config, width);
   const units = [];
@@ -56,7 +57,7 @@ function componentUnits(components, found, config, width) {
       name: ref.id.replace(/~0$/, ''), refSel: `[data-pgc="${ref.id}"]`, tgtSel: `[data-pgc="${ref.id}"]`,
       fixedSize: spec.fixedSize, overlay: spec.overlay, mask: spec.mask, icons: spec.icons !== false,
       states: spec.interactive ? states : false, pixel: spec.pixel !== false,
-      unpairedTexts: spec.unpairedTexts, refExtra: spec.refExtra, targetExtra: spec.targetExtra, countDrawn: Boolean(spec.countDrawn), accepted: spec.accepted,
+      unpairedTexts: spec.unpairedTexts, textAliases, refExtra: spec.refExtra, targetExtra: spec.targetExtra, countDrawn: Boolean(spec.countDrawn), accepted: spec.accepted,
     });
   }
   const refNames = new Set(found.refFound.map((f) => f.name));
@@ -154,10 +155,10 @@ async function auditPage(env, pageDef, viewport) {
     }
     const components = componentsFor(pageDef.id).filter((c) => !(c.guestOnly && pageDef.login));
     const found = await markUnits(refSide, targetSide, components);
-    const comps = componentUnits(components, found, config, viewport.width);
+    const comps = componentUnits(components, found, config, viewport.width, textTwins[pageDef.id]);
     await reportMissingComponents(env, targetSide.page, base, comps.missing, emit);
     const [refRows, tgtRows] = await Promise.all([refSide.page.evaluate(inpage.collectTexts), targetSide.page.evaluate(inpage.collectTexts)]);
-    const { pairs, unmatchedRef } = pairTexts(refRows, tgtRows);
+    const { pairs, unmatchedRef } = pairTexts(refRows, tgtRows, textTwins[pageDef.id]);
     await reportUnmatchedTexts(env, targetSide.page, base, unmatchedRef, emit, accept, pageDef);
     const texts = textUnits(pairs, config, viewport.width);
     for (const m of texts.interactiveMismatch) {

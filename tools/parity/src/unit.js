@@ -165,7 +165,7 @@ class UnitComparer {
   }
 
   childDiffs(unit, ref, target) {
-    const { pairs, missing } = pairDescendants(ref, target, unit.unpairedTexts);
+    const { pairs, missing } = pairDescendants(ref, target, unit.unpairedTexts, unit.textAliases);
     // A language flag is the accepted flag difference, counted once, not a glyph whose box is compared.
     const flags = pairs.filter((p) => p.ref.kind === 'icon' && (p.ref.flag || p.target.flag));
     const diffs = pairs.filter((p) => !flags.includes(p)).map((pair) => {
