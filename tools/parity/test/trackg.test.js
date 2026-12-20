@@ -531,6 +531,33 @@ test('a signed-in page bounced to /login signs in again once; a failed sign-in i
   }
 });
 
+// The prototype's Login / Sign Up buttons are hidden on the reference of a signed-in page only.
+test('the reference\'s guest buttons are hidden for a signed-in reference page, never for a guest page or the target', async () => {
+  const browserTools = require('../src/browser');
+  const { Probe } = require('../src/capture');
+  const { openSide } = require('../src/sides');
+  const saved = { newContext: browserTools.newContext, open: browserTools.open, attach: Probe.attach };
+  const styles = [];
+  browserTools.newContext = async () => ({ newPage: async () => ({ addStyleTag: async ({ content }) => { styles.push(content); } }), close: async () => {} });
+  browserTools.open = async (page, url) => ({ status: 200, url });
+  Probe.attach = async () => ({});
+  const env = { browser: {}, config: { target: 'https://qbazaar.qa', reference: 'file:///ref/', locale: 'en' }, storageState: { cookies: ['fresh'] } };
+  const viewport = { width: 1440, height: 900 };
+  const signedIn = { id: 'add-ads', reference: 'add-ads.html', route: '/post-ad', login: true };
+  const guest = { id: 'index', reference: 'index.html', route: '/' };
+  try {
+    await openSide(env, 'target', signedIn, viewport);
+    await openSide(env, 'reference', guest, viewport);
+    assert.equal(styles.length, 0);
+    await openSide(env, 'reference', signedIn, viewport);
+    assert.equal(styles.length, 1);
+    assert.match(styles[0], /\.qb-guest-btns \{ display: none !important; \}/);
+  } finally {
+    Object.assign(browserTools, { newContext: saved.newContext, open: saved.open });
+    Probe.attach = saved.attach;
+  }
+});
+
 // A native button the prototype leaves unstyled draws the browser's Arial; on the Linux runner that is Liberation Sans.
 test('an unstyled native control in Arial or its Linux twin Liberation Sans is the browser default, a styled text is not', async () => {
   const button = (native) => ({ rect: rect(), tag: 'button', native, text: 'Filter', ownText: true, ownCopy: 'Filter', styles: styles(), descendants: [] });

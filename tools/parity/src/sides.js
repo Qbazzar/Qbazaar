@@ -6,7 +6,8 @@ const onLoginPage = (url) => /^\/(?:[a-z]{2}\/)?login(?:\/|$)/.test(new URL(url)
 
 // The prototype draws Login and Sign Up in its header until its auth flow ran (mobilemenu.js guestHeader). A signed-in
 // target has neither. They are hidden after load, not stopped at the source: the script inserts them into the template
-// before the engine numbers its nodes, and the inventories were taken with that numbering.
+// before the engine numbers its nodes, and the inventories were taken with that numbering. The reference capture
+// never sets localStorage qbAuth: that flag would skip the insert and move every data-dc-tpl number.
 const GUEST_BUTTONS = '.qb-guest-btns';
 
 async function hideGuestButtons(page) {

@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
 
+import { cardHover } from '@/components/design-system/card-hover';
 import { RadioDot } from '@/components/design-system/RadioDot';
 import { cn } from '@/lib/utils';
 
@@ -25,8 +26,8 @@ export function OptionTile({ label, srDescription, details, icon, className, ...
   return (
     <label
       className={cn(
-        'relative flex min-h-[70px] cursor-pointer items-center gap-3 rounded-qb-lg border border-qb-line bg-qb-surface p-3.5 font-qb qb-motion',
-        'hover:shadow-qb-hover hover:[transform:translateY(-3px)] motion-reduce:hover:transform-none',
+        'relative flex min-h-[70px] cursor-pointer items-center gap-3 rounded-qb-lg border border-qb-line bg-qb-surface p-3.5 font-qb',
+        cardHover,
         'has-[input:checked]:border-qb-brand has-[input:checked]:bg-(--color-qb-promo-active)',
         'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-qb-brand-active',
         'has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50',
