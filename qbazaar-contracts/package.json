@@ -9,7 +9,7 @@
     "validate": "redocly lint openapi/v1.yaml"
   },
   "devDependencies": {
-    "@stoplight/prism-cli": "^5.10.0",
-    "@redocly/cli": "^1.25.0"
+    "@stoplight/prism-cli": "^5.16.0",
+    "@redocly/cli": "^2.95.1"
   }
 }
