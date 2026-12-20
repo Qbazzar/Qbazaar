@@ -8,10 +8,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use Tests\Concerns\CreatesAds;
 
 use function Pest\Laravel\deleteJson;
+
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Tests\Concerns\CreatesAds;
 
 uses(RefreshDatabase::class, CreatesAds::class);
 
