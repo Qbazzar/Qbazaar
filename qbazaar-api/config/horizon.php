@@ -212,6 +212,8 @@ return [
     // their own tries/backoff/timeout; these are the fallbacks. Every
     // timeout stays below the retry_after of its connection (config/queue.php).
     'defaults' => [
+        // Chat and codes poll every second (the default 3 s dominated delivery time), and the
+        // bulk supervisors run at a higher nice value so they yield the cores when it gets busy.
         'supervisor-realtime' => [
             'connection' => 'redis',
             'queue' => ['realtime'],
@@ -225,6 +227,7 @@ return [
             'tries' => 3,
             'timeout' => 30,
             'nice' => 0,
+            'sleep' => (int) env('HORIZON_REALTIME_SLEEP', 1),
         ],
         'supervisor-otp' => [
             'connection' => 'redis',
@@ -239,6 +242,7 @@ return [
             'tries' => 3,
             'timeout' => 20,
             'nice' => 0,
+            'sleep' => (int) env('HORIZON_REALTIME_SLEEP', 1),
         ],
         'supervisor-notifications' => [
             'connection' => 'redis',
@@ -252,7 +256,7 @@ return [
             'memory' => 128,
             'tries' => 5,
             'timeout' => 120,
-            'nice' => 0,
+            'nice' => 5,
         ],
         'supervisor-default' => [
             'connection' => 'redis',
@@ -266,7 +270,7 @@ return [
             'memory' => 128,
             'tries' => 3,
             'timeout' => 60,
-            'nice' => 0,
+            'nice' => 5,
         ],
         'supervisor-search' => [
             'connection' => 'redis',
@@ -280,7 +284,7 @@ return [
             'memory' => 128,
             'tries' => 5,
             'timeout' => 60,
-            'nice' => 0,
+            'nice' => 5,
         ],
         'supervisor-media' => [
             'connection' => 'redis-long',
@@ -295,7 +299,7 @@ return [
             'memory' => 512,
             'tries' => 3,
             'timeout' => 300,
-            'nice' => 10,
+            'nice' => 15,
         ],
         'supervisor-low' => [
             'connection' => 'redis-long',
@@ -308,7 +312,7 @@ return [
             'memory' => 256,
             'tries' => 3,
             'timeout' => 1800,
-            'nice' => 10,
+            'nice' => 15,
         ],
         'supervisor-long' => [
             'connection' => 'redis-long',
@@ -321,7 +325,7 @@ return [
             'memory' => 256,
             'tries' => 3,
             'timeout' => 1800,
-            'nice' => 10,
+            'nice' => 15,
         ],
     ],
 
