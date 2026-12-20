@@ -11,15 +11,26 @@ interface RetryPanelProps {
   retrying?: boolean;
   /** Shown next to the retry button. */
   secondaryAction?: ReactNode;
+  /** Short error digest, shown as a reference code; never the error message. */
+  reference?: string;
 }
 
 /** Failed load with a retry, in the panel of the "Search Not Found" screens (655:55973). */
-export function RetryPanel({ onRetry, retrying = false, secondaryAction }: RetryPanelProps) {
+export function RetryPanel({ onRetry, retrying = false, secondaryAction, reference }: RetryPanelProps) {
   return (
     <StatePanel
       icon={<StateIcon icon={AlertCircleIcon} tone="muted" />}
       title={t('errors.generic_heading')}
-      description={t('errors.generic_body')}
+      description={
+        <>
+          {t('errors.generic_body')}
+          {reference ? (
+            <span dir="auto" className="mt-3 block text-qb-body-sm text-qb-ink-disabled">
+              {t('errors.reference', { code: reference })}
+            </span>
+          ) : null}
+        </>
+      }
       action={
         <div className="flex flex-wrap justify-center gap-3">
           {/* aria-disabled rather than disabled: a disabled button drops the keyboard focus it holds. */}

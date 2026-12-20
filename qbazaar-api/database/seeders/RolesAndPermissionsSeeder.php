@@ -83,6 +83,10 @@ class RolesAndPermissionsSeeder extends Seeder
         'support.reply',
         'conversations.view',
 
+        // Support mailbox hosted on Resend: read it, and answer from it
+        'inbox.view',
+        'inbox.reply',
+
         // Audit trail
         'activity.view',
 
@@ -161,6 +165,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'reports.view',
         'support.view',
         'support.reply',
+        'inbox.view',
+        'inbox.reply',
         'notifications.broadcast',
         'companies.view',
     ];

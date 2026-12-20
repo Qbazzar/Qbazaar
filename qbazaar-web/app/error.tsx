@@ -21,5 +21,5 @@ export default function Error({
     console.error(error);
   }, [error]);
 
-  return <ErrorView onRetry={unstable_retry} />;
+  return <ErrorView onRetry={unstable_retry} digest={error.digest} />;
 }

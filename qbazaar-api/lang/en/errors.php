@@ -555,4 +555,48 @@ return [
             'changed' => 'The refund amount changed since you reviewed it. Open the promotion again and confirm the new amount.',
         ],
     ],
+
+    'pages' => [
+        'brand' => 'QBazaar',
+        'code_label' => 'Error code',
+        'retry_after' => 'You can try again in :seconds seconds.',
+        'actions' => [
+            'dashboard' => 'Back to the dashboard',
+            'login' => 'Sign in',
+            'reload' => 'Reload the page',
+            'retry' => 'Try again',
+        ],
+        '401' => [
+            'title' => 'Sign-in required',
+            'message' => 'Sign in to continue to this page.',
+        ],
+        '403' => [
+            'title' => 'Access denied',
+            'message' => 'Your account is not allowed to open this page. Contact a system administrator if you need access.',
+        ],
+        '404' => [
+            'title' => 'Page not found',
+            'message' => 'The link is incorrect, or the page was moved or removed.',
+        ],
+        '405' => [
+            'title' => 'Method not allowed',
+            'message' => 'This action cannot be done this way. Go back to the previous page and try again.',
+        ],
+        '419' => [
+            'title' => 'Page expired',
+            'message' => 'This page was open for too long. Reload it and repeat the action.',
+        ],
+        '429' => [
+            'title' => 'Too many requests',
+            'message' => 'You sent more requests than allowed in a short time. Wait a moment, then try again.',
+        ],
+        '500' => [
+            'title' => 'Something went wrong',
+            'message' => 'We hit a problem on our side. Nothing was lost, and we are working on it. Please try again shortly.',
+        ],
+        '503' => [
+            'title' => 'Down for maintenance',
+            'message' => 'We are updating the system and will be back soon. Thank you for your patience.',
+        ],
+    ],
 ];
