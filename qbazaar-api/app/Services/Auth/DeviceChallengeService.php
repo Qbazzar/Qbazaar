@@ -108,10 +108,29 @@ class DeviceChallengeService
             throw new DomainException(ErrorCode::AUTH_DEVICE_NO_CHANNEL);
         }
 
+        $this->claimResend($token);
+
         $challenge = $this->deliver($user, $token, $preferred, fallback: $requested === null);
         $this->remember($token, $user->id, $pending->device, $challenge->channel);
 
         return SignInResult::challenged($user, $challenge);
+    }
+
+    /**
+     * Every resend renews the challenge, so without a cap of its own one token
+     * could be kept alive and resent for as long as the hourly ceiling allows.
+     *
+     * @throws DomainException AUTH_006 when the challenge has used its resends
+     */
+    private function claimResend(string $token): void
+    {
+        $key = 'auth:device-resends:' . hash('sha256', $token);
+
+        Cache::add($key, 0, $this->ttlSeconds() * 2);
+
+        if ((int) Cache::increment($key) > (int) config('qbazaar.otp.max_device_resends', 5)) {
+            throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
+        }
     }
 
     /**

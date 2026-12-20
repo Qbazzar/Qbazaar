@@ -15,7 +15,11 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsSender
 {
-    public function __construct(private readonly SmsDriverManager $drivers, private readonly DemoRecipientGuard $demo) {}
+    public function __construct(
+        private readonly SmsDriverManager $drivers,
+        private readonly DemoRecipientGuard $demo,
+        private readonly SmsBudget $budget,
+    ) {}
 
     /**
      * @throws SmsSendException after the failure is recorded
@@ -39,6 +43,7 @@ class SmsSender
         }
 
         try {
+            $this->budget->claim($sms->purpose);
             $result = $driver->send($to, $sms, $row->id);
         } catch (SmsSendException $e) {
             $this->recordFailure($row, $e);

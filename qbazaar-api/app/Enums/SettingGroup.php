@@ -12,4 +12,5 @@ enum SettingGroup: string
     case PROMOTIONS = 'promotions';
     case ORDERS = 'orders';
     case PAYMENTS = 'payments';
+    case SMS_BUDGET = 'sms_budget';
 }

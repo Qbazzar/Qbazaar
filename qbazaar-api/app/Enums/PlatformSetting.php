@@ -35,6 +35,8 @@ enum PlatformSetting: string
     case ORDER_STALE_EXPIRY_DAYS = 'order_stale_expiry_days';
     case PAYMENTS_ENABLED = 'payments_enabled';
     case DEMO_ACCOUNTS_VISIBLE = 'demo_accounts_visible';
+    case SMS_DAILY_BUDGET = 'sms_daily_budget';
+    case SMS_PAUSED = 'sms_paused';
 
     public function definition(): SettingDefinition
     {
@@ -60,6 +62,8 @@ enum PlatformSetting: string
             self::ORDER_STALE_EXPIRY_DAYS => SettingDefinition::integer(SettingGroup::ORDERS, 'qbazaar.orders.stale_expiry_days', min: 1, max: 180),
             self::PAYMENTS_ENABLED => SettingDefinition::boolean(SettingGroup::PAYMENTS, 'qbazaar.payments.enabled'),
             self::DEMO_ACCOUNTS_VISIBLE => SettingDefinition::boolean(SettingGroup::PAYMENTS, 'qbazaar.demo.accounts_visible'),
+            self::SMS_DAILY_BUDGET => SettingDefinition::integer(SettingGroup::SMS_BUDGET, 'qbazaar.sms.daily_budget', min: 0, max: 1_000_000),
+            self::SMS_PAUSED => SettingDefinition::boolean(SettingGroup::SMS_BUDGET, 'qbazaar.sms.paused'),
         };
     }
 
@@ -73,7 +77,7 @@ enum PlatformSetting: string
     public function editableBy(?User $user): bool
     {
         return match ($this) {
-            self::PAYMENTS_ENABLED => $user?->can('integrations.manage') ?? false,
+            self::PAYMENTS_ENABLED, self::SMS_PAUSED => $user?->can('integrations.manage') ?? false,
             self::DEMO_ACCOUNTS_VISIBLE => false,
             default => true,
         };

@@ -59,6 +59,7 @@ it('changes the general commission rate from the settings page and logs who did 
         'escrow_auto_release_days' => (int) config('qbazaar.orders.escrow_auto_release_days'),
         'purchase_request_expiry_days' => (int) config('qbazaar.purchase_requests.expiry_days'),
         'order_stale_expiry_days' => (int) config('qbazaar.orders.stale_expiry_days'),
+        'sms_daily_budget' => (int) config('qbazaar.sms.daily_budget'),
     ])->assertRedirect('/admin/settings');
 
     $entry = Activity::query()->where('log_name', 'settings')->where('properties->key', 'commission_rate')->sole();

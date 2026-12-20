@@ -128,6 +128,10 @@ return [
         'max_per_minute' => 3,
         'max_per_day_per_phone' => 10,
         'max_per_day_per_ip' => 30,
+        // Ceiling per account across every new-device code it is sent, SMS and email together.
+        'max_device_codes_per_day' => 10,
+        // Resends one new-device challenge accepts before the sign-in must start over.
+        'max_device_resends' => 5,
         'verify_max_per_minute' => 5,
         // Ceiling per address across every code check, whatever recipient it names.
         'verify_max_per_minute_per_ip' => 30,
@@ -637,6 +641,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | SMS budget
+    |--------------------------------------------------------------------------
+    | One platform-wide daily ceiling on provider sends, whoever asks for them.
+    | Staff can change both values in Admin, Settings; these are the defaults.
+    | A budget of 0 turns the ceiling off.
+    */
+    'sms' => [
+        'daily_budget' => (int) env('SMS_DAILY_BUDGET', 2000),
+        'paused' => (bool) env('SMS_PAUSED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Reports
     |--------------------------------------------------------------------------
     */
@@ -648,6 +665,7 @@ return [
         // dial to turn if "report spam" becomes an abuse vector.
         'duplicate_window_days' => 7,
         'description_max_length' => 1000,
+        'max_per_user_per_day' => 20,
     ],
 
     /*
@@ -673,6 +691,8 @@ return [
         'subject_max_length' => 160,
         'body_min_length' => 10,
         'body_max_length' => 5000,
+        'tickets_per_hour_per_ip' => 5,
+        'tickets_per_day_per_user' => 10,
     ],
 
     /*

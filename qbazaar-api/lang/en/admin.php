@@ -1275,6 +1275,11 @@ return [
         'purpose' => ['otp' => 'Verification code', 'device_check' => 'New-device check', 'test' => 'Admin test'],
     ],
 
+    'sms_budget_alert' => [
+        'title' => 'Daily SMS budget reached',
+        'body' => 'The platform sent :budget text messages today and has stopped sending until tomorrow. Check the SMS log, then raise the budget in Settings if the volume is genuine.',
+    ],
+
     'settings' => [
         'title' => 'Platform settings',
         'intro' => 'Changes apply immediately across the platform and are recorded in the activity log.',
@@ -1289,8 +1294,19 @@ return [
             'orders' => 'Orders and disputes',
             'promotions' => 'Paid promotion',
             'payments' => 'Payments',
+            'sms_budget' => 'SMS limit',
         ],
         'fields' => [
+            'sms_daily_budget' => [
+                'label' => 'Daily SMS budget',
+                'help' => 'The most text messages the platform sends in one day, whoever asks for them. Past it, sending stops until the next day and staff are told once. 0 turns the limit off.',
+                'unit' => 'SMS',
+            ],
+            'sms_paused' => [
+                'label' => 'Pause SMS',
+                'help' => 'Stops every text message at once (admin test messages still go). Only a super admin can change this.',
+                'unit' => '',
+            ],
             'payments_enabled' => [
                 'label' => 'Payments on',
                 'help' => 'Master switch for online payment, the wallet, commission and paid promotion. Off: buyers pay cash at the handover, no commission is charged on new orders, paid promotion, settlements, withdrawals and payout accounts are refused, and the bank transfer and payment gateway tabs are hidden. Old balances and history stay readable. An order keeps the commission it was placed with, whatever the switch says later. Only a super admin can change this.',

@@ -135,6 +135,17 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute'))->by('device-verify:' . $r->ip() . '|' . self::challengeKey($r)),
             Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute_per_ip'))->by('device-verify-ip:' . $r->ip()),
         ]);
+        // A phone change texts a number the caller picked, so it gets the same
+        // per-address and per-IP daily ceilings as the public send routes.
+        RateLimiter::for('phone-change-send', fn (Request $r) => [
+            Limit::perDay((int) config('qbazaar.otp.max_per_day_per_phone'))->by('phone-change-phone:' . self::phoneKey($r)),
+            Limit::perDay((int) config('qbazaar.otp.max_per_day_per_ip'))->by('phone-change-ip:' . $r->ip()),
+        ]);
+        RateLimiter::for('support-tickets', fn (Request $r) => $r->user('sanctum') !== null
+            ? Limit::perDay((int) config('qbazaar.support.tickets_per_day_per_user'))->by('support-tickets-user:' . $r->user('sanctum')->getAuthIdentifier())
+            : Limit::perHour((int) config('qbazaar.support.tickets_per_hour_per_ip'))->by('support-tickets-ip:' . $r->ip()));
+        RateLimiter::for('reports-create', fn (Request $r) => Limit::perDay((int) config('qbazaar.reports.max_per_user_per_day'))
+            ->by('reports-user:' . (optional($r->user())->id ?: $r->ip())));
         RateLimiter::for('conversations', fn (Request $r) => [
             Limit::perMinute((int) config('qbazaar.messaging.new_conversations_per_minute'))->by('conversations:' . (optional($r->user())->id ?: $r->ip())),
             Limit::perDay((int) config('qbazaar.messaging.new_conversations_per_day'))->by('conversations-day:' . (optional($r->user())->id ?: $r->ip())),
@@ -215,20 +226,29 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * The phone (SMS codes) or email (email codes) a code goes to. Limiters
-     * run before validation, so a non-string value must still yield a key
-     * instead of an array-to-string error.
+     * The address a code goes to. Email routes read only `email`, phone routes
+     * only `phone`: a spare field in the body must never pick another bucket.
+     * Limiters run before validation, so a non-string value still yields a
+     * key instead of an array-to-string error.
      */
     private static function recipientKey(Request $request): string
     {
-        $email = $request->input('email');
-
-        if (is_string($email) && $email !== '') {
-            return IdentifierNormalizer::normalize($email);
+        if ($request->is('*/email-otp/*')) {
+            return self::normalizedField($request, 'email');
         }
 
-        $phone = $request->input('phone');
+        return self::phoneKey($request);
+    }
 
-        return is_string($phone) ? IdentifierNormalizer::normalize($phone) : '';
+    private static function phoneKey(Request $request): string
+    {
+        return self::normalizedField($request, 'phone');
+    }
+
+    private static function normalizedField(Request $request, string $field): string
+    {
+        $value = $request->input($field);
+
+        return is_string($value) ? IdentifierNormalizer::normalize($value) : '';
     }
 }
