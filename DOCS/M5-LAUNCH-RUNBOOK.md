@@ -311,7 +311,7 @@ Applied from GitHub Actions, no dashboard clicks: [deploy/cloudflare/README.md â
 
 Run it after step 12's apply has passed its check, so the edge rules are in place before the origin refuses everything else. This is the origin side and stays a server step: the *Cloudflare rules* workflow never touches the server, and this step never touches Cloudflare.
 
-The API vhost has had an Apache-level lock since 2026-10-21 (`zz-cloudflare-only.conf`, made by hand). On 2026-12-20 the reviewed copy replaced it and the web vhost got the same lock. `deploy/scripts/cloudflare-origin-lock.sh` installs it in both tiers of both vhosts and keeps it current from cron (`deploy/apache/README.md`):
+The API vhost has had an Apache-level lock since 2026-10-21 (`zz-cloudflare-only.conf`, made by hand). The reviewed copy replaces it and gives the web vhost the same lock: `deploy/scripts/cloudflare-origin-lock.sh` installs it in both tiers of both vhosts and keeps it current from cron (`deploy/apache/README.md`):
 
 ```bash
 root# bash ~qbazaar/qbazaar/deploy/scripts/install-ops.sh          # puts the script, the template and the cron line in place
