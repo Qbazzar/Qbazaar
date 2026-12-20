@@ -275,7 +275,7 @@ class DeviceChallengeService
         return new DeviceChallenge(
             token: $token,
             channel: $channel,
-            maskedDestination: $destinations[$channel->value],
+            maskedDestination: $this->mask($user, $channel),
             destinations: $destinations,
             expiresIn: min($otp->expiresIn, $this->ttlSeconds()),
             canResendIn: $otp->canResendIn,
