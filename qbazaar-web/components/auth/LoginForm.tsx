@@ -52,7 +52,7 @@ export function LoginForm({ onDeviceCheck, onSocialSignUp }: LoginFormProps) {
     try {
       const result = await login(values, { remember });
       if (result.status === 'device_check') {
-        onDeviceCheck({ challenge: result.challenge, credentials: values, remember });
+        onDeviceCheck({ challenge: result.challenge, remember });
         return;
       }
       completeSignIn(result.data);

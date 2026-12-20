@@ -22,10 +22,13 @@ class ConfirmEmailOwnershipAction
         private readonly RefreshTokenService $refreshTokens,
     ) {}
 
-    public function execute(User $user): void
+    /**
+     * @return bool true when the account was taken over from an unverified registrant
+     */
+    public function execute(User $user): bool
     {
         if ($user->email_verified) {
-            return;
+            return false;
         }
 
         DB::transaction(function () use ($user): void {
@@ -35,5 +38,7 @@ class ConfirmEmailOwnershipAction
 
             TrustedDevice::query()->where('user_id', $user->id)->delete();
         });
+
+        return true;
     }
 }

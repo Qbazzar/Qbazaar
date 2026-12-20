@@ -42,4 +42,14 @@ class ThrottledOtpIssuer
 
         return $result;
     }
+
+    /**
+     * Takes back a code that never reached the recipient, so the cooldown does
+     * not keep them waiting for a message that was never sent.
+     */
+    public function release(string $recipient, OtpPurpose $purpose): void
+    {
+        $this->otpService->expireAllFor($recipient, $purpose);
+        Cache::forget('otp:cooldown:' . $purpose->value . ':' . $recipient);
+    }
 }

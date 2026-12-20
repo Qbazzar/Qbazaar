@@ -178,14 +178,28 @@ interface DeviceChallengeBody extends DeviceChallenge {
   device_verification_required: true;
 }
 
+/** The API wraps the challenge in its usual `{ success, data }` envelope. */
+interface DeviceChallengeEnvelope {
+  success: true;
+  data: DeviceChallengeBody;
+}
+
+function isDeviceChallenge(body: AuthResponseEnvelope | DeviceChallengeEnvelope): body is DeviceChallengeEnvelope {
+  return 'device_verification_required' in body.data;
+}
+
+function challengeOf(body: DeviceChallengeEnvelope): DeviceChallenge {
+  const { challenge_token, sent_to, expires_in, can_resend_in } = body.data;
+  return { challenge_token, sent_to, expires_in, can_resend_in };
+}
+
 /** A 200/201 session or the 202 new-device challenge, as the sign-in endpoints answer them. */
 async function toLoginResult(
-  response: { status: number; data: AuthResponseEnvelope | DeviceChallengeBody },
+  response: { status: number; data: AuthResponseEnvelope | DeviceChallengeEnvelope },
   options: SignInOptions,
 ): Promise<LoginResult> {
-  if (response.status === 202 && 'device_verification_required' in response.data) {
-    const { challenge_token, sent_to, expires_in, can_resend_in } = response.data;
-    return { status: 'device_check', challenge: { challenge_token, sent_to, expires_in, can_resend_in } };
+  if (response.status === 202 && isDeviceChallenge(response.data)) {
+    return { status: 'device_check', challenge: challengeOf(response.data) };
   }
   const data = (response.data as AuthResponseEnvelope).data;
   await persistRefreshToken(data.tokens.refresh_token, options.remember);
@@ -194,7 +208,7 @@ async function toLoginResult(
 
 export async function login(payload: LoginPayload, options: SignInOptions = {}): Promise<LoginResult> {
   try {
-    return await toLoginResult(await api.post<AuthResponseEnvelope | DeviceChallengeBody>('/api/v1/auth/login', payload), options);
+    return await toLoginResult(await api.post<AuthResponseEnvelope | DeviceChallengeEnvelope>('/api/v1/auth/login', payload), options);
   } catch (err) {
     throw toApiClientError(err);
   }
@@ -228,7 +242,7 @@ export async function socialSignIn(
 ): Promise<LoginResult> {
   try {
     return await toLoginResult(
-      await api.post<AuthResponseEnvelope | DeviceChallengeBody>(`/api/v1/auth/social/${provider}`, body),
+      await api.post<AuthResponseEnvelope | DeviceChallengeEnvelope>(`/api/v1/auth/social/${provider}`, body),
       options,
     );
   } catch (err) {
@@ -245,6 +259,18 @@ export async function verifyNewDevice(
     const { data } = await api.post<AuthResponseEnvelope>('/api/v1/auth/device/verify', payload);
     await persistRefreshToken(data.data.tokens.refresh_token, options.remember);
     return data.data;
+  } catch (err) {
+    throw toApiClientError(err);
+  }
+}
+
+/** Texts a fresh code for a challenge that is still open; the token stays the same. */
+export async function resendDeviceCode(challengeToken: string): Promise<DeviceChallenge> {
+  try {
+    const { data } = await api.post<DeviceChallengeEnvelope>('/api/v1/auth/device/resend', {
+      challenge_token: challengeToken,
+    });
+    return challengeOf(data);
   } catch (err) {
     throw toApiClientError(err);
   }

@@ -93,12 +93,13 @@ describe('/api/auth/session', () => {
   it('sets the device cookie beside the refresh cookie when the browser has none', async () => {
     const res = await save({ refresh_token: TOKEN, remember: true });
 
-    expect(setCookie(res, 'qb_device_id')).toMatch(/^qb_device_id=[A-Za-z0-9._:-]{16,128};.*HttpOnly/i);
+    expect(setCookie(res, 'qb_did')).toMatch(/^qb_did=[A-Za-z0-9._:-]{16,128}(;|$)/i);
+    expect(setCookie(res, 'qb_did')).not.toMatch(/HttpOnly/i);
   });
 
   it('keeps the device cookie on sign-out', async () => {
     const res = await clear();
 
-    expect(setCookie(res, 'qb_device_id')).toBe('');
+    expect(setCookie(res, 'qb_did')).toBe('');
   });
 });

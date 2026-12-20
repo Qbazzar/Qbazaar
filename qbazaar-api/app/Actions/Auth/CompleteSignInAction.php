@@ -31,15 +31,19 @@ class CompleteSignInAction
     ) {}
 
     /**
+     * `$takenOver`: the person just proved the account's email while its
+     * registrant had not, and the phone on file may be that registrant's, so
+     * it cannot vouch for the device.
+     *
      * @throws DomainException
      */
-    public function execute(User $user, DeviceContext $device): SignInResult
+    public function execute(User $user, DeviceContext $device, bool $takenOver = false): SignInResult
     {
         if ($user->status === UserStatus::SUSPENDED) {
             throw new DomainException(ErrorCode::AUTH_ACCOUNT_SUSPENDED);
         }
 
-        if ($this->needsDeviceCheck($user, $device)) {
+        if (! $takenOver && $this->needsDeviceCheck($user, $device)) {
             return SignInResult::challenged($user, $this->challenges->start($user, $device));
         }
 

@@ -42,6 +42,9 @@ class OtpNotification extends Notification implements ShouldQueue
         public readonly string $code,
         public readonly int $expiresInSeconds,
         public readonly OtpPurpose $purpose = OtpPurpose::PHONE_VERIFICATION,
+        // A sign-in waits on this code, so a send that fails must surface
+        // to the caller instead of being recorded and forgotten.
+        public readonly bool $reportFailure = false,
     ) {}
 
     /**
@@ -68,7 +71,7 @@ class OtpNotification extends Notification implements ShouldQueue
     public function toSms(object $notifiable): OutboundSms
     {
         return new OutboundSms(
-            body: __('auth.otp.sms.body', [
+            body: __($this->purpose === OtpPurpose::NEW_DEVICE ? 'auth.otp.sms.device_body' : 'auth.otp.sms.body', [
                 'code' => $this->code,
                 'minutes' => (int) ceil($this->expiresInSeconds / 60),
             ], $this->resolveLocale($notifiable)),

@@ -10,13 +10,13 @@ vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/api/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/auth')>()),
-  login: vi.fn(),
+  resendDeviceCode: vi.fn(),
   verifyNewDevice: vi.fn(),
 }));
 
 import { toast } from '@/lib/toast';
 
-import { ApiClientError, login, verifyNewDevice } from '@/lib/api/auth';
+import { ApiClientError, resendDeviceCode, verifyNewDevice } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
 import { useAuthStore } from '@/store/auth';
 
@@ -24,7 +24,6 @@ import { DeviceVerificationStep, type PendingDeviceCheck } from './DeviceVerific
 
 const pending: PendingDeviceCheck = {
   challenge: { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 },
-  credentials: { identifier: 'buyer@example.qa', password: 'secret' },
   remember: true,
 };
 
@@ -75,7 +74,7 @@ describe('DeviceVerificationStep', () => {
   });
 
   it('shows why a resend failed and keeps the user on the step', async () => {
-    vi.mocked(login).mockRejectedValue(
+    vi.mocked(resendDeviceCode).mockRejectedValue(
       new ApiClientError({ status: 429, code: 'AUTH_006', messageKey: 'x', message: 'slow', details: { retry_after: 90 } as never }),
     );
     const onRestart = vi.fn();
@@ -90,9 +89,23 @@ describe('DeviceVerificationStep', () => {
     expect(onRestart).not.toHaveBeenCalled();
   });
 
-  it('starts over when the resend is refused because the password no longer works', async () => {
-    vi.mocked(login).mockRejectedValue(
-      new ApiClientError({ status: 401, code: 'AUTH_001', messageKey: 'x', message: 'bad' }),
+  it('says so and stays when the SMS could not be sent', async () => {
+    vi.mocked(resendDeviceCode).mockRejectedValue(
+      new ApiClientError({ status: 503, code: 'AUTH_017', messageKey: 'x', message: 'down' }),
+    );
+    const onRestart = vi.fn();
+    const ready = { ...pending, challenge: { ...pending.challenge, can_resend_in: 0 } };
+    render(<DeviceVerificationStep pending={ready} onChallenge={vi.fn()} onRestart={onRestart} />);
+
+    fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.resend_now') }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('auth.errors.AUTH_017')));
+    expect(onRestart).not.toHaveBeenCalled();
+  });
+
+  it('starts over when the resend finds the challenge gone', async () => {
+    vi.mocked(resendDeviceCode).mockRejectedValue(
+      new ApiClientError({ status: 401, code: 'AUTH_012', messageKey: 'x', message: 'gone' }),
     );
     const onRestart = vi.fn();
     const ready = { ...pending, challenge: { ...pending.challenge, can_resend_in: 0 } };
@@ -101,5 +114,18 @@ describe('DeviceVerificationStep', () => {
     fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.resend_now') }));
 
     await waitFor(() => expect(onRestart).toHaveBeenCalled());
+  });
+
+  it('keeps the same challenge and restarts the wait when a new code was sent', async () => {
+    const fresh = { ...pending.challenge, can_resend_in: 60 };
+    vi.mocked(resendDeviceCode).mockResolvedValue(fresh);
+    const onChallenge = vi.fn();
+    const ready = { ...pending, challenge: { ...pending.challenge, can_resend_in: 0 } };
+    render(<DeviceVerificationStep pending={ready} onChallenge={onChallenge} onRestart={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: t('auth.verify_otp.resend_now') }));
+
+    await waitFor(() => expect(onChallenge).toHaveBeenCalledWith({ ...ready, challenge: fresh }));
+    expect(resendDeviceCode).toHaveBeenCalledWith(pending.challenge.challenge_token);
   });
 });

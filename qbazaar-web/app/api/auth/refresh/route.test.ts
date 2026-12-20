@@ -175,8 +175,8 @@ describe('POST /api/auth/refresh', () => {
     const deviceId = 'a1b2c3d4-e5f6-4789-a012-3456789abcde';
     const from = (ip: string) => ({ 'sec-fetch-site': 'same-origin', 'x-forwarded-for': ip });
 
-    await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=${deviceId}`, from('203.0.113.7')));
-    await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=${deviceId}`, from('2001:db8::7')));
+    await POST(requestWith(`qb_refresh_token=${RT1}; qb_did=${deviceId}`, from('203.0.113.7')));
+    await POST(requestWith(`qb_refresh_token=${RT1}; qb_did=${deviceId}`, from('2001:db8::7')));
 
     const sent = fetchSpy.mock.calls.map((call) => (call[1]?.headers as Record<string, string>)['X-Device-Id']);
     expect(sent).toEqual([deviceId, deviceId]);
@@ -189,7 +189,7 @@ describe('POST /api/auth/refresh', () => {
     const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
 
     expect((fetchSpy.mock.calls[0][1]?.headers as Record<string, string>)['X-Device-Id']).toBeUndefined();
-    const created = res.cookies.get('qb_device_id');
+    const created = res.cookies.get('qb_did');
     expect(created?.value).toMatch(/^[A-Za-z0-9._:-]{16,128}$/);
     expect(res.headers.getSetCookie().some((line) => line.startsWith('qb_refresh_token='))).toBe(true);
   });
@@ -198,24 +198,25 @@ describe('POST /api/auth/refresh', () => {
     vi.stubGlobal('fetch', upstreamOk());
 
     const created = await POST(requestWith(`qb_refresh_token=${RT1}`));
-    const line = created.headers.getSetCookie().find((l) => l.startsWith('qb_device_id=')) ?? '';
-    expect(line).toMatch(/HttpOnly/i);
+    const line = created.headers.getSetCookie().find((l) => l.startsWith('qb_did=')) ?? '';
+    // Readable by the page, which sends it with the sign-in calls.
+    expect(line).not.toMatch(/HttpOnly/i);
     expect(line).toMatch(/SameSite=lax/i);
     expect(line).toMatch(/Path=\//);
     expect(line).toMatch(/Max-Age=34560000/);
 
-    const kept = await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=a1b2c3d4-e5f6-4789-a012-3456789abcde`));
-    expect(kept.cookies.get('qb_device_id')).toBeUndefined();
+    const kept = await POST(requestWith(`qb_refresh_token=${RT1}; qb_did=a1b2c3d4-e5f6-4789-a012-3456789abcde`));
+    expect(kept.cookies.get('qb_did')).toBeUndefined();
   });
 
   it('ignores a device cookie that is not shaped like an id', async () => {
     const fetchSpy = upstreamOk();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const res = await POST(requestWith(`qb_refresh_token=${RT1}; qb_device_id=short`));
+    const res = await POST(requestWith(`qb_refresh_token=${RT1}; qb_did=short`));
 
     expect((fetchSpy.mock.calls[0][1]?.headers as Record<string, string>)['X-Device-Id']).toBeUndefined();
-    expect(res.cookies.get('qb_device_id')?.value).not.toBe('short');
+    expect(res.cookies.get('qb_did')?.value).not.toBe('short');
   });
 
   it('gives the API call a time limit, and a call given up on keeps the cookie', async () => {
@@ -244,7 +245,7 @@ describe('POST /api/auth/refresh', () => {
     vi.stubGlobal('fetch', upstreamOk());
 
     const res = await POST(requestWith(`qb_refresh_token=${RT1}`));
-    const line = res.headers.getSetCookie().find((l) => l.startsWith('qb_device_id=')) ?? '';
+    const line = res.headers.getSetCookie().find((l) => l.startsWith('qb_did=')) ?? '';
 
     expect(line).toMatch(/;\s*Secure/i);
   });

@@ -56,7 +56,7 @@ export function useSocialSignIn({ onDeviceCheck, onSignUp }: Handlers) {
   const finish = async (id: SocialProviderId, name: string, credential: SocialCredential) => {
     try {
       const result = await socialSignIn(id, bodyOf(credential));
-      if (result.status === 'device_check') onDeviceCheck({ challenge: result.challenge, credentials: null, remember: true });
+      if (result.status === 'device_check') onDeviceCheck({ challenge: result.challenge, remember: true });
       else completeSignIn(result.data);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === AuthErrorCode.RegistrationRequired && detailOf(err, 'ticket')) {

@@ -73,7 +73,7 @@ export function SocialCompletionStep({ pending, onDeviceCheck, onRestart }: Soci
     try {
       const result = await socialSignIn(pending.provider, { ...values, ticket: pending.ticket });
       if (result.status === 'device_check') {
-        onDeviceCheck({ challenge: result.challenge, credentials: null, remember: true });
+        onDeviceCheck({ challenge: result.challenge, remember: true });
         return;
       }
       setAuth({ user: result.data.user, accessToken: result.data.tokens.access_token });

@@ -37,6 +37,7 @@ enum ErrorCode: string
     case AUTH_PASSWORD_LOGIN_DISABLED = 'AUTH_014';
     case AUTH_SOCIAL_PROVIDER_UNAVAILABLE = 'AUTH_015';
     case AUTH_SOCIAL_EMAIL_MISSING = 'AUTH_016';
+    case AUTH_DEVICE_SMS_UNAVAILABLE = 'AUTH_017';
     case TURNSTILE_FAILED = 'TURNSTILE_001';
 
     // ── Users (Sprint 2) ────────────────────────────────────────────
@@ -366,7 +367,8 @@ enum ErrorCode: string
             self::REQUEST_IN_PROGRESS => 409,
 
             self::SEARCH_INDEX_UNAVAILABLE,
-            self::AUTH_SOCIAL_PROVIDER_UNAVAILABLE => 503,
+            self::AUTH_SOCIAL_PROVIDER_UNAVAILABLE,
+            self::AUTH_DEVICE_SMS_UNAVAILABLE => 503,
 
             self::SERVER_ERROR => 500,
         };

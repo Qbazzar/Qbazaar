@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Channels;
 
+use App\Notifications\OtpNotification;
 use App\Services\Sms\OutboundSms;
 use App\Services\Sms\SmsSender;
 use App\Services\Sms\SmsSendException;
@@ -43,7 +44,7 @@ class SmsChannel
         try {
             $this->sender->send($to, $sms);
         } catch (SmsSendException $e) {
-            if ($e->retryable) {
+            if ($e->retryable || ($notification instanceof OtpNotification && $notification->reportFailure)) {
                 throw $e;
             }
         }

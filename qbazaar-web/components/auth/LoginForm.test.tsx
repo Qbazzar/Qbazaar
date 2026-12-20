@@ -96,7 +96,6 @@ describe('LoginForm', () => {
     await waitFor(() =>
       expect(onDeviceCheck).toHaveBeenCalledWith({
         challenge,
-        credentials: { identifier: 'buyer@example.qa', password: 'secret' },
         remember: false,
       }),
     );

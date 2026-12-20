@@ -3,12 +3,17 @@
 declare(strict_types=1);
 
 use App\Enums\OtpPurpose;
+use App\Enums\SocialProvider;
 use App\Models\OtpCode;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Notifications\OtpNotification;
 use App\Notifications\SecurityAlertNotification;
 use App\Services\Auth\DeviceFingerprintService;
+use App\Services\Auth\OtpService;
+use App\Services\Auth\Social\SocialIdentity;
+use App\Services\Auth\Social\SocialTokenVerifier;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
@@ -18,6 +23,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class);
@@ -222,4 +228,159 @@ it('replaces the earlier SMS code when the user signs in again after the wait', 
         ->assertJsonPath('error.code', 'AUTH_005');
 
     postJson('/api/v1/auth/device/verify', ['challenge_token' => $second, 'code' => $secondCode])->assertOk();
+});
+
+function emailCodeSignIn(string $email, string $deviceId): TestResponse
+{
+    $code = app(OtpService::class)->issue($email, OtpPurpose::EMAIL_SIGN_IN)->rawCode;
+
+    return postJson('/api/v1/auth/email-otp/verify', ['email' => $email, 'code' => $code], [DeviceFingerprintService::HEADER => $deviceId]);
+}
+
+it('holds an email-code sign-in from a new device at the SMS challenge', function (): void {
+    emailCodeSignIn('owner@example.qa', UNKNOWN_TEST_DEVICE_ID)
+        ->assertStatus(202)
+        ->assertJsonPath('data.device_verification_required', true)
+        ->assertJsonMissingPath('data.tokens');
+
+    expect(PersonalAccessToken::query()->count())->toBe(0);
+    smsCodeSentTo($this->user);
+
+    emailCodeSignIn('owner@example.qa', TRUSTED_TEST_DEVICE_ID)->assertOk();
+});
+
+it('trusts the device of a brand-new account created by email code', function (): void {
+    $email = 'fresh@example.qa';
+    $code = app(OtpService::class)->issue($email, OtpPurpose::EMAIL_SIGN_IN)->rawCode;
+
+    postJson('/api/v1/auth/email-otp/verify', [
+        'email' => $email,
+        'code' => $code,
+        'full_name' => 'Fresh Person',
+        'phone' => '+97455888777',
+        'account_type' => 'private',
+        'accepted_terms' => true,
+    ], [DeviceFingerprintService::HEADER => UNKNOWN_TEST_DEVICE_ID])->assertCreated();
+
+    emailCodeSignIn($email, UNKNOWN_TEST_DEVICE_ID)->assertOk();
+    Notification::assertNotSentTo(User::query()->where('email', $email)->sole(), OtpNotification::class);
+});
+
+it('does not send the SMS to a phone that may belong to whoever pre-registered the email', function (): void {
+    $victim = User::factory()->create([
+        'email' => 'victim@example.qa',
+        'email_verified' => false,
+        'phone' => '+97455000111',
+        'phone_verified' => false,
+    ]);
+
+    emailCodeSignIn('victim@example.qa', UNKNOWN_TEST_DEVICE_ID)
+        ->assertOk()
+        ->assertJsonStructure(['data' => ['tokens' => ['access_token']]]);
+
+    Notification::assertNotSentTo($victim, OtpNotification::class);
+    expect(TrustedDevice::query()->where('user_id', $victim->id)->count())->toBe(1);
+});
+
+it('holds a Google or Apple sign-in from a new device at the SMS challenge', function (): void {
+    app()->instance(SocialTokenVerifier::class, new class implements SocialTokenVerifier
+    {
+        public function verify(SocialProvider $provider, string $idToken): SocialIdentity
+        {
+            return new SocialIdentity($provider, 'sub-1', 'owner@example.qa', 'Owner');
+        }
+    });
+
+    $this->user->forceFill(['email_verified' => true])->save();
+
+    postJson('/api/v1/auth/social/google', ['id_token' => 'good-token'], [DeviceFingerprintService::HEADER => UNKNOWN_TEST_DEVICE_ID])
+        ->assertStatus(202)
+        ->assertJsonPath('data.device_verification_required', true)
+        ->assertJsonMissingPath('data.tokens');
+
+    postJson('/api/v1/auth/social/google', ['id_token' => 'good-token'], [DeviceFingerprintService::HEADER => TRUSTED_TEST_DEVICE_ID])
+        ->assertOk();
+});
+
+it('texts a fresh code on resend, keeps the token and kills the earlier code', function (): void {
+    $token = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $firstCode = smsCodeSentTo($this->user);
+
+    postJson('/api/v1/auth/device/resend', ['challenge_token' => $token])
+        ->assertStatus(429)
+        ->assertJsonPath('error.code', 'AUTH_006');
+
+    $this->travel(2)->minutes();
+    Notification::fake();
+
+    postJson('/api/v1/auth/device/resend', ['challenge_token' => $token])
+        ->assertStatus(202)
+        ->assertJsonPath('data.challenge_token', $token)
+        ->assertJsonPath('data.can_resend_in', 60);
+
+    $secondCode = smsCodeSentTo($this->user);
+
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => $firstCode === $secondCode ? '000000' : $firstCode])
+        ->assertStatus(422);
+    postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => $secondCode])->assertOk();
+});
+
+it('refuses to resend for an unknown or finished challenge', function (): void {
+    postJson('/api/v1/auth/device/resend', ['challenge_token' => str_repeat('b', 64)])
+        ->assertStatus(401)
+        ->assertJsonPath('error.code', 'AUTH_012');
+
+    postJson('/api/v1/auth/device/resend', ['challenge_token' => 'short'])->assertStatus(422);
+});
+
+it('asks again once a trusted device has been idle past the trust window', function (): void {
+    config(['qbazaar.auth.new_device_check.trusted_device_days' => 180]);
+    TrustedDevice::query()->where('user_id', $this->user->id)->update(['last_used_at' => Carbon::now()->subDays(181)]);
+
+    passwordLogin(TRUSTED_TEST_DEVICE_ID)->assertStatus(202);
+});
+
+it('keeps a trusted device trusted while it keeps signing in', function (): void {
+    TrustedDevice::query()->where('user_id', $this->user->id)->update(['last_used_at' => Carbon::now()->subDays(100)]);
+
+    passwordLogin(TRUSTED_TEST_DEVICE_ID)->assertOk();
+
+    $trusted = TrustedDevice::query()->where('user_id', $this->user->id)->firstOrFail();
+
+    expect($trusted->last_used_at->gt(Carbon::now()->subMinute()))->toBeTrue();
+});
+
+it('forgets a device when its session is ended from the sessions list', function (): void {
+    $token = passwordLogin(UNKNOWN_TEST_DEVICE_ID)->json('data.challenge_token');
+    $verified = postJson('/api/v1/auth/device/verify', ['challenge_token' => $token, 'code' => smsCodeSentTo($this->user)])->assertOk();
+    $access = (string) $verified->json('data.tokens.access_token');
+    $sessionId = PersonalAccessToken::findToken($access)->getKey();
+
+    passwordLogin(UNKNOWN_TEST_DEVICE_ID)->assertOk();
+
+    deleteJson("/api/v1/account/sessions/{$sessionId}", [], ['Authorization' => 'Bearer ' . $access])->assertNoContent();
+
+    $this->travel(2)->minutes();
+    Notification::fake();
+    passwordLogin(UNKNOWN_TEST_DEVICE_ID)->assertStatus(202);
+});
+
+it('queues the new-device alert for mail and the in-app inbox', function (): void {
+    $alert = new SecurityAlertNotification('ios / Safari', '203.0.113.9', Carbon::now());
+
+    expect($alert)->toBeInstanceOf(ShouldQueue::class)
+        ->and($alert->via($this->user))->toBe(['mail', 'database'])
+        ->and($alert->toArray($this->user)['category'])->toBe('security.new_device');
+});
+
+it('leaves the admin panel sign-in alone while the check is on', function (): void {
+    $this->withoutVite();
+    config(['scout.driver' => null]);
+    $this->seed(Database\Seeders\RolesAndPermissionsSeeder::class);
+    $this->user->assignRole('moderator');
+
+    $this->post('/admin/login', ['email' => 'owner@example.qa', 'password' => 'Str0ng!Pass'])
+        ->assertRedirect(route('admin.dashboard'));
+
+    Notification::assertNotSentTo($this->user, OtpNotification::class);
 });

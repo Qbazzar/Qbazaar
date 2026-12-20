@@ -72,6 +72,9 @@ return [
             'challenge' => [
                 'invalid' => 'The device verification has expired. Please sign in again.',
             ],
+            'sms' => [
+                'unavailable' => 'We could not send the verification code to your phone. Please try again in a moment.',
+            ],
         ],
         'social' => [
             'token' => [

@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Ads\PublishAdController;
 use App\Http\Controllers\Api\V1\Ads\RenewAdController;
 use App\Http\Controllers\Api\V1\Ads\ReserveAdController;
 use App\Http\Controllers\Api\V1\Ads\SimilarAdsController;
+use App\Http\Controllers\Api\V1\Auth\DeviceCodeResendController;
 use App\Http\Controllers\Api\V1\Auth\DeviceVerificationController;
 use App\Http\Controllers\Api\V1\Auth\EmailCodeController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
@@ -224,6 +225,10 @@ Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
     Route::post('/device/verify', DeviceVerificationController::class)
         ->middleware('throttle:otp-verify')
         ->name('device.verify');
+
+    Route::post('/device/resend', DeviceCodeResendController::class)
+        ->middleware('throttle:otp')
+        ->name('device.resend');
 
     Route::post('/social/{provider}', SocialSignInController::class)
         ->middleware('throttle:auth')

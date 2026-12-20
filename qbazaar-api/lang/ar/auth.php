@@ -19,6 +19,7 @@ return [
     'otp' => [
         'sms' => [
             'body' => 'رمز كيو بازار: :code. صالح :minutes د.',
+            'device_body' => 'كيو بازار: رمز دخول جهاز جديد :code. صالح :minutes د.',
         ],
     ],
 

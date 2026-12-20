@@ -7,6 +7,7 @@
  * (`session`).
  */
 import type { NextRequest } from 'next/server';
+import { DEVICE_COOKIE_MAX_AGE, DEVICE_COOKIE_NAME, DEVICE_ID_PATTERN } from './device-id';
 
 export const REFRESH_COOKIE_NAME = 'qb_refresh_token';
 
@@ -32,21 +33,14 @@ export function refreshCookieOptions(maxAge: number | 'session' = REFRESH_COOKIE
 }
 
 /**
- * A random id for this browser, set beside the refresh cookie and forwarded to
- * the API on refresh only. It gives overlapping refreshes of one browser the
- * same device fingerprint even when they leave from different addresses.
+ * The browser's device id cookie (see device-id.ts): set beside the refresh
+ * cookie when the page has not made it yet, forwarded to the API on refresh.
  * It identifies the browser, not the account, so sign-out leaves it alone.
  */
-export const DEVICE_COOKIE_NAME = 'qb_device_id';
-
-// The same shape the API accepts in X-Device-Id.
-const DEVICE_ID_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
-
-// Browsers cap cookie lifetime at 400 days anyway.
-const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
+export { DEVICE_COOKIE_NAME };
 
 export function deviceCookieOptions() {
-  return refreshCookieOptions(DEVICE_COOKIE_MAX_AGE);
+  return { ...refreshCookieOptions(DEVICE_COOKIE_MAX_AGE), httpOnly: false };
 }
 
 export function newDeviceId(): string {

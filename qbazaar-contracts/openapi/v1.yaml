@@ -1001,6 +1001,47 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
+  /api/v1/auth/device/resend:
+    post:
+      tags: [Auth]
+      summary: Send the new-device SMS code again
+      description: |
+        Texts a fresh code for a challenge that answered 202, keeping the same
+        `challenge_token`. Inside the resend cooldown it answers 429 `AUTH_006`.
+        When the SMS cannot be sent (provider down or not configured) it
+        answers 503 `AUTH_017` and no tokens exist.
+      operationId: authDeviceResend
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceResendRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/DeviceChallenge'
+        '401':
+          description: Unknown, expired or already used `challenge_token` (`AUTH_012`); sign in again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: '`VALIDATION_FAILED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: The SMS code could not be sent (`AUTH_017`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
   /api/v1/auth/social/{provider}:
     post:
       tags: [Auth]
@@ -6476,6 +6517,15 @@ components:
           type: string
           pattern: '^[0-9]{6}$'
           example: '482915'
+
+    DeviceResendRequest:
+      type: object
+      required: [challenge_token]
+      properties:
+        challenge_token:
+          type: string
+          minLength: 64
+          maxLength: 64
 
     DeviceChallengeEnvelope:
       allOf:

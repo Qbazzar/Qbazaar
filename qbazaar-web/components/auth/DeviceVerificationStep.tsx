@@ -6,11 +6,10 @@ import { toast } from '@/lib/toast';
 import { Button } from '@/components/design-system/Button';
 import { showDesignToast } from '@/components/design-system/design-toast';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
-import { ApiClientError, login, verifyNewDevice, type DeviceChallenge } from '@/lib/api/auth';
+import { ApiClientError, resendDeviceCode, verifyNewDevice, type DeviceChallenge } from '@/lib/api/auth';
 import { retryAfterSeconds } from '@/lib/api/retry-after';
 import { AuthErrorCode } from '@/lib/api/types';
 import { t, translateMaybeKey } from '@/lib/i18n/messages';
-import type { LoginInput } from '@/lib/validation/auth';
 import { cn } from '@/lib/utils';
 
 import { authSubmitClass } from './AuthFooter';
@@ -22,11 +21,9 @@ import { useCompleteSignIn } from './useCompleteSignIn';
 
 const CODE_LENGTH = 6;
 
-/** A password sign-in the API held at its new-device check, with what is needed to send a fresh code. */
+/** A sign-in the API held at its new-device check. */
 export interface PendingDeviceCheck {
   challenge: DeviceChallenge;
-  /** Null for a social sign-in: there is no password to sign in with again. */
-  credentials: LoginInput | null;
   remember: boolean;
 }
 
@@ -46,9 +43,8 @@ function maskedPhone(sentTo: string): string {
 
 /**
  * verify-identity.html after a login: six boxes for the code the API texted
- * to the account's phone, the red "Resend" line and "Verify". "Resend" signs
- * in again, which is how the API issues a new challenge and code; after a
- * social sign-in it sends the person back to start over.
+ * to the account's phone, the red "Resend" line and "Verify". "Resend" asks
+ * the API to text a fresh code for the same challenge.
  */
 export function DeviceVerificationStep({ pending, onChallenge, onRestart }: DeviceVerificationStepProps) {
   const completeSignIn = useCompleteSignIn();
@@ -100,7 +96,7 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
     setCodeError(message);
     toast.error(message);
     if (!(err instanceof ApiClientError)) return;
-    if (err.code === AuthErrorCode.InvalidCredentials || err.code === AuthErrorCode.AccountSuspended) {
+    if (err.code === AuthErrorCode.DeviceChallengeInvalid) {
       onRestart();
       return;
     }
@@ -112,25 +108,15 @@ export function DeviceVerificationStep({ pending, onChallenge, onRestart }: Devi
   };
 
   const resend = async () => {
-    const { credentials } = pending;
-    if (!credentials) {
-      toast.error(t('auth.errors.AUTH_012'));
-      onRestart();
-      return;
-    }
     setResending(true);
     try {
-      const result = await login(credentials, { remember: pending.remember });
-      if (result.status === 'signed_in') {
-        completeSignIn(result.data);
-        return;
-      }
+      const challenge = await resendDeviceCode(pending.challenge.challenge_token);
       setCode('');
       setCodeError(null);
       const at = Date.now();
-      setResendAt(at + result.challenge.can_resend_in * 1000);
+      setResendAt(at + challenge.can_resend_in * 1000);
       setNow(at);
-      onChallenge({ ...pending, challenge: result.challenge });
+      onChallenge({ ...pending, challenge });
       showDesignToast(t('auth.verify_otp.sent_again'));
     } catch (err) {
       handleResendError(err);

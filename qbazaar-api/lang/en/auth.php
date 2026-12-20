@@ -32,6 +32,7 @@ return [
     'otp' => [
         'sms' => [
             'body' => 'Q Bazaar code: :code. Valid for :minutes min.',
+            'device_body' => 'Q Bazaar new-device code: :code. Valid for :minutes min.',
         ],
     ],
 

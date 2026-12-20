@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Auth;
 
+use App\Models\RefreshToken;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class TrustedDeviceService
 {
@@ -15,6 +17,7 @@ class TrustedDeviceService
         return TrustedDevice::query()
             ->where('user_id', $user->id)
             ->where('device_hash', $device->hash)
+            ->where('last_used_at', '>=', Carbon::now()->subDays((int) config('qbazaar.auth.new_device_check.trusted_device_days')))
             ->exists();
     }
 
@@ -39,5 +42,23 @@ class TrustedDeviceService
         }
 
         return $trusted->wasRecentlyCreated;
+    }
+
+    /**
+     * A session the user ended from the sessions list ("not me") also loses
+     * its trust, otherwise whoever held it could sign straight back in with
+     * the password and skip the SMS check.
+     */
+    public function forgetDeviceOfSession(User $user, PersonalAccessToken $session): void
+    {
+        $hashes = RefreshToken::query()
+            ->where('personal_access_token_id', $session->getKey())
+            ->whereNotNull('device_fingerprint')
+            ->pluck('device_fingerprint');
+
+        TrustedDevice::query()
+            ->where('user_id', $user->id)
+            ->whereIn('device_hash', $hashes)
+            ->delete();
     }
 }
