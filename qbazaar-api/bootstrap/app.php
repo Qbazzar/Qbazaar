@@ -103,7 +103,8 @@ return Application::configure(basePath: dirname(__DIR__))
     // clients expect the raw `{auth}` body, not the success envelope.
     ->withBroadcasting(
         __DIR__ . '/../routes/channels.php',
-        ['prefix' => 'api/v1', 'middleware' => ['auth:sanctum', 'active.user', 'throttle:api']],
+        // Channel auth would hand a borrowed session the member's live messages.
+        ['prefix' => 'api/v1', 'middleware' => ['auth:sanctum', ScopeImpersonationTokens::class, 'active.user', 'throttle:api']],
     )
     ->withSchedule(function (Schedule $schedule): void {
         // Hourly, so each run only sees one hour of expiries. The sweeps

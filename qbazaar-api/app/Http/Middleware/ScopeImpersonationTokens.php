@@ -27,6 +27,9 @@ class ScopeImpersonationTokens
         'api/v1/conversations*',
         'api/v1/account/sessions*',
         'api/v1/account/data-export*',
+        'api/v1/account/notifications*',
+        'api/v1/account/bank-accounts*',
+        'api/v1/account/wallet*',
     ];
 
     public function __construct(private readonly AdminAuditLogger $audit) {}

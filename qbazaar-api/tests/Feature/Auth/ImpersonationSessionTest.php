@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Admin\AdminAuditLogger;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\PersonalAccessToken;
 
 use function Pest\Laravel\deleteJson;
@@ -114,4 +115,77 @@ it('does not touch ordinary sessions', function (): void {
     getJson('/api/v1/account/profile', bearer($token))->assertOk();
 
     expect(Activity::query()->where('event', 'admin.impersonation.request')->count())->toBe(0);
+});
+
+it('keeps the live channels closed to a borrowed session and records the attempt', function (): void {
+    postJson('/api/v1/broadcasting/auth', [
+        'channel_name' => 'private-user.' . $this->member->id,
+        'socket_id' => '1234.5678',
+    ], bearer(borrowedToken()))->assertForbidden();
+
+    expect(Activity::query()->where('event', 'admin.impersonation.request')->where('causer_id', $this->admin->id)->count())->toBe(1);
+});
+
+it('keeps financial and message-preview pages closed to a borrowed session', function (string $path): void {
+    getJson($path, bearer(borrowedToken()))->assertForbidden();
+})->with([
+    '/api/v1/account/notifications',
+    '/api/v1/account/bank-accounts',
+    '/api/v1/account/wallet',
+    '/api/v1/account/data-export/anything',
+]);
+
+it('refuses writes from a borrowed session', function (string $path): void {
+    postJson($path, [], bearer(borrowedToken()))->assertForbidden();
+})->with([
+    '/api/v1/ads',
+    '/api/v1/conversations/some-id/messages',
+]);
+
+it('refuses a code after its short life', function (): void {
+    $code = impersonationCode();
+
+    Carbon::setTestNow(now()->addSeconds(61));
+    postJson('/api/v1/auth/impersonation/exchange', ['code' => $code])->assertUnauthorized();
+    Carbon::setTestNow();
+});
+
+it('ends the borrowed session when its token expires', function (): void {
+    $headers = bearer(borrowedToken());
+
+    Carbon::setTestNow(now()->addMinutes(16));
+    getJson('/api/v1/account/profile', $headers)->assertUnauthorized();
+    Carbon::setTestNow();
+});
+
+it('refuses staff and inactive members as targets', function (): void {
+    $moderator = User::factory()->create(['status' => UserStatus::ACTIVE])->assignRole('moderator');
+    $suspended = User::factory()->create(['status' => UserStatus::SUSPENDED]);
+    $action = app(ImpersonateUserAction::class);
+
+    foreach ([$moderator, $suspended] as $target) {
+        $code = $action->execute($this->admin, $target, 'Reproducing a bug from ticket 42', '127.0.0.1');
+        postJson('/api/v1/auth/impersonation/exchange', ['code' => $code])->assertUnauthorized();
+    }
+
+    expect(PersonalAccessToken::query()->count())->toBe(0);
+});
+
+it('records the start of a borrowed session under the staff member', function (): void {
+    borrowedToken();
+
+    $entry = Activity::query()->where('event', 'admin.users.impersonation_started')->sole();
+
+    expect($entry->causer_id)->toBe($this->admin->id)
+        ->and($entry->subject_id)->toBe($this->member->id);
+});
+
+it('throttles the exchange', function (): void {
+    $status = 0;
+
+    for ($i = 0; $i < 200 && $status !== 429; $i++) {
+        $status = postJson('/api/v1/auth/impersonation/exchange', ['code' => str_repeat('b', 64)])->status();
+    }
+
+    expect($status)->toBe(429);
 });
