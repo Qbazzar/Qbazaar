@@ -29,6 +29,7 @@ jobs:
   deploy:
     name: Deploy Laravel API
     needs: ci
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
