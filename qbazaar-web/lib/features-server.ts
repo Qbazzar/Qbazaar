@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 
 import { parsePaymentsFlag } from '@/lib/features';
 import { fetchApiData } from '@/lib/seo';
@@ -17,16 +18,17 @@ const FAILURE_MEMORY_MS = 5000;
 let failedAt = 0;
 
 /**
- * The one read of the public settings behind the layout's flags. After a failed
+ * The one read of the public settings behind the layout's flags. `cache` makes
+ * the three layout callers of one request share a single read. After a failed
  * answer the next renders get null without asking again, so every caller falls
  * back the same way.
  */
-async function fetchPublicSettings(): Promise<unknown> {
+const fetchPublicSettings = cache(async (): Promise<unknown> => {
   if (Date.now() - failedAt < FAILURE_MEMORY_MS) return null;
   const data = await fetchApiData<unknown>('/api/v1/settings/public', REVALIDATE_SECONDS, { timeoutMs: TIMEOUT_MS });
   if (data === null) failedAt = Date.now();
   return data;
-}
+});
 
 /** Whether payments are on. An unreachable or older API answers false. */
 export async function getPaymentsEnabled(): Promise<boolean> {

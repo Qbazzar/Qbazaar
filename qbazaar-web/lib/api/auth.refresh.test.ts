@@ -49,6 +49,13 @@ describe('refresh()', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each([400, 403, 404, 408])('does not sign anyone out on a %i from the edge', async (status) => {
+    vi.useFakeTimers();
+    stubFetch(() => Promise.resolve(new Response(null, { status })));
+
+    expect(await settle(refresh())).toEqual({ status: 'unavailable' });
+  });
+
   it('runs one request for callers that overlap', async () => {
     const fetchMock = stubFetch(() => Promise.resolve(Response.json({ success: true, data: { token } })));
 

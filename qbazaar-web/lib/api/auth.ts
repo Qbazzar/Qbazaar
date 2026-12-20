@@ -404,9 +404,11 @@ async function requestRefresh(): Promise<Attempt> {
     }
     // The 429 limit is per minute: retrying after a second would only be refused again.
     if (res.status === 429) return { outcome: { status: 'unavailable' }, retry: false };
-    return res.status >= 500
-      ? { outcome: { status: 'unavailable' }, retry: true }
-      : { outcome: { status: 'anonymous' }, retry: false };
+    // Only the API's 401 means the cookie is no good. A 403/404 from the edge or
+    // a deploy says nothing about the session, so it must not sign anyone out.
+    return res.status === 401
+      ? { outcome: { status: 'anonymous' }, retry: false }
+      : { outcome: { status: 'unavailable' }, retry: true };
   } catch {
     // Includes a request given up on: a passing problem, tried again.
     return { outcome: { status: 'unavailable' }, retry: true };

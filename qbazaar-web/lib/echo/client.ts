@@ -40,9 +40,18 @@ type EchoInstance = {
   leave: (channel: string) => void;
   leaveChannel: (channel: string) => void;
   disconnect: () => void;
+  connector?: { pusher?: { connection?: PusherConnection } };
+};
+
+type PusherConnection = {
+  state?: string;
+  bind: (event: string, cb: (states: { previous: string; current: string }) => void) => void;
+  unbind: (event: string, cb: (states: { previous: string; current: string }) => void) => void;
 };
 
 let echoInstance: EchoInstance | null = null;
+// Callers mount in the same tick: they must share one build, not start several.
+let echoPromise: Promise<EchoInstance | null> | null = null;
 let pusherAttached = false;
 
 function envConfigured(): boolean {
@@ -89,11 +98,18 @@ function createAuthorizer(channelName: string) {
  * Returns `null` on the server, when env vars are missing, or when the
  * dynamic import fails (keeps the rest of the app working in offline mode).
  */
-export async function getEcho(): Promise<EchoInstance | null> {
-  if (typeof window === 'undefined') return null;
-  if (!envConfigured()) return null;
-  if (echoInstance) return echoInstance;
+export function getEcho(): Promise<EchoInstance | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (!envConfigured()) return Promise.resolve(null);
+  if (echoInstance) return Promise.resolve(echoInstance);
+  echoPromise ??= createEcho().finally(() => {
+    // A failed build is not remembered, so a later call can try again.
+    if (!echoInstance) echoPromise = null;
+  });
+  return echoPromise;
+}
 
+async function createEcho(): Promise<EchoInstance | null> {
   try {
     const [{ default: Echo }, pusherModule] = await Promise.all([
       import('laravel-echo'),
@@ -141,11 +157,40 @@ export async function getEcho(): Promise<EchoInstance | null> {
  * authenticated channels.
  */
 export function disconnectEcho(): void {
-  if (!echoInstance) return;
+  const pending = echoPromise;
+  echoPromise = null;
+  if (!echoInstance) {
+    // A build still in flight must not outlive the sign-out.
+    void pending?.then((instance) => {
+      if (instance && instance === echoInstance) disconnectEcho();
+    });
+    return;
+  }
   try {
     echoInstance.disconnect();
   } catch {
     // ignore — best effort
   }
   echoInstance = null;
+}
+
+/**
+ * Calls `onReconnect` each time the socket comes back after a drop (not on
+ * the first connect), so a view can fetch what it missed meanwhile.
+ * Returns the unbind function.
+ */
+export function onEchoReconnect(echo: EchoInstance, onReconnect: () => void): () => void {
+  const connection = echo.connector?.pusher?.connection;
+  if (!connection) return () => {};
+  let dropped = false;
+  const handler = ({ current }: { previous: string; current: string }) => {
+    if (current === 'unavailable' || current === 'disconnected' || current === 'failed') {
+      dropped = true;
+    } else if (current === 'connected' && dropped) {
+      dropped = false;
+      onReconnect();
+    }
+  };
+  connection.bind('state_change', handler);
+  return () => connection.unbind('state_change', handler);
 }
