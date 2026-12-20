@@ -29,6 +29,9 @@
             <nav aria-label="القائمة الرئيسية" class="flex-1 space-y-4 overflow-y-auto p-4">
                 @php($pendingReviewCount = auth()->user()->can(\App\Listeners\Ads\NotifyAdminsOfPendingAd::REVIEW_PERMISSION) ? app(\App\Services\Ads\PendingReviewCounter::class)->count() : 0)
                 @php($pendingBusinessApplications = auth()->user()->can('companies.view') ? app(\App\Services\Business\BusinessApplicationQueue::class)->pendingCount() : 0)
+                @php($mailbox = auth()->user()->can('inbox.view') ? app(\App\Services\Mailbox\MailboxService::class) : null)
+                @php($mailboxOn = $mailbox?->isConfigured() ?? false)
+                @php($mailboxUnread = $mailboxOn ? (int) $mailbox->unreadCount() : 0)
                 @php($groups = [
                     'عام' => [
                         ['route' => 'admin.dashboard', 'label' => __('admin.navigation.home'), 'match' => 'admin.dashboard', 'icon' => 'home'],
@@ -57,6 +60,7 @@
                     'التواصل' => [
                         ['route' => 'admin.conversations.index', 'label' => 'المحادثات', 'match' => 'admin.conversations.*', 'icon' => 'chat', 'permission' => 'conversations.view'],
                         ['route' => 'admin.support.index', 'label' => 'الدعم الفني', 'match' => 'admin.support.*', 'icon' => 'lifebuoy', 'permission' => 'support.view'],
+                        ...($mailboxOn ? [['route' => 'admin.mail.index', 'label' => __('admin.mailbox.nav'), 'match' => 'admin.mail.*', 'icon' => 'inbox', 'permission' => 'inbox.view', 'badge' => $mailboxUnread, 'badge_label' => __('admin.mailbox.unread_badge')]] : []),
                         ['route' => 'admin.offers.index', 'label' => 'العروض', 'match' => 'admin.offers.*', 'icon' => 'banknotes', 'permission' => 'offers.view'],
                         ['route' => 'admin.broadcasts.index', 'label' => __('admin.broadcasts.nav'), 'match' => 'admin.broadcasts.*', 'icon' => 'bell', 'permission' => 'notifications.broadcast'],
                     ],

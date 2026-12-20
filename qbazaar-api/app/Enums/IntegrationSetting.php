@@ -42,6 +42,8 @@ enum IntegrationSetting: string
     case EMAIL_SMTP_ENCRYPTION = 'email_smtp_encryption';
     case EMAIL_SMTP_USERNAME = 'email_smtp_username';
     case EMAIL_SMTP_PASSWORD = 'email_smtp_password';
+    case RESEND_INBOX_ID = 'resend_inbox_id';
+    case RESEND_WEBHOOK_SECRET = 'resend_webhook_secret';
 
     case SMS_PROVIDER = 'sms_provider';
     case SMS_ACCOUNT_SID = 'sms_account_sid';
@@ -128,6 +130,10 @@ enum IntegrationSetting: string
             self::EMAIL_SMTP_ENCRYPTION => IntegrationField::select(IntegrationGroup::EMAIL, self::SMTP_ENCRYPTIONS)->visibleWhen(['email_provider' => ['smtp']]),
             self::EMAIL_SMTP_USERNAME, self::EMAIL_SMTP_PASSWORD => IntegrationField::secret(IntegrationGroup::EMAIL)->visibleWhen(['email_provider' => ['smtp']]),
             self::EMAIL_FROM_NAME => IntegrationField::plain(IntegrationGroup::EMAIL, $text),
+            // The Inbox ID (or the inbox address) shown in Resend; not a secret.
+            self::RESEND_INBOX_ID => IntegrationField::plain(IntegrationGroup::EMAIL, $text, rules: ['regex:/^[A-Za-z0-9@._+-]{1,255}$/'])->visibleWhen(['email_provider' => ['auto', 'resend']]),
+            // Svix signing secret of the inbox webhook; without it the webhook route stays closed.
+            self::RESEND_WEBHOOK_SECRET => IntegrationField::secret(IntegrationGroup::EMAIL)->visibleWhen(['email_provider' => ['auto', 'resend']]),
 
             self::SMS_PROVIDER => IntegrationField::select(IntegrationGroup::SMS, self::SMS_PROVIDERS),
             self::SMS_ACCOUNT_SID => IntegrationField::secret(IntegrationGroup::SMS, rules: ['regex:/^AC[0-9a-fA-F]{32}$/'])->visibleWhen(['sms_provider' => ['auto', 'twilio']]),
