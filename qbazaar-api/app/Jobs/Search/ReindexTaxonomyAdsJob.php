@@ -27,7 +27,7 @@ class ReindexTaxonomyAdsJob implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [10, 60];
 
-    public int $timeout = 600;
+    public int $timeout = 120;
 
     public function __construct(
         public readonly TaxonomyKind $kind,
