@@ -12,6 +12,8 @@ api="$REPO/qbazaar-api"
 mkdir -p "$OUT/logs"
 
 cd "$api"
+# Production installs without the dev packages; the data steps needed them (the seeders use factories).
+composer install --no-dev --prefer-dist --optimize-autoloader --no-progress --no-interaction --quiet
 php artisan storage:link --no-interaction > /dev/null || true
 for command in config:cache route:cache view:cache event:cache; do
   php artisan "$command" --no-interaction > /dev/null

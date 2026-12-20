@@ -115,9 +115,10 @@ jobs:
           path: qbazaar-api/vendor
           key: capacity-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
 
-      - name: Install Composer dependencies, as production does (no dev, optimised autoloader)
+      # The reference seeders use the model factories, so the data steps need the dev packages; app-up.sh drops them again before serving.
+      - name: Install Composer dependencies
         working-directory: qbazaar-api
-        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-progress --no-interaction
+        run: composer install --prefer-dist --optimize-autoloader --no-progress --no-interaction
 
       # Secrets exist for this run only and are masked.
       - name: Make the run's secrets
