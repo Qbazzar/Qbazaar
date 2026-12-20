@@ -56,7 +56,7 @@ final class LoadUserTokens
      */
     private function members(int $count): array
     {
-        return DB::table('ads')
+        $members = DB::table('ads')
             ->join('users', 'users.id', '=', 'ads.user_id')
             ->where('users.email', 'like', '%@' . LoadFixtureIds::EMAIL_DOMAIN)
             ->where('ads.status', AdStatus::ACTIVE->value)
@@ -72,8 +72,9 @@ final class LoadUserTokens
                 'draft_ad' => (string) $row->draft_ad,
                 'thread_ad' => (string) $row->thread_ad,
             ])
-            ->values()
             ->all();
+
+        return array_values($members);
     }
 
     private function clearPreviousRun(): void
