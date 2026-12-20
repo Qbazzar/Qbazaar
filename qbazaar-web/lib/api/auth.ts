@@ -345,6 +345,19 @@ async function clearCookieIfStillSignedOut(marker: number): Promise<void> {
  * refresh still running, since a finished rotation has already replaced the
  * access token the caller holds.
  */
+/** Trades the one-time code from the admin panel for the borrowed session's token. */
+export async function exchangeImpersonationCode(code: string): Promise<string> {
+  try {
+    const { data } = await api.post<{ data: { access_token: string } }>(
+      '/api/v1/auth/impersonation/exchange',
+      { code },
+    );
+    return data.data.access_token;
+  } catch (err) {
+    throw toApiClientError(err);
+  }
+}
+
 export async function logout(accessToken: string | null = getAccessToken()): Promise<void> {
   const marker = signInMarker;
   const pending = refreshInFlight;

@@ -141,10 +141,10 @@ class UserController extends Controller
     }
 
     /**
-     * Hands the web app a short-lived access token in the URL fragment, which
-     * is never sent to servers or written to logs; the web /impersonate page
-     * consumes and clears it. Staff accounts can't be impersonated to avoid
-     * privilege confusion.
+     * Hands the web app a one-time code in the URL fragment, which is never
+     * sent to servers or written to logs; the web /impersonate page trades it
+     * for a read-only token and clears it. Staff accounts can't be
+     * impersonated to avoid privilege confusion.
      */
     public function impersonate(
         ImpersonateUserRequest $request,
@@ -157,14 +157,10 @@ class UserController extends Controller
             return back()->with('error', __('admin.impersonation.staff_refused'));
         }
 
-        $token = $impersonateUser->execute($actor, $user, (string) $request->validated('reason'), $request->ip());
+        $code = $impersonateUser->execute($actor, $user, (string) $request->validated('reason'), $request->ip());
 
         $webUrl = rtrim((string) config('qbazaar.web_url', config('app.url')), '/');
-        $fragment = http_build_query([
-            'access' => $token->plainTextToken,
-            'expires_in' => (int) config('qbazaar.admin.impersonation_ttl_minutes') * 60,
-            'name' => $user->full_name,
-        ]);
+        $fragment = http_build_query(['code' => $code]);
 
         return redirect()->away("{$webUrl}/impersonate#{$fragment}");
     }

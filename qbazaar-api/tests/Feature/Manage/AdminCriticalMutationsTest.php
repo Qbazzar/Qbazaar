@@ -67,14 +67,14 @@ it('hands out staff roles only to holders of roles.manage', function (): void {
     expect($this->customer->fresh()?->getRoleNames()->all())->toBe(['moderator']);
 });
 
-it('issues an impersonation token only to holders of users.impersonate', function (): void {
+it('starts an impersonation only for holders of users.impersonate', function (): void {
     $payload = ['reason' => 'Reproducing a checkout bug reported in ticket 42'];
 
     actingAs(mutationActor('moderator'))->post(route('admin.users.impersonate', $this->customer), $payload)->assertForbidden();
     expect(PersonalAccessToken::query()->count())->toBe(0);
 
     actingAs(mutationActor('super_admin'))->post(route('admin.users.impersonate', $this->customer), $payload)->assertRedirect();
-    expect(PersonalAccessToken::query()->where('tokenable_id', $this->customer->id)->count())->toBe(1);
+    expect(PersonalAccessToken::query()->count())->toBe(0);
 });
 
 it('changes the commission rate only for holders of settings.manage', function (string $role): void {

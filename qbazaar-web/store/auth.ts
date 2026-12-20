@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import type { User } from '@/lib/api/types';
+import { clearImpersonating, markImpersonating } from '@/lib/auth/impersonation';
 import { useFailedMessagesStore } from './failed-messages';
 import { clearFavoritesNonReactive } from './favorites';
 
@@ -26,7 +27,11 @@ export interface AuthState {
   // The session could not be restored because of a passing problem (busy API,
   // network); the refresh cookie is untouched, so this is not a sign-out.
   sessionUnavailable: boolean;
-  setAuth: (params: { user: User; accessToken: string }) => void;
+  /**
+   * `impersonating` names the member a staff member is borrowing. Any other
+   * sign-in ends that, so the banner never outlives its session.
+   */
+  setAuth: (params: { user: User; accessToken: string; impersonating?: string }) => void;
   setAccessToken: (accessToken: string | null) => void;
   setUser: (user: User | null) => void;
   /**
@@ -56,8 +61,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   isLoading: false,
   isHydrated: false,
   sessionUnavailable: false,
-  setAuth: ({ user, accessToken }) => {
+  setAuth: ({ user, accessToken, impersonating }) => {
     authGeneration += 1;
+    if (impersonating === undefined) clearImpersonating();
+    else markImpersonating(impersonating);
     set({ user, accessToken, sessionUnavailable: false });
   },
   setAccessToken: (accessToken) => set({ accessToken }),
@@ -91,6 +98,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     // Unsent chat messages belong to the account that wrote them.
     useFailedMessagesStore.getState().clear();
     authGeneration += 1;
+    clearImpersonating();
     set({ user: null, accessToken: null, isLoading: false, sessionUnavailable: false });
   },
 }));

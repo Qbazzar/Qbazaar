@@ -15,6 +15,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HideStaffFromDemoAccounts;
 use App\Http\Middleware\Idempotent;
 use App\Http\Middleware\LocaleMiddleware;
+use App\Http\Middleware\ScopeImpersonationTokens;
 use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\TrackClient;
 use App\Http\Middleware\TrustWebAppClientAddress;
@@ -281,6 +282,9 @@ return Application::configure(basePath: dirname(__DIR__))
             LocaleMiddleware::class,
             ApiResponseWrapper::class,
         ]);
+
+        // Looks only at the token, so one place in the group covers every route.
+        $middleware->api(append: [ScopeImpersonationTokens::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Reports unhandled exceptions to Sentry. Without SENTRY_LARAVEL_DSN

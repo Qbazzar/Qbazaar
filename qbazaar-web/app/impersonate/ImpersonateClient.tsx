@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * Impersonation landing: consumes the short-lived access token handed off by
- * the admin panel in the URL *fragment* (never sent to the server or logged),
- * signs the browser in as the target user and opens the account page.
+ * Impersonation landing: takes the one-time code the admin panel hands off in
+ * the URL *fragment* (never sent to the server or logged), trades it at the
+ * API for a short-lived read-only token, signs the browser in as the target
+ * user and opens the account page. A token placed in the link is never used.
  *
  * No refresh token is issued for impersonation, so any refresh cookie left
  * from the admin's own session is cleared: the borrowed session ends when the
@@ -21,7 +22,7 @@ import { Card } from '@/components/design-system/Card';
 import { AlertCircleIcon, LoaderCircleIcon } from '@/components/design-system/icons';
 import { StateIcon } from '@/components/design-system/StatePanel';
 import { getAccountProfile } from '@/lib/api/account';
-import { IMPERSONATION_KEY } from '@/lib/auth/impersonation';
+import { exchangeImpersonationCode } from '@/lib/api/auth';
 import { setAccessTokenNonReactive, useAuthStore } from '@/store/auth';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -35,13 +36,12 @@ export function ImpersonateClient() {
       ? window.location.hash.slice(1)
       : '';
     const params = new URLSearchParams(hash);
-    const access = params.get('access');
-    const name = params.get('name') ?? '';
+    const code = params.get('code');
 
-    // Wipe the fragment immediately so the tokens don't linger in history.
+    // Wipe the fragment immediately so the code doesn't linger in history.
     window.history.replaceState(null, '', '/impersonate');
 
-    if (!access) {
+    if (!code) {
       setError(true);
       return;
     }
@@ -50,14 +50,16 @@ export function ImpersonateClient() {
 
     (async () => {
       try {
+        // Only a code the API accepts gets this far; the visitor's own
+        // session is left alone until then.
+        const access = await exchangeImpersonationCode(code);
         await axios.delete('/api/auth/session', { withCredentials: true });
 
         setAccessTokenNonReactive(access);
         const user = await getAccountProfile();
         if (cancelled) return;
 
-        useAuthStore.getState().setAuth({ user, accessToken: access });
-        sessionStorage.setItem(IMPERSONATION_KEY, name || '1');
+        useAuthStore.getState().setAuth({ user, accessToken: access, impersonating: user.full_name });
 
         router.replace('/account');
       } catch {

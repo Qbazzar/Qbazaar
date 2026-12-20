@@ -9,7 +9,6 @@ use App\Services\Admin\AdminAuditLogger;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Laravel\Sanctum\PersonalAccessToken;
 
 use function Pest\Laravel\actingAs;
@@ -94,9 +93,7 @@ it('records role changes with the previous and new roles', function (): void {
         ->and($entry->properties['new'])->toBe(['moderator']);
 });
 
-it('issues a short-lived access token without a refresh token when impersonating', function (): void {
-    Carbon::setTestNow('2026-09-30 10:00:00');
-
+it('hands over a one-time code, not a token, when impersonating', function (): void {
     $response = actingAs($this->admin)->post("/admin/users/{$this->customer->id}/impersonate", [
         'reason' => 'Reproducing a checkout bug reported in ticket 42',
     ]);
@@ -105,23 +102,17 @@ it('issues a short-lived access token without a refresh token when impersonating
     parse_str((string) parse_url($location, PHP_URL_FRAGMENT), $fragment);
 
     expect($location)->toStartWith('https://web.test/impersonate#')
-        ->and($fragment)->toHaveKeys(['access', 'expires_in', 'name'])
-        ->not->toHaveKey('refresh')
-        ->and((int) $fragment['expires_in'])->toBe(20 * 60)
+        ->and($fragment)->toHaveKey('code')
+        ->not->toHaveKeys(['access', 'refresh'])
+        ->and(PersonalAccessToken::query()->count())->toBe(0)
         ->and(RefreshToken::query()->count())->toBe(0);
-
-    $token = PersonalAccessToken::findToken($fragment['access']);
-
-    expect($token?->tokenable_id)->toBe($this->customer->id)
-        ->and($token?->expires_at?->toDateTimeString())->toBe('2026-09-30 10:20:00');
 
     $entry = adminEntries()->sole();
 
     expect($entry->event)->toBe('admin.users.impersonated')
         ->and($entry->causer_id)->toBe($this->admin->id)
         ->and($entry->subject_id)->toBe($this->customer->id)
-        ->and($entry->properties['reason'])->toBe('Reproducing a checkout bug reported in ticket 42')
-        ->and($entry->properties['token_id'])->toBe($token?->id);
+        ->and($entry->properties['reason'])->toBe('Reproducing a checkout bug reported in ticket 42');
 });
 
 it('requires a written reason to impersonate', function (): void {
