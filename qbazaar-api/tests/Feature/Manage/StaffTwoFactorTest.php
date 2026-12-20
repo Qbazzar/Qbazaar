@@ -245,6 +245,25 @@ describe('sign-in', function (): void {
         $this->post(route('admin.two-factor.verify'), ['code' => tfaCode($user)])
             ->assertSessionHasErrors(['code']);
         $this->assertGuest();
+
+        $events = Activity::query()->where('event', 'like', 'admin.login.%')->orderBy('id')->pluck('event')->all();
+
+        expect($events)->toBe(['admin.login.failed', 'admin.login.failed', 'admin.login.failed', 'admin.login.locked_out']);
+    });
+
+    it('records a completed two-factor sign-in once', function (): void {
+        $user = tfaStaff();
+        tfaEnable($user);
+        $this->travel(31)->seconds();
+        tfaPassword($this);
+
+        $this->post(route('admin.two-factor.verify'), ['code' => tfaCode($user)])->assertRedirect();
+
+        $entries = Activity::query()->where('event', 'like', 'admin.login.%')->get();
+
+        expect($entries)->toHaveCount(1)
+            ->and($entries->sole()->event)->toBe('admin.login.succeeded')
+            ->and($entries->sole()->causer_id)->toBe($user->id);
     });
 
     it('sends an expired prompt back to the password', function (): void {
@@ -325,6 +344,7 @@ describe('trusted browsers', function (): void {
             $this->put(route('admin.profile.update'), [
                 'full_name' => $user->full_name,
                 'email' => $user->email,
+                'current_password' => 'correct-horse',
                 'password' => 'battery-staple-horse',
                 'password_confirmation' => 'battery-staple-horse',
             ])->assertSessionHasNoErrors();

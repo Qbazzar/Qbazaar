@@ -13,6 +13,8 @@ return [
         'account_inactive' => 'هذا الحساب غير نشط. تواصل مع أحد المسؤولين.',
         'password_change_required' => 'اختر كلمة مرور جديدة قبل المتابعة.',
         'password_reused' => 'يجب أن تختلف كلمة المرور الجديدة عن الحالية.',
+        'current_password_required' => 'أدخل كلمة المرور الحالية لتغيير البريد الإلكتروني أو كلمة المرور.',
+        'current_password_wrong' => 'كلمة المرور الحالية غير صحيحة.',
     ],
 
     'dashboard' => [

@@ -21,6 +21,8 @@
 
         <x-admin.form-section title="تغيير كلمة المرور" icon="key" cols="2" id="section-password"
                               :description="$user->must_change_password ? 'مطلوبة: اختر كلمة مرور جديدة تختلف عن الحالية.' : 'اتركها فارغة إن لم ترغب بتغييرها.'">
+            <x-admin.input name="current_password" type="password" label="كلمة المرور الحالية" autocomplete="current-password"
+                           hint="مطلوبة عند تغيير البريد الإلكتروني أو كلمة المرور." />
             <x-admin.input name="password" type="password" label="كلمة المرور الجديدة" autocomplete="new-password"
                            :hint="'الحد الأدنى ' . config('qbazaar.auth.password_min_length') . ' أحرف.'" />
             <x-admin.input name="password_confirmation" type="password" label="تأكيد كلمة المرور" autocomplete="new-password" />

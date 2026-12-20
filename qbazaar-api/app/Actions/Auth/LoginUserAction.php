@@ -9,8 +9,9 @@ use App\Exceptions\ErrorCode;
 use App\Models\User;
 use App\Services\Auth\AccountFinder;
 use App\Services\Auth\DeviceContext;
-use App\Services\Auth\LoginAttemptLimiter;
+use App\Services\Auth\MemberSignInThrottle;
 use App\Services\Auth\SignInResult;
+use App\Support\DummyPasswordCheck;
 
 /**
  * Password sign-in by email OR Qatari phone, kept for existing clients while
@@ -20,9 +21,10 @@ use App\Services\Auth\SignInResult;
 class LoginUserAction
 {
     public function __construct(
-        private readonly LoginAttemptLimiter $loginAttempts,
+        private readonly MemberSignInThrottle $throttle,
         private readonly AccountFinder $accounts,
         private readonly CompleteSignInAction $completeSignIn,
+        private readonly DummyPasswordCheck $dummyCheck,
     ) {}
 
     /**
@@ -31,27 +33,46 @@ class LoginUserAction
     public function execute(string $identifier, string $password, DeviceContext $device): SignInResult
     {
         $user = $this->accounts->byIdentifier($identifier);
-        $lockKey = $this->lockKey($user, $identifier, $device);
 
-        $this->loginAttempts->ensureNotLockedOut($lockKey);
+        // A shared demo account has a public password, so strangers' wrong
+        // guesses must not lock it for everyone: it is counted per address only.
+        $perAccount = ! $user?->is_demo;
 
-        if ($user === null || ! $user->passwordMatches($password)) {
-            $this->loginAttempts->recordFailure($lockKey);
+        $this->ensureNotLockedOut($identifier, $device->ip, $perAccount);
+
+        $user = $this->verified($user, $password);
+
+        if ($user === null) {
+            $this->throttle->recordFailure($identifier, $device->ip, $perAccount);
 
             throw new DomainException(ErrorCode::AUTH_INVALID_CREDENTIALS);
         }
 
-        $this->loginAttempts->clear($lockKey);
+        $this->throttle->clear($identifier, $device->ip);
 
         return $this->completeSignIn->execute($user, $device);
     }
 
     /**
-     * A shared demo account has a public password, so a stranger's wrong
-     * guesses must not lock it for everyone: its count is kept per address.
+     * @throws DomainException
      */
-    private function lockKey(?User $user, string $identifier, DeviceContext $device): string
+    private function ensureNotLockedOut(string $identifier, string $ip, bool $perAccount): void
     {
-        return $user?->is_demo ? $identifier . '|' . $device->ip : $identifier;
+        $seconds = $this->throttle->lockedForSeconds($identifier, $ip, $perAccount);
+
+        if ($seconds !== null) {
+            throw new DomainException(ErrorCode::AUTH_RATE_LIMITED, details: ['retry_after' => $seconds]);
+        }
+    }
+
+    private function verified(?User $user, string $password): ?User
+    {
+        if ($user === null || ! $user->hasPassword()) {
+            $this->dummyCheck->run($password);
+
+            return null;
+        }
+
+        return $user->passwordMatches($password) ? $user : null;
     }
 }

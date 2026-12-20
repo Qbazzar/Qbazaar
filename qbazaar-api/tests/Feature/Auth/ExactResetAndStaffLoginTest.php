@@ -6,7 +6,7 @@ use App\Actions\Auth\ResetPasswordAction;
 use App\Enums\UserStatus;
 use App\Exceptions\DomainException;
 use App\Models\User;
-use App\Services\Auth\LoginAttemptLimiter;
+use App\Services\Auth\MemberSignInThrottle;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -55,14 +55,14 @@ describe('password reset', function (): void {
     })->with('exact reset variants');
 
     it('resets for a mixed-case address and lifts the lock', function (): void {
-        $limiter = app(LoginAttemptLimiter::class);
+        $throttle = app(MemberSignInThrottle::class);
         foreach (range(1, (int) config('qbazaar.auth.max_login_attempts')) as $ignored) {
-            $limiter->recordFailure('reset@example.qa');
+            $throttle->recordFailure('reset@example.qa', '127.0.0.1');
         }
 
         expect(exactResetAnswer(' Reset@Example.qa ', $this->token))->toBe([null, null])
             ->and(Hash::check('New!Pass5678', $this->user->fresh()->password))->toBeTrue()
-            ->and($limiter->lockedForSeconds('reset@example.qa'))->toBe(0);
+            ->and($throttle->lockedForSeconds('reset@example.qa', '127.0.0.1'))->toBeNull();
     });
 });
 

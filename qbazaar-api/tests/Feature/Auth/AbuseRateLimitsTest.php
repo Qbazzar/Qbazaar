@@ -38,18 +38,56 @@ describe('login identifier lockout', function (): void {
         ]);
     });
 
-    it('locks the identifier after repeated failures from different IPs', function (): void {
-        foreach (['10.0.0.1', '10.0.0.2', '10.0.0.3'] as $ip) {
+    it('locks an account for the address that keeps missing', function (): void {
+        foreach (range(1, 3) as $ignored) {
+            postJson('/api/v1/auth/login', ['identifier' => 'target@example.qa', 'password' => 'wrong-guess'])
+                ->assertStatus(401);
+        }
+
+        postJson('/api/v1/auth/login', ['identifier' => 'TARGET@example.qa', 'password' => 'Str0ng!Pass'])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'AUTH_006')
+            ->assertJsonPath('error.details.retry_after', fn (int $seconds): bool => $seconds > 0);
+    });
+
+    it('does not let a stranger lock the real owner out from another address', function (): void {
+        foreach (range(1, 3) as $ignored) {
+            fromIp('10.0.0.1');
+            postJson('/api/v1/auth/login', ['identifier' => 'target@example.qa', 'password' => 'wrong-guess'])
+                ->assertStatus(401);
+        }
+
+        fromIp('10.0.0.2');
+        postJson('/api/v1/auth/login', ['identifier' => 'target@example.qa', 'password' => 'Str0ng!Pass'])
+            ->assertOk();
+    });
+
+    it('slows guessing spread over many addresses once the account ceiling is reached', function (): void {
+        config(['qbazaar.auth.max_login_attempts_per_account' => 4]);
+
+        foreach (['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4'] as $ip) {
             fromIp($ip);
             postJson('/api/v1/auth/login', ['identifier' => 'target@example.qa', 'password' => 'wrong-guess'])
                 ->assertStatus(401);
         }
 
-        fromIp('10.0.0.4');
-        postJson('/api/v1/auth/login', ['identifier' => 'TARGET@example.qa', 'password' => 'Str0ng!Pass'])
+        fromIp('10.0.0.5');
+        postJson('/api/v1/auth/login', ['identifier' => 'target@example.qa', 'password' => 'Str0ng!Pass'])
             ->assertStatus(429)
-            ->assertJsonPath('error.code', 'AUTH_006')
-            ->assertJsonPath('error.details.retry_after', fn (int $seconds): bool => $seconds > 0);
+            ->assertJsonPath('error.code', 'AUTH_006');
+    });
+
+    it('slows one address trying many accounts once the address ceiling is reached', function (): void {
+        config(['qbazaar.auth.max_login_attempts_per_ip' => 3]);
+
+        foreach (['a', 'b', 'c'] as $name) {
+            postJson('/api/v1/auth/login', ['identifier' => $name . '@example.qa', 'password' => 'wrong-guess'])
+                ->assertStatus(401);
+        }
+
+        postJson('/api/v1/auth/login', ['identifier' => 'target@example.qa', 'password' => 'Str0ng!Pass'])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'AUTH_006');
     });
 
     it('resets the failure count after a successful sign-in', function (): void {

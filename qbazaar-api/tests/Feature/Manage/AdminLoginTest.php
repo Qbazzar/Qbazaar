@@ -112,7 +112,7 @@ it('forces the seeded admin to replace the default password', function (): void 
     $this->put('/admin/profile', [...$profile, 'password' => 'password', 'password_confirmation' => 'password'])
         ->assertSessionHasErrors('password');
 
-    $this->put('/admin/profile', [...$profile, 'password' => 'a-new-strong-pass', 'password_confirmation' => 'a-new-strong-pass'])
+    $this->put('/admin/profile', [...$profile, 'current_password' => 'password', 'password' => 'a-new-strong-pass', 'password_confirmation' => 'a-new-strong-pass'])
         ->assertSessionHasNoErrors();
 
     expect($admin->fresh()->must_change_password)->toBeFalse();

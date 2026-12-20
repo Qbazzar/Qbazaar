@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Admin;
 
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogger;
 use App\Services\Admin\TwoFactor\PendingTwoFactorLogin;
 use App\Services\Admin\TwoFactor\StaffTwoFactorService;
 use App\Services\Admin\TwoFactor\TrustedBrowser;
@@ -25,6 +26,7 @@ class CompleteStaffTwoFactorLoginAction
         private readonly StaffTwoFactorService $twoFactor,
         private readonly TrustedBrowser $trustedBrowser,
         private readonly PendingTwoFactorLogin $pending,
+        private readonly AdminAuditLogger $audit,
     ) {}
 
     /**
@@ -44,7 +46,7 @@ class CompleteStaffTwoFactorLoginAction
         }
 
         if (! $this->twoFactor->verifyLogin($user, $code, $recovery)) {
-            RateLimiter::hit($throttleKey, (int) config('qbazaar.admin.two_factor.lockout_seconds'));
+            $this->recordFailure($request, $user, $throttleKey);
 
             throw ValidationException::withMessages([$field => __('admin.two_factor.errors.invalid_code')]);
         }
@@ -55,10 +57,23 @@ class CompleteStaffTwoFactorLoginAction
 
         Auth::guard('web')->login($user, $remember);
         $request->session()->regenerate();
+        $this->audit->recordSignIn('admin.login.succeeded', $user, (string) $request->ip());
 
         $credential = $this->twoFactor->credentialFor($user);
         if ($trustBrowser && $credential !== null) {
             $this->trustedBrowser->remember($user, $credential);
+        }
+    }
+
+    private function recordFailure(Request $request, User $user, string $throttleKey): void
+    {
+        $attempts = RateLimiter::hit($throttleKey, (int) config('qbazaar.admin.two_factor.lockout_seconds'));
+        $ip = (string) $request->ip();
+
+        $this->audit->recordSignIn('admin.login.failed', $user, $ip);
+
+        if ($attempts >= (int) config('qbazaar.admin.two_factor.max_attempts')) {
+            $this->audit->recordSignIn('admin.login.locked_out', $user, $ip);
         }
     }
 }

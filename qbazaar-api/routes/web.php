@@ -41,6 +41,7 @@ use App\Http\Controllers\Manage\TwoFactorController;
 use App\Http\Controllers\Manage\UserController;
 use App\Http\Controllers\Manage\UserTwoFactorController;
 use App\Http\Middleware\AuditAdminMutations;
+use App\Http\Middleware\AuthenticateStaffSession;
 use App\Http\Middleware\EnsureApiDocsEnabled;
 use App\Services\Admin\UserDetailTabs;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -74,7 +75,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
     Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->name('two-factor.verify');
 
-    Route::middleware(['staff', 'not.demo:scope', AuditAdminMutations::class])->group(function () {
+    Route::middleware([AuthenticateStaffSession::class, 'staff', 'not.demo:scope', AuditAdminMutations::class])->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
         // Signed-in staff manage their own account.
