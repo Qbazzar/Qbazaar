@@ -8,8 +8,6 @@
     "ss.notif.track": "article button[role=\"switch\"] > span[aria-hidden=\"true\"]",
     "ss.notif.knob": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
     "ss.notif.knobOff": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
-    "users.tabs.states": "main nav[class*=\"mb-7\"]",
-    "users.follow-toggle": "main article button[aria-label]",
     "addads.input.description": "main textarea"
   },
   "texts": {
