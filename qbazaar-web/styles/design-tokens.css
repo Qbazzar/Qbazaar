@@ -267,6 +267,23 @@
   --font-qb-label: "notoKufiArabic", "montserrat", "montserrat Fallback", system-ui, sans-serif;
   --font-qb-script: "notoKufiArabic", "storyScript", "storyScript Fallback", cursive;
   --font-qb-script-compact: "notoKufiArabic", "dancingScript", "dancingScript Fallback", cursive;
+
+  /* "normal" is 1.5 em for Poppins but about 1.9 em for Noto Kufi Arabic, which
+     now leads the stack, so Arabic lines came out about a quarter taller than
+     the design's. 1.5 gives Arabic the same line box; Latin keeps "normal". */
+  --text-qb-display--line-height: 1.5;
+  --text-qb-h1--line-height: 1.5;
+  --text-qb-h2--line-height: 1.5;
+  --text-qb-h3--line-height: 1.5;
+  --text-qb-h4--line-height: 1.5;
+  --text-qb-h5--line-height: 1.5;
+  --text-qb-body-lg--line-height: 1.5;
+  --text-qb-body--line-height: 1.5;
+  --text-qb-body-sm--line-height: 1.5;
+  --text-qb-caption--line-height: 1.5;
+  --text-qb-label--line-height: 1.5;
+  --text-qb-micro--line-height: 1.5;
+  --text-qb-tiny--line-height: 1.5;
 }
 
 /* Letter-spacing breaks Arabic joining; the Latin tracking utilities must not

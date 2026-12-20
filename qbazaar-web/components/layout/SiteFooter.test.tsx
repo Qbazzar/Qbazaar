@@ -155,4 +155,24 @@ describe('SiteFooterGate', () => {
 
     expect(screen.queryByText('footer') !== null).toBe(shown);
   });
+
+  it('marks the footer on the notifications page only, for its smaller wordmark', () => {
+    pathname.current = '/account/notifications';
+    const { container, unmount } = render(
+      <SiteFooterGate>
+        <SiteFooter />
+      </SiteFooterGate>,
+    );
+    expect(container.querySelector('[data-footer-screen="notifications"] footer')).not.toBeNull();
+    unmount();
+
+    pathname.current = '/account/ads';
+    const other = render(
+      <SiteFooterGate>
+        <SiteFooter />
+      </SiteFooterGate>,
+    );
+    expect(other.container.querySelector('[data-footer-screen]')).toBeNull();
+    pathname.current = '/';
+  });
 });

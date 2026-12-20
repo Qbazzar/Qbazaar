@@ -35,6 +35,23 @@ describe('AccountMenu', () => {
     expect(avatar()).toHaveAttribute('href', '/account');
   });
 
+  it('lists the reference rows in order: five links, then Log Out', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.hover(avatar());
+
+    const rows = rowLinks();
+    expect(rows.slice(1).map((row) => row.textContent)).toEqual([
+      'Save Search',
+      'My Ads',
+      'Sales Overview',
+      'Followers',
+      'Account Settings',
+      'Log Out',
+    ]);
+    expect(rows[4]).toHaveAttribute('href', '/account/following');
+  });
+
   it('opens on a first touch tap without navigating, and the second tap navigates', () => {
     setup();
     fireEvent.pointerDown(avatar(), { pointerType: 'touch' });

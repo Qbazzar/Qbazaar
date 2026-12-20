@@ -18,6 +18,14 @@ describe('design tokens', () => {
     }
   });
 
+  it('keeps "normal" line heights for Latin and sets 1.5 for every size token in Arabic only', () => {
+    const arabicBlock = tokensCss.slice(tokensCss.indexOf(':root:lang(ar) {'));
+    for (const name of QB_TOKEN_NAMES.text) {
+      expect(tokensCss).toContain(`--text-${name}--line-height: normal;`);
+      expect(arabicBlock).toContain(`--text-${name}--line-height: 1.5;`);
+    }
+  });
+
   it('keeps the Figma card shadow and the Figma brand orange', () => {
     expect(tokensCss).toContain('--color-qb-brand: #f38057;');
     expect(tokensCss).toContain('--shadow-qb-card: 0 4px 40px 0 rgb(161 161 161 / 0.15);');

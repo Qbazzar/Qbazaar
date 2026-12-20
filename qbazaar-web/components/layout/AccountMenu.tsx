@@ -7,7 +7,7 @@ import { useSignOut } from '@/components/account/useSignOut';
 import { Avatar, initialsOf } from '@/components/design-system/Avatar';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { Icon } from '@/components/design-system/Icon';
-import { GearIcon, LogOutIcon, MyAdsDrawerIcon, PercentCircleIcon, SearchDrawerIcon, type IconGlyph } from '@/components/design-system/icons';
+import { GearIcon, LocationPinIcon, LogOutIcon, PercentCircleIcon, SearchIcon, UsersFollowersIcon, type IconGlyph } from '@/components/design-system/icons';
 import { menuEnter } from '@/components/design-system/menu-enter';
 import { useHoverOpen } from '@/components/design-system/use-hover-open';
 import { t } from '@/lib/i18n/messages';
@@ -16,9 +16,12 @@ import { cn } from '@/lib/utils';
 /** The reference closes the menu 160 ms after the mouse leaves, so the pointer can cross the gap to it. */
 const CLOSE_DELAY_MS = 160;
 
+/** The reference draws these two icons with the default caps; the shared glyphs round them for other pages. */
+const SQUARE_CAPS = { strokeLinecap: 'butt', strokeLinejoin: 'miter' } as const;
+
 /** The reference's rows (`.qb-btn`): 1.15 line height, and they dim slightly under the pointer. */
 const row = cn(
-  'flex w-full cursor-pointer items-center gap-3 rounded-qb-md bg-qb-surface px-3 py-[11px] text-start text-qb-body-sm leading-[1.15] qb-motion hover:brightness-[.96]',
+  'flex w-full cursor-pointer items-center gap-3 rounded-qb-md px-3 py-[11px] text-start text-qb-body-sm leading-[1.15] qb-motion hover:brightness-[.96]',
   focusRing,
   'focus-visible:-outline-offset-2',
 );
@@ -88,9 +91,10 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
   };
 
   const items: { href: string; label: string; icon: IconGlyph }[] = [
-    { href: '/account/saved-searches', label: t('layout.menu.save_search', 'البحث المحفوظ'), icon: SearchDrawerIcon },
-    { href: '/account/ads', label: t('layout.menu.my_ads', 'إعلاناتي'), icon: MyAdsDrawerIcon },
+    { href: '/account/saved-searches', label: t('layout.menu.save_search', 'البحث المحفوظ'), icon: SearchIcon },
+    { href: '/account/ads', label: t('layout.menu.my_ads', 'إعلاناتي'), icon: LocationPinIcon },
     { href: '/account/orders', label: t('layout.menu.sales_overview', 'نظرة على المبيعات'), icon: PercentCircleIcon },
+    { href: '/account/following', label: t('layout.menu.followers', 'المتابعون'), icon: UsersFollowersIcon },
     { href: '/account', label: t('layout.menu.account', 'إعدادات الحساب'), icon: GearIcon },
   ];
 
@@ -156,14 +160,14 @@ export function AccountMenu({ name, email }: AccountMenuProps) {
             {items.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} tabIndex={rowTab} onClick={close} className={cn(row, 'text-qb-ink-body')}>
-                  <Icon icon={item.icon} strokeWidth={1.7} />
+                  <Icon icon={item.icon} strokeWidth={1.7} {...(item.icon === GearIcon ? SQUARE_CAPS : null)} />
                   {item.label}
                 </Link>
               </li>
             ))}
             <li>
               <button type="button" tabIndex={rowTab} onClick={signOut} disabled={pending} className={cn(row, 'text-qb-brand')}>
-                <Icon icon={LogOutIcon} strokeWidth={1.7} flipInRtl />
+                <Icon icon={LogOutIcon} strokeWidth={1.7} flipInRtl {...SQUARE_CAPS} />
                 {t('layout.menu.log_out', 'تسجيل الخروج')}
               </button>
             </li>
