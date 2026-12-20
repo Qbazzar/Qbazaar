@@ -98,13 +98,14 @@ it('treats a budget of 0 as no limit', function (): void {
 });
 
 it('answers 503 before spending a code, a cooldown or a daily slot when sending is blocked', function (): void {
-    config(['qbazaar.sms.paused' => true, 'qbazaar.otp.max_per_day_per_phone' => 1]);
+    config(['qbazaar.sms.paused' => true]);
 
     postJson('/api/v1/auth/send-otp', ['phone' => '+97455123456'])
         ->assertStatus(503)
         ->assertJsonPath('error.code', 'AUTH_017');
 
-    expect(OtpCode::query()->count())->toBe(0);
+    expect(OtpCode::query()->count())->toBe(0)
+        ->and(Cache::get('otp:day:recipient:' . SmsBudget::day() . ':' . sha1('+97455123456')))->toBeNull();
 
     config(['qbazaar.sms.paused' => false]);
 
