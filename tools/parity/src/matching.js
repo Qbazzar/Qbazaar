@@ -11,12 +11,12 @@ const distanceOf = (ref, t) => Math.hypot(t.relTop - ref.relTop, (t.relLeft - re
  * city pill and an ad's location) pairs by where it sits, not by which comes first in the document. Pairs keep
  * the reference's document order.
  */
-function pairTexts(refRows, targetRows) {
+function pairTexts(refRows, targetRows, aliases = {}) {
   const byKey = new Map();
   for (const row of targetRows) byKey.set(row.key, [...(byKey.get(row.key) || []), row]);
   const candidates = [];
   refRows.forEach((ref, refIndex) => {
-    for (const t of byKey.get(ref.key) || []) {
+    for (const t of byKey.get(aliases[ref.key] || ref.key) || []) {
       const distance = distanceOf(ref, t);
       if (distance <= MAX_RELATIVE_DISTANCE) candidates.push({ refIndex, t, distance });
     }
@@ -59,23 +59,33 @@ function pairInputs(refInputs, targetInputs) {
 }
 
 /** Descendants are matched by key (text, nth svg, nth image); inputs by field and type, placeholders with their input. */
-function pairDescendants(refUnit, targetUnit) {
-  const byKey = new Map(targetUnit.descendants.map((d) => [d.key, d]));
+function pairDescendants(refUnit, targetUnit, unpairedTexts = [], textAliases = {}) {
+  // A text the approved copy reuses for another element (the footer's "Businesses" heading is now a link in another
+  // column) is not the same element on both sides, whatever the words say.
+  const unpaired = new Set(unpairedTexts.map((text) => `t:${text.toLowerCase()}`));
+  const isUnpaired = (d) => d.kind === 'text' && unpaired.has(d.key.replace(/#\d+$/, ''));
+  const byKey = new Map(targetUnit.descendants.filter((d) => !isUnpaired(d)).map((d) => [d.key, d]));
+  // A text the approved copy rewords pairs with its new wording (twins.json 'texts'); its place and styles are still compared.
+  const aliasedKey = (key) => {
+    const [, base, suffix = ''] = key.match(/^(.*?)(#\d+)?$/);
+    const alias = textAliases[base.replace(/^t:/, '')];
+    return alias ? `t:${alias}${suffix}` : key;
+  };
   const inputsOf = (unit) => unit.descendants.filter((d) => d.kind === 'input');
   // Captures without input types (older reads) keep pairing inputs by their order.
   const typed = inputsOf(refUnit).every((d) => d.inputType) && inputsOf(targetUnit).every((d) => d.inputType);
   const twins = typed ? pairInputs(inputsOf(refUnit), inputsOf(targetUnit)) : new Map();
   const twinKeyOf = new Map([...twins].map(([ref, target]) => [ref.key, target.key]));
   const counterpart = (ref) => {
-    if (!typed) return byKey.get(ref.key);
+    if (!typed) return byKey.get(aliasedKey(ref.key));
     if (ref.kind === 'input') return twins.get(ref);
     if (ref.kind === 'placeholder' && ref.of) return targetUnit.descendants.find((d) => d.kind === 'placeholder' && d.of === twinKeyOf.get(ref.of));
-    return byKey.get(ref.key);
+    return byKey.get(aliasedKey(ref.key));
   };
   const pairs = [];
   const missing = [];
   for (const ref of refUnit.descendants) {
-    const target = counterpart(ref);
+    const target = isUnpaired(ref) ? undefined : counterpart(ref);
     if (target) pairs.push({ ref, target }); else missing.push(ref);
   }
   return { pairs, missing };

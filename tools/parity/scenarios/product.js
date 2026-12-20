@@ -6,8 +6,8 @@ const COUNTER_PATTERN = '"[0-9]+ ?/ ?[0-9]+"';
 const GALLERY_NEXT = { ref: '.qb-ph[data-gallery] > button:nth-of-type(2)', target: 'button[aria-label="Next"]' };
 const GALLERY_PREV = { ref: '.qb-ph[data-gallery] > button:nth-of-type(1)', target: 'button[aria-label="Previous"]' };
 const COUNTER = { ref: `.qb-ph[data-gallery] span:text-matches(${COUNTER_PATTERN})`, target: `span:text-matches(${COUNTER_PATTERN})` };
-const SHARE = { ref: 'button:text-is("Share Ad")', target: 'button:text-is("Share Ad")' };
-const REPORT = { ref: 'button:text-is("Report Ad")', target: 'button:text-is("Report Ad")' };
+const SHARE = { ref: 'button:text-is("Share Ad")', target: '[data-testid="share-ad"]' };
+const REPORT = { ref: 'button:text-is("Report Ad")', target: '[data-testid="report-ad"]' };
 const MODAL = { ref: 'div[style*="z-index: 90"] > div', target: '[role=dialog]' };
 const TOAST = { ref: 'div[style*="rgb(234, 255, 247)"]', target: '[role=status]:not(.sr-only)' };
 // The first reason of both report forms (assets/app.js reportReasons).

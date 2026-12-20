@@ -15,7 +15,7 @@ describe('NotFoundView', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: "We couldn't find this page" })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Search QBazaar' })).toHaveAttribute('href', '/search');
+    expect(screen.getByRole('link', { name: 'Search Q Bazaar' })).toHaveAttribute('href', '/search');
   });
 
   it('takes a page-specific message, trail and actions', () => {
@@ -39,7 +39,7 @@ describe('NotFoundView', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'الصفحة غير موجودة' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'العودة إلى الرئيسية' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'ابحث في QBazaar' })).toHaveAttribute('href', '/search');
+    expect(screen.getByRole('link', { name: 'ابحث في كيو بازار' })).toHaveAttribute('href', '/search');
   });
 });
 
@@ -81,6 +81,6 @@ describe('ErrorView', () => {
   it('names the tab after the failure, not the page that failed', () => {
     render(<ErrorView onRetry={vi.fn()} />);
 
-    expect(document.title).toBe('Something went wrong | QBazaar');
+    expect(document.title).toBe('Something went wrong | Q Bazaar');
   });
 });

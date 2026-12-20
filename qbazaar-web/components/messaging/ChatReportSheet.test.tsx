@@ -42,7 +42,7 @@ describe('ChatReportSheet', () => {
     const reference = within(region).getByText('R-7K2M9Q4X');
     expect(reference.tagName).toBe('BDI');
     expect(reference).toHaveAttribute('dir', 'ltr');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Report received' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'We have received your report for review under the platform rules.' })).toHaveFocus());
   });
 
   it('files the picked problem under the closest API category and shows the reference of the report', async () => {

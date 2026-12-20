@@ -48,7 +48,7 @@ describe('CompanyInfoCard', () => {
   it('links the phone, email and website and groups the opening hours', () => {
     render(<CompanyInfoCard business={business} locale="en" />);
 
-    expect(screen.getByRole('heading', { name: 'Info' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Contact Information' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '+97444123456' })).toHaveAttribute('href', 'tel:+97444123456');
     expect(screen.getByRole('link', { name: 'hello@bonton.qa' })).toHaveAttribute('href', 'mailto:hello@bonton.qa');
     const website = screen.getByRole('link', { name: 'www.bonton.qa' });

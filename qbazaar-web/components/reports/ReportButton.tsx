@@ -59,6 +59,7 @@ export function ReportButton({ target_type, target_id, label, className }: Repor
         variant="ghost"
         size="sm"
         onClick={onClick}
+        data-testid={`report-${target_type}`}
         aria-disabled={reported || undefined}
         className={cn(
           'font-normal text-qb-ink-subtle hover:text-qb-ink',

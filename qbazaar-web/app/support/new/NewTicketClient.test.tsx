@@ -29,7 +29,7 @@ function fill(label: string, value: string) {
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit Support Request' }));
 }
 
 describe('NewTicketClient', () => {
@@ -46,7 +46,7 @@ describe('NewTicketClient', () => {
     const subject = screen.getByLabelText('Subject', { exact: false });
     expect(subject).toHaveAttribute('aria-invalid', 'true');
     expect(subject.getAttribute('aria-describedby')).toContain(alerts[0].parentElement!.id);
-    expect(screen.getByLabelText('Your email', { exact: false })).toBeRequired();
+    expect(screen.getByLabelText('Email Address', { exact: false })).toBeRequired();
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 
@@ -66,8 +66,8 @@ describe('NewTicketClient', () => {
 
     fill('Subject', 'Cannot publish my ad');
     fireEvent.change(screen.getByLabelText('Category', { exact: false }), { target: { value: 'technical' } });
-    fill('Issue details', 'The publish button does nothing on step three.');
-    fill('Your email', 'guest@example.qa');
+    fill('Details', 'The publish button does nothing on step three.');
+    fill('Email Address', 'guest@example.qa');
     submit();
 
     await waitFor(() =>
@@ -81,7 +81,7 @@ describe('NewTicketClient', () => {
         turnstileToken: undefined,
       }),
     );
-    expect(await screen.findByRole('heading', { level: 2, name: 'Your message has been received' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'We have received your request.' })).toBeInTheDocument();
     expect(screen.getByText(ticket.id)).toHaveAttribute('dir', 'ltr');
     expect(document.activeElement).toContainElement(screen.getByText(ticket.id));
   });
@@ -91,9 +91,9 @@ describe('NewTicketClient', () => {
     mutateAsync.mockResolvedValue(ticket);
     render(<NewTicketClient />);
 
-    expect(screen.queryByLabelText('Your email', { exact: false })).toBeNull();
+    expect(screen.queryByLabelText('Email Address', { exact: false })).toBeNull();
     fill('Subject', 'Cannot publish my ad');
-    fill('Issue details', 'The publish button does nothing on step three.');
+    fill('Details', 'The publish button does nothing on step three.');
     submit();
 
     await waitFor(() =>
@@ -110,7 +110,7 @@ describe('NewTicketClient', () => {
     render(<NewTicketClient />);
 
     fill('Subject', 'Cannot publish my ad');
-    fill('Issue details', 'The publish button does nothing on step three.');
+    fill('Details', 'The publish button does nothing on step three.');
     submit();
     submit();
     expect(mutateAsync).not.toHaveBeenCalled();
@@ -138,11 +138,11 @@ describe('NewTicketClient', () => {
     render(<NewTicketClient />);
 
     fill('Subject', 'Cannot publish my ad');
-    fill('Issue details', 'The publish button does nothing on step three.');
-    fill('Your email', 'guest@example.qa');
+    fill('Details', 'The publish button does nothing on step three.');
+    fill('Email Address', 'guest@example.qa');
     submit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The email domain is not accepted.');
-    expect(screen.getByLabelText('Your email', { exact: false })).toHaveFocus();
+    expect(screen.getByLabelText('Email Address', { exact: false })).toHaveFocus();
   });
 });

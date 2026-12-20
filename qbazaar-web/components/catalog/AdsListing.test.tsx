@@ -142,7 +142,7 @@ describe('AdsListing', () => {
     expect(screen.getAllByRole('radio', { name: 'Shipping Available' }).length).toBeGreaterThan(0);
   });
 
-  it('offers the search words on a category page as a filter that "Reset All" clears', async () => {
+  it('offers the search words on a category page as a filter that "Clear Filters" clears', async () => {
     navigation.search = 'q=sedan';
     renderListing();
 

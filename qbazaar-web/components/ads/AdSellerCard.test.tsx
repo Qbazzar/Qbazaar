@@ -66,7 +66,7 @@ describe('AdSellerCard', () => {
   it('says a seller without reviews has none yet', () => {
     renderCard({ seller: { ...seller, rating_avg: 0, rating_count: 0 } });
 
-    expect(screen.getByText('No reviews yet.')).toBeInTheDocument();
+    expect(screen.getByText('No reviews have been published yet.')).toBeInTheDocument();
   });
 
   it('leaves out "Active since" when the join date is missing', () => {
@@ -75,10 +75,10 @@ describe('AdSellerCard', () => {
     expect(screen.queryByText(/Active since/)).not.toBeInTheDocument();
   });
 
-  it('offers "Buy Now", "Make an Offer" and "Send Message" to buyers', () => {
+  it('offers "Send Purchase Request", "Make an Offer" and "Send Message" to buyers', () => {
     renderCard();
 
-    expect(screen.getByRole('link', { name: 'Buy Now' })).toHaveAttribute('href', '/ads/ad-1/buy');
+    expect(screen.getByRole('link', { name: 'Send Purchase Request' })).toHaveAttribute('href', '/ads/ad-1/buy');
     expect(screen.getByRole('link', { name: 'Make an Offer' })).toHaveAttribute('href', '/ads/ad-1/offer');
     expect(screen.getByRole('button', { name: 'Send Message' })).toBeEnabled();
   });
@@ -87,17 +87,17 @@ describe('AdSellerCard', () => {
     ['without a price', { price: null, price_type: 'contact' }],
     ['given away', { price: null, price_type: 'free' }],
     ['looking to buy', { ad_type: 'wanted' }],
-  ] as const)('has no "Buy Now" on an ad %s', (_, change) => {
+  ] as const)('has no "Send Purchase Request" on an ad %s', (_, change) => {
     renderCard({ ad: { ...ad, ...change } as DealAd });
 
-    expect(screen.queryByRole('link', { name: 'Buy Now' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Send Purchase Request' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Make an Offer' })).toBeInTheDocument();
   });
 
   it('takes no deal on a reserved ad, only messages', () => {
     renderCard({ ad: { ...ad, is_reserved: true } });
 
-    expect(screen.queryByRole('link', { name: 'Buy Now' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Send Purchase Request' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Make an Offer' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Send Message' })).toBeInTheDocument();
   });
@@ -127,7 +127,7 @@ describe('AdSellerCard', () => {
 
     expect(screen.getByText('This is your ad')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Make an Offer' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Buy Now' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Send Purchase Request' })).toBeNull();
   });
 
   it('marks a sold ad and takes no contact', () => {

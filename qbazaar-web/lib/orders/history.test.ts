@@ -29,8 +29,8 @@ describe('historyLines', () => {
       entry({ id: 'd', actor_role: 'system' }),
     ];
 
-    expect(historyLines(history, 'buyer').map((line) => line.actor)).toEqual(['You', 'The seller', 'QBazaar team', 'Automatic']);
-    expect(historyLines(history, 'seller').map((line) => line.actor)).toEqual(['The buyer', 'You', 'QBazaar team', 'Automatic']);
+    expect(historyLines(history, 'buyer').map((line) => line.actor)).toEqual(['You', 'The seller', 'Q Bazaar team', 'Automatic']);
+    expect(historyLines(history, 'seller').map((line) => line.actor)).toEqual(['The buyer', 'You', 'Q Bazaar team', 'Automatic']);
   });
 
   it('translates the reason keys and shows any other reason as the user wrote it', () => {

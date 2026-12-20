@@ -104,6 +104,6 @@ describe('My reports page', () => {
     vi.mocked(listMyReports).mockRejectedValue(new ApiClientError({ status: 500, code: 'SERVER', messageKey: 'x', message: 'Boom' }));
     renderWithClient(<MyReportsClient />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong, please retry');
+    expect(await screen.findByRole('alert')).toHaveTextContent('This information could not be loaded right now. Try again.');
   });
 });

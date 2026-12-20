@@ -33,7 +33,7 @@ export function ShareAdButton({ title, className }: ShareAdButtonProps) {
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={openDialog} className={cn('font-normal', className)}>
+      <Button variant="outline" size="sm" data-testid="share-ad" onClick={openDialog} className={cn('font-normal', className)}>
         <ShareIcon aria-hidden />
         {t('ads.detail.share_ad')}
       </Button>

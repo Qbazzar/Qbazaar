@@ -7,6 +7,7 @@ const { loadStreams, navigationFlows, usedIds } = require('./spec');
 const { loadScenarios } = require('../scenarios');
 const { selectPages, writeSkipReason, liveDataSkipReason } = require('./pages');
 const targets = require('../targets.json');
+const twinSelectors = require('../twins.json').sweep;
 const { NEEDS_LOGIN } = require('./config');
 const { open: browserOpen, ensureBrowser } = require('./browser');
 
@@ -83,7 +84,7 @@ function describeElement({ selector, roleSelector, kind }) {
 // is 1, so the reference's inactive "1" is compared with an inactive target chip. When the target shows no chip in
 // that state (one page of live data holds only the current chip), there is nothing like it to compare.
 // Returns the twin's markup for the finding note, null when the only twin is in another state, or false.
-function findTwin({ text, label, landmark, ordinal, centre, roleSelector, clickable, toggle, field, selected, kind }) {
+function findTwin({ text, label, landmark, ordinal, centre, roleSelector, clickable, toggle, field, selected, kind, twinSelector }) {
   const norm = (t) => (t || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const visible = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
   const scope = landmark === 'body' ? document.body : document.querySelector(landmark) || document.body;
@@ -136,7 +137,9 @@ function findTwin({ text, label, landmark, ordinal, centre, roleSelector, clicka
     if (kind !== 'pagination' || typeof selected !== 'boolean' || !n || !n.parentElement || selectedOf(n) === selected) return n;
     return [...n.parentElement.children].find((p) => p.tagName === n.tagName && visible(p) && norm(p.innerText) && selectedOf(p) === selected) || null;
   };
-  const candidate = byName[0] || byField() || byPlace;
+  // A twin named by structure wins over the text pairing the approved copy broke (twins.json).
+  const hinted = twinSelector ? [...document.querySelectorAll(twinSelector)].filter(visible)[0] : undefined;
+  const candidate = hinted || byName[0] || byField() || byPlace;
   if (!candidate) return false;
   const picked = sameState(candidate);
   if (!picked) return null;
@@ -186,7 +189,7 @@ async function sweepElement(env, ctx, element) {
     ctx.skipped.push({ what: `inventory ${element.id} on ${base.page}@${base.viewport}`, reason: live });
     return;
   }
-  const twin = await target.page.evaluate(findTwin, { ...description, roleSelector, kind: element.kind, clickable: 'a, button, [role=button], [role=link], label, input' });
+  const twin = await target.page.evaluate(findTwin, { ...description, roleSelector, kind: element.kind, twinSelector: twinSelectors[element.id], clickable: 'a, button, [role=button], [role=link], label, input' });
   const name = `inv:${element.id}`;
   env.swept.add(element.id);
   if (twin === null) {

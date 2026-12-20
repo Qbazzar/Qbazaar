@@ -46,7 +46,7 @@ describe('SiteFooter', () => {
 
   it('renders every column as a heading list and as a collapsible row', () => {
     const { container } = render(<SiteFooter />);
-    const titles = ['Classifieds', 'Information', 'Businesses', 'General'];
+    const titles = ['Explore', 'About Q Bazaar', 'For Business', 'Help and Trust'];
 
     expect(screen.getByRole('navigation', { name: 'Site links' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(titles);
@@ -57,35 +57,38 @@ describe('SiteFooter', () => {
     const { container } = render(<SiteFooter />);
     const expected: [string, string][][] = [
       [
-        ['About Us', '/p/about'],
-        ['Careers', '/p/careers'],
-        ['Press', '/p/press'],
-        ['Classifieds Magazine', '/p/magazine'],
-        ['Connect', '/p/connect'],
-        ['Mobile Apps', '/p/mobile-apps'],
+        ['Listings', '/search'],
+        ['Categories', '/categories'],
+        ['Businesses', '/companies'],
+        ['User Guide', '/p/overview'],
+        ['Search Pathways', '/p/popular-searches'],
       ],
       [
-        ['Help', '/help'],
-        ['Safety Tips', '/p/safety-tips'],
-        ['Report a Vulnerability', '/p/report-vulnerability'],
-        ['Youth Protection', '/p/youth-protection'],
-        ['Accessibility Statement', '/p/accessibility'],
-        ['Privacy Policy', '/p/privacy'],
+        ['About Us', '/p/about'],
+        ['Contact Us', '/p/connect'],
+        ['Careers at Q Bazaar', '/p/careers'],
+        ['Media Enquiries', '/p/press'],
+        ['Magazine', '/p/magazine'],
+        ['Mobile', '/p/mobile-apps'],
+      ],
+      [
+        ['PRO', '/p/pro-info'],
+        ['PRO Packages', '/p/pro-packages'],
+        ['Business Advertising', '/p/advertise'],
+        ['Property Listings', '/p/real-estate-classifieds'],
+        ['Vehicle Valuation', '/p/vehicle-appraisal'],
+      ],
+      [
+        ['Help Centre', '/help'],
+        ['Safety', '/p/safety-tips'],
+        ['Posting Rules', '/p/posting-rules'],
+        ['Privacy', '/p/privacy'],
         ['Privacy Settings', '/p/privacy-settings'],
         ['Terms of Use', '/p/terms'],
         ['Legal Notice', '/p/legal-notice'],
-      ],
-      [
-        ['Real Estate Classifieds', '/p/real-estate-classifieds'],
-        ['PRO Info Point', '/p/pro-info'],
-        ['PRO Packages', '/p/pro-packages'],
-        ['Advertise with Us', '/p/advertise'],
-      ],
-      [
-        ['Popular Searches', '/p/popular-searches'],
-        ['View Overview', '/p/overview'],
-        ['Company Pages Overview', '/companies'],
-        ['Vehicle Appraisal', '/p/vehicle-appraisal'],
+        ['Protecting Young People', '/p/youth-protection'],
+        ['Accessibility', '/p/accessibility'],
+        ['Report a Vulnerability', '/p/report-vulnerability'],
       ],
     ];
     const columns = [...container.querySelectorAll('details')];
@@ -100,7 +103,7 @@ describe('SiteFooter', () => {
   it('draws the links as the reference .qb-nav and the accordion caret as the title pseudo-element', () => {
     render(<SiteFooter />);
     const footer = screen.getByRole('contentinfo');
-    const [privacy] = within(footer).getAllByRole('link', { name: 'Privacy Policy' });
+    const [privacy] = within(footer).getAllByRole('link', { name: 'Privacy' });
 
     expect(privacy).toHaveClass('qb-motion', 'hover:text-qb-brand');
     expect(privacy.className).not.toMatch(/rounded/);
@@ -127,8 +130,8 @@ describe('SiteFooter', () => {
     render(<SiteFooter />);
     const links = within(screen.getByRole('contentinfo')).getAllByRole('link');
 
-    expect(screen.getAllByRole('link', { name: 'Privacy Policy' })[0]).toHaveAttribute('href', '/p/privacy');
-    expect(screen.getAllByRole('link', { name: 'Company Pages Overview' })[0]).toHaveAttribute('href', '/companies');
+    expect(screen.getAllByRole('link', { name: 'Privacy' })[0]).toHaveAttribute('href', '/p/privacy');
+    expect(screen.getAllByRole('link', { name: 'Businesses' })[0]).toHaveAttribute('href', '/companies');
     expect(links.every((link) => link.getAttribute('href')?.startsWith('/'))).toBe(true);
     expect(screen.queryByRole('link', { name: 'Instagram' })).toBeNull();
     expect(screen.getByText('Q BAZAAR')).toHaveClass('font-qb-brand');

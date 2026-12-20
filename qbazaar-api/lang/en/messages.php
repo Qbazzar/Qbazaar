@@ -25,21 +25,21 @@ return [
 
     'account_change' => [
         'reauth' => [
-            'subject' => 'Your QBazaar confirmation code',
+            'subject' => 'Your Q Bazaar confirmation code',
             'line_code' => 'Use this code to confirm the change to your account: :code',
             'line_expires' => 'The code expires in :minutes minutes.',
             'line_ignore' => 'If you did not ask for this, someone may be using your account. Sign out of other devices and contact support.',
         ],
         'confirm_email' => [
             'subject' => 'Confirm your new email address',
-            'line_intro' => 'Open the link below to use this address for your QBazaar account.',
+            'line_intro' => 'Open the link below to use this address for your Q Bazaar account.',
             'action' => 'Confirm email',
             'line_expires' => 'The link expires in :minutes minutes and works once.',
             'line_ignore' => 'If you did not ask for this, ignore this email; nothing will change.',
         ],
         'email_changed' => [
-            'subject' => 'Your QBazaar email was changed',
-            'line_intro' => 'The email address on your QBazaar account was changed to :email.',
+            'subject' => 'Your Q Bazaar email was changed',
+            'line_intro' => 'The email address on your Q Bazaar account was changed to :email.',
             'line_not_you' => 'If you did not make this change, contact our support team right away.',
         ],
     ],
@@ -47,7 +47,7 @@ return [
     'data_export' => [
         'queued' => 'Your data export has been queued. You will receive an email with a download link shortly.',
         'mail' => [
-            'subject' => 'Your QBazaar data export is ready',
+            'subject' => 'Your Q Bazaar data export is ready',
             'greeting' => 'Hello,',
             'line_intro' => 'Your personal data export is ready for download.',
             'action' => 'Download my data',
@@ -69,7 +69,7 @@ return [
         'approved' => [
             'subject' => 'Your ad is now live',
             'greeting' => 'Hello,',
-            'line_intro' => 'Your ad ":title" has been approved and is now active on QBazaar.',
+            'line_intro' => 'Your ad ":title" has been approved and is now active on Q Bazaar.',
             'action' => 'View ad',
             'line_outro' => 'Buyers can now find and message you about this listing.',
         ],
@@ -123,11 +123,11 @@ return [
         ],
         'ad_approved' => [
             'title' => 'Your ad is live',
-            'body' => 'Your ad ":title" has been approved and is now visible to buyers.',
+            'body' => 'Your listing is live. Open its page and respond to enquiries from interested people.',
         ],
         'ad_rejected' => [
             'title' => 'Your ad needs changes',
-            'body' => 'We couldn\'t publish ":title". Tap to see what needs fixing.',
+            'body' => 'Your listing needs changes. Review the details and resubmit.',
         ],
         'ad_expiring_soon' => [
             'title' => 'Your ad expires soon',
@@ -231,7 +231,7 @@ return [
         ],
         'system_announcement' => [
             'greeting' => 'Hello,',
-            'footer' => 'Thanks for being a part of QBazaar.',
+            'footer' => 'Thanks for being a part of Q Bazaar.',
         ],
         'ad_price_changed' => [
             'title' => 'Price drop on a favourite',
@@ -277,7 +277,10 @@ return [
     ],
 
     'activity_notifications' => [
-        'action' => 'View details',
+        'greeting' => 'Hello :name,',
+        'greeting_anonymous' => 'Hello,',
+        'action' => 'View Details',
+        'not_recognised' => 'If you don\'t recognise this activity, contact support.',
     ],
 
     'order_notifications' => [
@@ -367,31 +370,31 @@ return [
         'line_appeal' => 'If you think this decision is wrong, contact us and we will review it.',
         'reasons' => [
             'spam' => 'Spam or deliberately repeated content.',
-            'prohibited_item' => 'An item or service QBazaar does not allow.',
+            'prohibited_item' => 'An item or service Q Bazaar does not allow.',
             'fraud' => 'Suspected fraud or a scam attempt.',
             'misleading' => 'Misleading or false information.',
             'offensive' => 'Offensive or inappropriate content.',
             'harassment' => 'Abuse or harassment of other users.',
             'duplicate' => 'A duplicate of another listing.',
             'wrong_category' => 'The listing is in the wrong category.',
-            'other' => 'A breach of the QBazaar terms of use.',
+            'other' => 'A breach of the Q Bazaar terms of use.',
         ],
         'ad_suspended' => [
             'subject' => 'Your ad was suspended',
             'title' => 'Your ad was suspended',
-            'line_intro' => 'The QBazaar team suspended your ad ":title", and it is no longer shown on the site.',
+            'line_intro' => 'The Q Bazaar team suspended your ad ":title", and it is no longer shown on the site.',
             'body' => 'We suspended your ad ":title". Reason: :reason',
         ],
         'ad_removed' => [
             'subject' => 'Your ad was removed',
             'title' => 'Your ad was removed',
-            'line_intro' => 'The QBazaar team removed your ad ":title" from the site.',
+            'line_intro' => 'The Q Bazaar team removed your ad ":title" from the site.',
             'body' => 'We removed your ad ":title". Reason: :reason',
         ],
         'user_suspended' => [
             'subject' => 'Your account was suspended',
             'title' => 'Your account was suspended',
-            'line_intro' => 'The QBazaar team suspended your account, and you were signed out of every device.',
+            'line_intro' => 'The Q Bazaar team suspended your account, and you were signed out of every device.',
             'body' => 'We suspended your account. Reason: :reason',
         ],
     ],

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { diffStyles } = require('../src/compare');
 const { Findings } = require('../src/findings');
 const { UnitComparer, ownerView } = require('../src/unit');
-const { pairDescendants, referenceOnlyText, withKeptCopy } = require('../src/matching');
+const { pairDescendants, pairTexts, referenceOnlyText, withKeptCopy } = require('../src/matching');
 const { compareKeyframes } = require('../src/motion');
 const { arabicFontRule, flagRule } = require('../src/accepted');
 const { namesAnotherControl, routeMatches, CATEGORY_PAGES } = require('../src/flows');
@@ -250,6 +250,39 @@ test('a component can accept named properties: sign-up\'s card is taller for its
     .compare({ name: 'auth-card', refSel: 'a', tgtSel: 'a', fixedSize: true, icons: false, states: false, accepted });
   assert.deepEqual(findings.list.map((f) => f.property), ['border-radius']);
   assert.deepEqual(findings.accepted.map((a) => [a.rule, a.count]), [['signup-extra-fields', 1]]);
+});
+
+// The footer's "Businesses" heading and the target's "Businesses" link share words, not an element.
+test('a text listed as unpaired is not paired with the same words elsewhere', () => {
+  const text = (key) => ({ key, kind: 'text' });
+  const ref = { descendants: [text('t:businesses#0'), text('t:about#0')] };
+  const target = { descendants: [text('t:businesses#0'), text('t:about#0')] };
+  assert.deepEqual(pairDescendants(ref, target).pairs.length, 2);
+  const result = pairDescendants(ref, target, ['Businesses']);
+  assert.deepEqual(result.pairs.map((p) => p.ref.key), ['t:about#0']);
+  assert.deepEqual(result.missing.map((m) => m.key), ['t:businesses#0']);
+});
+
+// The approved copy rewords "Resend" to "Resend Code": the same element, so it is still paired and compared.
+test('a reworded text pairs through its alias, and without one the words do not pair', () => {
+  const text = (key) => ({ key, kind: 'text' });
+  const ref = { descendants: [text('t:resend#0')] };
+  const target = { descendants: [text('t:resend code#0')] };
+  assert.equal(pairDescendants(ref, target).pairs.length, 0);
+  assert.equal(pairDescendants(ref, target, [], { resend: 'resend code' }).pairs.length, 1);
+  assert.equal(pairDescendants(ref, { descendants: [text('t:cancel#0')] }, [], { resend: 'resend code' }).pairs.length, 0);
+  const row = (key, relTop) => ({ key, relTop, relLeft: 0.5 });
+  assert.equal(pairTexts([row('resend', 0.5)], [row('resend code', 0.5)], { resend: 'resend code' }).pairs.length, 1);
+  assert.equal(pairTexts([row('resend', 0.5)], [row('resend code', 0.5)]).pairs.length, 0);
+});
+
+// copy-2026-12: headings the approved December 2026 copy words differently from the prototype.
+test('approved December 2026 headings are accepted as missing texts on their own pages only', () => {
+  const page = (id) => ({ id });
+  assert.equal(referenceOnlyText('Find Anything', page('index')).accepted, 'copy-2026-12');
+  assert.equal(referenceOnlyText('Technical Data', page('product')).accepted, 'copy-2026-12');
+  assert.equal(referenceOnlyText('Technical Data', page('index')), null);
+  assert.equal(withKeptCopy('Create an account', page('signup')), 'Get Started with Your Q Bazaar Account');
 });
 
 // copy-5: the owner kept five strings in the phase-3 copy pass (PR #274).

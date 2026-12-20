@@ -88,7 +88,7 @@ export function BuyNowForm({ ad }: { ad: DealAd }) {
 
   return (
     <DealPanel title={t('orders.deal.buy_title')} titleId="buy-now-title">
-      <form ref={formRef} onSubmit={submit} noValidate>
+      <form ref={formRef} onSubmit={submit} noValidate data-testid="buy-now-form">
         {/* "Contact Details" and its pill take the place of the offer's amount (buynow.js). */}
         <div>
           <p className="mb-2.5 text-qb-body-sm font-medium text-qb-ink-body">{t('orders.deal.contact_details')}</p>

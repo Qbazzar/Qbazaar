@@ -96,7 +96,7 @@ export function MakeOfferForm({ ad }: { ad: DealAd }) {
 
   return (
     <DealPanel title={t('orders.deal.offer_title')} titleId="offer-title">
-      <form ref={formRef} onSubmit={submit} noValidate>
+      <form ref={formRef} onSubmit={submit} noValidate data-testid="make-offer-form">
         <AmountField
           label={t('orders.deal.your_offer')}
           value={amount}

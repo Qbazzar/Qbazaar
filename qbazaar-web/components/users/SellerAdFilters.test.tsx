@@ -27,7 +27,7 @@ function renderCard(values: SellerFilterValues = EMPTY_SELLER_FILTERS) {
   return { onApply, onReset, user: userEvent.setup() };
 }
 
-/** The card as the seller page wires it: "Apply Filter" and "Reset All" change the applied values. */
+/** The card as the seller page wires it: "Apply Filters" and "Clear Filters" change the applied values. */
 function AppliedCard({ initial }: { initial: SellerFilterValues }) {
   const [values, setValues] = useState(initial);
   return <SellerFiltersCard values={values} onApply={setValues} onReset={() => setValues({ ...EMPTY_SELLER_FILTERS })} />;
@@ -36,8 +36,8 @@ function AppliedCard({ initial }: { initial: SellerFilterValues }) {
 const minPrice = () => screen.getByRole('textbox', { name: 'Minimum price (QAR)' });
 const maxPrice = () => screen.getByRole('textbox', { name: 'Maximum price (QAR)' });
 const keyword = () => screen.getByRole('textbox', { name: 'Search' });
-const applyButton = () => screen.getByRole('button', { name: 'Apply Filter' });
-const resetButton = () => screen.getByRole('button', { name: 'Reset All' });
+const applyButton = () => screen.getByRole('button', { name: 'Apply Filters' });
+const resetButton = () => screen.getByRole('button', { name: 'Clear Filters' });
 
 describe('SellerFiltersCard', () => {
   beforeEach(() => {
@@ -58,7 +58,7 @@ describe('SellerFiltersCard', () => {
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     await user.click(screen.getByRole('combobox', { name: /^City \/ Region/ }));
     await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Doha' }));
-    await user.click(screen.getByRole('button', { name: 'Apply Filter' }));
+    await user.click(screen.getByRole('button', { name: 'Apply Filters' }));
 
     expect(onApply).toHaveBeenCalledWith({
       q: 'sea view',
@@ -112,7 +112,7 @@ describe('SellerFiltersCard', () => {
 
     await user.type(minPrice(), '5000');
     await user.type(maxPrice(), '100');
-    await user.click(screen.getByRole('button', { name: 'Apply Filter' }));
+    await user.click(screen.getByRole('button', { name: 'Apply Filters' }));
 
     expect(onApply).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('The maximum can’t be lower than the minimum.');
@@ -139,7 +139,7 @@ describe('SellerFiltersCard', () => {
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, price_min: 10.5, price_max: 10.75 });
   });
 
-  it('keeps the focus on "Apply Filter" once the filters apply, and restarts the draft from them', async () => {
+  it('keeps the focus on "Apply Filters" once the filters apply, and restarts the draft from them', async () => {
     const user = userEvent.setup();
     render(<AppliedCard initial={{ ...EMPTY_SELLER_FILTERS }} />);
     const apply = applyButton();
@@ -155,7 +155,7 @@ describe('SellerFiltersCard', () => {
     expect(apply).toHaveFocus();
   });
 
-  it('keeps the focus on "Reset All" once it clears the filters', async () => {
+  it('keeps the focus on "Clear Filters" once it clears the filters', async () => {
     const user = userEvent.setup();
     render(<AppliedCard initial={{ ...EMPTY_SELLER_FILTERS, q: 'villa', price_min: 100 }} />);
     const apply = applyButton();
@@ -171,7 +171,7 @@ describe('SellerFiltersCard', () => {
     expect(applyButton()).toBe(apply);
   });
 
-  it('keeps the focus on "Apply Filter" when the filters change elsewhere (the back button, "Reset All" in the sheet)', async () => {
+  it('keeps the focus on "Apply Filters" when the filters change elsewhere (the back button, "Clear Filters" in the sheet)', async () => {
     const user = userEvent.setup();
     const props = { onApply: vi.fn(), onReset: vi.fn() };
     const { rerender } = render(<SellerFiltersCard {...props} values={{ ...EMPTY_SELLER_FILTERS, q: 'villa', price_min: 100 }} />);
@@ -191,12 +191,12 @@ describe('SellerFiltersCard', () => {
     expect(apply).toHaveFocus();
   });
 
-  it('shows the applied filters and resets them with "Reset All"', async () => {
+  it('shows the applied filters and resets them with "Clear Filters"', async () => {
     const { onReset, user } = renderCard({ ...EMPTY_SELLER_FILTERS, q: 'villa', category_slug: 'real-estate' });
 
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('villa');
     expect(screen.getByRole('combobox', { name: /^Category/ })).toHaveTextContent('Real Estate');
-    await user.click(screen.getByRole('button', { name: 'Reset All' }));
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }));
 
     expect(onReset).toHaveBeenCalledTimes(1);
   });
@@ -228,7 +228,7 @@ describe('SellerFiltersSheet', () => {
     await user.click(trigger);
     const sheet = await screen.findByRole('dialog', { name: 'Advanced Filters' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Search' }), 'villa');
-    await user.click(within(sheet).getByRole('button', { name: 'Apply Filter' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Apply Filters' }));
 
     expect(onApply).toHaveBeenCalledWith({ ...EMPTY_SELLER_FILTERS, q: 'villa' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

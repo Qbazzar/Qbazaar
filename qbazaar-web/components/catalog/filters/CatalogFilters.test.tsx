@@ -12,9 +12,9 @@ import { ResultsHeading } from '../ResultsHeading';
 import { FilterSheet, FilterSidebar } from './CatalogFilters';
 import { EMPTY_FILTERS } from './filter-values';
 
-/** The sheet's bar: "Show Results" once the copy pass adds it, "Apply Filter" until then. */
-const SHOW_RESULTS = /^(Show Results|Apply Filter)$/;
-/** The bar comes after the card's own "Apply Filter" in the sheet. */
+/** The sheet's bar: "Show Results" once the copy pass adds it, "Apply Filters" until then. */
+const SHOW_RESULTS = /^(Show Results|Apply Filters)$/;
+/** The bar comes after the card's own "Apply Filters" in the sheet. */
 const sheetBar = () => screen.getAllByRole('button', { name: SHOW_RESULTS }).at(-1)!;
 
 describe('FilterSidebar', () => {

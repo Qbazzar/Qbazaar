@@ -15,6 +15,7 @@ const DRAWER_OPEN_MS = 700;
 const ACCORDION_OPEN_MS = 450;
 // A click Chrome refused (the page still settling, a toast passing over) is tried once more on a fresh page.
 const FLOW_ATTEMPTS = 2;
+const flowSelectors = require('../twins.json').flows;
 const TARGET_BURGER = 'button[aria-label="Open menu"]';
 const TARGET_DRAWER = '[role=dialog]';
 // The prototype's mobile drawer (assets/mobilemenu.js) shows the signed-in demo user's menu.
@@ -78,7 +79,7 @@ function describeReferenceElement({ selector, drawerSelector, crumb }) {
 // Runs in the target page: the clickable that corresponds to the reference element. A breadcrumb goes by its place
 // in the trail; otherwise the same text wins (same occurrence among twins), else any link that goes where the
 // reference goes.
-function findTargetElement({ text, label, landmark, occurrence, hrefExact, hrefPrefix, crumbIndex, scopeSelector }) {
+function findTargetElement({ text, label, landmark, occurrence, hrefExact, hrefPrefix, crumbIndex, scopeSelector, twinSelector }) {
   const norm = (t) => (t || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const visible = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
   const mark = (found) => {
@@ -86,6 +87,10 @@ function findTargetElement({ text, label, landmark, occurrence, hrefExact, hrefP
     found.setAttribute('data-pgf', '1');
     return true;
   };
+  if (twinSelector) {
+    const named = [...document.querySelectorAll(twinSelector)].find(visible);
+    if (named) return mark(named);
+  }
   if (crumbIndex >= 0) {
     const trail = [...document.querySelectorAll('nav[aria-label] ol')].find((ol) => /crumb/i.test(ol.closest('nav').getAttribute('aria-label')) && visible(ol));
     const item = trail ? trail.children[crumbIndex] : null;
@@ -148,8 +153,8 @@ async function openTargetDrawer(page) {
   return true;
 }
 
-async function locateOnTarget(target, description, dest) {
-  const hints = { ...description, ...linkHints(dest.path) };
+async function locateOnTarget(target, description, dest, flowElement) {
+  const hints = { ...description, ...linkHints(dest.path), twinSelector: flowSelectors[flowElement] };
   if (description.footer) await openFooterAccordions(target.page);
   if (!description.drawer) return target.page.evaluate(findTargetElement, hints);
   if (!(await openTargetDrawer(target.page))) return false;
@@ -171,7 +176,7 @@ async function checkFlow(env, flow, { description, target, viewport }) {
   const live = await liveDataSkipReason(target.page, flow.page, flow.element);
   if (live) return `${flow.element}: ${live}`;
   const said = description.text || description.label || flow.element;
-  const found = await locateOnTarget(target, description, dest);
+  const found = await locateOnTarget(target, description, dest, flow.element);
   if (!found) {
     env.findings.add({ ...base, severity: 'high', property: 'missing-clickable', ref: `"${said}" navigates to ${flow.to}.html`, target: 'no matching link or button', note: `${flow.element}: nothing on the target page corresponds to ${flow.refSelector}` });
     await browserOpen(target.page, target.landed.url);

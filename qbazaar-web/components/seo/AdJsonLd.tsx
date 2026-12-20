@@ -11,7 +11,7 @@ import { JsonLd } from './JsonLd';
 export function AdJsonLd({ ad }: { ad: JsonLdAd }) {
   const product = productJsonLd(ad);
   const breadcrumb = adBreadcrumbJsonLd(ad, {
-    home: t('brand.name', 'QBazaar'),
+    home: t('brand.name', 'Q Bazaar'),
     categories: t('categories.all', 'الأقسام'),
   });
 

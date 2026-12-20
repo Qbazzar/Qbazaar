@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AdStatusBadge } from '@/components/account/AdStatusBadge';
 import { AdStatusReason } from '@/components/account/AdStatusReason';
 import { Icon } from '@/components/design-system/Icon';
-import { CalendarIcon, EyeIcon, LocationPinIcon, type IconGlyph } from '@/components/design-system/icons';
+import { CalendarIcon, EyeIcon, LocationPinIcon, ShieldCheckIcon, type IconGlyph } from '@/components/design-system/icons';
 import { formatTimeAgo } from '@/lib/ads/display';
 import { formatAdPrice } from '@/lib/ads/format';
 import { localized, type Locale } from '@/lib/i18n/locale';
@@ -58,6 +58,10 @@ export function AdOverviewCard({ ad, locale }: AdOverviewCardProps) {
           </MetaRow>
         ) : null}
         <MetaRow icon={EyeIcon}>{tPlural('ads.detail.views', ad.views_count, locale)}</MetaRow>
+        {/* An ad is live only after it passed review (status goes pending -> active), which the design words as "Verified Ad". */}
+        {ad.status === 'active' ? (
+          <MetaRow icon={ShieldCheckIcon}>{t('ads.detail.verified')}</MetaRow>
+        ) : null}
       </ul>
     </section>
   );
