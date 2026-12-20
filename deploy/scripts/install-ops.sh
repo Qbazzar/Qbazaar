@@ -6,6 +6,7 @@
 # Installs root-owned copies, so cron never runs a file the deploy user can
 # edit:
 #   deploy/scripts/<ops scripts>  -> /usr/local/lib/qbazaar-ops/  (700)
+#   deploy/apache/cloudflare-only.conf -> /usr/local/lib/qbazaar-ops/ (600, the lock template)
 #   deploy/cron/qbazaar-ops       -> /etc/cron.d/qbazaar-ops      (644)
 #   deploy/logrotate/qbazaar-ops  -> /etc/logrotate.d/qbazaar-ops (644)
 #   deploy/ops.env.example        -> /etc/qbazaar/ops.env         (600, first run only)
@@ -15,7 +16,7 @@ set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIB_DIR=/usr/local/lib/qbazaar-ops
-SCRIPTS=(ops-common.sh backup.sh restore-test.sh meili-restore-test.sh mysql-slow-digest.sh fpm-pool-size.sh)
+SCRIPTS=(ops-common.sh backup.sh restore-test.sh meili-restore-test.sh mysql-slow-digest.sh fpm-pool-size.sh cloudflare-origin-lock.sh)
 
 die() { echo "install-ops: $*" >&2; exit 1; }
 
@@ -25,6 +26,8 @@ install -d -m 755 -o root -g root "$LIB_DIR"
 for script in "${SCRIPTS[@]}"; do
     install -m 700 -o root -g root "$DEPLOY_DIR/scripts/$script" "$LIB_DIR/$script"
 done
+
+install -m 600 -o root -g root "$DEPLOY_DIR/apache/cloudflare-only.conf" "$LIB_DIR/cloudflare-only.conf"
 
 install -d -m 700 -o root -g root /etc/qbazaar /var/log/qbazaar
 if [[ ! -e /etc/qbazaar/ops.env ]]; then

@@ -11,6 +11,9 @@ MAILTO=""
 # Daily database + config backup, off-site copy and media mirror.
 30 4 * * * root /usr/local/lib/qbazaar-ops/backup.sh >> /var/log/qbazaar/backup.log 2>&1
 
+# Keep the origin lock on Cloudflare's current ranges; reloads Apache only on a change.
+40 5 * * * root /usr/local/lib/qbazaar-ops/cloudflare-origin-lock.sh >> /var/log/qbazaar/cloudflare-lock.log 2>&1
+
 # Weekly slow query digest, Monday morning.
 15 6 * * 1 root /usr/local/lib/qbazaar-ops/mysql-slow-digest.sh >> /var/log/qbazaar/slow-digest.log 2>&1
 

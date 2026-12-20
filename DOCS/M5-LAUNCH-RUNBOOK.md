@@ -311,16 +311,16 @@ Applied from GitHub Actions, no dashboard clicks: [deploy/cloudflare/README.md �
 
 Run it after step 12's apply has passed its check, so the edge rules are in place before the origin refuses everything else. This is the origin side and stays a server step: the *Cloudflare rules* workflow never touches the server, and this step never touches Cloudflare.
 
-The API vhost has had an Apache-level lock since 2026-10-21 (`zz-cloudflare-only.conf`, made by hand). This step replaces it with the reviewed copy and adds the same lock to the web vhost:
+The API vhost has had an Apache-level lock since 2026-10-21 (`zz-cloudflare-only.conf`, made by hand). The reviewed copy replaces it and gives the web vhost the same lock: `deploy/scripts/cloudflare-origin-lock.sh` installs it in both tiers of both vhosts and keeps it current from cron (`deploy/apache/README.md`):
 
 ```bash
-root# diff <(grep -o "ipmatch '[^']*'" /etc/apache2/conf.d/userdata/ssl/2_4/qbazaar/$API_HOST/zz-cloudflare-only.conf | sort) \
-           <(grep -o "ipmatch '[^']*'" ~qbazaar/qbazaar/deploy/apache/cloudflare-only.conf | sort)    # review differences first
-# then the install commands in the header of deploy/apache/cloudflare-only.conf
+root# bash ~qbazaar/qbazaar/deploy/scripts/install-ops.sh          # puts the script, the template and the cron line in place
+root# /usr/local/lib/qbazaar-ops/cloudflare-origin-lock.sh --check  # is a change due?
+root# /usr/local/lib/qbazaar-ops/cloudflare-origin-lock.sh          # install or refresh now
 ```
 
-**Check:** through Cloudflare both hosts answer 200; from a machine outside Cloudflare, `curl -sk -o /dev/null -w '%{http_code}\n' --resolve $API_HOST:443:<server IP> https://$API_HOST/up` → 403, and the same for `$WEB_HOST`; the next deploy's health probe still passes (it calls the box's own IP, which the file allows).
-**Rollback:** delete the new files (keep the API one if you want the old state), `/scripts/ensure_vhost_includes --user=qbazaar`, `apachectl configtest && systemctl reload httpd`.
+**Check:** through Cloudflare both hosts answer 200; from a machine outside Cloudflare, `curl -sk -o /dev/null -w '%{http_code}\n' --resolve $API_HOST:443:<server IP> https://$API_HOST/api/v1/health` → 403, and the same for `$WEB_HOST` (404 there: Apache's 403 page is proxied to Next.js); the next deploy's health probe still passes (it calls the box's own IP, which the file allows).
+**Rollback:** the script keeps the files it replaced in `/var/backups/qbazaar/cloudflare-lock/<timestamp>/` and restores them itself when its tests fail; by hand, delete the four `zz-cloudflare-only.conf` files and `apachectl configtest && systemctl reload httpd`.
 **Risk:** while this is on, turning a record to "DNS only" (grey cloud) in Cloudflare makes that host answer 403 to everyone.
 
 **Recommended, right after step 13: a host firewall.** No firewall runs today (only cPHulk). The server's real IP address is in this repo's git history from before it was replaced by placeholders, so assume it is known: only a firewall that admits 80/443 solely from Cloudflare, and restricts SSH, WHM (2087) and cPanel (2083), actually closes that door. It is a bigger change on a cPanel box and needs the console at hand:
