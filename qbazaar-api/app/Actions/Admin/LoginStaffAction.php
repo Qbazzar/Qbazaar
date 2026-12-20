@@ -91,7 +91,7 @@ class LoginStaffAction
     {
         $user = $this->accounts->byEmail($credentials['email']);
 
-        if ($user === null) {
+        if ($user === null || ! $user->hasPassword()) {
             $this->dummyCheck->run($credentials['password']);
 
             return null;
@@ -108,9 +108,10 @@ class LoginStaffAction
     {
         $this->audit->recordSignIn('admin.login.failed', null, $ip, $email);
 
-        // Logged once, by the miss that closes the door, not by every refused try.
-        if ($this->throttle->recordFailure($email, $ip)) {
-            $this->audit->recordSignIn('admin.login.locked_out', null, $ip, $email);
+        // Each lockout is logged once, by the miss that closes the door, not
+        // by every refused try (those never reach this method).
+        foreach ($this->throttle->recordFailure($email, $ip) as $limit) {
+            $this->audit->recordSignIn('admin.login.locked_out', null, $ip, $email, ['limit' => $limit]);
         }
     }
 

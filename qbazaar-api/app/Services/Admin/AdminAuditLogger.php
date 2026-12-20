@@ -45,11 +45,14 @@ class AdminAuditLogger
     /**
      * Sign-in, failure, lockout and sign-out of the panel. These routes sit
      * outside the audited group, and a failure has no signed-in staff member
-     * to blame, so the address is kept masked.
+     * to blame, so the email is kept masked (the IP is stored as in the
+     * other admin entries).
+     *
+     * @param array<string, string> $extra
      */
-    public function recordSignIn(string $event, ?User $staff, string $ip, ?string $email = null): void
+    public function recordSignIn(string $event, ?User $staff, string $ip, ?string $email = null, array $extra = []): void
     {
-        $properties = ['ip' => $ip];
+        $properties = ['ip' => $ip] + $extra;
 
         if ($email !== null) {
             $properties['email'] = $this->maskEmail($email);

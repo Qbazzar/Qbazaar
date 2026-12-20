@@ -8,6 +8,7 @@ use App\Support\DummyPasswordCheck;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Activitylog\Models\Activity;
@@ -111,6 +112,43 @@ describe('sign-in audit trail', function (): void {
     });
 });
 
+describe('wider lockouts', function (): void {
+    it('logs the per-email ceiling once', function (): void {
+        config(['qbazaar.admin.login_max_attempts_per_account' => 3]);
+
+        foreach (['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4', '10.0.0.5'] as $ip) {
+            signInFrom($this, $ip, 'staff@qbazaar.qa', 'wrong');
+        }
+
+        $locked = signInEntries()->where('event', 'admin.login.locked_out');
+
+        expect($locked)->toHaveCount(1)
+            ->and($locked->sole()->properties['limit'])->toBe('account')
+            ->and(signInEntries()->where('event', 'admin.login.failed'))->toHaveCount(3);
+    });
+
+    it('logs the per-address ceiling once and stops writing failures past it', function (): void {
+        config(['qbazaar.admin.login_max_attempts_per_ip' => 3]);
+
+        foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+            signInFrom($this, '10.0.0.1', $name . '@qbazaar.qa', 'wrong');
+        }
+
+        $locked = signInEntries()->where('event', 'admin.login.locked_out');
+
+        expect($locked)->toHaveCount(1)
+            ->and($locked->sole()->properties['limit'])->toBe('ip')
+            ->and(signInEntries()->where('event', 'admin.login.failed'))->toHaveCount(3);
+    });
+
+    it('still checks a password for a staff account that has none', function (): void {
+        $this->staff->forceFill(['password' => null])->save();
+        $this->mock(DummyPasswordCheck::class)->shouldReceive('run')->once();
+
+        signInFrom($this, '10.0.0.1', 'staff@qbazaar.qa', 'whatever')->assertSessionHasErrors('email');
+    });
+});
+
 describe('own profile', function (): void {
     beforeEach(function (): void {
         $this->actingAs($this->staff, 'web');
@@ -210,5 +248,34 @@ describe('other sessions', function (): void {
         ])->assertSessionHasNoErrors();
 
         $this->get(route('admin.dashboard'))->assertOk();
+    });
+
+    it('keeps the remember-me cookie of the session that made the change working', function (): void {
+        $name = Auth::guard('web')->getRecallerName();
+        $login = $this->post('/admin/login', ['email' => 'staff@qbazaar.qa', 'password' => 'correct-horse', 'remember' => '1']);
+        $old = $login->getCookie($name, false);
+        expect($old)->not->toBeNull();
+
+        // Only the cookie, as a browser that lost its session would send it.
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+
+        $change = $this->withCookie($name, (string) $old->getValue())->put(route('admin.profile.update'), [
+            'full_name' => 'Staff',
+            'email' => 'staff@qbazaar.qa',
+            'current_password' => 'correct-horse',
+            'password' => 'a-new-strong-pass',
+            'password_confirmation' => 'a-new-strong-pass',
+        ]);
+        $change->assertSessionHasNoErrors();
+
+        $fresh = $change->getCookie($name, false);
+        expect($fresh)->not->toBeNull()
+            ->and($fresh->getValue())->not->toBe($old->getValue());
+
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+
+        $this->withCookie($name, (string) $fresh->getValue())->get(route('admin.dashboard'))->assertOk();
     });
 });

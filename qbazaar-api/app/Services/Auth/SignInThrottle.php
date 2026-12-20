@@ -52,18 +52,28 @@ abstract class SignInThrottle
     }
 
     /**
-     * Returns true once this failure used up the account + IP allowance.
+     * Returns the limits this very failure used up ('account_ip', 'ip',
+     * 'account'), so a caller can note each lockout once.
+     *
+     * @return list<string>
      */
-    public function recordFailure(string $identifier, string $ip, bool $perAccount = true): bool
+    public function recordFailure(string $identifier, string $ip, bool $perAccount = true): array
     {
-        $pairHits = RateLimiter::hit($this->pairKey($identifier, $ip), $this->lockoutSeconds);
-        RateLimiter::hit($this->ipKey($ip), $this->lockoutSeconds);
+        $reached = [];
 
-        if ($perAccount) {
-            RateLimiter::hit($this->accountKey($identifier), $this->lockoutSeconds);
+        if (RateLimiter::hit($this->pairKey($identifier, $ip), $this->lockoutSeconds) === $this->pairMax) {
+            $reached[] = 'account_ip';
         }
 
-        return $pairHits >= $this->pairMax;
+        if (RateLimiter::hit($this->ipKey($ip), $this->lockoutSeconds) === $this->ipMax) {
+            $reached[] = 'ip';
+        }
+
+        if ($perAccount && RateLimiter::hit($this->accountKey($identifier), $this->lockoutSeconds) === $this->accountMax) {
+            $reached[] = 'account';
+        }
+
+        return $reached;
     }
 
     /**
