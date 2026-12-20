@@ -233,7 +233,7 @@ class Ad extends Model implements HasMedia
      * ad with any of them stays. The pruner force-deletes one at a time, which
      * lets the media library drop the files and Scout the search document.
      *
-     * @return Builder<static>
+     * @return Builder<Ad>
      */
     public function prunable(): Builder
     {

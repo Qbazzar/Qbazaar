@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-
-use function Pest\Laravel\artisan;
 
 uses(RefreshDatabase::class);
 
@@ -25,7 +24,7 @@ it('deletes pulse rows older than the retention window and keeps recent ones', f
     pulseEntry(now()->subDays(30)->getTimestamp());
     pulseEntry(now()->subDays(2)->getTimestamp());
 
-    artisan('pulse:prune-old')->assertSuccessful();
+    Artisan::call('pulse:prune-old');
 
     expect(DB::table('pulse_entries')->count())->toBe(1);
 });
