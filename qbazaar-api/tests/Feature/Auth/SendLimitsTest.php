@@ -72,7 +72,9 @@ describe('daily ceiling inside the issuer', function (): void {
         $issuer = app(ThrottledOtpIssuer::class);
 
         $issuer->issue('+97455123456', OtpPurpose::NEW_DEVICE, 'user-1');
+        $this->travel(61)->seconds();
         $issuer->issue('owner@example.qa', OtpPurpose::NEW_DEVICE, 'user-1');
+        $this->travel(61)->seconds();
 
         expect(fn () => $issuer->issue('+97455123456', OtpPurpose::NEW_DEVICE, 'user-1'))->toThrow(DomainException::class);
     });
