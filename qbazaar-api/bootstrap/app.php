@@ -32,6 +32,7 @@ use App\Jobs\PurchaseRequests\ExpireStalePurchaseRequestsJob;
 use App\Jobs\Search\SyncAdViewCountsJob;
 use App\Jobs\Sms\PollInfobipDeliveryReportsJob;
 use App\Jobs\SweepDueAccountDeletionsJob;
+use App\Models\Ad;
 use App\Models\DatabaseNotification;
 use App\Models\DataExport;
 use App\Models\OtpCode;
@@ -162,6 +163,18 @@ return Application::configure(basePath: dirname(__DIR__))
             ->dailyAt('03:15')
             ->timezone('Asia/Qatar')
             ->name('accounts.prune-data-exports')
+            ->withoutOverlapping();
+
+        $schedule->command('model:prune', ['--model' => [Ad::class], '--chunk' => 100])
+            ->dailyAt('03:20')
+            ->timezone('Asia/Qatar')
+            ->name('ads.purge-deleted')
+            ->withoutOverlapping();
+
+        $schedule->command('pulse:prune-old')
+            ->dailyAt('03:25')
+            ->timezone('Asia/Qatar')
+            ->name('retention.prune-pulse')
             ->withoutOverlapping();
 
         $schedule->command('model:prune', ['--model' => [OtpCode::class, TrustedDevice::class]])

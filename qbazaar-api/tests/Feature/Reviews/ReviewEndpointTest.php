@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AdStatus;
+use App\Enums\UserStatus;
 use App\Models\Ad;
 use App\Models\Review;
 use App\Models\User;
@@ -177,4 +178,17 @@ it('allows one review per order instead of one per reviewer and ad', function ()
     expect($indexes->get('reviews_order_unique'))->toMatchArray(['columns' => ['order_id'], 'unique' => true])
         ->and($indexes->get('reviews_reviewer_idx'))->toMatchArray(['columns' => ['reviewer_id'], 'unique' => false])
         ->and($indexes->has('reviews_reviewer_id_ad_id_unique'))->toBeFalse();
+});
+
+it('hides the reviews of a seller who is not active, like the profile', function (UserStatus $status): void {
+    $seller = User::factory()->create(['status' => $status->value]);
+    legacyReview($seller, User::factory()->create(), 5);
+
+    getJson("/api/v1/users/{$seller->id}/reviews")
+        ->assertNotFound()
+        ->assertJsonPath('error.code', 'USER_001');
+})->with([UserStatus::SUSPENDED, UserStatus::DEACTIVATED, UserStatus::PENDING_DELETION]);
+
+it('answers not found for a seller id that does not exist', function (): void {
+    getJson('/api/v1/users/01HZZZZZZZZZZZZZZZZZZZZZZZ/reviews')->assertNotFound();
 });

@@ -8,6 +8,7 @@ use App\Models\Ad;
 use App\Models\DataExport;
 use App\Models\Favorite;
 use App\Models\Offer;
+use App\Models\Order;
 use App\Models\OtpCode;
 use App\Models\PurchaseRequest;
 use App\Models\Review;
@@ -64,6 +65,7 @@ class AccountEraser
             $this->follows->detachAll($user);
             $this->removeFavorites($user);
             $this->removeReviewsWritten($user);
+            $this->scrubOrderText($user);
             OtpCode::query()->whereIn('recipient', array_filter([$user->phone, $user->email]))->delete();
             $user->notifications()->delete();
             $user->tokens()->delete();
@@ -71,6 +73,20 @@ class AccountEraser
             $user->permissions()->detach();
             $user->forceDelete();
         });
+    }
+
+    /**
+     * Orders outlive the account as financial records, with amounts and the ad
+     * title kept. What the user typed on them (the delivery address, their
+     * cancellation and dispute reasons) is personal data and goes.
+     */
+    private function scrubOrderText(User $user): void
+    {
+        $orders = Order::query()->toBase();
+
+        (clone $orders)->where('buyer_id', $user->id)->update(['delivery_address' => null]);
+        (clone $orders)->where('cancelled_by', $user->id)->update(['cancellation_reason' => null]);
+        (clone $orders)->where('disputed_by', $user->id)->update(['dispute_reason' => null]);
     }
 
     /**

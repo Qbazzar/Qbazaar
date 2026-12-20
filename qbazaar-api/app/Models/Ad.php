@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -85,7 +86,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class Ad extends Model implements HasMedia
 {
     /** @use HasFactory<AdFactory> */
-    use HasFactory, HasUlids, InteractsWithMedia, Searchable, SoftDeletes;
+    use HasFactory, HasUlids, InteractsWithMedia, Prunable, Searchable, SoftDeletes;
 
     /**
      * Columns read by {@see toSearchableArray()} or {@see shouldBeSearchable()}.
@@ -224,6 +225,26 @@ class Ad extends Model implements HasMedia
         return $this->hasOne(Offer::class)
             ->where('status', OfferStatus::ACCEPTED->value)
             ->latest('accepted_at');
+    }
+
+    /**
+     * Ads the owner deleted long enough ago, with nothing hanging on them:
+     * orders, offers, purchase requests and reviews keep their ad row, so an
+     * ad with any of them stays. The pruner force-deletes one at a time, which
+     * lets the media library drop the files and Scout the search document.
+     *
+     * @return Builder<static>
+     */
+    public function prunable(): Builder
+    {
+        $cutoff = now()->subDays(max(1, (int) config('qbazaar.retention.deleted_ads_days')));
+
+        return static::onlyTrashed()
+            ->where('deleted_at', '<', $cutoff)
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('orders')->whereColumn('orders.ad_id', 'ads.id'))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('offers')->whereColumn('offers.ad_id', 'ads.id'))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('purchase_requests')->whereColumn('purchase_requests.ad_id', 'ads.id'))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('reviews')->whereColumn('reviews.ad_id', 'ads.id'));
     }
 
     /** @return HasMany<Conversation, $this> */

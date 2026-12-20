@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Reviews;
 
 use App\Actions\Reviews\CreateReviewAction;
+use App\Enums\UserStatus;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
 use App\Http\Controllers\Controller;
@@ -59,7 +60,7 @@ class ReviewController extends Controller
     /**
      * GET /api/v1/users/{user}/reviews — a seller's reviews, newest first.
      *
-     * Not found for a seller paired with the viewer by a block; reviews by such a person are left out.
+     * Not found for a seller who is not active, or paired with the viewer by a block; reviews by such a person are left out.
      *
      * @unauthenticated
      */
@@ -67,7 +68,10 @@ class ReviewController extends Controller
     {
         $viewer = $this->viewer($request);
 
-        if ($blocks->hides($viewer, $userId)) {
+        // Same rule as the profile: a seller who is not active has no public page.
+        $status = User::query()->whereKey($userId)->value('status');
+
+        if ($status !== UserStatus::ACTIVE || $blocks->hides($viewer, $userId)) {
             throw new DomainException(ErrorCode::USER_NOT_FOUND);
         }
 

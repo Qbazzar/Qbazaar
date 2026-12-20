@@ -718,6 +718,9 @@ return [
         'expired_tokens_hours' => 24,
         'failed_jobs_hours' => 168,
         'prune_chunk' => 1000,
+        // Soft-deleted ads are purged, files included, once this old.
+        'deleted_ads_days' => (int) env('DELETED_ADS_RETENTION_DAYS', 90),
+        'pulse_days' => (int) env('PULSE_RETENTION_DAYS', 7),
     ],
 
     /*
