@@ -54,7 +54,7 @@ final class LoadUserTokens
     /**
      * @return list<array{user_id: string, draft_ad: string, thread_ad: string}>
      */
-    private function members(int $count): Collection
+    private function members(int $count): array
     {
         return DB::table('ads')
             ->join('users', 'users.id', '=', 'ads.user_id')
@@ -87,7 +87,7 @@ final class LoadUserTokens
      * @param list<array{user_id: string, draft_ad: string, thread_ad: string}> $members
      * @return array<string, string> conversation id by buyer id
      */
-    private function writeConversations(Collection $members): array
+    private function writeConversations(array $members): array
     {
         $now = now();
         $conversations = [];
@@ -121,7 +121,7 @@ final class LoadUserTokens
     /**
      * @param list<array{user_id: string, draft_ad: string, thread_ad: string}> $members
      */
-    private function makeDrafts(Collection $members): void
+    private function makeDrafts(array $members): void
     {
         $drafts = array_column($members, 'draft_ad');
 
@@ -134,7 +134,7 @@ final class LoadUserTokens
      * @param array<string, string> $conversations
      * @return list<array{token: string, user_id: string, conversation_id: string, ad_id: string}>
      */
-    private function rows(Collection $members, array $conversations): array
+    private function rows(array $members, array $conversations): array
     {
         $users = User::query()->whereIn('id', array_column($members, 'user_id'))->get()->keyBy('id');
 
