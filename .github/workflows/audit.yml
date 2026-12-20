@@ -1,0 +1,73 @@
+name: Dependency audit
+
+# Kept out of ci.yml on purpose: a new advisory must never block an API or web
+# deploy. It runs on dependency changes and once a week, and fails only for
+# high and critical findings. Dev-only npm packages are left out.
+# The jobs report without failing the run while the first dependency update
+# PRs are open: remove `continue-on-error` from the audit steps once they are merged.
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'qbazaar-api/composer.lock'
+      - '**/package-lock.json'
+      - '.github/workflows/audit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'qbazaar-api/composer.lock'
+      - '**/package-lock.json'
+      - '.github/workflows/audit.yml'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    name: Audit · composer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      # The lockfile alone is audited, so nothing is installed.
+      - name: Composer audit (high and critical)
+        working-directory: qbazaar-api
+        continue-on-error: true
+        run: composer audit --locked --abandoned=ignore --ignore-severity=low --ignore-severity=medium
+
+  npm:
+    name: Audit · npm (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [qbazaar-web, qbazaar-contracts, tools/parity, tools/acceptance]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+
+      - name: npm audit (high and critical)
+        working-directory: ${{ matrix.dir }}
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high

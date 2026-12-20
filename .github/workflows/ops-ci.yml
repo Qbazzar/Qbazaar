@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The sourced libraries (common.sh, ops-common.sh) are checked through
       # the scripts that source them (-x), with their real callers.
@@ -114,7 +114,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # `k6 inspect` runs each script's init code (imports, options, env
       # checks) without sending a request. Unlike `k6 run`, it does not copy
@@ -182,7 +182,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: shellcheck
         run: shellcheck -x -S warning deploy/cloudflare/cf-rules.sh deploy/cloudflare/tests/run.sh
@@ -201,7 +201,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: shellcheck
         run: shellcheck -x -S warning deploy/tests/batch-b-b4prep.sh

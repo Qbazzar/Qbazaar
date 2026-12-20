@@ -96,7 +96,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Fail closed before anything is built: every address this job uses must be the runner itself.
       - name: Check that every origin is the local stack
@@ -111,7 +111,7 @@ jobs:
           [ "$MAIL_MAILER" = "log" ] && [ "$SMS_DRIVER" = "log" ] || { echo "::error::mail and SMS must use the log drivers"; exit 1; }
 
       - name: Set up PHP 8.4
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
           extensions: mbstring, intl, pdo_mysql, pcntl, posix, gd, exif, zip, bcmath
@@ -120,7 +120,7 @@ jobs:
           tools: composer:v2
 
       - name: Cache Composer packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: qbazaar-api/vendor
           key: ${{ runner.os }}-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
@@ -132,7 +132,7 @@ jobs:
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Set up Node 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
           cache: npm
@@ -193,7 +193,7 @@ jobs:
           pgrep -f "queue:work" > /dev/null || { cat "$RUNNER_TEMP/queue-work.log"; exit 1; }
 
       - name: Restore the Next.js build cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: qbazaar-web/.next/cache
           key: next-${{ runner.os }}-acceptance-${{ hashFiles('qbazaar-web/package-lock.json') }}-${{ hashFiles('qbazaar-web/app/**', 'qbazaar-web/components/**', 'qbazaar-web/lib/**', 'qbazaar-web/hooks/**', 'qbazaar-web/store/**', 'qbazaar-web/styles/**', 'qbazaar-web/i18n/**') }}
@@ -266,7 +266,7 @@ jobs:
 
       - name: Upload the evidence (videos, screenshots, results.json)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: acceptance-recorded-run-${{ github.run_id }}
           path: acceptance-evidence
