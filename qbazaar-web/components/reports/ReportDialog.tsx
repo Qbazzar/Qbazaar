@@ -5,22 +5,21 @@
  * reason from a short list of radio rows, then Cancel and "Submit Report".
  * RHF + Zod check it first; the API stays the source of truth. The soft
  * errors (`REPORT_002` already reported, `REPORT_001` yourself) are toasted
- * by the mutation hook and close the form. A sent report swaps the form for
- * its reference and a link to My reports.
+ * by the mutation hook and close the form. A sent report closes the dialog and
+ * confirms with the design's mint toast, as the reference does.
  */
-import { useEffect, useId, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useId } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FieldError } from '@/components/auth/FieldError';
 import { CardDialog } from '@/components/design-system/CardDialog';
+import { showDesignToast } from '@/components/design-system/design-toast';
 import { focusRing } from '@/components/design-system/focus-ring';
 import { useOpenAfterMount } from '@/components/design-system/use-open-after-mount';
 import { LoaderCircleIcon } from '@/components/design-system/icons';
 import { useSubmitReportMutation } from '@/lib/queries/reports';
 import { t } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
-import { ReferenceText } from './ReferenceText';
 import type { ReportCategory, ReportTarget } from '@/lib/api/types';
 
 /**
@@ -65,7 +64,6 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
   const errorId = useId();
   const audience = target_type === 'ad' ? 'ad' : 'user';
   const shown = useOpenAfterMount(open);
-  const [reference, setReference] = useState<string | null>(null);
 
   const form = useForm<ReportFormValues>({
     defaultValues: { category: undefined },
@@ -74,10 +72,7 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
 
   // Reset the form whenever the dialog closes so the next open is clean.
   useEffect(() => {
-    if (!open) {
-      form.reset();
-      setReference(null);
-    }
+    if (!open) form.reset();
   }, [open, form]);
 
   const onSubmit = form.handleSubmit(({ category }) => {
@@ -86,9 +81,10 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
     mutation.mutate(
       { target_type, target_id, category, description: undefined },
       {
-        onSuccess: (report) => {
-          setReference(report.reference);
+        onSuccess: () => {
           onReported();
+          onOpenChange(false);
+          showDesignToast(t('reports.success_toast'));
         },
         onError: (err) => {
           if (err.code === 'REPORT_002') onReported();
@@ -104,17 +100,10 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
     <CardDialog
       open={shown}
       onOpenChange={onOpenChange}
-      title={reference ? t('reports.success.title') : t(`reports.dialog.title_${audience}`)}
-      description={reference ? undefined : t(`reports.dialog.subtitle_${audience}`)}
+      title={t(`reports.dialog.title_${audience}`)}
+      description={t(`reports.dialog.subtitle_${audience}`)}
       widthClassName="max-w-[480px]"
     >
-      {/* Rendered empty from the start: a live region announces text added later, not one that appears with its text. */}
-      <p role="status" className={cn('text-qb-caption text-qb-ink-feature', reference && 'mt-4 mb-5')}>
-        {reference ? <ReferenceText messageKey="reports.success.reference" reference={reference} /> : null}
-      </p>
-      {reference ? (
-        <ReportReceived onClose={() => onOpenChange(false)} />
-      ) : (
       <form onSubmit={onSubmit} noValidate>
         <fieldset aria-describedby={categoryError ? errorId : undefined}>
           <legend className="sr-only">{t('reports.dialog.heading')}</legend>
@@ -150,32 +139,6 @@ export function ReportDialog({ open, onOpenChange, target_type, target_id, onRep
           </button>
         </div>
       </form>
-      )}
     </CardDialog>
-  );
-}
-
-function ReportReceived({ onClose }: { onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  // The submit button that had focus is gone with the form: land on the way out.
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
-
-  return (
-    <div className="flex flex-col gap-5">
-      <Link href="/account/reports" className="text-qb-caption font-semibold text-qb-brand hover:underline">
-        {t('reports.success.view')}
-      </Link>
-      <button
-        ref={closeRef}
-        type="button"
-        onClick={onClose}
-        className={cn(footerButton, 'flex-none bg-qb-brand text-qb-on-brand hover:bg-qb-brand-hover')}
-      >
-        {t('reports.success.close')}
-      </button>
-    </div>
   );
 }

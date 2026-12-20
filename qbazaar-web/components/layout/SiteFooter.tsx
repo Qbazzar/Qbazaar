@@ -64,7 +64,8 @@ export function SiteFooter() {
           </nav>
         </div>
         <div className="mt-9 flex flex-col items-center gap-3 border-t border-qb-line-strong pt-5 text-center qb-desktop:flex-row qb-desktop:justify-between qb-desktop:text-start">
-          <span className="font-qb-brand text-qb-body font-normal text-qb-brand">{t('layout.footer.wordmark', 'Q BAZAAR')}</span>
+          {/* The reference's notifications page shrinks every 16 px text to 14 px, its footer wordmark included. */}
+          <span className="font-qb-brand text-qb-body font-normal text-qb-brand [[data-footer-screen=notifications]_&]:text-qb-caption">{t('layout.footer.wordmark', 'Q BAZAAR')}</span>
           <span className="flex items-center gap-2 text-qb-caption font-semibold text-qb-brand">
             <Icon icon={CopyrightIcon} className="size-[18px]" />
             {t('layout.footer.copyright', 'كيو بازار. جميع الحقوق محفوظة')}

@@ -9,8 +9,10 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock('@/lib/echo/client', () => ({ disconnectEcho: vi.fn() }));
 vi.mock('@/lib/push/fcm', () => ({ disablePush: vi.fn() }));
+vi.mock('@/components/design-system/design-toast', () => ({ showDesignToast: vi.fn() }));
 vi.mock('@/lib/api/reports', () => ({ submitReport: vi.fn() }));
 
+import { showDesignToast } from '@/components/design-system/design-toast';
 import { toast } from '@/lib/toast';
 import { ApiClientError } from '@/lib/api/auth';
 import { submitReport } from '@/lib/api/reports';
@@ -101,36 +103,16 @@ describe('ReportButton', () => {
     expect(submitReport).not.toHaveBeenCalled();
   });
 
-  it('sends the report, shows its reference and then reads "Reported!"', async () => {
+  it('sends the report, closes the dialog with the design toast and then reads "Reported!"', async () => {
     vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as Report);
     renderButton();
 
     await reportAsFraud();
 
-    expect(await screen.findByText('R-7K2M9Q4X')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View my reports' })).toHaveAttribute('href', '/account/reports');
-    // The dialog's corner X shares the name; the footer button comes last.
-    await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
-    expect(submitReport).toHaveBeenCalledWith({ target_type: 'ad', target_id: 'ad-1', category: 'fraud', description: undefined });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(submitReport).toHaveBeenCalledWith({ target_type: 'ad', target_id: 'ad-1', category: 'fraud', description: undefined });
+    expect(showDesignToast).toHaveBeenCalledWith('Report submitted. Thank you.');
     expect(screen.getByRole('button', { name: 'Reported!' })).toHaveAttribute('aria-disabled', 'true');
-  });
-
-  it('announces the reference in a live region that was already there, and moves focus to Close', async () => {
-    vi.mocked(submitReport).mockResolvedValue({ id: 'r1', reference: 'R-7K2M9Q4X' } as Report);
-    renderButton();
-    await userEvent.click(screen.getByRole('button', { name: 'Report Ad' }));
-    const region = within(await screen.findByRole('dialog')).getByRole('status');
-    expect(region).toBeEmptyDOMElement();
-
-    await userEvent.click(await screen.findByRole('radio', { name: 'Fraud or scam' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Submit Report' }));
-
-    await waitFor(() => expect(region).toHaveTextContent('Your reference: R-7K2M9Q4X'));
-    const reference = within(region).getByText('R-7K2M9Q4X');
-    expect(reference.tagName).toBe('BDI');
-    expect(reference).toHaveAttribute('dir', 'ltr');
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Close' }).at(-1)).toHaveFocus());
   });
 
   it('treats a repeat report (REPORT_002) as already reported', async () => {

@@ -126,12 +126,12 @@ export function SavedSearchCard({ search, labels }: Props) {
           onClick={toggleAlerts}
           disabled={alerts.isPending}
           className={cn(
-            'flex cursor-pointer items-center gap-2 rounded-qb-sm px-3 py-[7px] text-qb-caption font-medium disabled:cursor-progress',
-            search.alerts_enabled ? 'bg-qb-acct-alert-on-soft text-qb-success' : 'bg-qb-fill text-qb-ink-subtle',
+            'flex cursor-pointer items-center gap-2 rounded-qb-sm px-3 py-[7px] font-medium disabled:cursor-progress',
+            search.alerts_enabled ? 'bg-qb-acct-alert-on-soft text-qb-caption text-qb-success' : 'bg-qb-fill text-qb-h5 text-qb-breadcrumb',
             focusRing,
           )}
         >
-          <span aria-hidden="true" className="relative h-[17px] w-[30px] shrink-0 rounded-[9px] bg-current">
+          <span aria-hidden="true" className={cn('relative h-[17px] w-[30px] shrink-0 rounded-[9px]', search.alerts_enabled ? 'bg-current' : 'bg-qb-ink-subtle')}>
             <span
               className={cn(
                 'absolute top-0.5 size-[13px] rounded-full bg-qb-surface',
@@ -144,7 +144,7 @@ export function SavedSearchCard({ search, labels }: Props) {
         <Link
           href={href}
           className={cn(
-            'qb-motion rounded-qb-md bg-qb-brand px-6 py-2.5 text-qb-caption leading-[1.15] font-semibold text-qb-on-brand hover:bg-qb-brand-hover',
+            'qb-motion rounded-qb-md bg-qb-brand px-6 py-2.5 text-qb-caption leading-[1.15] font-medium text-qb-ink-title hover:bg-qb-brand-hover',
             focusRing,
           )}
         >
