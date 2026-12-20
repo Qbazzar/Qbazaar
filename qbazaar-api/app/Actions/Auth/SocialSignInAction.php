@@ -79,11 +79,10 @@ class SocialSignInAction
             $this->link($user, $identity);
         }
 
-        if (IdentifierNormalizer::normalize($user->email) === IdentifierNormalizer::normalize($identity->email)) {
-            $this->confirmEmailOwnership->execute($user);
-        }
+        $takenOver = IdentifierNormalizer::normalize($user->email) === IdentifierNormalizer::normalize($identity->email)
+            && $this->confirmEmailOwnership->execute($user);
 
-        return $this->completeSignIn->execute($user, $device);
+        return $this->completeSignIn->execute($user, $device, $takenOver);
     }
 
     /**

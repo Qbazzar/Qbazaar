@@ -7,6 +7,7 @@ namespace App\Actions\Account;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Auth\TrustedDeviceService;
 use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,7 @@ class DeactivateAccountAction
 {
     public function __construct(
         private readonly RefreshTokenService $refreshTokens,
+        private readonly TrustedDeviceService $trustedDevices,
         private readonly DemoAccountGuard $demo,
     ) {}
 
@@ -58,6 +60,7 @@ class DeactivateAccountAction
             // change we don't keep the current device alive: the user
             // explicitly asked to be logged out.
             $user->tokens()->delete();
+            $this->trustedDevices->forgetAll($user);
 
             // Pushes must stop when sessions are burned — drop FCM tokens too.
             $user->deviceTokens()->delete();

@@ -11,6 +11,7 @@ use App\Http\Resources\Api\V1\Account\SessionResource;
 use App\Models\RefreshToken;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
+use App\Services\Auth\TrustedDeviceService;
 use App\Services\Demo\DemoAccountGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -87,7 +88,7 @@ class SessionsController extends Controller
      *
      * @throws DomainException
      */
-    public function destroy(Request $request, string $id, RefreshTokenService $refreshTokens, DemoAccountGuard $demo): Response
+    public function destroy(Request $request, string $id, RefreshTokenService $refreshTokens, DemoAccountGuard $demo, TrustedDeviceService $trustedDevices): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -102,6 +103,7 @@ class SessionsController extends Controller
             throw new DomainException(ErrorCode::USER_NOT_FOUND);
         }
 
+        $trustedDevices->forgetDeviceOfSession($user, $token);
         $refreshTokens->revokeSession($token);
 
         return response()->noContent();

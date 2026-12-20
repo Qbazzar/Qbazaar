@@ -1,4 +1,5 @@
 import type { AxiosInstance, AxiosRequestConfig, CreateAxiosDefaults } from 'axios';
+import { addDeviceId } from './device-id';
 import { addPageLanguage } from './page-language';
 
 /**
@@ -35,6 +36,7 @@ export function loadApiInstance(): Promise<AxiosInstance> {
       const instance = axios.create(API_DEFAULTS);
       // Here, not in the auth interceptors: those install in an effect, after the first calls.
       instance.interceptors.request.use(addPageLanguage);
+      instance.interceptors.request.use(addDeviceId);
       createdInstance = instance;
       for (const setup of pendingSetups.splice(0)) setup(instance);
       return instance;

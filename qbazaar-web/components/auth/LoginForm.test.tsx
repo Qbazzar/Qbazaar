@@ -14,7 +14,7 @@ vi.mock('@/lib/api/auth', async (importOriginal) => ({
   login: vi.fn(),
 }));
 
-import { login } from '@/lib/api/auth';
+import { login, type DeviceChallenge } from '@/lib/api/auth';
 import { t } from '@/lib/i18n/messages';
 import type { SocialSignInConfig } from '@/lib/social-sign-in';
 import { LoginForm } from './LoginForm';
@@ -86,7 +86,7 @@ describe('LoginForm', () => {
   });
 
   it('hands a new-device challenge to the verify step', async () => {
-    const challenge = { challenge_token: 'c'.repeat(64), sent_to: '+974*****345', expires_in: 600, can_resend_in: 60 };
+    const challenge: DeviceChallenge = { challenge_token: 'c'.repeat(64), channel: 'sms', sent_to: '+974*****345', available_channels: [{ channel: 'sms', destination: '+974*****345' }, { channel: 'email', destination: 'o***@example.qa' }], expires_in: 600, can_resend_in: 60 };
     mockLogin.mockResolvedValue({ status: 'device_check', challenge });
     const onDeviceCheck = vi.fn();
     render(<LoginForm onDeviceCheck={onDeviceCheck} onSocialSignUp={vi.fn()} />);
@@ -96,7 +96,6 @@ describe('LoginForm', () => {
     await waitFor(() =>
       expect(onDeviceCheck).toHaveBeenCalledWith({
         challenge,
-        credentials: { identifier: 'buyer@example.qa', password: 'secret' },
         remember: false,
       }),
     );

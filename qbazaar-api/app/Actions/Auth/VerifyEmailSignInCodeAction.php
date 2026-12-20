@@ -66,8 +66,8 @@ class VerifyEmailSignInCodeAction
             return SignInResult::registered($created['user'], $created['tokens']);
         }
 
-        $this->confirmEmailOwnership->execute($user);
+        $takenOver = $this->confirmEmailOwnership->execute($user);
 
-        return $this->completeSignIn->execute($user, $device);
+        return $this->completeSignIn->execute($user, $device, $takenOver);
     }
 }

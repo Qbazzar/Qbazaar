@@ -32,6 +32,7 @@ return [
     'otp' => [
         'sms' => [
             'body' => 'Q Bazaar code: :code. Valid for :minutes min.',
+            'device_body' => 'Q Bazaar new-device code: :code. Valid for :minutes min.',
         ],
     ],
 
@@ -43,6 +44,17 @@ return [
             'line_expires' => 'It expires in :minutes minutes. Never share it with anyone.',
             'line_ignore' => 'If you did not ask for this code, you can ignore this email.',
         ],
+    ],
+
+    'device_code' => [
+        'mail' => [
+            'subject' => ':code is your Q Bazaar new-device code',
+            'greeting' => 'Hello!',
+            'line_code' => 'Someone is signing in to your Q Bazaar account from a new device. Your code is :code.',
+            'line_expires' => 'It expires in :minutes minutes. Never share it with anyone.',
+            'line_ignore' => 'If this was not you, do not share the code and change your password.',
+        ],
+        'channel_unavailable' => 'That way of receiving the code is not available for this account.',
     ],
 
     'password_reset' => [

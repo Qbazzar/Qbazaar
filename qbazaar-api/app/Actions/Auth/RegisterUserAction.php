@@ -65,9 +65,9 @@ class RegisterUserAction
                     'language' => $data['language'] ?? Language::ARABIC->value,
                 ]);
 
-                $this->trustedDevices->trust($user, $device);
+                $trust = $this->trustedDevices->trust($user, $device);
 
-                $tokens = $this->refreshTokens->issue($user, $device->hash, $device->ip, $device->label);
+                $tokens = $this->refreshTokens->issue($user, $device->hash, $device->ip, $device->label, $trust->deviceId);
 
                 return ['user' => $user, 'tokens' => $tokens];
             });

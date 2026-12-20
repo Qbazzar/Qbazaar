@@ -32,7 +32,10 @@ describe('socialSignIn()', () => {
   it('hands a new-device challenge back without storing anything', async () => {
     vi.spyOn(api, 'post').mockResolvedValue({
       status: 202,
-      data: { device_verification_required: true, challenge_token: 'c', sent_to: '+974****45', expires_in: 300, can_resend_in: 60 },
+      data: {
+        success: true,
+        data: { device_verification_required: true, challenge_token: 'c', sent_to: '+974****45', expires_in: 300, can_resend_in: 60 },
+      },
     });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

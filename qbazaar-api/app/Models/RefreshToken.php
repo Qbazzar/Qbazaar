@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $personal_access_token_id
  * @property string $token_hash
  * @property string|null $device_fingerprint
+ * @property string|null $trusted_device_id
  * @property Carbon $expires_at
  * @property Carbon|null $used_at
  * @property Carbon $created_at
@@ -34,6 +35,7 @@ class RefreshToken extends Model
         'personal_access_token_id',
         'token_hash',
         'device_fingerprint',
+        'trusted_device_id',
         'expires_at',
         'used_at',
     ];

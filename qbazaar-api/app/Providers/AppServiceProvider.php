@@ -123,6 +123,18 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute'))->by('otp-verify:' . $r->ip() . '|' . self::recipientKey($r)),
             Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute_per_ip'))->by('otp-verify-ip:' . $r->ip()),
         ]);
+        // The new-device screens carry no phone or email, only the challenge
+        // token: each challenge gets its own bucket (plus the IP, so a guesser
+        // cannot spend the owner's tries), and the per-IP cap stays loose enough
+        // for a carrier NAT. The per-account ceilings live in ThrottledOtpIssuer.
+        RateLimiter::for('device-resend', fn (Request $r) => [
+            Limit::perMinute((int) config('qbazaar.otp.max_per_minute'))->by('device-resend:' . $r->ip() . '|' . self::challengeKey($r)),
+            Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute_per_ip'))->by('device-resend-ip:' . $r->ip()),
+        ]);
+        RateLimiter::for('device-verify', fn (Request $r) => [
+            Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute'))->by('device-verify:' . $r->ip() . '|' . self::challengeKey($r)),
+            Limit::perMinute((int) config('qbazaar.otp.verify_max_per_minute_per_ip'))->by('device-verify-ip:' . $r->ip()),
+        ]);
         RateLimiter::for('conversations', fn (Request $r) => [
             Limit::perMinute((int) config('qbazaar.messaging.new_conversations_per_minute'))->by('conversations:' . (optional($r->user())->id ?: $r->ip())),
             Limit::perDay((int) config('qbazaar.messaging.new_conversations_per_day'))->by('conversations-day:' . (optional($r->user())->id ?: $r->ip())),
@@ -193,6 +205,13 @@ class AppServiceProvider extends ServiceProvider
             1,
             PDO::SQLITE_DETERMINISTIC,
         );
+    }
+
+    private static function challengeKey(Request $request): string
+    {
+        $token = $request->input('challenge_token');
+
+        return is_string($token) ? sha1($token) : '';
     }
 
     /**

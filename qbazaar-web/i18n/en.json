@@ -213,7 +213,9 @@
       "AUTH_012": "This verification has expired. Please sign in again.",
       "AUTH_013": "We couldn't verify your sign-in. Please try again.",
       "AUTH_015": "Signing in with this provider is unavailable right now. Use your email and password.",
-      "AUTH_016": "Your Facebook account didn't share an email address. Add one to your Facebook account, or sign up with your email."
+      "AUTH_016": "Your Facebook account didn't share an email address. Add one to your Facebook account, or sign up with your email.",
+      "AUTH_017": "We couldn't send the verification code. Please try again in a moment.",
+      "AUTH_018": "Your account has no verified phone or email to send a code to. Please contact support."
     },
     "phone_gate": {
       "title": "Verify your phone to continue",
@@ -248,7 +250,10 @@
       }
     },
     "device_check": {
-      "subtitle": "We've sent a verification code to {phone}. Enter the code below\nto continue."
+      "subtitle": "We've sent a verification code to {phone}. Enter the code below\nto continue.",
+      "subtitle_email": "We've sent a verification code to {email}. Enter the code below\nto continue.",
+      "switch_to_email": "Send the code to my email instead",
+      "switch_to_sms": "Send it by SMS instead"
     }
   },
   "account": {

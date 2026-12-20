@@ -22,24 +22,54 @@ class ThrottledOtpIssuer
     ) {}
 
     /**
+     * `$scope` and `$countedRecipients` let several recipients of one person
+     * (a phone and an email) share one cooldown and one hourly ceiling, so
+     * switching between them cannot multiply the sends.
+     *
+     * @param list<string> $countedRecipients
+     *
      * @throws DomainException AUTH_006 when the recipient is throttled
      */
-    public function issue(string $recipient, OtpPurpose $purpose): OtpIssueResult
+    public function issue(string $recipient, OtpPurpose $purpose, ?string $scope = null, array $countedRecipients = []): OtpIssueResult
     {
-        $cooldownKey = 'otp:cooldown:' . $purpose->value . ':' . $recipient;
-
-        if (Cache::has($cooldownKey)) {
+        if (Cache::has($this->cooldownKey($recipient, $purpose, $scope))) {
             throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
         }
 
-        if ($this->otpService->countLastHour($recipient, $purpose) >= (int) config('qbazaar.otp.max_per_hour', 5)) {
+        if ($this->sentLastHour([$recipient, ...$countedRecipients], $purpose) >= (int) config('qbazaar.otp.max_per_hour', 5)) {
             throw new DomainException(ErrorCode::AUTH_RATE_LIMITED);
         }
 
         $result = $this->otpService->issue($recipient, $purpose);
 
-        Cache::put($cooldownKey, true, $result->canResendIn);
+        Cache::put($this->cooldownKey($recipient, $purpose, $scope), true, $result->canResendIn);
 
         return $result;
+    }
+
+    /**
+     * Takes back a code that never reached the recipient: the cooldown does not
+     * keep them waiting, and the failed send does not eat the hourly allowance.
+     */
+    public function release(string $recipient, OtpPurpose $purpose, ?string $scope = null): void
+    {
+        $this->otpService->discardActive($recipient, $purpose);
+        Cache::forget($this->cooldownKey($recipient, $purpose, $scope));
+    }
+
+    private function cooldownKey(string $recipient, OtpPurpose $purpose, ?string $scope): string
+    {
+        return 'otp:cooldown:' . $purpose->value . ':' . ($scope ?? $recipient);
+    }
+
+    /**
+     * @param list<string> $recipients
+     */
+    private function sentLastHour(array $recipients, OtpPurpose $purpose): int
+    {
+        return array_sum(array_map(
+            fn (string $recipient): int => $this->otpService->countLastHour($recipient, $purpose),
+            array_unique($recipients),
+        ));
     }
 }

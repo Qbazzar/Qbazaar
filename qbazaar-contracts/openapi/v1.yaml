@@ -952,13 +952,15 @@ paths:
   /api/v1/auth/device/verify:
     post:
       tags: [Auth]
-      summary: Finish a sign-in from a new device with the SMS code
+      summary: Finish a sign-in from a new device with the code
       description: |
         Completes any sign-in that answered 202 (password, email code,
-        Google, Apple). The SMS code proves the account's phone, so
-        `phone_verified` becomes true; the device becomes trusted and the
-        user gets a `security.new_device` notification. The challenge lives
-        10 minutes; the SMS code allows 3 attempts.
+        Google, Apple). The code (sent by SMS to the verified phone, or by
+        email to the verified email) proves the person; the device becomes
+        trusted and the user gets a `security.new_device` notification. The
+        challenge lives 10 minutes; the code allows 3 attempts. An account with
+        neither a verified phone nor a verified email cannot be challenged and
+        is refused at sign-in with 403 `AUTH_018`.
       operationId: authDeviceVerify
       security: []
       requestBody:
@@ -1000,6 +1002,49 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '429':
           $ref: '#/components/responses/RateLimited'
+
+  /api/v1/auth/device/resend:
+    post:
+      tags: [Auth]
+      summary: Send the new-device SMS code again
+      description: |
+        Texts a fresh code for a challenge that answered 202, keeping the same
+        `challenge_token`. Inside the resend cooldown it answers 429 `AUTH_006`.
+        With `channel` the code is switched to `sms` or `email` (only a verified
+        phone or email is ever used) and the earlier code stops working. SMS and
+        email share one cooldown and one hourly ceiling. When no channel can
+        send, it answers 503 `AUTH_017` and no tokens exist.
+      operationId: authDeviceResend
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceResendRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/DeviceChallenge'
+        '401':
+          description: Unknown, expired or already used `challenge_token` (`AUTH_012`); sign in again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: '`VALIDATION_FAILED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: The SMS code could not be sent (`AUTH_017`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 
   /api/v1/auth/social/{provider}:
     post:
@@ -6477,6 +6522,19 @@ components:
           pattern: '^[0-9]{6}$'
           example: '482915'
 
+    DeviceResendRequest:
+      type: object
+      required: [challenge_token]
+      properties:
+        challenge_token:
+          type: string
+          minLength: 64
+          maxLength: 64
+        channel:
+          type: string
+          enum: [sms, email]
+          description: Send the code by this channel; omitted, the channel in use stays
+
     DeviceChallengeEnvelope:
       allOf:
         - $ref: '#/components/schemas/SuccessEnvelope'
@@ -6484,7 +6542,7 @@ components:
           properties:
             data:
               type: object
-              required: [device_verification_required, challenge_token, sent_to, expires_in, can_resend_in]
+              required: [device_verification_required, challenge_token, channel, sent_to, available_channels, expires_in, can_resend_in]
               properties:
                 device_verification_required:
                   type: boolean
@@ -6492,16 +6550,33 @@ components:
                 challenge_token:
                   type: string
                   description: Opaque and single use; send it to /auth/device/verify with the SMS code
+                channel:
+                  type: string
+                  enum: [sms, email]
+                  description: How the code was sent. Only a verified phone or email is ever used.
                 sent_to:
                   type: string
-                  description: The account phone, masked
+                  description: Where the code went, masked (phone or email)
                   example: '+974*****456'
+                available_channels:
+                  type: array
+                  description: Every way the code can be sent for this account, masked; switch with `POST /auth/device/resend`
+                  items:
+                    type: object
+                    required: [channel, destination]
+                    properties:
+                      channel:
+                        type: string
+                        enum: [sms, email]
+                      destination:
+                        type: string
+                        example: 'a***@example.qa'
                 expires_in:
                   type: integer
                   example: 300
                 can_resend_in:
                   type: integer
-                  description: Seconds before signing in again can send a new SMS
+                  description: Seconds before another code can be sent, by either channel
                   example: 60
 
     AuthResponseEnvelope:
@@ -9977,8 +10052,8 @@ components:
   responses:
     DeviceChallenge:
       description: |
-        The sign-in is valid but the device is not trusted yet. An SMS code
-        went to the account phone; no tokens are issued until
+        The sign-in is valid but the device is not trusted yet. A code
+        went to the account's verified phone (SMS) or email; no tokens are issued until
         `POST /api/v1/auth/device/verify` succeeds. Signing in again inside
         the SMS cooldown answers 429 `AUTH_006`.
       content:

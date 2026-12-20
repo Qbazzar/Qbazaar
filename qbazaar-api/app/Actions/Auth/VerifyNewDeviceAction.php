@@ -14,8 +14,9 @@ use App\Services\Auth\OtpService;
 use App\Services\Auth\SignInResult;
 
 /**
- * Finishes a sign-in that was held at the new-device check: the SMS code
- * proves the phone, the device becomes trusted and the tokens are issued.
+ * Finishes a sign-in that was held at the new-device check: the code sent to
+ * the account's verified phone or email proves the person, the device becomes
+ * trusted and the tokens are issued.
  */
 class VerifyNewDeviceAction
 {
@@ -30,6 +31,11 @@ class VerifyNewDeviceAction
      */
     public function execute(string $challengeToken, string $code): SignInResult
     {
+        return $this->challenges->locked($challengeToken, fn (): SignInResult => $this->verify($challengeToken, $code));
+    }
+
+    private function verify(string $challengeToken, string $code): SignInResult
+    {
         $pending = $this->challenges->resolve($challengeToken);
 
         /** @var User|null $user */
@@ -39,16 +45,12 @@ class VerifyNewDeviceAction
             throw new DomainException(ErrorCode::AUTH_DEVICE_CHALLENGE_INVALID);
         }
 
-        $this->otpService->verify($user->phone, $code, OtpPurpose::NEW_DEVICE);
+        $this->otpService->verify($this->challenges->recipientFor($user, $pending->channel), $code, OtpPurpose::NEW_DEVICE);
         $this->challenges->forget($challengeToken);
 
         // The account may have been suspended while the code was in flight.
         if ($user->status === UserStatus::SUSPENDED) {
             throw new DomainException(ErrorCode::AUTH_ACCOUNT_SUSPENDED);
-        }
-
-        if (! $user->phone_verified) {
-            $user->forceFill(['phone_verified' => true])->save();
         }
 
         return SignInResult::authenticated($user, $this->completeSignIn->openSession($user, $pending->device));
