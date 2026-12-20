@@ -29,7 +29,7 @@ it('returns the profile with privacy defaults', function (): void {
                 ->where('success', true)
                 ->where('data.full_name', 'Old Name')
                 ->where('data.language', 'ar')
-                ->where('data.privacy_settings.show_phone', true)
+                ->where('data.privacy_settings.show_phone', false)
                 ->where('data.privacy_settings.show_email', false)
                 ->where('data.privacy_settings.allow_chat', true)
                 ->where('data.privacy_settings.indexed_by_search', true)

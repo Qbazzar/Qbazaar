@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Read-only profile shape returned by GET /users/{user}/public-profile.
  *
  * Honours the target user's privacy settings:
- *  - `phone` is omitted unless `show_phone` is true (default true)
+ *  - `phone` is omitted unless `show_phone` is true (default false)
  *  - `email` is omitted unless `show_email` is true (default false)
  *
  * `business_name` is only populated when the account type is business; it

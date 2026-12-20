@@ -42,6 +42,6 @@ class AdDetailCache
 
     private function key(string $adId): string
     {
-        return 'ads.detail.v2.' . $adId;
+        return 'ads.detail.v3.' . $adId;
     }
 }
