@@ -15,8 +15,6 @@ use Illuminate\Support\Facades\Schema;
  */
 class PrunePulseCommand extends Command
 {
-    private const int BATCH = 5000;
-
     /** @var array<string, string> table => its time column */
     private const array TABLES = ['pulse_entries' => 'timestamp', 'pulse_aggregates' => 'bucket'];
 
@@ -42,12 +40,13 @@ class PrunePulseCommand extends Command
 
     private function pruneTable(string $table, string $column, int $cutoff): int
     {
+        $batch = max(1, (int) config('qbazaar.retention.prune_chunk'));
         $total = 0;
 
         do {
-            $ids = DB::table($table)->where($column, '<', $cutoff)->limit(self::BATCH)->pluck('id');
+            $ids = DB::table($table)->where($column, '<', $cutoff)->limit($batch)->pluck('id');
             $total += $ids->isEmpty() ? 0 : DB::table($table)->whereIn('id', $ids->all())->delete();
-        } while ($ids->count() === self::BATCH);
+        } while ($ids->count() === $batch);
 
         return $total;
     }

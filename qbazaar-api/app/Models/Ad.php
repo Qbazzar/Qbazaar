@@ -13,6 +13,8 @@ use App\Enums\Condition;
 use App\Enums\OfferStatus;
 use App\Enums\PriceType;
 use App\Enums\PromotionType;
+use App\Enums\ReportTarget;
+use App\Enums\SanctionAction;
 use App\Enums\UserStatus;
 use App\Enums\WebpConversion;
 use App\Http\Resources\Api\V1\Media\MediaResource;
@@ -228,23 +230,32 @@ class Ad extends Model implements HasMedia
     }
 
     /**
-     * Ads the owner deleted long enough ago, with nothing hanging on them:
-     * orders, offers, purchase requests and reviews keep their ad row, so an
-     * ad with any of them stays. The pruner force-deletes one at a time, which
-     * lets the media library drop the files and Scout the search document.
+     * Ads the owner deleted long enough ago, with nothing that must outlive
+     * them hanging on them. Orders, offers, purchase requests, reviews and
+     * promotions keep their ad row; conversations would take the chat history
+     * with them; reports and sanctions point at the ad by name with no key, so
+     * purging would orphan the moderation evidence. Favourites, recent views
+     * and home-section picks go with the ad on purpose, and notification and
+     * activity-log text is not linked by key at all. The pruner force-deletes
+     * one ad at a time, which lets the media library drop the files and Scout
+     * the search document.
      *
      * @return Builder<Ad>
      */
     public function prunable(): Builder
     {
         $cutoff = now()->subDays(max(1, (int) config('qbazaar.retention.deleted_ads_days')));
+        $query = static::onlyTrashed()->where('deleted_at', '<', $cutoff);
 
-        return static::onlyTrashed()
-            ->where('deleted_at', '<', $cutoff)
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('orders')->whereColumn('orders.ad_id', 'ads.id'))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('offers')->whereColumn('offers.ad_id', 'ads.id'))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('purchase_requests')->whereColumn('purchase_requests.ad_id', 'ads.id'))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('reviews')->whereColumn('reviews.ad_id', 'ads.id'));
+        foreach (['orders', 'offers', 'purchase_requests', 'reviews', 'conversations', 'ad_promotions'] as $table) {
+            $query->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from($table)->whereColumn("{$table}.ad_id", 'ads.id'));
+        }
+
+        return $query
+            ->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('reports')
+                ->where('reports.target_type', ReportTarget::AD->value)->whereColumn('reports.target_id', 'ads.id'))
+            ->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('moderation_sanctions')
+                ->where('moderation_sanctions.subject_type', SanctionAction::SUBJECT_AD)->whereColumn('moderation_sanctions.subject_id', 'ads.id'));
     }
 
     /** @return HasMany<Conversation, $this> */

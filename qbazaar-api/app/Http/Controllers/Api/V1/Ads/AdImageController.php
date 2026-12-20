@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -121,9 +122,14 @@ class AdImageController extends Controller
         }
 
         $this->authorize('manage-images', $ad);
-        $this->ensureKeepsMinimumImages($ad);
 
-        $media->delete();
+        // The ad row is locked so two parallel deletes cannot both pass the floor.
+        DB::transaction(function () use ($ad, $media): void {
+            $locked = Ad::query()->whereKey($ad->getKey())->lockForUpdate()->firstOrFail();
+            $this->ensureKeepsMinimumImages($locked);
+
+            $media->delete();
+        });
 
         // `has_images` is indexed and deleting an image does not save the ad.
         if ($ad->shouldBeSearchable()) {
