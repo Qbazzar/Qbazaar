@@ -13,6 +13,7 @@
  * API's per-IP limit and the sessions list see the visitor, not this server.
  */
 import { NextResponse, type NextRequest } from 'next/server';
+import { isTerminalRefreshBody } from '@/lib/api/refresh-errors';
 import { forwardedClientHeaders, isRefreshTokenShape, isSameOriginRequest } from '@/lib/api/auth-route-guards';
 import {
   DEVICE_COOKIE_NAME,
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const status = upstream?.status ?? 502;
     const res = NextResponse.json(body, { status });
     // Wipe the cookie on a hard failure so the client doesn't keep retrying.
-    if (status === 401) {
+    if (status === 401 || isTerminalRefreshBody(body)) {
       res.cookies.set(REFRESH_COOKIE_NAME, '', { ...refreshCookieOptions(0) });
     }
     return res;

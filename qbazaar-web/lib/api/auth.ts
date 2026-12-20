@@ -20,6 +20,7 @@
 import { getAccessToken } from '@/store/auth';
 import { api } from './client';
 import { isAxiosError } from './is-axios-error';
+import { isTerminalRefreshBody } from './refresh-errors';
 import { withTurnstile } from './turnstile';
 import type {
   AuthResponseData,
@@ -404,11 +405,13 @@ async function requestRefresh(): Promise<Attempt> {
     }
     // The 429 limit is per minute: retrying after a second would only be refused again.
     if (res.status === 429) return { outcome: { status: 'unavailable' }, retry: false };
-    // Only the API's 401 means the cookie is no good. A 403/404 from the edge or
-    // a deploy says nothing about the session, so it must not sign anyone out.
-    return res.status === 401
-      ? { outcome: { status: 'anonymous' }, retry: false }
-      : { outcome: { status: 'unavailable' }, retry: true };
+    // Only a definite answer from the API ends the session: a 401, or one of its
+    // terminal auth codes (e.g. a suspended account). A 403/404 page from the edge
+    // or a deploy says nothing about the session, so it must not sign anyone out.
+    if (res.status === 401 || isTerminalRefreshBody(await res.json().catch(() => null))) {
+      return { outcome: { status: 'anonymous' }, retry: false };
+    }
+    return { outcome: { status: 'unavailable' }, retry: true };
   } catch {
     // Includes a request given up on: a passing problem, tried again.
     return { outcome: { status: 'unavailable' }, retry: true };

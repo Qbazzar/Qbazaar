@@ -52,6 +52,8 @@ type PusherConnection = {
 let echoInstance: EchoInstance | null = null;
 // Callers mount in the same tick: they must share one build, not start several.
 let echoPromise: Promise<EchoInstance | null> | null = null;
+// Bumped by every sign-out: a build that started before it must not become the shared instance.
+let generation = 0;
 let pusherAttached = false;
 
 function envConfigured(): boolean {
@@ -102,14 +104,17 @@ export function getEcho(): Promise<EchoInstance | null> {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (!envConfigured()) return Promise.resolve(null);
   if (echoInstance) return Promise.resolve(echoInstance);
-  echoPromise ??= createEcho().finally(() => {
-    // A failed build is not remembered, so a later call can try again.
-    if (!echoInstance) echoPromise = null;
-  });
+  if (!echoPromise) {
+    const mine: Promise<EchoInstance | null> = createEcho(generation).finally(() => {
+      // A failed build is not remembered, so a later call can try again.
+      if (echoPromise === mine && !echoInstance) echoPromise = null;
+    });
+    echoPromise = mine;
+  }
   return echoPromise;
 }
 
-async function createEcho(): Promise<EchoInstance | null> {
+async function createEcho(startedAt: number): Promise<EchoInstance | null> {
   try {
     const [{ default: Echo }, pusherModule] = await Promise.all([
       import('laravel-echo'),
@@ -143,8 +148,14 @@ async function createEcho(): Promise<EchoInstance | null> {
       authorizer: (channel: { name: string }) => createAuthorizer(channel.name),
     } as unknown as ConstructorParameters<typeof Echo>[0]);
 
-    echoInstance = instance as unknown as EchoInstance;
-    return echoInstance;
+    const built = instance as unknown as EchoInstance;
+    if (startedAt !== generation) {
+      // Signed out while this was being built: close it, hand out nothing.
+      built.disconnect();
+      return null;
+    }
+    echoInstance = built;
+    return built;
   } catch {
     // Bundle loaded but socket setup failed — fall back to polling.
     return null;
@@ -157,15 +168,9 @@ async function createEcho(): Promise<EchoInstance | null> {
  * authenticated channels.
  */
 export function disconnectEcho(): void {
-  const pending = echoPromise;
+  generation += 1;
   echoPromise = null;
-  if (!echoInstance) {
-    // A build still in flight must not outlive the sign-out.
-    void pending?.then((instance) => {
-      if (instance && instance === echoInstance) disconnectEcho();
-    });
-    return;
-  }
+  if (!echoInstance) return;
   try {
     echoInstance.disconnect();
   } catch {
@@ -183,8 +188,12 @@ export function onEchoReconnect(echo: EchoInstance, onReconnect: () => void): ()
   const connection = echo.connector?.pusher?.connection;
   if (!connection) return () => {};
   let dropped = false;
-  const handler = ({ current }: { previous: string; current: string }) => {
-    if (current === 'unavailable' || current === 'disconnected' || current === 'failed') {
+  const handler = ({ previous, current }: { previous: string; current: string }) => {
+    // A lost socket goes connected -> connecting and retries; `unavailable` only
+    // shows after ~10 s, so any step away from connected counts as a drop.
+    if (previous === 'connected' && current !== 'connected') {
+      dropped = true;
+    } else if (current === 'unavailable' || current === 'disconnected' || current === 'failed') {
       dropped = true;
     } else if (current === 'connected' && dropped) {
       dropped = false;

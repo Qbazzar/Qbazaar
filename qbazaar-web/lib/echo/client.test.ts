@@ -65,9 +65,19 @@ describe('getEcho', () => {
   it('closes an instance that was still being built when the sign-out came', async () => {
     const pending = getEcho();
     disconnectEcho();
-    await pending;
-    await Promise.resolve();
 
+    expect(await pending).toBeNull();
+    expect(built.disconnects).toBe(1);
+  });
+
+  it('keeps the newer instance when an older build finishes after a sign-out', async () => {
+    const old = getEcho();
+    disconnectEcho();
+    const fresh = await getEcho();
+    await old;
+
+    expect(fresh).not.toBeNull();
+    expect(await getEcho()).toBe(fresh);
     expect(built.disconnects).toBe(1);
   });
 });
@@ -84,6 +94,19 @@ describe('onEchoReconnect', () => {
 
     emit({ previous: 'connected', current: 'unavailable' });
     emit({ previous: 'unavailable', current: 'connected' });
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires once for a quick connected, connecting, connected blip', async () => {
+    const echo = await getEcho();
+    const onReconnect = vi.fn();
+    onEchoReconnect(echo as NonNullable<typeof echo>, onReconnect);
+    const emit: StateHandler = (states) => built.handlers.forEach((h) => h(states));
+
+    emit({ previous: 'connecting', current: 'connected' });
+    emit({ previous: 'connected', current: 'connecting' });
+    emit({ previous: 'connecting', current: 'connected' });
+
     expect(onReconnect).toHaveBeenCalledTimes(1);
   });
 
