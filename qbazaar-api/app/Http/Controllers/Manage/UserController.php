@@ -53,8 +53,8 @@ class UserController extends Controller
                 fn ($query) => $query->whereHas('roles', fn ($inner) => $inner->where('name', $role)),
             )
             ->when(
-                $term !== null,
-                fn ($query) => $this->listFilters->search($query, $term),
+                $term,
+                fn ($query, SearchTerm $term) => $this->listFilters->search($query, $term),
             )
             ->tap(fn ($query) => $this->listFilters->apply($query, $request))
             ->latest()
