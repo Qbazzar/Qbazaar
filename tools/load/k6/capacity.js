@@ -71,6 +71,7 @@ const SERIES = {
       trend: { metric: 'chat_delivery_ms', tags: '' },
       count: { metric: 'chat_delivered', tags: '' },
       p95Max: 1500,
+      relaxable: true,
     },
     { label: 'socket', rate: { metric: 'ws_failed', tags: '' } },
   ],

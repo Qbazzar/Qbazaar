@@ -100,7 +100,23 @@ function breaches(item, cell) {
 }
 
 // `levels` are the planned rates, one per step; `data` is the handleSummary argument.
-export function buildReport({ data, scenario, series, levels, stepSeconds, levelUnit, extra }) {
+// A series marked `relaxable` whose target is already missed at the lightest step cannot tell where the load
+// breaks the system: it is judged against twice its own light-load p95 instead, and the report says so.
+function effectiveSeries(series, metrics, stepSeconds) {
+  const relaxed = [];
+  const used = series.map((item) => {
+    const first = item.relaxable ? readSeries(metrics, item, 0, stepSeconds) : null;
+    if (first && first.p95 !== null && first.p95 > item.p95Max) {
+      relaxed.push({ label: item.label, target: item.p95Max, lightLoadP95: first.p95 });
+      return { ...item, p95Max: first.p95 * 2 };
+    }
+    return item;
+  });
+  return { used, relaxed };
+}
+
+export function buildReport({ data, scenario, series: planned, levels, stepSeconds, levelUnit, extra }) {
+  const { used: series, relaxed } = effectiveSeries(planned, data.metrics, stepSeconds);
   const steps = levels.map((level, step) => {
     const cells = series.map((item) => readSeries(data.metrics, item, step, stepSeconds));
     const found = series.flatMap((item, index) => breaches(item, cells[index]));
@@ -121,6 +137,7 @@ export function buildReport({ data, scenario, series, levels, stepSeconds, level
     breakingLevel: first ? first.level : null,
     steadyLevel: steady ? steady.level : null,
     abortedEarly: reached.length < levels.length && !first,
+    relaxed,
     extra: extra || {},
   };
 }

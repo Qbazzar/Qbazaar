@@ -7,9 +7,9 @@ namespace Database\Seeders\LoadTest;
 use App\Enums\AdStatus;
 use App\Models\Ad;
 use App\Models\User;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use stdClass;
 
 /**
  * Test users for the chat and upload scenarios of the capacity run
@@ -38,7 +38,7 @@ final class LoadUserTokens
 
         $members = $this->members($count);
 
-        if ($members->count() < 2) {
+        if (count($members) < 2) {
             throw new LoadFixtureException('Too few fixture members own two active listings; run qbazaar:load-fixtures first.');
         }
 
@@ -52,7 +52,7 @@ final class LoadUserTokens
     }
 
     /**
-     * @return Collection<int, object{user_id: string, draft_ad: string, thread_ad: string}>
+     * @return list<array{user_id: string, draft_ad: string, thread_ad: string}>
      */
     private function members(int $count): Collection
     {
@@ -66,7 +66,14 @@ final class LoadUserTokens
             ->orderBy('ads.user_id')
             ->limit($count)
             ->selectRaw('ads.user_id as user_id, min(ads.id) as draft_ad, max(ads.id) as thread_ad')
-            ->get();
+            ->get()
+            ->map(static fn (stdClass $row): array => [
+                'user_id' => (string) $row->user_id,
+                'draft_ad' => (string) $row->draft_ad,
+                'thread_ad' => (string) $row->thread_ad,
+            ])
+            ->values()
+            ->all();
     }
 
     private function clearPreviousRun(): void
@@ -77,7 +84,7 @@ final class LoadUserTokens
     /**
      * Member n starts a conversation about the listing of member n + 1, who is its seller.
      *
-     * @param Collection<int, object{user_id: string, draft_ad: string, thread_ad: string}> $members
+     * @param list<array{user_id: string, draft_ad: string, thread_ad: string}> $members
      * @return array<string, string> conversation id by buyer id
      */
     private function writeConversations(Collection $members): array
@@ -87,20 +94,20 @@ final class LoadUserTokens
         $participants = [];
         $byBuyer = [];
 
-        foreach ($members->values() as $index => $buyer) {
-            $seller = $members[($index + 1) % $members->count()];
+        foreach ($members as $index => $buyer) {
+            $seller = $members[($index + 1) % count($members)];
             $id = strtolower((string) Str::ulid());
-            $byBuyer[$buyer->user_id] = $id;
+            $byBuyer[$buyer['user_id']] = $id;
             $conversations[] = [
                 'id' => $id,
-                'ad_id' => $seller->thread_ad,
-                'buyer_id' => $buyer->user_id,
-                'seller_id' => $seller->user_id,
+                'ad_id' => $seller['thread_ad'],
+                'buyer_id' => $buyer['user_id'],
+                'seller_id' => $seller['user_id'],
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
 
-            foreach ([$buyer->user_id, $seller->user_id] as $userId) {
+            foreach ([$buyer['user_id'], $seller['user_id']] as $userId) {
                 $participants[] = ['conversation_id' => $id, 'user_id' => $userId, 'conversation_created_at' => $now, 'unread_count' => 0];
             }
         }
@@ -112,30 +119,31 @@ final class LoadUserTokens
     }
 
     /**
-     * @param Collection<int, object{user_id: string, draft_ad: string, thread_ad: string}> $members
+     * @param list<array{user_id: string, draft_ad: string, thread_ad: string}> $members
      */
     private function makeDrafts(Collection $members): void
     {
-        $drafts = $members->pluck('draft_ad')->all();
+        $drafts = array_column($members, 'draft_ad');
 
         DB::table('media')->where('model_type', (new Ad)->getMorphClass())->whereIn('model_id', $drafts)->delete();
         DB::table('ads')->whereIn('id', $drafts)->update(['status' => AdStatus::DRAFT->value]);
     }
 
     /**
-     * @param Collection<int, object{user_id: string, draft_ad: string, thread_ad: string}> $members
+     * @param list<array{user_id: string, draft_ad: string, thread_ad: string}> $members
      * @param array<string, string> $conversations
      * @return list<array{token: string, user_id: string, conversation_id: string, ad_id: string}>
      */
     private function rows(Collection $members, array $conversations): array
     {
-        $users = User::query()->whereIn('id', $members->pluck('user_id')->all())->get()->keyBy('id');
+        $users = User::query()->whereIn('id', array_column($members, 'user_id'))->get()->keyBy('id');
 
-        return $members->map(fn (object $member): array => [
-            'token' => $users[$member->user_id]->createToken(self::TOKEN_NAME)->plainTextToken,
-            'user_id' => $member->user_id,
-            'conversation_id' => $conversations[$member->user_id],
-            'ad_id' => $member->draft_ad,
-        ])->values()->all();
+        return array_map(fn (array $member): array => [
+            'token' => ($users->get($member['user_id']) ?? throw new LoadFixtureException('A fixture member vanished.'))
+                ->createToken(self::TOKEN_NAME)->plainTextToken,
+            'user_id' => $member['user_id'],
+            'conversation_id' => $conversations[$member['user_id']],
+            'ad_id' => $member['draft_ad'],
+        ], $members);
     }
 }

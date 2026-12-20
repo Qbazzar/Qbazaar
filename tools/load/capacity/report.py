@@ -202,6 +202,9 @@ def main():
             md += ["Not run (no result file).", ""]
             continue
         samples = read_jsonl(out / f"{name}-cpu.jsonl")
+        for note in report.get("relaxed", []):
+            md += [f"**{note['label']}: the target of {note['target']} ms is already missed at the lightest step (p95 {note['lightLoadP95']} ms).** "
+                   f"The breaking point below judges it against twice that light-load p95 instead; the miss itself is a finding.", ""]
         md += [f"Steps of {report['stepSeconds']} s. Server CPU is percent of the 2 pinned cores; busiest lists the processes using the most CPU (in cores' percent, 100 = one core).", "",
                scenario_table(report, samples), "", counter_diff(name, out), ""]
         slow = slow_queries(out / f"{name}-slow.log")
