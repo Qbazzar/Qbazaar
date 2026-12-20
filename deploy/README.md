@@ -314,7 +314,7 @@ The files below are applied by hand, once, in the order of [DOCS/M5-LAUNCH-RUNBO
 | OPS-18.13 MariaDB | `mariadb/zz-qbazaar.cnf`, `scripts/mysql-slow-digest.sh` |
 | OPS-18.14 Reverb | `systemd/qbazaar-reverb.service`, `qbazaar-api/config/reverb.php`, `apache/ea4-mpm-event.json` |
 | OPS-18.15 Meilisearch | `meilisearch/limits.toml`, `systemd/meilisearch.service`, `scripts/meili-restore-test.sh` |
-| OPS-18.9 guard firewall | `firewall/qbazaar-guard.nft`, `systemd/qbazaar-guard-firewall.service` ([firewall/README.md](firewall/README.md)) |
+| OPS-18.9 / SRV-03 guard firewall | `firewall/qbazaar-guard.nft`, `systemd/qbazaar-guard-firewall.service` ([firewall/README.md](firewall/README.md)) |
 | OPS-18.12 kernel | `sysctl/90-qbazaar-redis.conf` |
 | OPS-18.16 Pulse | `PULSE_ENABLED=false` in `env.production.template` |
 | OPS-13.1 SSH | `ssh/01-qbazaar-keys-only.conf` (see "SSH by key only" below) |
@@ -498,7 +498,7 @@ deploy/
 ├── apache/                         web.include.conf (WEB_HOST), api.include.conf (API_HOST), cloudflare-only.conf (both),
 │                                   ea4-mpm-event.json (EasyApache 4 prefork -> event delta)
 ├── php/                            api.php-fpm.yaml (cPanel pool), zz-qbazaar-opcache.ini
-├── firewall/                       qbazaar-guard.nft + README (own nft table, drops 3306 and 3000)
+├── firewall/                       qbazaar-guard.nft + README (own nft table, drops 3306, 3000, 110, 143, 111)
 ├── sysctl/                         90-qbazaar-redis.conf
 ├── redis/                          queue.conf (6379), cache.conf (6380), cache-auth.conf.example (requirepass template)
 ├── mariadb/                        zz-qbazaar.cnf
