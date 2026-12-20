@@ -23,8 +23,13 @@ export function absoluteUrl(path = ''): string {
   return `${siteUrl()}${suffix}`;
 }
 
+/**
+ * Where server code reaches the API. QBAZAAR_API_URL (server-only) can point at the
+ * local vhost so a fetch skips the public hop; unset, the public URL is used.
+ */
 export function apiOrigin(): string {
-  return (process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '');
+  const origin = process.env.QBAZAAR_API_URL || process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL;
+  return origin.replace(/\/+$/, '');
 }
 
 /** How long a server fetch may be reused: seconds, or `'no-store'` for a request that must not be cached. */

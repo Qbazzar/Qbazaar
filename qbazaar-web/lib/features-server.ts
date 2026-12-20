@@ -9,8 +9,8 @@ import { TURNSTILE_SITE_KEY, parseTurnstileSiteKey } from '@/lib/turnstile';
 
 /** The switch changes rarely; a minute keeps the layout off the API on every request. */
 const REVALIDATE_SECONDS = 60;
-/** Every page waits for this answer, so a slow API must cost a second, not the default five. */
-const TIMEOUT_MS = 1000;
+/** Every page waits for this answer, so a slow API must cost two seconds, not the default five. */
+const TIMEOUT_MS = 2000;
 /** After a failed answer the next renders do not ask again for this long, so an outage does not slow every page. */
 const FAILURE_MEMORY_MS = 5000;
 
