@@ -7,7 +7,6 @@
     "enterCode.resend.link": "[data-testid=\"resend-code\"]",
     "ss.notif.track": "article button[role=\"switch\"] > span[aria-hidden=\"true\"]",
     "ss.notif.knob": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
-    "ss.notif.knobOff": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
     "addads.input.description": "main textarea"
   },
   "texts": {
