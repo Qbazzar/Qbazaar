@@ -496,7 +496,7 @@ test('a signed-in page bounced to /login signs in again once; a failed sign-in i
   let signIns = 0;
   let freshState = { cookies: ['fresh'] };
   // The stale state lands on /login, the fresh one on the page.
-  browserTools.newContext = async (_browser, _config, _viewport, { storageState }) => ({ newPage: async () => ({ storageState }), close: async () => {} });
+  browserTools.newContext = async (_browser, _config, _viewport, { storageState }) => ({ newPage: async () => ({ storageState, addStyleTag: async () => {} }), close: async () => {} });
   browserTools.open = async (page, url) => ({ status: 200, url: page.storageState && page.storageState.cookies[0] === 'fresh' ? url : 'https://qbazaar.qa/login' });
   browserTools.loginDemo = async () => { signIns += 1; return freshState; };
   Probe.attach = async () => ({});
