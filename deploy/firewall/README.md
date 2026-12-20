@@ -1,6 +1,17 @@
-# Guard firewall (OPS-18.9)
+# Guard firewall (OPS-18.9, SRV-03)
 
-`qbazaar-guard.nft` adds one nftables table, `inet qbazaar_guard`, with one input chain at priority -10: loopback is accepted, TCP 3306 (MariaDB) and 3000 (Next.js) are dropped from everywhere else. Apache reaches Next.js on `127.0.0.1:3000`, and the app reaches MariaDB locally, so nothing legitimate is affected. Deploys use SSH (22), which this table does not touch.
+`qbazaar-guard.nft` adds one nftables table, `inet qbazaar_guard`, with one input chain at priority -10: loopback is accepted, and the ports below are dropped from everywhere else. Deploys use SSH (22), which this table does not touch.
+
+## Ports
+
+| Dropped | Service | Why |
+|---|---|---|
+| TCP 3306 | MariaDB | The app reaches it locally; cPanel's firewall accepts it from outside. |
+| TCP 3000 | Next.js | Apache proxies to `127.0.0.1:3000`; nothing outside needs it. |
+| TCP 110, 143 | Cleartext POP3 / IMAP (dovecot) | Passwords travel in the clear. Mail clients use 993/995; cPanel webmail talks to dovecot over loopback, which is accepted first. |
+| TCP + UDP 111 | rpcbind | No NFS on the box, so nothing uses it; it is also disabled (see Install). |
+
+Left open on purpose: 22 (SSH, deploys), 80/443 (the site), 993/995 (IMAPS/POP3S), 25/465/587 (SMTP), and the cPanel/WHM ports 2082/2083/2086/2087, which the owner uses for the hosting panel.
 
 ## Why a separate table
 
@@ -20,7 +31,14 @@ install -m 644 ~qbazaar/qbazaar/deploy/systemd/qbazaar-guard-firewall.service /e
 systemctl daemon-reload && systemctl enable --now qbazaar-guard-firewall
 ```
 
-**Check:** `nft list table inet qbazaar_guard` shows the chain. From a machine outside the box, ports 3306 and 3000 time out while 22 and 443 answer. On the box, `mysql -e 'select 1'` and `curl -sI http://127.0.0.1:3000` still work.
+On a fresh box, also turn rpcbind off. First make sure nothing needs it: no NFS mounts (`findmnt -t nfs,nfs4` is empty), no exports, and `nfs-server` is not active.
+
+```bash
+systemctl disable --now rpcbind.service rpcbind.socket
+ss -lntu | grep -c ':111 '                          # 0
+```
+
+**Check:** `nft list table inet qbazaar_guard` shows the chain. From a machine outside the box, ports 3306, 3000, 110, 143 and 111 time out while 22, 443, 993, 995 and 2083 answer. On the box, `mysql -e 'select 1'` and `curl -sI http://127.0.0.1:3000` still work, and IMAP on `127.0.0.1:143` still greets with `* OK`, so webmail keeps working.
 
 ## Rollback
 
@@ -28,4 +46,6 @@ systemctl daemon-reload && systemctl enable --now qbazaar-guard-firewall
 # ExecStop deletes the qbazaar_guard table; deleting it by hand first would
 # make the stop fail and leave the unit marked failed.
 systemctl disable --now qbazaar-guard-firewall
+# Only if something turns out to need rpcbind:
+systemctl enable --now rpcbind.socket rpcbind.service
 ```
