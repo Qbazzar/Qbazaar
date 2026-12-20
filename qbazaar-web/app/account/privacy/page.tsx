@@ -27,7 +27,7 @@ import { ApiClientError } from '@/lib/api/auth';
 import type { PrivacySettings } from '@/lib/api/types';
 
 const DEFAULT_SETTINGS: PrivacySettings = {
-  show_phone: true,
+  show_phone: false,
   show_email: false,
   allow_chat: true,
   indexed_by_search: true,

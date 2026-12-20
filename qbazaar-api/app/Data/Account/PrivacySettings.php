@@ -11,14 +11,13 @@ use Spatie\LaravelData\Data;
  *
  * Stored as a JSON column on `users.privacy_settings`. The User model casts the
  * column to this DTO, so business code reads typed booleans instead of an array
- * with missing keys. Defaults err on the user-friendly side — phone is visible
- * (matches the existing market norm in Qatari classifieds) but email is hidden
- * to keep direct outreach inside the platform.
+ * with missing keys. Phone and email are private by default; a seller
+ * has to opt in before either is served to other people.
  */
 class PrivacySettings extends Data
 {
     public function __construct(
-        public bool $show_phone = true,
+        public bool $show_phone = false,
         public bool $show_email = false,
         public bool $allow_chat = true,
         public bool $indexed_by_search = true,

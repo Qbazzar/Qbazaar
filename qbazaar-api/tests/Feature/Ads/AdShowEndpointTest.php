@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Data\Account\PrivacySettings;
 use App\Enums\AdStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,4 +64,27 @@ it('lets the owner see their own draft via a real bearer token on the public rou
         ->assertOk()
         ->assertJsonPath('data.id', $ad->id)
         ->assertJsonPath('data.status', AdStatus::DRAFT->value);
+});
+
+it('keeps the seller phone out of the ad detail by default', function (): void {
+    $ad = $this->makeAd($this->seller, [
+        'status' => AdStatus::ACTIVE->value,
+        'published_at' => now(),
+    ]);
+
+    getJson("/api/v1/ads/{$ad->id}", ['Accept' => 'application/json'])
+        ->assertOk()
+        ->assertJsonMissingPath('data.user.phone');
+});
+
+it('serves the seller phone on the ad detail once the seller opts in', function (): void {
+    $this->seller->forceFill(['privacy_settings' => new PrivacySettings(show_phone: true)])->save();
+    $ad = $this->makeAd($this->seller, [
+        'status' => AdStatus::ACTIVE->value,
+        'published_at' => now(),
+    ]);
+
+    getJson("/api/v1/ads/{$ad->id}", ['Accept' => 'application/json'])
+        ->assertOk()
+        ->assertJsonPath('data.user.phone', $this->seller->phone);
 });

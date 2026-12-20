@@ -53,14 +53,20 @@ it('counts only the target active ads', function (): void {
         ->assertJsonPath('data.ads_count', 2);
 });
 
-it('exposes phone only when show_phone is true', function (): void {
+it('hides the phone by default', function (): void {
     getJson('/api/v1/users/' . $this->target->id . '/public-profile')
         ->assertOk()
-        ->assertJson(
-            fn ($json) => $json
-                ->has('data.phone')
-                ->etc(),
-        );
+        ->assertJson(fn ($json) => $json->missing('data.phone')->etc());
+});
+
+it('exposes the phone once the seller enables it', function (): void {
+    $this->target->forceFill([
+        'privacy_settings' => new PrivacySettings(show_phone: true),
+    ])->save();
+
+    getJson('/api/v1/users/' . $this->target->id . '/public-profile')
+        ->assertOk()
+        ->assertJson(fn ($json) => $json->has('data.phone')->etc());
 
     $this->target->forceFill([
         'privacy_settings' => new PrivacySettings(show_phone: false),
@@ -68,11 +74,7 @@ it('exposes phone only when show_phone is true', function (): void {
 
     getJson('/api/v1/users/' . $this->target->id . '/public-profile')
         ->assertOk()
-        ->assertJson(
-            fn ($json) => $json
-                ->missing('data.phone')
-                ->etc(),
-        );
+        ->assertJson(fn ($json) => $json->missing('data.phone')->etc());
 });
 
 it('exposes email only when show_email is true', function (): void {

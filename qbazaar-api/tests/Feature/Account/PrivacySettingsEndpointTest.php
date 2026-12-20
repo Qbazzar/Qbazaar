@@ -22,7 +22,7 @@ it('returns defaults when nothing has been set', function (): void {
         ->assertJson(
             fn ($json) => $json
                 ->where('success', true)
-                ->where('data.show_phone', true)
+                ->where('data.show_phone', false)
                 ->where('data.show_email', false)
                 ->where('data.allow_chat', true)
                 ->where('data.indexed_by_search', true)
