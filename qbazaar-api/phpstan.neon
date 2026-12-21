@@ -4,6 +4,10 @@ includes:
 parameters:
   level: 8
 
+  # The app runs on PHP 8.4 and uses typed class constants. Without this, PHPStan infers
+  # the minimum from composer.json (^8.2) or the installed packages and rejects them.
+  phpVersion: 80400
+
   paths:
     - app
     - bootstrap/app.php
