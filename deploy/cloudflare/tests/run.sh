@@ -384,7 +384,7 @@ test_api_flow() {
     expect_ok "plan on an empty zone" "$out" cf plan
     contains "$out" "  + add     \"Block probes"
     contains "$out" "  ~ tiered_caching: off -> on"
-    contains "$out" "plan: 7 rule(s) to add, 0 to change, 0 to remove, 0 phase(s) to reorder, 2 setting(s) to turn on"
+    contains "$out" "plan: 9 rule(s) to add, 0 to change, 0 to remove, 0 phase(s) to reorder, 2 setting(s) to turn on"
     [[ $(state | jq '.phases | length') -eq 0 ]] || fail "plan wrote to the zone"
     pass "plan lists every add and writes nothing"
 
