@@ -97,10 +97,16 @@ describe('assetlinks.json', () => {
 });
 
 describe('middleware / proxy', () => {
-  it('has no middleware or proxy file that could touch /.well-known', () => {
+  it('only has the cache proxy, with an explicit matcher that never reaches /.well-known', async () => {
     const root = process.cwd();
     const files = readdirSync(root).filter((f) => /^(middleware|proxy)\.[cm]?[jt]s$/.test(f));
     const src = existsSync(join(root, 'src')) ? readdirSync(join(root, 'src')).filter((f) => /^(middleware|proxy)\./.test(f)) : [];
-    expect([...files, ...src]).toEqual([]);
+    expect([...files, ...src]).toEqual(['proxy.ts']);
+
+    const { config } = await import('../proxy');
+    for (const pattern of config.matcher) {
+      expect(pattern).toMatch(/^\/[\w/:-]*$/);
+      expect(pattern).not.toContain('.well-known');
+    }
   });
 });

@@ -22,6 +22,10 @@ export const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Without this Next removes the RSC headers and the `_rsc` query before proxy.ts runs, so the proxy could not
+  // tell a Flight response from a page and would mark it cacheable. The app has no i18n routing or pages-router data
+  // URLs, the only things the normalisation rewrites.
+  skipProxyUrlNormalize: true,
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
