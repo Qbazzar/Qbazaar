@@ -84,6 +84,40 @@
       "action": "set_cache_settings",
       "action_parameters": { "cache": false },
       "enabled": true
+    },
+    {
+      "description": "Web HTML: never cache private or dynamic paths, signed-in or RSC requests",
+      "expression": "(http.host eq \"qbazaar.qa\" and (starts_with(http.request.uri.path, \"/api/\") or starts_with(http.request.uri.path, \"/account\") or starts_with(http.request.uri.path, \"/checkout\") or starts_with(http.request.uri.path, \"/post-ad\") or starts_with(http.request.uri.path, \"/impersonate\") or starts_with(http.request.uri.path, \"/login\") or starts_with(http.request.uri.path, \"/register\") or starts_with(http.request.uri.path, \"/forgot-password\") or starts_with(http.request.uri.path, \"/reset-password\") or starts_with(http.request.uri.path, \"/verify-email\") or starts_with(http.request.uri.path, \"/verify-otp\") or starts_with(http.request.uri.path, \"/search\") or starts_with(http.request.uri.path, \"/_next/data\") or starts_with(http.request.uri.path, \"/help/search\") or ends_with(http.request.uri.path, \"/buy\") or ends_with(http.request.uri.path, \"/offer\") or http.request.uri.query contains \"_rsc\" or any(lower(http.request.headers.names[*])[*] in {\"rsc\" \"next-router-prefetch\" \"next-router-state-tree\" \"next-url\" \"next-action\"}) or http.cookie contains \"qb_refresh_token\" or http.cookie contains \"qb_session_only\" or not all(http.request.cookies[\"NEXT_LOCALE\"][*] eq \"ar\")))",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": false
+      },
+      "enabled": true
+    },
+    {
+      "description": "Web HTML: anonymous Arabic public pages, edge cache as the origin marks them",
+      "expression": "(http.host eq \"qbazaar.qa\" and http.request.method in {\"GET\" \"HEAD\"} and (http.request.uri.path eq \"/\" or http.request.uri.path eq \"/categories\" or http.request.uri.path eq \"/companies\" or http.request.uri.path eq \"/help\" or starts_with(http.request.uri.path, \"/c/\") or starts_with(http.request.uri.path, \"/ads/\") or starts_with(http.request.uri.path, \"/u/\") or starts_with(http.request.uri.path, \"/p/\") or starts_with(http.request.uri.path, \"/help/articles/\") or starts_with(http.request.uri.path, \"/help/c/\")) and (http.request.uri.query eq \"\" or ((http.request.uri.path eq \"/categories\" or http.request.uri.path eq \"/companies\" or starts_with(http.request.uri.path, \"/c/\")) and http.request.uri.query in {\"page=2\" \"page=3\" \"page=4\" \"page=5\"})) and not ends_with(http.request.uri.path, \"/buy\") and not ends_with(http.request.uri.path, \"/offer\") and not starts_with(http.request.uri.path, \"/help/search\") and not http.request.uri.query contains \"_rsc\" and not any(lower(http.request.headers.names[*])[*] in {\"rsc\" \"next-router-prefetch\" \"next-router-state-tree\" \"next-url\" \"next-action\"}) and not http.cookie contains \"qb_refresh_token\" and not http.cookie contains \"qb_session_only\" and all(http.request.cookies[\"NEXT_LOCALE\"][*] eq \"ar\"))",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": true,
+        "edge_ttl": {
+          "mode": "respect_origin",
+          "status_code_ttl": [
+            {
+              "status_code_range": {
+                "from": 300,
+                "to": 599
+              },
+              "value": -1
+            }
+          ]
+        },
+        "browser_ttl": {
+          "mode": "respect_origin"
+        },
+        "respect_strong_etags": true
+      },
+      "enabled": true
     }
   ]
 }

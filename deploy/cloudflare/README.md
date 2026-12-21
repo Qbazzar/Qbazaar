@@ -52,6 +52,41 @@ With Pro, take the rule from the `pro_only.http_ratelimit` section of `rules.jso
 | Next.js assets | host `qbazaar.qa`, path starts with `/_next/static/` | Eligible; edge TTL 1 year | File names are content hashes |
 | API | host `api.qbazaar.qa`, path not under `/storage/` | Bypass cache | Answers depend on the token and `Accept-Language`, and the edge ignores `Vary` |
 
+#### Web HTML (the two rules after these three, order matters)
+
+| Rule | Match | Setting | Why |
+|---|---|---|---|
+| Web HTML bypass (first) | host `qbazaar.qa`, and any of: private paths (`/api/`, `/account`, `/checkout`, `/post-ad`, `/impersonate`, the auth pages, `/search`, `/_next/data`, `/help/search`, paths ending `/buy` or `/offer`), `_rsc` in the query, an RSC request header, a refresh or session cookie, or a `NEXT_LOCALE` cookie that is not exactly `ar` | Bypass cache | Signed-in, English and Flight (RSC) traffic must never share a copy |
+| Web HTML cache | host `qbazaar.qa`, GET or HEAD, the public page paths (`/`, `/categories`, `/companies`, `/help`, `/c/`, `/ads/`, `/u/`, `/p/`, `/help/articles/`, `/help/c/`), no query or `page=2..5` on the listing routes only, none of the bypass conditions | Eligible; edge TTL respect origin with status codes 300-599 set to -1 (never cached); browser TTL respect origin | The origin (`qbazaar-web/proxy.ts`) marks only anonymous Arabic pages `public, s-maxage`; browsers get `max-age=0` and never keep stale HTML |
+
+Later rules override earlier ones, so the cache rule repeats every bypass condition itself; the bypass rule is the readable list and the cache rule cannot re-enable what it excludes. Cloudflare ignores `Vary`, which is why the RSC request headers (`RSC`, `Next-Router-Prefetch`, `Next-Router-State-Tree`, `Next-Url`, `Next-Action`) are tested by name, not only the `_rsc` query. The names are compared lower-cased (`any(lower(http.request.headers.names[*])[*] in {...})`) because HTTP/1.1 keeps the sender's case.
+
+The language test is `all(http.request.cookies["NEXT_LOCALE"][*] eq "ar")`: true with no cookie or only `ar` values, false for anything else, so `x=NEXT_LOCALE=ar` inside another cookie cannot poison the shared copy (a plain `contains` test could).
+
+`Set-Cookie`: Cloudflare's documented default is not to cache a response carrying `Set-Cookie` (default cache behavior page, "Set-Cookie header exists"; Free plans cannot switch Origin Cache Control off). No public page sets a cookie either; `markPublic` guards the headers the proxy sees and the edge default is the second line of defence. Verify it in the smoke test below.
+
+If the API refuses a field when applying (the workflow restores the previous phase and fails):
+- `any(lower(http.request.headers.names[*])[*] in {...})` refused: replace it in both rules with `http.request.headers["rsc"][0] eq "1"` or `http.request.headers["next-router-prefetch"][0] eq "1"`, or drop it. Next 16 puts `_rsc` on every Flight fetch and the origin never marks an RSC response public, so `_rsc` plus respect origin still holds.
+- `all(http.request.cookies["NEXT_LOCALE"][*] eq "ar")` refused: use `not http.cookie contains "NEXT_LOCALE"` instead (caches only visitors who never switched language; poison-proof).
+- `status_code_ttl` refused together with respect origin: use `override_origin` with `default` 120 and the same `status_code_ttl`, browser TTL `bypass`, and per-path TTL rules.
+
+Smoke test after apply (replace the page path as needed; two requests, the second must be a hit):
+
+```bash
+curl -sI https://qbazaar.qa/ | grep -iE 'cf-cache-status|^age|cache-control|set-cookie'   # MISS or EXPIRED
+curl -sI https://qbazaar.qa/ | grep -iE 'cf-cache-status|^age'                          # HIT, age grows
+curl -sI -H 'Cookie: NEXT_LOCALE=en' https://qbazaar.qa/ | grep -i cf-cache-status      # DYNAMIC or BYPASS
+curl -sI -H 'Cookie: qb_refresh_token=x' https://qbazaar.qa/ | grep -i cf-cache-status  # DYNAMIC or BYPASS
+curl -sI -H 'RSC: 1' https://qbazaar.qa/ | grep -i cf-cache-status                      # DYNAMIC or BYPASS
+curl -sI 'https://qbazaar.qa/?utm_source=x' | grep -i cf-cache-status                   # DYNAMIC
+curl -sI https://qbazaar.qa/ads/00000000000000000000000000 | grep -iE 'HTTP/|cf-cache-status'  # 404, never HIT
+curl -s https://qbazaar.qa/ | grep -o '<html[^>]*>'                                     # lang="ar" dir="rtl"
+```
+
+A day later: `bash deploy/cloudflare/cache-hit-ratio.sh qbazaar.qa` (HTML target above 60%, lower than media).
+
+Rollback of the web HTML rules, fastest first: switch the cache rule off in the dashboard (caching stops at once; entries expire by TTL, or use *Purge Everything* once); or run the workflow in **rollback** mode with the apply run id; or revert the `proxy.ts` change (the origin goes back to `private, no-store`, which a respect-origin rule never caches).
+
 Also turn on **Tiered Cache → Smart Tiered Cache** (free): edge locations ask a regional tier before R2, which raises the media hit ratio and cuts R2 reads. If the plan offers it, set the media rule's cache key to ignore the query string, so `?anything` cannot bypass the cache and bill R2 reads.
 
 ### Reporting the hit ratio
