@@ -15,6 +15,7 @@ import type { Notification } from '@/lib/api/types';
 import { setClientLocale } from '@/lib/i18n/locale';
 import { useNotificationsQuery } from '@/lib/queries/notifications';
 
+import { StarIcon } from '@/components/design-system/icons';
 import { withPayments } from '@/components/features/test-helpers';
 
 import { NotificationsPopover } from './NotificationsPopover';
@@ -42,7 +43,9 @@ describe('NotificationsPopover', () => {
   it('draws the star of a new review at once and opens the order', async () => {
     const { container } = render(<NotificationsPopover />);
 
-    expect(container.querySelector('svg.lucide-star')).not.toBeNull();
+    const star = render(<StarIcon />).container.querySelector('svg')?.innerHTML;
+    expect(star).toBeTruthy();
+    expect(container.innerHTML).toContain(star);
     await userEvent.click(screen.getByRole('button', { name: /New review on your sale/ }));
 
     expect(markRead).toHaveBeenCalledWith('n-1');

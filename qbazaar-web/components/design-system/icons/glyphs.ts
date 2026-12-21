@@ -538,7 +538,7 @@ export const FactoryIcon = /* @__PURE__ */ createGlyph('FactoryIcon', {
 export const FileQuestionMarkIcon = /* @__PURE__ */ createGlyph('FileQuestionMarkIcon', {
   name: 'file-question-mark',
   attributes: { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.7', strokeLinecap: 'round', strokeLinejoin: 'round' },
-  nodes: [['path', { d: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' }], ['path', { d: 'M12 17h.01' }], ['path', { d: 'M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3' }]],
+  nodes: [['path', { d: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' }], ['path', { d: 'M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5' }], ['path', { d: 'M12 17h.01' }]]
 });
 
 /** Fallback (lucide file-text): document/help article: not in the reference */
@@ -692,7 +692,7 @@ export const ImagePlaceholderIcon = /* @__PURE__ */ createGlyph('ImagePlaceholde
 export const InboxIcon = /* @__PURE__ */ createGlyph('InboxIcon', {
   name: 'inbox',
   attributes: { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.7', strokeLinecap: 'round', strokeLinejoin: 'round' },
-  nodes: [['polyline', { points: '22 12 16 12 14 15 10 15 8 12 2 12' }], ['path', { d: 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z' }]],
+  nodes: [['polyline', { points: '22 12 16 12 14 15 10 15 8 12 2 12' }], ['path', { d: 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11' }]]
 });
 
 /** Offer page hint line */
@@ -881,7 +881,7 @@ export const MinusIcon = /* @__PURE__ */ createGlyph('MinusIcon', {
 export const MonitorSmartphoneIcon = /* @__PURE__ */ createGlyph('MonitorSmartphoneIcon', {
   name: 'monitor-smartphone',
   attributes: { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.7', strokeLinecap: 'round', strokeLinejoin: 'round' },
-  nodes: [['path', { d: 'M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8' }], ['path', { d: 'M10 19v-3.96 3.15' }], ['path', { d: 'M7 19h5' }], ['rect', { width: '6', height: '10', x: '16', y: '12', rx: '2' }]],
+  nodes: [['path', { d: 'M10 14v4' }], ['path', { d: 'M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7' }], ['path', { d: 'M7 18h4' }], ['rect', { x: '15', y: '9', width: '7', height: '12', rx: '2' }]]
 });
 
 /** Fallback (lucide moon): theme toggle: the reference has no theme switch */
@@ -916,7 +916,7 @@ export const PackageCheckIcon = /* @__PURE__ */ createGlyph('PackageCheckIcon', 
 export const PackageOpenIcon = /* @__PURE__ */ createGlyph('PackageOpenIcon', {
   name: 'package-open',
   attributes: { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.7', strokeLinecap: 'round', strokeLinejoin: 'round' },
-  nodes: [['path', { d: 'M12 22v-9' }], ['path', { d: 'M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z' }], ['path', { d: 'M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13' }], ['path', { d: 'M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z' }]],
+  nodes: [['path', { d: 'M12 22v-9' }], ['path', { d: 'M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.66 1.66 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z' }], ['path', { d: 'M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13' }], ['path', { d: 'M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.64 1.64 0 0 0 1.63 0z' }]]
 });
 
 /** Payment method / checkout: PayPal */
@@ -1217,14 +1217,14 @@ export const TagNavIcon = /* @__PURE__ */ createGlyph('TagNavIcon', {
 export const ThumbsDownIcon = /* @__PURE__ */ createGlyph('ThumbsDownIcon', {
   name: 'thumbs-down',
   attributes: { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.7', strokeLinecap: 'round', strokeLinejoin: 'round' },
-  nodes: [['path', { d: 'M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z' }], ['path', { d: 'M17 14V2' }]],
+  nodes: [['path', { d: 'M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88' }], ['path', { d: 'M17 14V2' }]]
 });
 
 /** Fallback (lucide thumbs-up): review vote: not in the reference */
 export const ThumbsUpIcon = /* @__PURE__ */ createGlyph('ThumbsUpIcon', {
   name: 'thumbs-up',
   attributes: { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.7', strokeLinecap: 'round', strokeLinejoin: 'round' },
-  nodes: [['path', { d: 'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z' }], ['path', { d: 'M7 10v12' }]],
+  nodes: [['path', { d: 'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88' }], ['path', { d: 'M7 10v12' }]]
 });
 
 /** Delete actions: publish panel, message threads, account 'Delete Account', my-ads rows */

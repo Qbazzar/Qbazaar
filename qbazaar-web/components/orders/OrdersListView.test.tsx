@@ -24,7 +24,7 @@ function page(data: Order[], nextCursor: string | null = null) {
 function renderList(search = '', payments = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NuqsTestingAdapter searchParams={search}>
+    <NuqsTestingAdapter searchParams={search} hasMemory>
       <QueryClientProvider client={client}>
         {withPayments(<OrdersListView />, payments)}
       </QueryClientProvider>

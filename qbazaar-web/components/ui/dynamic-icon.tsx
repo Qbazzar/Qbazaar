@@ -1,123 +1,98 @@
-'use client';
-
 /**
- * Resolves a lucide-react icon by the name a backend payload carries:
- * categories and help topics use PascalCase (`"Car"`), notifications kebab
- * case (`"shield-alert"`).
+ * Resolves an icon by the name a backend payload carries: categories and help topics use
+ * PascalCase (`"Car"`), notifications kebab case (`"shield-alert"`).
  *
- * Every name the API sends today renders at once. Any other name (an admin's
- * pick) loads the whole lucide set on demand, so no page ships all of lucide
- * up front; `Layers` stands in while it loads and for unknown names.
- *
- * This component is tiny but it lives in `components/ui` because every
- * categories surface uses it.
+ * Every icon comes from the glyph registry, never from lucide at runtime, so a library update
+ * cannot redraw a live page. A name the design draws maps to the reference glyph, a name the
+ * design lacks to its registered fallback (scripts/icons/lucide-map.json holds both lists and a
+ * test keeps this table in line with them). Any other name shows `Layers`.
  */
-import { lazy, Suspense, type ComponentType } from 'react';
 import {
-  BadgeCheck,
-  BellRing,
-  Bike,
-  BookOpen,
-  Briefcase,
-  Car,
-  CircleAlert,
-  CircleX,
-  Clock,
-  ClockAlert,
-  Download,
-  Factory,
-  Flag,
-  House,
-  Inbox,
-  Layers,
-  LifeBuoy,
-  Lock,
-  Megaphone,
-  PackageCheck,
-  PawPrint,
-  Shield,
-  ShieldAlert,
-  Shirt,
-  ShoppingBag,
-  Smartphone,
-  Sofa,
-  Sparkles,
-  Star,
-  Tag,
-  Wallet,
-  Wrench,
-  type LucideIcon,
-  type LucideProps,
-} from 'lucide-react';
+  AlertCircleIcon,
+  BellIcon,
+  BooksTileIcon,
+  CarsTileIcon,
+  ClockExpiredIcon,
+  ClockIcon,
+  ClothesTileIcon,
+  DownloadIcon,
+  ElectronicsTileIcon,
+  FactoryIcon,
+  FlagReportIcon,
+  HeadsetSupportIcon,
+  HomeGardenTileIcon,
+  InboxIcon,
+  JobsTileIcon,
+  LayersIcon,
+  LeisureTileIcon,
+  LockIcon,
+  MegaphoneIcon,
+  PackageCheckIcon,
+  PetsTileIcon,
+  RealEstateTileIcon,
+  ServicesTileIcon,
+  ShieldAlertIcon,
+  ShieldIcon,
+  ShoppingBagIcon,
+  SparklesIcon,
+  StarIcon,
+  TagIcon,
+  VerifiedBadgeIcon,
+  WalletIcon,
+  XCircleFailIcon,
+} from '@/components/design-system/icons';
+import type { GlyphProps, IconGlyph } from '@/components/design-system/icons';
 
-type IconProps = Omit<LucideProps, 'name'>;
-
-interface Props extends IconProps {
-  /** Lucide-react icon name resolved at render time (e.g. "Car", "Home", "shield-alert"). */
+interface Props extends Omit<GlyphProps, 'name'> {
+  /** Icon name resolved at render time (e.g. "Car", "Home", "shield-alert"). */
   name: string | null | undefined;
 }
 
-const KNOWN_ICONS = new Map<string, LucideIcon>(
-  Object.entries({
-    // Category seeds
-    Bike,
-    Briefcase,
-    Car,
-    Factory,
-    Home: House,
-    PawPrint,
-    Shirt,
-    Smartphone,
-    Sofa,
-    Wrench,
-    // Help topic seeds and the help pages' default
-    BookOpen,
-    Lock,
-    Shield,
-    ShoppingBag,
-    Sparkles,
-    Tag,
-    // Notification types (the API's app/Notifications and OrderNotice); lucide has no "Alert"
-    Alert: CircleAlert,
-    BadgeCheck,
-    BellRing,
-    CircleX,
-    Clock,
-    ClockAlert,
-    Download,
-    Flag,
-    Inbox,
-    LifeBuoy,
-    Megaphone,
-    PackageCheck,
-    ShieldAlert,
-    Star,
-    Wallet,
-  }),
-);
+/** API icon name -> glyph. Comments say where each one comes from. */
+export const KNOWN_ICONS: Readonly<Record<string, IconGlyph>> = {
+  // Category seeds: the design's category tiles (categoryIcons in lucide-map.json), Factory is a fallback
+  Bike: LeisureTileIcon,
+  Briefcase: JobsTileIcon,
+  Car: CarsTileIcon,
+  Factory: FactoryIcon,
+  Home: RealEstateTileIcon,
+  PawPrint: PetsTileIcon,
+  Shirt: ClothesTileIcon,
+  Smartphone: ElectronicsTileIcon,
+  Sofa: HomeGardenTileIcon,
+  Wrench: ServicesTileIcon,
+  // Help topic seeds and the help pages' default: BookOpen, ShoppingBag, Tag are design glyphs; the rest fallbacks
+  BookOpen: BooksTileIcon,
+  Lock: LockIcon,
+  Shield: ShieldIcon,
+  ShoppingBag: ShoppingBagIcon,
+  Sparkles: SparklesIcon,
+  Tag: TagIcon,
+  // Notification types: design glyphs except Download, Inbox, Megaphone, PackageCheck and ShieldAlert
+  Alert: AlertCircleIcon,
+  BadgeCheck: VerifiedBadgeIcon,
+  BellRing: BellIcon,
+  CircleX: XCircleFailIcon,
+  Clock: ClockIcon,
+  ClockAlert: ClockExpiredIcon,
+  Download: DownloadIcon,
+  Flag: FlagReportIcon,
+  Inbox: InboxIcon,
+  LifeBuoy: HeadsetSupportIcon,
+  Megaphone: MegaphoneIcon,
+  PackageCheck: PackageCheckIcon,
+  ShieldAlert: ShieldAlertIcon,
+  Star: StarIcon,
+  Wallet: WalletIcon,
+};
 
-/** "shield-alert" and "ShieldAlert" both name lucide's ShieldAlert. */
+/** "shield-alert" and "ShieldAlert" name the same icon. */
 function pascalCase(name: string): string {
   return name.replace(/(^|-)([a-z0-9])/g, (_match, _dash, character: string) => character.toUpperCase());
 }
 
-const IconFromFullSet = lazy(async () => {
-  const registry = (await import('lucide-react')) as unknown as Record<string, ComponentType<IconProps>>;
-  function IconByName({ name, ...rest }: IconProps & { name: string }) {
-    const Glyph = registry[name] ?? Layers;
-    return <Glyph {...rest} />;
-  }
-  return { default: IconByName };
-});
-
 export function DynamicIcon({ name, ...rest }: Props) {
-  if (!name) return <Layers {...rest} />;
-  const iconName = pascalCase(name);
-  const Known = KNOWN_ICONS.get(iconName);
-  if (Known) return <Known {...rest} />;
-  return (
-    <Suspense fallback={<Layers {...rest} />}>
-      <IconFromFullSet name={iconName} {...rest} />
-    </Suspense>
-  );
+  const key = name ? pascalCase(name) : '';
+  const Glyph = (Object.hasOwn(KNOWN_ICONS, key) ? KNOWN_ICONS[key] : undefined) ?? LayersIcon;
+  return <Glyph {...rest} />;
 }

@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CATEGORY_GLYPHS, CategoryIcon } from './CategoryIcon';
-import { ElectronicsTileIcon } from './glyphs';
+import { ElectronicsTileIcon, FactoryIcon } from './glyphs';
 
 const lucideMap = JSON.parse(readFileSync(join(process.cwd(), 'scripts', 'icons', 'lucide-map.json'), 'utf8')) as {
   categoryIcons: Record<string, string>;
@@ -28,9 +28,9 @@ describe('CategoryIcon', () => {
     expect(svg).toHaveAttribute('stroke-width', '1.6');
   });
 
-  it('falls back to the lucide set for names the design has no tile for', () => {
+  it('falls back to the registered Factory glyph for names the design has no tile for', () => {
     const { container } = render(<CategoryIcon name="Factory" />);
-    expect(container.querySelector('svg')).toHaveClass('lucide-factory');
+    expect(container.querySelector('svg')?.innerHTML).toBe(render(<FactoryIcon />).container.querySelector('svg')?.innerHTML);
   });
 
   it('matches categoryIcons in lucide-map.json', () => {
