@@ -63,26 +63,28 @@ expect_public  "/help"                      "$TARGET/help"
 expect_public  "/ads/{id}"                  "$TARGET/ads/$AD_ID"
 
 PAGE=200
+# Empty Cache-Control is expected only on: an RSC header request (Next answers 307 to the _rsc form) and the
+# /api/auth handlers answering 405/403 JSON-less errors; every other row must send one.
 expect_private "/ (NEXT_LOCALE=en)"         "$PAGE" must-have -H 'Cookie: NEXT_LOCALE=en' "$TARGET/"
 expect_private "/ (refresh cookie)"         "$PAGE" must-have -H 'Cookie: qb_refresh_token=x' "$TARGET/"
 expect_private "/ (session-only cookie)"    "$PAGE" must-have -H 'Cookie: qb_session_only=1' "$TARGET/"
 expect_private "/ (duplicate locale en,ar)" "$PAGE" must-have -H 'Cookie: NEXT_LOCALE=en; NEXT_LOCALE=ar' "$TARGET/"
 expect_private "/ (duplicate locale ar,en)" "$PAGE" must-have -H 'Cookie: NEXT_LOCALE=ar; NEXT_LOCALE=en' "$TARGET/"
-expect_private "/ (RSC header)"             "$PAGE" empty-ok  -H 'RSC: 1' "$TARGET/"
+expect_private "/ (RSC header)"             307     empty-ok  -H 'RSC: 1' "$TARGET/"
 expect_private "/ (_rsc query)"             "$PAGE" empty-ok  "$TARGET/?_rsc=abc"
 expect_private "/ (router prefetch)"        "$PAGE" empty-ok  -H 'Next-Router-Prefetch: 1' "$TARGET/"
 expect_private "/ (odd query)"              "$PAGE" must-have "$TARGET/?utm_source=x"
 expect_private "/c/cars?page=2&x=1"         "$PAGE" must-have "$TARGET/c/cars?page=2&x=1"
 expect_private "/ads/{id}?page=2"           "$PAGE" must-have "$TARGET/ads/$AD_ID?page=2"
 expect_private "/help?page=2"               "$PAGE" must-have "$TARGET/help?page=2"
-expect_private "/ (POST)"                   '2[0-9][0-9]|[45][0-9][0-9]' empty-ok -X POST "$TARGET/"
+expect_private "/ (POST)"                   "$PAGE" must-have -X POST "$TARGET/"
 expect_private "/search"                    "$PAGE" must-have "$TARGET/search?q=toyota"
-expect_private "/account"                   '200|30[0-9]' must-have "$TARGET/account"
+expect_private "/account"                   "$PAGE" must-have "$TARGET/account"
 expect_private "/login"                     "$PAGE" must-have "$TARGET/login"
-expect_private "/post-ad"                   '200|30[0-9]' must-have "$TARGET/post-ad"
-expect_private "/ads/{id}/buy"              '200|30[0-9]' must-have "$TARGET/ads/$AD_ID/buy"
-expect_private "/api/auth/session"          '[2-5][0-9][0-9]' empty-ok "$TARGET/api/auth/session"
-expect_private "/api/auth/refresh"          '[2-5][0-9][0-9]' empty-ok -X POST "$TARGET/api/auth/refresh"
+expect_private "/post-ad"                   "$PAGE" must-have "$TARGET/post-ad"
+expect_private "/ads/{id}/buy"              "$PAGE" must-have "$TARGET/ads/$AD_ID/buy"
+expect_private "/api/auth/session"          405 empty-ok "$TARGET/api/auth/session"
+expect_private "/api/auth/refresh"          403 empty-ok -X POST "$TARGET/api/auth/refresh"
 
 # A record that does not exist answers 404. The proxy cannot see the status, so Next keeps the public marking on
 # it: the edge rule must not keep 4xx/5xx (status_code_ttl). Here only the status is asserted; the header is shown.

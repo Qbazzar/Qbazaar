@@ -132,7 +132,7 @@ test_rejections() {
         '.http_ratelimit += [.http_ratelimit[0] | .description += " copy"]' \
         "http_ratelimit: 2 rules, the Free plan allows 1"
     rejected "eleven cache rules (Free allows 10)" \
-        '.http_request_cache_settings += [range(8) as $i | .http_request_cache_settings[0] | .description += " copy \($i)"]' \
+        '.http_request_cache_settings += [range(6) as $i | .http_request_cache_settings[0] | .description += " copy \($i)"]' \
         "http_request_cache_settings: 11 rules, the Free plan allows 10"
     rejected "a blank expression" \
         '.http_request_cache_settings[0].expression = "  "' \
