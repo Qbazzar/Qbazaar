@@ -19,26 +19,28 @@ export interface CacheTtl {
 
 const LISTING_TTL: CacheTtl = { sMaxAge: 60, staleWhileRevalidate: 300 };
 const RECORD_TTL: CacheTtl = { sMaxAge: 120, staleWhileRevalidate: 300 };
-const STATIC_TTL: CacheTtl = { sMaxAge: 3600, staleWhileRevalidate: 86400 };
+// Short stale window: a page rendered from a failed API call (200 with empty content) must not linger.
+const STATIC_TTL: CacheTtl = { sMaxAge: 3600, staleWhileRevalidate: 600 };
 
 /**
- * The allow-list: a path pattern per public page and its TTL. Anything not
- * matching (api, account, checkout, post-ad, auth pages, search, /ads/{id}/buy
- * and /offer, help search, `.rsc` files ...) is never marked.
+ * The allow-list: a path pattern per public page and its TTL. `paginated` marks
+ * the routes that read `?page=`; on any other route a query string is never cached.
+ * Anything not matching (api, account, checkout, post-ad, auth pages, search,
+ * /ads/{id}/buy and /offer, help search, `.rsc` files ...) is never marked.
  */
-const ROUTES: ReadonlyArray<{ pattern: RegExp; ttl: CacheTtl }> = [
+const ROUTES: ReadonlyArray<{ pattern: RegExp; ttl: CacheTtl; paginated?: boolean }> = [
   { pattern: /^\/$/, ttl: LISTING_TTL },
-  { pattern: /^\/categories$/, ttl: LISTING_TTL },
-  { pattern: /^\/c\/[^/.]+$/, ttl: LISTING_TTL },
+  { pattern: /^\/categories$/, ttl: LISTING_TTL, paginated: true },
+  { pattern: /^\/c\/[^/.]+$/, ttl: LISTING_TTL, paginated: true },
   { pattern: /^\/ads\/[^/.]+$/, ttl: RECORD_TTL },
   { pattern: /^\/u\/[^/.]+$/, ttl: RECORD_TTL },
-  { pattern: /^\/companies$/, ttl: RECORD_TTL },
+  { pattern: /^\/companies$/, ttl: RECORD_TTL, paginated: true },
   { pattern: /^\/p\/[^/.]+$/, ttl: STATIC_TTL },
   { pattern: /^\/help$/, ttl: STATIC_TTL },
   { pattern: /^\/help\/(articles|c)\/[^/.]+$/, ttl: STATIC_TTL },
 ];
 
-/** The only query strings that are cached: the first listing pages. */
+/** The only query strings that are cached, and only on paginated routes: the first listing pages. */
 const ALLOWED_QUERY = /^page=[2-5]$/;
 
 export interface EdgeCacheRequest {
@@ -78,17 +80,19 @@ function isFlightRequest({ headerNames, search }: EdgeCacheRequest): boolean {
   );
 }
 
-function hasCacheableQuery(search: string): boolean {
+function hasCacheableQuery(search: string, paginated: boolean): boolean {
   const query = search.startsWith('?') ? search.slice(1) : search;
-  return query === '' || ALLOWED_QUERY.test(query);
+  return query === '' || (paginated && ALLOWED_QUERY.test(query));
 }
 
 /** The TTL for this request, or null when the response must stay private. */
 export function edgeCacheTtl(request: EdgeCacheRequest): CacheTtl | null {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (!isAnonymousArabic(parseCookies(request.cookieHeader))) return null;
-  if (isFlightRequest(request) || !hasCacheableQuery(request.search)) return null;
-  return ROUTES.find(({ pattern }) => pattern.test(request.pathname))?.ttl ?? null;
+  if (isFlightRequest(request)) return null;
+  const route = ROUTES.find(({ pattern }) => pattern.test(request.pathname));
+  if (!route || !hasCacheableQuery(request.search, route.paginated === true)) return null;
+  return route.ttl;
 }
 
 /** `Cache-Control` value of a shared copy. `max-age=0` makes browsers revalidate against the edge. */
@@ -97,8 +101,10 @@ export function publicCacheControl({ sMaxAge, staleWhileRevalidate }: CacheTtl):
 }
 
 /**
- * Applies the public marking unless the response would set a cookie: a copy
- * carrying `Set-Cookie` would hand one visitor's cookie to everyone.
+ * Applies the public marking unless the headers already hold a `Set-Cookie`.
+ * This only sees headers the proxy itself set: cookies a route handler or page
+ * writes later are invisible here. Any new cookie writer on a marked path needs
+ * review; the edge rule (never cache a response with Set-Cookie) is the second line of defence.
  */
 export function markPublic(headers: Headers, ttl: CacheTtl): boolean {
   if (headers.has('set-cookie')) return false;

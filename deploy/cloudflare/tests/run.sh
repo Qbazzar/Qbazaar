@@ -308,6 +308,24 @@ test_workflow() {
     pass "the Free limits in cf-rules.sh match the README"
 }
 
+# The web HTML rules (S14): bypass first, strict locale test, no 4xx/5xx caching, RSC headers excluded.
+test_web_html_rules() {
+    jq -e '
+        .http_request_cache_settings as $r
+        | ([$r[] | select(.description | startswith("Web HTML: never cache"))] | length == 1)
+        and ([$r[] | select(.description | startswith("Web HTML: anonymous Arabic"))] | length == 1)
+        and ([$r[].description] | index("Web HTML: never cache private or dynamic paths, signed-in or RSC requests")
+             < index("Web HTML: anonymous Arabic public pages, edge cache as the origin marks them"))
+        and all($r[] | select(.description | startswith("Web HTML")) | .expression;
+                (contains("NEXT_LOCALE=ar") | not) and contains("all(http.request.cookies[\"NEXT_LOCALE\"][*] eq \"ar\")")
+                and contains("next-router-state-tree") and contains("_rsc"))
+        and ($r[] | select(.description | startswith("Web HTML: anonymous Arabic")) | .action_parameters
+             | .edge_ttl.mode == "respect_origin"
+               and (.edge_ttl.status_code_ttl | any(.value == -1 and .status_code_range.from <= 400 and .status_code_range.to >= 599)))
+    ' "$RULES" > /dev/null || fail "the web HTML cache rules lost a safety property" "$RULES"
+    pass "web HTML rules: bypass first, strict locale test, RSC headers excluded, 4xx/5xx never cached"
+}
+
 # ------------------------------------------------------------ against the mock API
 
 stop_mock() {
@@ -559,5 +577,6 @@ test_rules_file
 test_rejections
 test_plan_logic
 test_workflow
+test_web_html_rules
 test_api_flow
 echo "all $PASSED checks passed"
