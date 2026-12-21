@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fetchApiData = vi.fn();
-const fetchApiRecord = vi.fn();
+const { fetchApiData, fetchApiRecord } = vi.hoisted(() => ({ fetchApiData: vi.fn(), fetchApiRecord: vi.fn() }));
 vi.mock('@/lib/seo', () => ({ fetchApiData, fetchApiRecord }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
