@@ -112,7 +112,7 @@ Horizon runs one supervisor per queue (`config/horizon.php`), so a backlog on on
 | `low` | expiry sweeps, account deletion, view-count sync, cache warmer | `redis-long` | 1 | 1800 s |
 | `long` | data exports, the due-deletion sweep, the ledger reconcile (minutes long, kept off `low`) | `redis-long` | 1 | 1800 s |
 
-`redis-long` reads the same Redis lists as `redis` with a longer `retry_after` (`REDIS_LONG_QUEUE_RETRY_AFTER`, 1900 s), so a job is never started twice while it is still running. Both connections push only after the surrounding database transaction commits. Peak memory is about 14 workers × 128–512 MB; lower `maxProcesses` in `config/horizon.php` on a smaller box.
+`redis-long` reads the same Redis lists as `redis` with a longer `retry_after` (`REDIS_LONG_QUEUE_RETRY_AFTER`, 1900 s), so a job is never started twice while it is still running. Both connections push only after the surrounding database transaction commits. Peak memory is about 18 workers × 128–512 MB; lower `maxProcesses` in `config/horizon.php` on a smaller box.
 
 Adding a queue means adding a supervisor; `HorizonQueueCoverageTest` fails until every queue the app dispatches onto is consumed.
 
@@ -214,6 +214,8 @@ Then press **Send test email**: it uses the saved settings with a 10 second time
 For good delivery add these DNS records for `qbazaar.qa` in Cloudflare DNS (set the proxy to DNS only), with the values the provider shows for the sending domain: an SPF `TXT` record on the root that includes the provider's include (`v=spf1 include:<provider-spf-domain> ~all`, merged into any existing SPF record, never two), the DKIM `TXT` or `CNAME` records the provider lists (selector names are provider-specific), and a DMARC `TXT` at `_dmarc` (start with `v=DMARC1; p=none; rua=mailto:<mailbox>`).
 
 **Do saved changes reach long-running processes?** Settings are applied to the config at every process start. Saving any non-contact integration setting asks Horizon to terminate gracefully (`horizon:terminate`), and systemd restarts it with the new values, so queue workers (OTP SMS, mail) pick them up within seconds. The scheduler needs nothing: `schedule:work` starts a fresh `schedule:run` process every minute, and the jobs it queues run on the restarted workers. If the restart fails the server log shows `integration_settings.worker_restart_failed`; run `php artisan horizon:terminate` by hand.
+
+The web request can only signal Horizon's master processes when it runs as the same user, so **the PHP-FPM pool user must be the user that runs Horizon** (`qbazaar-horizon.service`). With two different users `posix_kill` fails with a permission error, the same `worker_restart_failed` line is logged and the workers keep the old settings until the next deploy or a manual `horizon:terminate`.
 
 ## Meilisearch (install once, as root)
 
@@ -333,14 +335,14 @@ The box has 7.7 GB of RAM, and **the budget is tight**: in a typical hour about 
 |---|---|---|---|
 | MariaDB (buffer pool 512 MB + per-connection buffers, 150 connections allowed) | 1.0 GB | 1.2 GB | `mariadb/zz-qbazaar.cnf` |
 | PHP-FPM, API pool (12 workers × 75-100 MB) | 0.9 GB | 1.2 GB | `php/api.php-fpm.yaml` |
-| Horizon (up to 14 workers; ~80 MB idle, ~100 MB busy) | 1.1 GB | 1.4 GB | `config/horizon.php` |
+| Horizon (up to 18 workers; ~80 MB idle, ~100 MB busy) | 1.4 GB | 1.8 GB | `config/horizon.php` |
 | Meilisearch (indexing capped at 512 MiB and one thread; throttled past 1 GB) | 0.6 GB | 1.0 GB | `meilisearch/limits.toml`, `systemd/meilisearch.service` |
 | Redis: queue (typically < 100 MB, ceiling 1 GB; an AOF rewrite forks) + cache (384 MB) | 0.2 GB | 0.7 GB | `redis/*.conf` |
 | Next.js | 0.4 GB | 0.5 GB | |
 | OPcache shared memory | 0.3 GB | 0.3 GB | `php/zz-qbazaar-opcache.ini` |
 | Reverb, Apache, cPanel, the OS and page cache | 0.9 GB | 0.9 GB | |
-| **Total** | **6.1 GB** | **7.8 GB** | |
-| **Headroom against 7.7 GB** | **1.6 GB** | **-0.1 GB (swap)** | |
+| **Total** | **6.4 GB** | **8.2 GB** | |
+| **Headroom against 7.7 GB** | **1.3 GB** | **-0.5 GB (swap)** | |
 
 The peak column assumes a full queue backlog, a Meilisearch re-index and a busy API at the same moment, which is rare but is exactly what a launch day can do. If `free -m` shows less than 0.5 GB available for long, lower `pm_max_children` (12 now; 16 only after `scripts/fpm-pool-size.sh` shows the real worker size) or the buffer pool before anything else.
 

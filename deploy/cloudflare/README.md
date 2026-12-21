@@ -70,18 +70,31 @@ If the API refuses a field when applying (the workflow restores the previous pha
 - `all(http.request.cookies["NEXT_LOCALE"][*] eq "ar")` refused: use `not http.cookie contains "NEXT_LOCALE"` instead (caches only visitors who never switched language; poison-proof).
 - `status_code_ttl` refused together with respect origin: use `override_origin` with `default` 120 and the same `status_code_ttl`, browser TTL `bypass`, and per-path TTL rules.
 
-Smoke test after apply (replace the page path as needed; two requests, the second must be a hit):
+Smoke test after apply (replace the ids and slugs with real ones; two requests per page, the second must be a hit):
 
 ```bash
 curl -sI https://qbazaar.qa/ | grep -iE 'cf-cache-status|^age|cache-control|set-cookie'   # MISS or EXPIRED
-curl -sI https://qbazaar.qa/ | grep -iE 'cf-cache-status|^age'                          # HIT, age grows
-curl -sI -H 'Cookie: NEXT_LOCALE=en' https://qbazaar.qa/ | grep -i cf-cache-status      # DYNAMIC or BYPASS
-curl -sI -H 'Cookie: qb_refresh_token=x' https://qbazaar.qa/ | grep -i cf-cache-status  # DYNAMIC or BYPASS
-curl -sI -H 'RSC: 1' https://qbazaar.qa/ | grep -i cf-cache-status                      # DYNAMIC or BYPASS
-curl -sI 'https://qbazaar.qa/?utm_source=x' | grep -i cf-cache-status                   # DYNAMIC
+curl -sI https://qbazaar.qa/ | grep -iE 'cf-cache-status|^age|set-cookie'                # HIT, age grows, no set-cookie
+curl -sI https://qbazaar.qa/ads/{id} | grep -i cf-cache-status                           # twice: second is HIT
+curl -sI 'https://qbazaar.qa/c/{slug}?page=2' | grep -i cf-cache-status                  # twice: second is HIT
+curl -sI https://qbazaar.qa/help/search | grep -i cf-cache-status                        # DYNAMIC or BYPASS
+curl -sI https://qbazaar.qa/login | grep -i cf-cache-status                              # DYNAMIC or BYPASS
+curl -sI -H 'Cookie: NEXT_LOCALE=en' https://qbazaar.qa/ | grep -i cf-cache-status       # DYNAMIC or BYPASS
+curl -sI -H 'Cookie: qb_refresh_token=<real signed-in cookie>' https://qbazaar.qa/ | grep -i cf-cache-status  # DYNAMIC or BYPASS
+curl -sI -H 'RSC: 1' https://qbazaar.qa/ | grep -i cf-cache-status                       # DYNAMIC or BYPASS
+curl -sI 'https://qbazaar.qa/?_rsc=x' | grep -i cf-cache-status                          # DYNAMIC or BYPASS
+curl -sI 'https://qbazaar.qa/?utm_source=x' | grep -i cf-cache-status                    # DYNAMIC
 curl -sI https://qbazaar.qa/ads/00000000000000000000000000 | grep -iE 'HTTP/|cf-cache-status'  # 404, never HIT
+curl -sI https://qbazaar.qa/c/no-such-category | grep -iE 'HTTP/|cf-cache-status'        # 404, never HIT
 curl -s https://qbazaar.qa/ | grep -o '<html[^>]*>'                                     # lang="ar" dir="rtl"
 ```
+
+Also check after apply:
+
+- No `Set-Cookie` header on any HIT (the greps above show it; it must stay empty).
+- The `_next/static` rule and the API rule behave as before: a static chunk under `/_next/static/` is a HIT with a one-year edge TTL, and `api.qbazaar.qa` answers are never cached except `/storage/`.
+- The expression functions (`all()`, `any()`, `lower()`, `http.request.headers.names`, `http.request.cookies`) must be accepted by the Free plan when the rules are applied; if the API refuses one, use the fallbacks listed above. `all()` over an absent cookie must be true: if it is not, nothing caches and the second request to `/` will not be a HIT.
+- Rollback = disable the cache rule (below).
 
 A day later: `bash deploy/cloudflare/cache-hit-ratio.sh qbazaar.qa` (HTML target above 60%, lower than media).
 

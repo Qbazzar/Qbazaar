@@ -326,6 +326,27 @@ test_web_html_rules() {
     pass "web HTML rules: bypass first, strict locale test, RSC headers excluded, 4xx/5xx never cached"
 }
 
+# Later rules win, so the cache rule must exclude by itself everything the
+# bypass rule lists: the session cookies, /buy and /offer, _rsc and every RSC header.
+test_web_html_exclusions() {
+    jq -e '
+        .http_request_cache_settings as $r
+        | ($r[] | select(.description | startswith("Web HTML: never cache private")) | .expression) as $bypass
+        | ($r[] | select(.description | startswith("Web HTML: anonymous Arabic")) | .expression) as $cache
+        | ["rsc", "next-router-prefetch", "next-router-state-tree", "next-url", "next-action"] as $headers
+        | ["http.cookie contains \"qb_refresh_token\"", "http.cookie contains \"qb_session_only\"",
+           "ends_with(http.request.uri.path, \"/buy\")", "ends_with(http.request.uri.path, \"/offer\")",
+           "http.request.uri.query contains \"_rsc\""] as $terms
+        | all($terms[]; . as $t | ($bypass | contains($t)) and ($cache | contains("not " + $t)))
+        and all($headers[]; . as $h | ($bypass | contains("\"" + $h + "\"")) and ($cache | contains("\"" + $h + "\"")))
+        and ($bypass | contains("any(lower(http.request.headers.names[*])[*] in {"))
+        and ($cache | contains("not any(lower(http.request.headers.names[*])[*] in {"))
+        and ($r[] | select(.description | startswith("Web HTML: anonymous Arabic")) | .action_parameters.edge_ttl.status_code_ttl
+             | length == 1 and .[0].status_code_range == {from: 300, to: 599} and .[0].value == -1)
+    ' "$RULES" > /dev/null || fail "the web HTML bypass and cache rules must both exclude the session cookies, /buy, /offer, _rsc and the RSC headers, and the cache rule must not cache 300-599" "$RULES"
+    pass "web HTML bypass and cache rules both exclude the session cookies, /buy, /offer, _rsc and the RSC headers; 300-599 are no-store"
+}
+
 # ------------------------------------------------------------ against the mock API
 
 stop_mock() {
@@ -578,5 +599,6 @@ test_rejections
 test_plan_logic
 test_workflow
 test_web_html_rules
+test_web_html_exclusions
 test_api_flow
 echo "all $PASSED checks passed"
