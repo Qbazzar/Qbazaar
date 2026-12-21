@@ -76,21 +76,21 @@ scenario(
     await ctx.step('Pick a reason and send the report', async () => {
       await dialog.getByText(ctx.tr('reports.ad_reasons.fraud'), { exact: true }).click();
       await dialog.getByRole('button', { name: ctx.tr('reports.submit') }).click();
-      await expect(dialog.getByText(ctx.tr('reports.success.title'))).toBeVisible();
+      await expect(member.page.getByText(ctx.tr('reports.success_toast')).first()).toBeVisible();
+      await expect(dialog).toBeHidden();
     });
 
     const [newest] = await reportsOf('e_reporter', ctx.locale);
-    await ctx.step('The reference number is shown on screen and matches the one on file', async () => {
+    await ctx.step('The report is on file as pending for this ad', async () => {
       expect(newest.target_id).toBe(ad.id);
       expect(newest.status).toBe('pending');
-      await expect(dialog.getByText(newest.reference)).toBeVisible();
-      await member.shot('report received with its reference');
+      expect(newest.reference).toBeTruthy();
     });
 
-    await ctx.step('The link in the confirmation opens My reports with this report in it', async () => {
-      await dialog.getByRole('link', { name: ctx.tr('reports.success.view') }).click();
-      await expect(member.page).toHaveURL(/\/account\/reports/);
+    await ctx.step('My reports lists the new report under its reference number', async () => {
+      await member.goto('/account/reports');
       await expect(member.page.getByRole('article').filter({ hasText: newest.reference })).toBeVisible();
+      await member.shot('report listed with its reference');
     });
   },
 );
@@ -466,12 +466,14 @@ scenario(
       );
       await dialog.getByText(ctx.tr('reports.categories.fraud.label'), { exact: true }).click();
       await dialog.getByRole('button', { name: ctx.tr('reports.submit') }).click();
-      await expect(dialog.getByText(ctx.tr('reports.success.title'))).toBeVisible();
+      await expect(member.page.getByText(ctx.tr('reports.success_toast')).first()).toBeVisible();
+      await expect(dialog).toBeHidden();
       const [newest] = await reportsOf('e_reporter', ctx.locale);
       expect(newest.target_type).toBe('user');
       expect(newest.target_id).toBe(user.id);
-      await expect(dialog.getByText(newest.reference)).toBeVisible();
-      await member.shot('user report received');
+      await member.goto('/account/reports');
+      await expect(member.page.getByRole('article').filter({ hasText: newest.reference })).toBeVisible();
+      await member.shot('user report listed with its reference');
     });
 
     const ad = pickAdToReport('e_reporter');

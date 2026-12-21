@@ -14,11 +14,18 @@ name: Acceptance · recorded run
 # origin and installs tools/parity, while this run needs a build that names the local API (checked below).
 on:
   workflow_dispatch:
+  # Nightly on main, so a change that slipped past the path filter below is caught within a day.
+  schedule:
+    - cron: '23 2 * * *'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'tools/acceptance/**'
       - '.github/workflows/acceptance.yml'
+      # The scenarios click through the real screens and read their texts from the message files.
+      - 'qbazaar-web/components/**'
+      - 'qbazaar-web/app/**'
+      - 'qbazaar-web/i18n/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
