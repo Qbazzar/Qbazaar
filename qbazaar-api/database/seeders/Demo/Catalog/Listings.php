@@ -149,7 +149,7 @@ final class Listings
      */
     private function templatesFor(string $leafSlug): array
     {
-        return array_map(self::template(...), self::TEMPLATES[$leafSlug]);
+        return array_values(array_map(self::template(...), self::TEMPLATES[$leafSlug]));
     }
 
     /**

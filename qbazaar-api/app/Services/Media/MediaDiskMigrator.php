@@ -118,7 +118,8 @@ class MediaDiskMigrator
         try {
             return Storage::disk($toDisk)->writeStream($path, $stream);
         } finally {
-            if (is_resource($stream)) {
+            // The adapter may already have closed the stream.
+            if (get_resource_type($stream) !== 'Unknown') {
                 fclose($stream);
             }
         }

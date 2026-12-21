@@ -43,7 +43,7 @@ class BroadcastDatabaseNotificationCreated
         // instance because Laravel assigns it in NotificationSender.
         $notificationId = $event->notification->id;
 
-        if ($notificationId === '') {
+        if ($notificationId === null || $notificationId === '') {
             return;
         }
 
