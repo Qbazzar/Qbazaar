@@ -77,7 +77,7 @@ jobs:
   # seeded with the design's demo data, so pages render as they do for a visitor. Decides whether Next keeps the
   # Cache-Control the proxy sets; nothing here touches production.
   edge-cache:
-    name: Web · edge cache headers
+    name: Web Â· edge cache headers
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
