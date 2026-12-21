@@ -269,7 +269,7 @@ test_plan_logic() {
     jq '.http_request_cache_settings[0].ref = "media"' "$RULES" > "$WORK/ref-rules.json"
     live_like_rules http_request_cache_settings | jq '.result.rules[0].ref = "media" | .result.rules[0].description = "Renamed by hand"' > "$WORK/ref-live.json"
     CF_RULES_FILE="$WORK/ref-rules.json" "$CF" ops http_request_cache_settings "$WORK/ref-live.json" > "$WORK/ops.json"
-    jq -e '[.ops[] | [.op, (.fields // [])]] == [["change", ["description"]], ["same", []], ["same", []]]' \
+    jq -e '[.ops[] | [.op, (.fields // [])]] == [["change", ["description"]], ["same", []], ["same", []], ["same", []], ["same", []]]' \
         "$WORK/ops.json" > /dev/null || fail "matching by ref" "$WORK/ops.json"
     pass "a rule with a ref is matched by ref, not by description"
 }
