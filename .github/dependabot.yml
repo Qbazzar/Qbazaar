@@ -1,10 +1,20 @@
 version: 2
+# Held majors are tracked in https://github.com/Qbazzar/Qbazaar/issues/448.
+# Only the major version is ignored: minor and patch updates, and security fixes
+# released within the current major, still arrive.
 updates:
   - package-ecosystem: composer
     directory: /qbazaar-api
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: 'laravel/tinker'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'livewire/livewire'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'spatie/laravel-permission'
+        update-types: ['version-update:semver-major']
     groups:
       php-dependencies:
         patterns: ['*']
@@ -14,6 +24,32 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'vitest'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@hookform/resolvers'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'isomorphic-dompurify'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-easy-crop'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@testing-library/jest-dom'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'happy-dom'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'firebase'
+        update-types: ['version-update:semver-major']
+      # Pinned exactly; hold until confirmed against the Next.js version in use.
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-minor']
     groups:
       web-dependencies:
         patterns: ['*']
@@ -32,6 +68,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: 'pixelmatch'
+        update-types: ['version-update:semver-major']
     groups:
       parity-dependencies:
         patterns: ['*']
