@@ -32,8 +32,20 @@ describe('edgeCacheTtl: what is marked', () => {
     expect(edgeCacheTtl(request({ cookieHeader: 'qb_did=abc; theme=dark' }))).not.toBeNull();
   });
 
-  it.each(['page=2', '?page=5'])('accepts the listing page query %s', (search) => {
-    expect(edgeCacheTtl(request({ pathname: '/c/cars', search }))).not.toBeNull();
+  it.each(['/c/cars', '/categories', '/companies'])('accepts the listing page query on %s', (pathname) => {
+    expect(edgeCacheTtl(request({ pathname, search: 'page=2' }))).not.toBeNull();
+    expect(edgeCacheTtl(request({ pathname, search: '?page=5' }))).not.toBeNull();
+  });
+
+  it.each(['/', '/ads/01HZ', '/u/01HZ', '/p/about', '/help', '/help/articles/how-to'])(
+    'never marks a page query on %s, which does not paginate',
+    (pathname) => {
+      expect(edgeCacheTtl(request({ pathname, search: 'page=2' }))).toBeNull();
+    },
+  );
+
+  it('keeps the static pages on a short stale window', () => {
+    expect(edgeCacheTtl(request({ pathname: '/help' }))?.staleWhileRevalidate).toBe(600);
   });
 });
 
@@ -109,7 +121,7 @@ describe('markPublic', () => {
     expect(headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60, stale-while-revalidate=300');
   });
 
-  it('drops the marking when the response would set a cookie', () => {
+  it('drops the marking when the headers the proxy holds already carry a cookie', () => {
     const headers = new Headers({ 'Set-Cookie': 'a=b' });
     expect(markPublic(headers, ttl)).toBe(false);
     expect(headers.has('cache-control')).toBe(false);

@@ -132,7 +132,7 @@ test_rejections() {
         '.http_ratelimit += [.http_ratelimit[0] | .description += " copy"]' \
         "http_ratelimit: 2 rules, the Free plan allows 1"
     rejected "eleven cache rules (Free allows 10)" \
-        '.http_request_cache_settings += [range(8) as $i | .http_request_cache_settings[0] | .description += " copy \($i)"]' \
+        '.http_request_cache_settings += [range(6) as $i | .http_request_cache_settings[0] | .description += " copy \($i)"]' \
         "http_request_cache_settings: 11 rules, the Free plan allows 10"
     rejected "a blank expression" \
         '.http_request_cache_settings[0].expression = "  "' \
@@ -269,7 +269,7 @@ test_plan_logic() {
     jq '.http_request_cache_settings[0].ref = "media"' "$RULES" > "$WORK/ref-rules.json"
     live_like_rules http_request_cache_settings | jq '.result.rules[0].ref = "media" | .result.rules[0].description = "Renamed by hand"' > "$WORK/ref-live.json"
     CF_RULES_FILE="$WORK/ref-rules.json" "$CF" ops http_request_cache_settings "$WORK/ref-live.json" > "$WORK/ops.json"
-    jq -e '[.ops[] | [.op, (.fields // [])]] == [["change", ["description"]], ["same", []], ["same", []]]' \
+    jq -e '[.ops[] | [.op, (.fields // [])]] == [["change", ["description"]], ["same", []], ["same", []], ["same", []], ["same", []]]' \
         "$WORK/ops.json" > /dev/null || fail "matching by ref" "$WORK/ops.json"
     pass "a rule with a ref is matched by ref, not by description"
 }
@@ -306,6 +306,24 @@ test_workflow() {
         grep -qE '^\| Cache rules \| 10 \|' "$HERE/../README.md" ||
         fail "the README's Plan limits table and cf-rules.sh disagree"
     pass "the Free limits in cf-rules.sh match the README"
+}
+
+# The web HTML rules (S14): bypass first, strict locale test, no 4xx/5xx caching, RSC headers excluded.
+test_web_html_rules() {
+    jq -e '
+        .http_request_cache_settings as $r
+        | ([$r[] | select(.description | startswith("Web HTML: never cache"))] | length == 1)
+        and ([$r[] | select(.description | startswith("Web HTML: anonymous Arabic"))] | length == 1)
+        and ([$r[].description] | index("Web HTML: never cache private or dynamic paths, signed-in or RSC requests")
+             < index("Web HTML: anonymous Arabic public pages, edge cache as the origin marks them"))
+        and all($r[] | select(.description | startswith("Web HTML")) | .expression;
+                (contains("NEXT_LOCALE=ar") | not) and contains("all(http.request.cookies[\"NEXT_LOCALE\"][*] eq \"ar\")")
+                and contains("next-router-state-tree") and contains("_rsc"))
+        and ($r[] | select(.description | startswith("Web HTML: anonymous Arabic")) | .action_parameters
+             | .edge_ttl.mode == "respect_origin"
+               and (.edge_ttl.status_code_ttl | any(.value == -1 and .status_code_range.from <= 400 and .status_code_range.to >= 599)))
+    ' "$RULES" > /dev/null || fail "the web HTML cache rules lost a safety property" "$RULES"
+    pass "web HTML rules: bypass first, strict locale test, RSC headers excluded, 4xx/5xx never cached"
 }
 
 # ------------------------------------------------------------ against the mock API
@@ -366,7 +384,7 @@ test_api_flow() {
     expect_ok "plan on an empty zone" "$out" cf plan
     contains "$out" "  + add     \"Block probes"
     contains "$out" "  ~ tiered_caching: off -> on"
-    contains "$out" "plan: 7 rule(s) to add, 0 to change, 0 to remove, 0 phase(s) to reorder, 2 setting(s) to turn on"
+    contains "$out" "plan: 9 rule(s) to add, 0 to change, 0 to remove, 0 phase(s) to reorder, 2 setting(s) to turn on"
     [[ $(state | jq '.phases | length') -eq 0 ]] || fail "plan wrote to the zone"
     pass "plan lists every add and writes nothing"
 
@@ -559,5 +577,6 @@ test_rules_file
 test_rejections
 test_plan_logic
 test_workflow
+test_web_html_rules
 test_api_flow
 echo "all $PASSED checks passed"
