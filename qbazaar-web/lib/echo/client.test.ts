@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type StateHandler = (states: { previous: string; current: string }) => void;
 
-const built = vi.hoisted(() => ({ count: 0, disconnects: 0, handlers: [] as StateHandler[] }));
+const built = vi.hoisted(() => ({ count: 0, disconnects: 0, throwOnDisconnect: false, handlers: [] as StateHandler[] }));
 
 vi.mock('laravel-echo', () => ({
   default: class FakeEcho {
@@ -22,6 +22,7 @@ vi.mock('laravel-echo', () => ({
     }
     disconnect() {
       built.disconnects += 1;
+      if (built.throwOnDisconnect) throw new Error('already closed');
     }
   },
 }));
@@ -35,6 +36,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_REVERB_HOST', 'localhost');
   built.count = 0;
   built.disconnects = 0;
+  built.throwOnDisconnect = false;
   built.handlers = [];
 });
 
@@ -63,6 +65,15 @@ describe('getEcho', () => {
   });
 
   it('closes an instance that was still being built when the sign-out came', async () => {
+    const pending = getEcho();
+    disconnectEcho();
+
+    expect(await pending).toBeNull();
+    expect(built.disconnects).toBe(1);
+  });
+
+  it('swallows a throw from closing a stale build', async () => {
+    built.throwOnDisconnect = true;
     const pending = getEcho();
     disconnectEcho();
 

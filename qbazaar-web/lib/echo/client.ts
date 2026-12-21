@@ -151,7 +151,11 @@ async function createEcho(startedAt: number): Promise<EchoInstance | null> {
     const built = instance as unknown as EchoInstance;
     if (startedAt !== generation) {
       // Signed out while this was being built: close it, hand out nothing.
-      built.disconnect();
+      try {
+        built.disconnect();
+      } catch {
+        // already closed: nothing left to tear down
+      }
       return null;
     }
     echoInstance = built;
