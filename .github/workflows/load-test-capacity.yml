@@ -68,7 +68,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The target is the runner's own loopback; this is the same guard the staging workflow uses.
       - name: Refuse production
@@ -110,7 +110,7 @@ jobs:
         run: tools/load/capacity/install.sh
 
       - name: Cache Composer packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: qbazaar-api/vendor
           key: capacity-php84-${{ hashFiles('qbazaar-api/composer.lock') }}
@@ -179,7 +179,7 @@ jobs:
 
       - name: Upload the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: capacity-${{ github.run_id }}
           path: ${{ env.OUT }}
