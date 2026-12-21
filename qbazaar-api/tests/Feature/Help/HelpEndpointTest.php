@@ -84,6 +84,15 @@ it('returns a published article and increments its view count', function (): voi
     expect($article->refresh()->views_count)->toBe(1);
 });
 
+it('does not count a peek read of an article', function (): void {
+    $category = makeHelpCategory();
+    $article = makeHelpArticle($category);
+
+    getJson('/api/v1/help/articles/how-to-post?peek=1')->assertOk();
+
+    expect($article->refresh()->views_count)->toBe(0);
+});
+
 it('hides unpublished articles behind a 404', function (): void {
     $category = makeHelpCategory();
     makeHelpArticle($category, ['slug' => 'secret', 'is_published' => false]);

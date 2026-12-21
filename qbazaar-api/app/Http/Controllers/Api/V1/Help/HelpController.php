@@ -79,6 +79,7 @@ class HelpController extends Controller
 
     /**
      * GET /api/v1/help/articles/{slug} — full article + increments views_count.
+     * `?peek=1` reads without counting, for the server's existence check.
      */
     public function articleShow(string $slug, Request $request): JsonResponse
     {
@@ -96,7 +97,7 @@ class HelpController extends Controller
         // Throttle view count increments to 1 per IP per hour per article.
         $ip = (string) $request->ip();
         $lock = Cache::lock("help.view.{$slug}.{$ip}", 3600);
-        if ($lock->get()) {
+        if (! $request->boolean('peek') && $lock->get()) {
             $article->increment('views_count');
         }
 
