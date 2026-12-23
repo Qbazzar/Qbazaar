@@ -9,8 +9,6 @@ updates:
       interval: weekly
     open-pull-requests-limit: 3
     ignore:
-      - dependency-name: 'laravel/tinker'
-        update-types: ['version-update:semver-major']
       - dependency-name: 'livewire/livewire'
         update-types: ['version-update:semver-major']
       - dependency-name: 'spatie/laravel-permission'
