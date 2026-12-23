@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Notifications\Account\StaffEmailChangedNotification;
 use App\Support\DummyPasswordCheck;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -184,6 +187,44 @@ describe('own profile', function (): void {
         ])->assertSessionHasNoErrors();
 
         expect($this->staff->fresh()->email)->toBe('new@qbazaar.qa');
+    });
+
+    it('tells the old address when the email changes', function (): void {
+        Notification::fake();
+
+        $this->put(route('admin.profile.update'), [
+            'full_name' => 'Staff',
+            'email' => 'new@qbazaar.qa',
+            'current_password' => 'correct-horse',
+        ])->assertSessionHasNoErrors();
+
+        Notification::assertSentOnDemand(
+            StaffEmailChangedNotification::class,
+            function (StaffEmailChangedNotification $notification, array $channels, AnonymousNotifiable $notifiable): bool {
+                $mail = $notification->toMail($notifiable);
+                $text = implode(' ', $mail->introLines);
+
+                return $notifiable->routes['mail'] === 'staff@qbazaar.qa'
+                    && ! str_contains($text, 'new@')
+                    && str_contains($text, $notification->changedAt->setTimezone('Asia/Qatar')->format('Y-m-d H:i'));
+            },
+        );
+    });
+
+    it('stays quiet when the email is unchanged', function (): void {
+        Notification::fake();
+
+        $this->put(route('admin.profile.update'), ['full_name' => 'Renamed', 'email' => 'staff@qbazaar.qa'])
+            ->assertSessionHasNoErrors();
+        $this->put(route('admin.profile.update'), [
+            'full_name' => 'Renamed',
+            'email' => 'staff@qbazaar.qa',
+            'current_password' => 'correct-horse',
+            'password' => 'a-new-strong-pass',
+            'password_confirmation' => 'a-new-strong-pass',
+        ])->assertSessionHasNoErrors();
+
+        Notification::assertNothingSent();
     });
 
     it('lets the name change without the password', function (): void {

@@ -72,7 +72,9 @@
                     </x-admin.select>
                     <x-admin.input name="slug" :label="__('admin.catalog.attributes.slug')" :value="old('slug', $category->slug)" dir="ltr" required
                         :hint="__('admin.catalog.categories.slug_hint')" />
-                    <x-admin.input name="icon" :label="__('admin.catalog.attributes.icon')" :value="old('icon', $category->icon)" dir="ltr" />
+                    <x-admin.input name="icon" :label="__('admin.catalog.attributes.icon')" :value="old('icon', $category->icon)" dir="ltr" list="icon-names" autocomplete="off"
+                        :hint="__('admin.catalog.categories.icon_hint')" />
+                    <x-admin.icon-datalist />
                     <x-admin.input name="order" type="number" :label="__('admin.catalog.attributes.order')" :value="old('order', $category->order ?? 0)" min="0" required />
                     <x-admin.checkbox name="is_active" :label="__('admin.catalog.status.active')" :checked="old('is_active', $editing ? $category->is_active : true)" />
                 </div>

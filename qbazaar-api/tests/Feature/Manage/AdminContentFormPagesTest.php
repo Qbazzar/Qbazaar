@@ -279,10 +279,10 @@ it('shows the validation summary linked to each failing field and keeps the inpu
     $response->assertSee('aria-invalid="true"', false)
         ->assertSee($kept, false);
 })->with([
-    'categories' => ['categories', ['icon' => 'kept-icon'], ['name-ar', 'name-en', 'slug'], 'value="kept-icon"'],
+    'categories' => ['categories', ['icon' => 'Car'], ['name-ar', 'name-en', 'slug'], 'value="Car"'],
     'locations' => ['locations', ['lat' => '25.5', 'type' => 'nowhere'], ['name-ar', 'slug', 'type'], 'value="25.5"'],
     'pages' => ['pages', ['title_en' => 'Kept title'], ['slug', 'title_ar', 'body_ar'], 'value="Kept title"'],
-    'help categories' => ['help-categories', ['icon' => 'kept-icon'], ['slug', 'name_ar'], 'value="kept-icon"'],
+    'help categories' => ['help-categories', ['icon' => 'Car'], ['slug', 'name_ar'], 'value="Car"'],
     'help articles' => ['help-articles', ['title_en' => 'Kept title'], ['category_id', 'slug', 'title_ar', 'body_ar'], 'value="Kept title"'],
     'moderation rules' => ['moderation-rules', ['value' => 'kept-word'], ['type'], 'value="kept-word"'],
 ]);

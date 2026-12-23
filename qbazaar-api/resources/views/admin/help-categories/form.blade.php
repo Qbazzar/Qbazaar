@@ -43,7 +43,9 @@
                 <div class="grid gap-4">
                     <x-admin.input name="slug" label="المعرف (Slug)" :value="old('slug', $category->slug)" required
                         hint="يظهر في رابط القسم: /help/c/…" />
-                    <x-admin.input name="icon" label="الأيقونة (Lucide)" :value="old('icon', $category->icon)" dir="ltr" />
+                    <x-admin.input name="icon" label="الأيقونة" :value="old('icon', $category->icon)" dir="ltr" list="icon-names" autocomplete="off"
+                        hint="اختر من القائمة." />
+                    <x-admin.icon-datalist />
                     <x-admin.input name="display_order" type="number" label="الترتيب" :value="old('display_order', $category->display_order ?? 0)" min="0" required />
                 </div>
             </x-admin.side-card>

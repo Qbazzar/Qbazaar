@@ -67,7 +67,7 @@ class BusinessAccountNotification extends Notification implements ShouldQueue
             'title' => $this->title($locale),
             'body' => $this->body($locale),
             'cta_url' => $this->accountUrl(),
-            'icon' => 'business',
+            'icon' => 'briefcase',
             'record_id' => $this->applicationId,
         ];
     }
