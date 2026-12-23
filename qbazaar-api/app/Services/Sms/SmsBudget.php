@@ -27,6 +27,9 @@ class SmsBudget
 {
     public const string ALERT_PERMISSION = 'integrations.manage';
 
+    /** How long an empty recipient list is remembered, so a storm of blocked sends asks once. */
+    private const int NO_RECIPIENTS_SECONDS = 60;
+
     public function __construct(
         private readonly SettingsService $settings,
         private readonly StaffDirectory $staff,
@@ -96,7 +99,7 @@ class SmsBudget
     {
         $alertKey = 'sms:budget:alerted:' . self::day();
 
-        if (Cache::has($alertKey)) {
+        if (Cache::has($alertKey) || Cache::has($this->noRecipientsKey())) {
             return;
         }
 
@@ -105,6 +108,7 @@ class SmsBudget
 
         // Claimed only once someone can be told, so an empty staff list does not hide the next try.
         if ($recipients->isEmpty()) {
+            Cache::put($this->noRecipientsKey(), true, self::NO_RECIPIENTS_SECONDS);
             Log::warning('sms.budget_reached_nobody_to_alert');
 
             return;
@@ -123,6 +127,11 @@ class SmsBudget
     public static function day(): string
     {
         return now('Asia/Qatar')->format('Ymd');
+    }
+
+    private function noRecipientsKey(): string
+    {
+        return 'sms:budget:no-recipients';
     }
 
     private function counterKey(): string

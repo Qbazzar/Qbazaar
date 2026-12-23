@@ -9,6 +9,7 @@ use App\Models\OtpCode;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Notifications\Admin\SmsBudgetReachedNotification;
+use App\Services\Admin\StaffDirectory;
 use App\Services\Settings\SettingsService;
 use App\Services\Sms\OutboundSms;
 use App\Services\Sms\SmsBudget;
@@ -125,4 +126,34 @@ it('does not move the counter while checking', function (): void {
     app(SmsBudget::class)->ensureOpen();
 
     expect(Cache::get('sms:budget:count:' . SmsBudget::day()))->toBeNull();
+});
+
+it('looks for alert recipients once while nobody can be alerted', function (): void {
+    config(['qbazaar.sms.daily_budget' => 1]);
+    User::query()->delete();
+    $directory = new class extends StaffDirectory
+    {
+        public int $lookups = 0;
+
+        public function idsWithPermission(string $permission): array
+        {
+            $this->lookups++;
+
+            return parent::idsWithPermission($permission);
+        }
+    };
+    app()->instance(StaffDirectory::class, $directory);
+
+    sendSms();
+
+    foreach (range(1, 3) as $ignored) {
+        expect(fn () => sendSms())->toThrow(SmsSendException::class);
+    }
+
+    expect($directory->lookups)->toBe(1);
+
+    Cache::forget('sms:budget:no-recipients');
+    expect(fn () => sendSms())->toThrow(SmsSendException::class);
+
+    expect($directory->lookups)->toBe(2);
 });

@@ -105,6 +105,7 @@ pest()->group('mariadb')->in(
     'Feature/Promotions/PromotionEndpointsTest.php',
     'Feature/Reviews/ReviewEndpointTest.php',
     // Admin: dashboard date series, revenue buckets, list search and sorting, position updates.
+    'Feature/Manage/AdminSearchLiteralTest.php',
     'Feature/Manage/AdminHomeDashboardTest.php',
     'Feature/Manage/AdminHomeChartsTest.php',
     'Feature/Manage/AdminHomeEngagementTest.php',

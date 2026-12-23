@@ -15,6 +15,9 @@ final class SearchTerm
     /** A phone number as staff type it: digits, an optional leading "+", spaces. */
     private const string NUMBER_PATTERN = '/^\+?\d[\d ]*$/';
 
+    /** The character that escapes a wildcard in the patterns below. */
+    public const string ESCAPE = '\\';
+
     private function __construct(public readonly string $value) {}
 
     public static function from(?string $raw): ?self
@@ -53,6 +56,27 @@ final class SearchTerm
     public function digits(): string
     {
         return str_replace(' ', '', ltrim($this->value, '+'));
+    }
+
+    /**
+     * A phone number as it is stored (+974...) starts after the country code
+     * or "+", so a leading "00" or a local "0" is dropped before the prefix match.
+     */
+    public function phoneDigits(): string
+    {
+        $digits = $this->digits();
+        $local = str_starts_with($digits, '00') ? substr($digits, 2) : ltrim($digits, '0');
+
+        return $local === '' ? $digits : $local;
+    }
+
+    /**
+     * The LIKE test for one wrapped column. The escape character is bound, so
+     * SQLite (tests) and MariaDB (production) read the same pattern the same way.
+     */
+    public static function likeSql(string $wrappedColumn): string
+    {
+        return $wrappedColumn . ' like ? escape ?';
     }
 
     private static function escape(string $value): string

@@ -56,7 +56,7 @@ final class UserListFilters
         }
 
         if ($term->isPhone()) {
-            $digits = $term->digits();
+            $digits = $term->phoneDigits();
 
             return $query->where(fn (Builder $phone) => $phone
                 ->where('phone', 'like', '+' . $digits . '%')

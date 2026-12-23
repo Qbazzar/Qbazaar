@@ -9,6 +9,8 @@ use App\Services\Catalog\CategoryFields;
 use App\Services\Catalog\CategoryHierarchy;
 use App\Services\Catalog\Taxonomy\TaxonomyKind;
 use App\Services\Catalog\Taxonomy\TaxonomyUsageCounter;
+use App\Support\Admin\SearchTerm;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use stdClass;
@@ -65,10 +67,14 @@ class CategoryTreeBuilder
      */
     public function search(string $term, int $page, string $locale): LengthAwarePaginator
     {
-        $like = '%' . $term . '%';
+        $needle = SearchTerm::from($term);
+
+        if ($needle === null) {
+            return $this->tree($page, $locale);
+        }
 
         $matches = Category::query()
-            ->where(fn ($query) => $query->where('slug', 'like', $like)->orWhere('name->ar', 'like', $like)->orWhere('name->en', 'like', $like))
+            ->where(fn (Builder $query) => $this->matching($query, $needle))
             ->orderBy('order')
             ->orderBy('id')
             ->toBase()
@@ -84,6 +90,18 @@ class CategoryTreeBuilder
         }
 
         return $this->paginator($this->rows($ordered, $locale, $this->names(array_values(array_unique($ancestorIds)), $locale)), $matches->total(), self::SEARCH_PER_PAGE, $page);
+    }
+
+    /**
+     * @param Builder<Category> $query
+     */
+    private function matching(Builder $query, SearchTerm $term): void
+    {
+        $grammar = $query->getQuery()->getGrammar();
+
+        foreach (['slug', 'name->ar', 'name->en'] as $column) {
+            $query->orWhereRaw(SearchTerm::likeSql($grammar->wrap($column)), [$term->contains(), SearchTerm::ESCAPE]);
+        }
     }
 
     /**
