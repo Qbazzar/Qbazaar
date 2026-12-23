@@ -93,4 +93,11 @@ out="$(probe "$missing")"; status="$(status_of "$out")"
 report "INFO" "/ads/missing (404)" "$status" "$(cache_control "$out")"
 [ "$status" = "404" ] || fail "/ads/missing should answer 404, got ${status:-none}"
 
+# Same for a category and a help article that do not exist: they must not be stored as pages.
+for missing_path in "/c/does-not-exist-zz9" "/help/articles/does-not-exist-zz9"; do
+  out="$(probe "$TARGET$missing_path")"; status="$(status_of "$out")"
+  report "INFO" "$missing_path (404)" "$status" "$(cache_control "$out")"
+  [ "$status" = "404" ] || fail "$missing_path should answer 404, got ${status:-none}"
+done
+
 [ "$failures" -eq 0 ] && echo "edge cache headers: all checks passed" || { echo "$failures check(s) failed"; exit 1; }
