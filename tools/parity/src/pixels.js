@@ -2,9 +2,13 @@
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
-const pixelmatch = require('pixelmatch');
 
 const PIXEL_THRESHOLD = 0.1;
+// pixelmatch 8 is ESM-only, so it loads once through a dynamic import. The options are spelled out so a changed
+// default cannot move the comparison: v7 blends transparency over a checkerboard (we keep plain white, as v5 did).
+const PIXELMATCH_OPTIONS = { threshold: PIXEL_THRESHOLD, includeAA: false, alpha: 0.1, checkerboard: false };
+let pixelmatchLoad;
+const loadPixelmatch = () => (pixelmatchLoad ||= import('pixelmatch').then((m) => m.default));
 const MASK_COLOUR = '#FF00FF';
 
 function padTo(png, width, height) {
@@ -16,7 +20,7 @@ function padTo(png, width, height) {
 }
 
 /** Diffs two PNG buffers; returns the mismatch ratio and writes a diff image. */
-function diffImages(refBuffer, targetBuffer, diffPath) {
+async function diffImages(refBuffer, targetBuffer, diffPath) {
   const a = PNG.sync.read(refBuffer);
   const b = PNG.sync.read(targetBuffer);
   const width = Math.max(a.width, b.width);
@@ -24,7 +28,8 @@ function diffImages(refBuffer, targetBuffer, diffPath) {
   const left = padTo(a, width, height);
   const right = padTo(b, width, height);
   const diff = new PNG({ width, height });
-  const mismatched = pixelmatch(left.data, right.data, diff.data, width, height, { threshold: PIXEL_THRESHOLD });
+  const pixelmatch = await loadPixelmatch();
+  const mismatched = pixelmatch(left.data, right.data, diff.data, width, height, PIXELMATCH_OPTIONS);
   fs.mkdirSync(path.dirname(diffPath), { recursive: true });
   fs.writeFileSync(diffPath, PNG.sync.write(diff));
   return { ratio: mismatched / (width * height), sameSize: a.width === b.width && a.height === b.height, size: { ref: [a.width, a.height], target: [b.width, b.height] } };

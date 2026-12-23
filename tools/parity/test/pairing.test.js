@@ -195,16 +195,16 @@ function discPng(width, height, behind) {
   return PNG.sync.write(png);
 }
 
-test('two round controls of the same size compare without the corners behind them; other pairs are left whole', (t) => {
+test('two round controls of the same size compare without the corners behind them; other pairs are left whole', async (t) => {
   const path = require('path');
   const fs = require('fs');
   const { diffImages, maskRoundPair } = require('../src/pixels');
   const dir = path.join(__dirname, '..', 'out', 'test-round');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const [grey, magenta] = [discPng(42, 43, [150, 150, 150]), discPng(42, 43, [160, 20, 90])];
-  assert.ok(diffImages(grey, magenta, path.join(dir, 'whole.png')).ratio > 0.1);
+  assert.ok((await diffImages(grey, magenta, path.join(dir, 'whole.png'))).ratio > 0.1);
   const [a, b] = maskRoundPair(grey, magenta, true);
-  assert.equal(diffImages(a, b, path.join(dir, 'masked.png')).ratio, 0);
+  assert.equal((await diffImages(a, b, path.join(dir, 'masked.png'))).ratio, 0);
   // Not both round, or not the same size: nothing is masked.
   assert.deepEqual(maskRoundPair(grey, magenta, false), [grey, magenta]);
   const bigger = discPng(44, 44, [160, 20, 90]);
@@ -340,13 +340,13 @@ function buttonPng(width, height, top) {
   return PNG.sync.write(png);
 }
 
-test('a box painted a row lower in its crop (it sits past a half pixel) compares with its twin on the same row', () => {
+test('a box painted a row lower in its crop (it sits past a half pixel) compares with its twin on the same row', async () => {
   const path = require('path');
   const { diffImages, alignCrop } = require('../src/pixels');
   const out = (name) => path.join(__dirname, '..', 'out', 'test-align', name);
   const [ref, target] = [buttonPng(60, 20, 1), buttonPng(60, 20, 0)];
-  assert.ok(diffImages(ref, target, out('whole.png')).ratio >= 0.02);
-  assert.equal(diffImages(ref, alignCrop(target, [0, 1], [0, 0]), out('aligned.png')).ratio, 0);
+  assert.ok((await diffImages(ref, target, out('whole.png'))).ratio >= 0.02);
+  assert.equal((await diffImages(ref, alignCrop(target, [0, 1], [0, 0]), out('aligned.png'))).ratio, 0);
   // The same offsets on both sides move nothing.
   assert.equal(alignCrop(target, [0, 1], [0, 1]), target);
 });
