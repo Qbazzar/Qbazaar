@@ -716,7 +716,6 @@ return [
     ],
 
     'helpers' => [
-        'lucide_icon' => 'اسم أيقونة Lucide (مثل tag, map-pin)',
     ],
 
     'sections' => [

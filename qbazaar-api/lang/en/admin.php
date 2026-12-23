@@ -775,7 +775,6 @@ return [
     ],
 
     'helpers' => [
-        'lucide_icon' => 'Lucide icon name (e.g. tag, map-pin, smartphone)',
     ],
 
     'sections' => [

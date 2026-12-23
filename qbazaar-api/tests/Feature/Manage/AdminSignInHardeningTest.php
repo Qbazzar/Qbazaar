@@ -6,7 +6,9 @@ use App\Enums\UserStatus;
 use App\Models\User;
 use App\Notifications\Account\StaffEmailChangedNotification;
 use App\Support\DummyPasswordCheck;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -209,6 +211,34 @@ describe('own profile', function (): void {
                     && str_contains($text, $notification->changedAt->setTimezone('Asia/Qatar')->format('Y-m-d H:i'));
             },
         );
+    });
+
+    it('keeps the saved change when the notice cannot be queued', function (): void {
+        Notification::partialMock()->shouldReceive('route')->once()->andThrow(new RuntimeException('queue down'));
+
+        $this->put(route('admin.profile.update'), [
+            'full_name' => 'Staff',
+            'email' => 'new@qbazaar.qa',
+            'current_password' => 'correct-horse',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        expect($this->staff->fresh()->email)->toBe('new@qbazaar.qa');
+    });
+
+    it('does not announce a change of letter case only', function (): void {
+        Notification::fake();
+
+        $this->put(route('admin.profile.update'), [
+            'full_name' => 'Staff',
+            'email' => 'Staff@qbazaar.qa',
+            'current_password' => 'correct-horse',
+        ]);
+
+        Notification::assertNothingSent();
+    });
+
+    it('queues the old-address notice', function (): void {
+        expect(new StaffEmailChangedNotification(CarbonImmutable::now()))->toBeInstanceOf(ShouldQueue::class);
     });
 
     it('stays quiet when the email is unchanged', function (): void {

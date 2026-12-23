@@ -93,6 +93,13 @@ describe('categories', function (): void {
         expect($category->fresh()->icon)->toBe('Car');
     });
 
+    it('refuses a different unknown icon than the stored one', function (): void {
+        $category = iconCategory('legacy-icon');
+
+        $this->put(route('admin.categories.update', $category), categoryInput($category, 'other-legacy'))->assertSessionHasErrors('icon');
+        expect($category->fresh()->icon)->toBe('legacy-icon');
+    });
+
     it('lets a row with a legacy icon save its other fields', function (): void {
         $category = iconCategory('legacy-icon');
 

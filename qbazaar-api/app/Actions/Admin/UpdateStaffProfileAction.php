@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
+use Throwable;
 
 /**
  * A staff member editing their own account. Changing the email or the
@@ -36,7 +37,7 @@ class UpdateStaffProfileAction
 
         $this->apply($user, $fullName, $email, $newPassword, $currentPassword);
 
-        if ($email !== $oldEmail) {
+        if (strcasecmp($email, $oldEmail) !== 0) {
             $this->tellOldAddress($user, $oldEmail);
         }
     }
@@ -75,8 +76,13 @@ class UpdateStaffProfileAction
 
     private function tellOldAddress(User $user, string $oldEmail): void
     {
-        Notification::route('mail', $oldEmail)
-            ->notify((new StaffEmailChangedNotification(CarbonImmutable::now()))->locale($user->language->value));
+        // The change is already saved: a queue outage must not turn it into an error page.
+        try {
+            Notification::route('mail', $oldEmail)
+                ->notify((new StaffEmailChangedNotification(CarbonImmutable::now()))->locale($user->language->value));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
