@@ -235,6 +235,7 @@ return [
             'delete' => 'Delete category',
             'parent_hint' => 'The category inherits the fields of its parent and everything above it.',
             'slug_hint' => 'Latin letters, digits, - and _ only. It appears in the category link.',
+            'icon_hint' => 'Choose from the list.',
             'fields_card' => 'Category fields',
             'own_fields' => 'Own fields',
             'inherited_fields' => 'Inherited fields',
@@ -281,7 +282,7 @@ return [
             'slug' => 'Slug',
             'parent_category' => 'Parent category',
             'parent_location' => 'Parent location',
-            'icon' => 'Icon (Lucide)',
+            'icon' => 'Icon',
             'order' => 'Order',
             'type' => 'Type',
             'lat' => 'Latitude (lat)',
@@ -774,7 +775,6 @@ return [
     ],
 
     'helpers' => [
-        'lucide_icon' => 'Lucide icon name (e.g. tag, map-pin, smartphone)',
     ],
 
     'sections' => [

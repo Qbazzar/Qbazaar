@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Models\HelpCategory;
+use App\Rules\KnownIconName;
 use App\Support\Admin\SearchTerm;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -109,7 +110,7 @@ class HelpCategoryController extends Controller
     {
         $validated = $request->validate([
             'slug' => ['required', 'string', 'max:64', 'alpha_dash', Rule::unique('help_categories', 'slug')->ignore($category?->id)],
-            'icon' => ['nullable', 'string', 'max:64'],
+            'icon' => ['nullable', 'string', 'max:64', new KnownIconName($category?->icon)],
             'display_order' => ['required', 'integer', 'min:0'],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['nullable', 'string', 'max:255'],

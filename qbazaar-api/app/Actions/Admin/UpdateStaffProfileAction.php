@@ -6,13 +6,17 @@ namespace App\Actions\Admin;
 
 use App\Exceptions\DomainException;
 use App\Models\User;
+use App\Notifications\Account\StaffEmailChangedNotification;
 use App\Services\Auth\LoginAttemptLimiter;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
+use Throwable;
 
 /**
  * A staff member editing their own account. Changing the email or the
@@ -28,6 +32,20 @@ class UpdateStaffProfileAction
      * @throws ValidationException
      */
     public function execute(User $user, string $fullName, string $email, ?string $newPassword, ?string $currentPassword): void
+    {
+        $oldEmail = $user->email;
+
+        $this->apply($user, $fullName, $email, $newPassword, $currentPassword);
+
+        if (strcasecmp($email, $oldEmail) !== 0) {
+            $this->tellOldAddress($user, $oldEmail);
+        }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function apply(User $user, string $fullName, string $email, ?string $newPassword, ?string $currentPassword): void
     {
         $changesEmail = $email !== $user->email;
         $changesPassword = $newPassword !== null && $newPassword !== '';
@@ -54,6 +72,17 @@ class UpdateStaffProfileAction
 
         // Other sessions end through AuthenticateStaffSession; this one keeps going.
         $this->sessionGuard()->logoutOtherDevices((string) $newPassword);
+    }
+
+    private function tellOldAddress(User $user, string $oldEmail): void
+    {
+        // The change is already saved: a queue outage must not turn it into an error page.
+        try {
+            Notification::route('mail', $oldEmail)
+                ->notify((new StaffEmailChangedNotification(CarbonImmutable::now()))->locale($user->language->value));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

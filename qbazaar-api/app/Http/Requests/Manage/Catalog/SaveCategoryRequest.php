@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Manage\Catalog;
 
 use App\Models\Category;
+use App\Rules\KnownIconName;
 use App\Rules\NoMarkup;
 use App\Rules\NotInOwnSubtree;
 use App\Services\Catalog\Taxonomy\TaxonomyKind;
@@ -27,7 +28,8 @@ class SaveCategoryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $id = $this->category()?->id;
+        $category = $this->category();
+        $id = $category?->id;
 
         return [
             'name.ar' => ['required', 'string', 'max:255', new NoMarkup],
@@ -40,7 +42,7 @@ class SaveCategoryRequest extends FormRequest
                 Rule::notIn(array_filter([$id])),
                 new NotInOwnSubtree(TaxonomyKind::CATEGORY, $id),
             ],
-            'icon' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'icon' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/', new KnownIconName($category?->icon)],
             'order' => ['required', 'integer', 'min:0', 'max:1000000'],
             'is_active' => ['sometimes', 'boolean'],
         ];

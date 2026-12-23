@@ -42,6 +42,11 @@ return [
             'line_intro' => 'The email address on your Q Bazaar account was changed to :email.',
             'line_not_you' => 'If you did not make this change, contact our support team right away.',
         ],
+        'staff_email_changed' => [
+            'subject' => 'Your Q Bazaar staff email was changed',
+            'line_intro' => 'The email on your Q Bazaar staff account was changed on :when (Qatar time).',
+            'line_not_you' => 'If this was not you, contact the administrator immediately.',
+        ],
     ],
 
     'data_export' => [
