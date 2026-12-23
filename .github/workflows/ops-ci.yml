@@ -8,20 +8,12 @@ on:
     paths:
       - 'deploy/**'
       - 'tools/load/**'
-      - '.github/workflows/ops-ci.yml'
-      - '.github/workflows/deploy-api.yml'
-      - '.github/workflows/deploy-web.yml'
-      - '.github/workflows/cloudflare-rules.yml'
       - '.github/**'
   push:
     branches: [main, develop]
     paths:
       - 'deploy/**'
       - 'tools/load/**'
-      - '.github/workflows/ops-ci.yml'
-      - '.github/workflows/deploy-api.yml'
-      - '.github/workflows/deploy-web.yml'
-      - '.github/workflows/cloudflare-rules.yml'
       - '.github/**'
 
 concurrency:
@@ -57,10 +49,12 @@ jobs:
       # rejects such a file only when it is read.
       - name: Tracked .github and deploy files are valid UTF-8
         run: |
+          git ls-files -z -- .github deploy > "$RUNNER_TEMP/utf8-files"
+          [ "$(tr -cd '\0' < "$RUNNER_TEMP/utf8-files" | wc -c)" -gt 0 ] || { echo "git ls-files listed nothing"; exit 1; }
           bad=0
           while IFS= read -r -d '' f; do
             iconv -f UTF-8 -t UTF-8 "$f" > /dev/null 2>&1 || { echo "Not valid UTF-8: $f"; bad=1; }
-          done < <(git ls-files -z -- .github deploy ':!*.png' ':!*.jpg' ':!*.ico' ':!*.gz' ':!*.zip')
+          done < "$RUNNER_TEMP/utf8-files"
           exit "$bad"
 
       - name: Bash syntax

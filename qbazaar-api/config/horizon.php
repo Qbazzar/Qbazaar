@@ -208,7 +208,7 @@ return [
 
     // One supervisor per queue so a backlog on one (a burst of image
     // uploads, a long sweep) never delays another (chat broadcasts). Sized
-    // for a single server: production peaks at 14 workers. Job classes set
+    // for a single server: production peaks at 18 workers. Job classes set
     // their own tries/backoff/timeout; these are the fallbacks. Every
     // timeout stays below the retry_after of its connection (config/queue.php).
     'defaults' => [
