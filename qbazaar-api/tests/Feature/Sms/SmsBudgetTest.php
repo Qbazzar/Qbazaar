@@ -9,16 +9,15 @@ use App\Models\OtpCode;
 use App\Models\SmsMessage;
 use App\Models\User;
 use App\Notifications\Admin\SmsBudgetReachedNotification;
+use App\Services\Admin\StaffDirectory;
 use App\Services\Settings\SettingsService;
 use App\Services\Sms\OutboundSms;
 use App\Services\Sms\SmsBudget;
 use App\Services\Sms\SmsSender;
 use App\Services\Sms\SmsSendException;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 use function Pest\Laravel\postJson;
@@ -131,10 +130,18 @@ it('does not move the counter while checking', function (): void {
 
 it('looks for alert recipients once while nobody can be alerted', function (): void {
     config(['qbazaar.sms.daily_budget' => 1]);
-    $lookups = 0;
-    DB::listen(function (QueryExecuted $query) use (&$lookups): void {
-        $lookups += str_contains($query->sql, 'from "permissions"') || str_contains($query->sql, 'from `permissions`') ? 1 : 0;
-    });
+    $directory = new class extends StaffDirectory
+    {
+        public int $lookups = 0;
+
+        public function idsWithPermission(string $permission): array
+        {
+            $this->lookups++;
+
+            return parent::idsWithPermission($permission);
+        }
+    };
+    app()->instance(StaffDirectory::class, $directory);
 
     sendSms();
 
@@ -142,10 +149,10 @@ it('looks for alert recipients once while nobody can be alerted', function (): v
         expect(fn () => sendSms())->toThrow(SmsSendException::class);
     }
 
-    expect($lookups)->toBe(1);
+    expect($directory->lookups)->toBe(1);
 
     Cache::forget('sms:budget:no-recipients');
     expect(fn () => sendSms())->toThrow(SmsSendException::class);
 
-    expect($lookups)->toBe(2);
+    expect($directory->lookups)->toBe(2);
 });
