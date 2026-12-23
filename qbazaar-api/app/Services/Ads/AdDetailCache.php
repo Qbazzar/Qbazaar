@@ -41,7 +41,7 @@ class AdDetailCache
     }
 
     /**
-     * @param list<string> $adIds
+     * @param array<array-key, string> $adIds
      */
     public function forgetMany(array $adIds): void
     {
