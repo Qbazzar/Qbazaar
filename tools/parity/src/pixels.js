@@ -4,8 +4,9 @@ const path = require('path');
 const { PNG } = require('pngjs');
 
 const PIXEL_THRESHOLD = 0.1;
-// pixelmatch 8 is ESM-only, so it loads once through a dynamic import. The options are spelled out so a changed
-// default cannot move the comparison: v7 blends transparency over a checkerboard (we keep plain white, as v5 did).
+// pixelmatch is ESM-only since v6, so it loads once through a dynamic import. The options are spelled out so they
+// restore the v5 defaults (v7 blends transparency over a checkerboard; we keep plain white). v7 keeps v5's YIQ colour
+// metric; v8 switched to OKLab HyAB, which no option can pin, so it is held (see dependabot.yml).
 const PIXELMATCH_OPTIONS = { threshold: PIXEL_THRESHOLD, includeAA: false, alpha: 0.1, checkerboard: false };
 let pixelmatchLoad;
 const loadPixelmatch = () => (pixelmatchLoad ||= import('pixelmatch').then((m) => m.default));
