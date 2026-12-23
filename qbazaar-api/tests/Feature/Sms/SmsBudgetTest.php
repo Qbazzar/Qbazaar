@@ -130,6 +130,7 @@ it('does not move the counter while checking', function (): void {
 
 it('looks for alert recipients once while nobody can be alerted', function (): void {
     config(['qbazaar.sms.daily_budget' => 1]);
+    User::query()->delete();
     $directory = new class extends StaffDirectory
     {
         public int $lookups = 0;
