@@ -8,6 +8,7 @@ use App\Notifications\Account\StaffEmailChangedNotification;
 use App\Support\DummyPasswordCheck;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -214,7 +215,7 @@ describe('own profile', function (): void {
     });
 
     it('keeps the saved change when the notice cannot be queued', function (): void {
-        Notification::partialMock()->shouldReceive('route')->once()->andThrow(new RuntimeException('queue down'));
+        $this->mock(Dispatcher::class)->shouldReceive('send')->once()->andThrow(new RuntimeException('queue down'));
 
         $this->put(route('admin.profile.update'), [
             'full_name' => 'Staff',
