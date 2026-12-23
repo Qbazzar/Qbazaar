@@ -138,10 +138,10 @@ jobs:
         working-directory: qbazaar-api
         run: composer install --prefer-dist --no-progress --no-interaction
 
-      - name: Set up Node 20
+      - name: Set up Node 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
           cache-dependency-path: qbazaar-web/package-lock.json
 

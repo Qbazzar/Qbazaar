@@ -44,7 +44,8 @@ whmapi1 php_set_vhost_versions version=ea-php84 vhost-1=qbazaar.qa vhost-2=api.q
 ## 3. Tools (root)
 
 ```bash
-dnf module enable -y nodejs:20 redis:7 && dnf install -y nodejs npm redis
+dnf module enable -y nodejs:24 redis:7 && dnf install -y nodejs npm redis
+# existing box already on another stream: dnf module switch-to -y nodejs:24 && dnf upgrade -y nodejs npm
 npm install -g npm@11          # the web lockfile is written by npm 11; npm 10 rejects it in `npm ci`
 # Composer: installer checked against https://composer.github.io/installer.sig, installed to /usr/local/bin/composer
 ```
