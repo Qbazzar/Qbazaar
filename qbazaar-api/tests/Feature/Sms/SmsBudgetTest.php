@@ -15,8 +15,10 @@ use App\Services\Sms\SmsBudget;
 use App\Services\Sms\SmsSender;
 use App\Services\Sms\SmsSendException;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 use function Pest\Laravel\postJson;
@@ -125,4 +127,25 @@ it('does not move the counter while checking', function (): void {
     app(SmsBudget::class)->ensureOpen();
 
     expect(Cache::get('sms:budget:count:' . SmsBudget::day()))->toBeNull();
+});
+
+it('looks for alert recipients once while nobody can be alerted', function (): void {
+    config(['qbazaar.sms.daily_budget' => 1]);
+    $lookups = 0;
+    DB::listen(function (QueryExecuted $query) use (&$lookups): void {
+        $lookups += str_contains($query->sql, 'role_has_permissions') || str_contains($query->sql, 'from "permissions"') || str_contains($query->sql, 'from `permissions`') ? 1 : 0;
+    });
+
+    sendSms();
+
+    foreach (range(1, 3) as $ignored) {
+        expect(fn () => sendSms())->toThrow(SmsSendException::class);
+    }
+
+    expect($lookups)->toBe(1);
+
+    $this->travel(2)->minutes();
+    expect(fn () => sendSms())->toThrow(SmsSendException::class);
+
+    expect($lookups)->toBe(2);
 });

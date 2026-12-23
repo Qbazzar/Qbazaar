@@ -40,6 +40,14 @@ class AdDetailCache
         Cache::forget($this->key($adId));
     }
 
+    /**
+     * @param list<string> $adIds
+     */
+    public function forgetMany(array $adIds): void
+    {
+        Cache::deleteMultiple(array_map($this->key(...), $adIds));
+    }
+
     private function key(string $adId): string
     {
         return 'ads.detail.v3.' . $adId;

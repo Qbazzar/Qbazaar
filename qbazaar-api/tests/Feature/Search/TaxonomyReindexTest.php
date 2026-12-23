@@ -49,3 +49,13 @@ it('sends the active ads of the whole subtree to the index', function (): void {
         return $job->models->pluck('id')->all() === [$active->id];
     });
 });
+
+it('keeps one waiting reindex per node however often it is dispatched', function (): void {
+    Queue::fake();
+
+    ReindexTaxonomyAdsJob::dispatch(TaxonomyKind::CATEGORY, $this->child->id);
+    ReindexTaxonomyAdsJob::dispatch(TaxonomyKind::CATEGORY, $this->child->id);
+    ReindexTaxonomyAdsJob::dispatch(TaxonomyKind::LOCATION, $this->child->id);
+
+    Queue::assertPushed(ReindexTaxonomyAdsJob::class, 2);
+});

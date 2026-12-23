@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Models\Ad;
 use App\Models\User;
+use App\Services\Ads\AdDetailCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -71,4 +73,27 @@ it('rejects unauthenticated requests', function (): void {
     $this->refreshApplication();
 
     getJson('/api/v1/account/privacy-settings')->assertStatus(401);
+});
+
+it('drops the cached detail of the seller ads when the phone setting changes', function (): void {
+    $ads = Ad::factory()->count(2)->create(['user_id' => $this->user->id]);
+    $other = Ad::factory()->create();
+    $cache = app(AdDetailCache::class);
+
+    foreach ([...$ads, $other] as $ad) {
+        $cache->remember($ad->id, fn (): array => ['phone' => 'cached']);
+    }
+
+    putJson('/api/v1/account/privacy-settings', [
+        'show_phone' => true,
+        'show_email' => false,
+        'allow_chat' => true,
+        'indexed_by_search' => true,
+    ])->assertOk();
+
+    foreach ($ads as $ad) {
+        expect($cache->remember($ad->id, fn (): array => ['phone' => 'fresh']))->toBe(['phone' => 'fresh']);
+    }
+
+    expect($cache->remember($other->id, fn (): array => ['phone' => 'fresh']))->toBe(['phone' => 'cached']);
 });
