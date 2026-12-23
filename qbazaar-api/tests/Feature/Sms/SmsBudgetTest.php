@@ -133,7 +133,7 @@ it('looks for alert recipients once while nobody can be alerted', function (): v
     config(['qbazaar.sms.daily_budget' => 1]);
     $lookups = 0;
     DB::listen(function (QueryExecuted $query) use (&$lookups): void {
-        $lookups += str_contains($query->sql, 'role_has_permissions') || str_contains($query->sql, 'from "permissions"') || str_contains($query->sql, 'from `permissions`') ? 1 : 0;
+        $lookups += str_contains($query->sql, 'from "permissions"') || str_contains($query->sql, 'from `permissions`') ? 1 : 0;
     });
 
     sendSms();

@@ -7,11 +7,12 @@ use App\Models\User;
 use App\Services\Ads\AdDetailCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\CreatesAds;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\putJson;
 
-uses(RefreshDatabase::class);
+uses(RefreshDatabase::class, CreatesAds::class);
 
 beforeEach(function (): void {
     $this->user = User::factory()->create();
@@ -76,6 +77,7 @@ it('rejects unauthenticated requests', function (): void {
 });
 
 it('drops the cached detail of the seller ads when the phone setting changes', function (): void {
+    $this->seedReferenceData();
     $ads = Ad::factory()->count(2)->create(['user_id' => $this->user->id]);
     $other = Ad::factory()->create();
     $cache = app(AdDetailCache::class);
