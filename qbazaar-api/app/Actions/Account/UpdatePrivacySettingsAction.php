@@ -51,7 +51,7 @@ class UpdatePrivacySettingsAction
     {
         Ad::query()->where('user_id', $user->id)->select('id')->chunkById(
             self::CHUNK,
-            fn (Collection $ads) => $this->detailCache->forgetMany($ads->pluck('id')->map(strval(...))->all()),
+            fn (Collection $ads) => $this->detailCache->forgetMany($ads->pluck('id')->map(strval(...))->values()->all()),
         );
     }
 }
