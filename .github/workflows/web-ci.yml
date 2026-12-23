@@ -40,12 +40,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Same toolchain as the production server (deploy/NEW-SERVER-RUNBOOK.md):
-      # Node 20 with npm 11, because npm 10 rejects the lockfile in `npm ci`.
-      - name: Set up Node 20
+      # Node 22 because vitest 5 and jest-dom 8 no longer support Node 20 (the server's runtime is
+      # unaffected: they are dev-only). npm 11, because npm 10 rejects the lockfile in `npm ci`.
+      - name: Set up Node 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: qbazaar-web/package-lock.json
 
