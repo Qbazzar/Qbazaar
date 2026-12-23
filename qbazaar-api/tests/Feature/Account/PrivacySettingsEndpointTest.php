@@ -7,10 +7,11 @@ use App\Models\User;
 use App\Services\Ads\AdDetailCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
-use Tests\Concerns\CreatesAds;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\putJson;
+
+use Tests\Concerns\CreatesAds;
 
 uses(RefreshDatabase::class, CreatesAds::class);
 
