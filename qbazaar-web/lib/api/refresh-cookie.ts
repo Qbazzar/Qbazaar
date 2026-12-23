@@ -63,10 +63,10 @@ export function isSessionOnly(req: NextRequest): boolean {
 
 export function getUpstreamApiUrl(): string {
   // Server-side env var with a sensible fallback to the same Prism URL the
-  // client is configured for.
+  // client is configured for. `||`, so a blank value counts as unset (as in seo.ts).
   return (
-    process.env.QBAZAAR_API_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
+    process.env.QBAZAAR_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
     'http://localhost:4010'
   );
 }

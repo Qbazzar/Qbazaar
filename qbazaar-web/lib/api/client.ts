@@ -10,7 +10,7 @@ import { addPageLanguage } from './page-language';
  * then it can be flipped to `http://localhost:8000`.
  */
 const API_DEFAULTS: CreateAxiosDefaults = {
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4010',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4010',
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',

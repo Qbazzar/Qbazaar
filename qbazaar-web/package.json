@@ -40,7 +40,6 @@
     "react-dom": "19.2.9",
     "react-easy-crop": "^5.5.7",
     "react-hook-form": "^7.93.0",
-    "shadcn": "^4.7.0",
     "sharp": "^0.35.6",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
@@ -60,6 +59,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "happy-dom": "^20.10.6",
+    "shadcn": "^4.7.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^2.1.9"
