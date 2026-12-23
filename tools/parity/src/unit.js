@@ -289,7 +289,7 @@ class UnitComparer {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${slug}-ref.png`), a);
     fs.writeFileSync(path.join(dir, `${slug}-target.png`), b);
-    const result = diffImages(a, b, path.join(dir, `${slug}-diff.png`));
+    const result = await diffImages(a, b, path.join(dir, `${slug}-diff.png`));
     if (result.ratio < 0.02) return;
     if (unit.accepted && unit.accepted.properties.includes('pixel-mismatch')) {
       this.accept(unit.accepted.rule, unit.name, 'default', { property: 'pixel-mismatch', ref: result.size.ref.join('x'), target: result.size.target.join('x') });
