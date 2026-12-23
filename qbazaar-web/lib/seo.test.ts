@@ -183,8 +183,17 @@ describe('fetchApiRecord', () => {
     }
   });
 
+  it('is missing when the API throttles the check, so a slug it could not verify is never rendered', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status: 429 })));
+
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: true });
+  });
+
   it('is not missing when the API fails or does not answer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 500 })));
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 503 })));
     await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
@@ -206,6 +215,32 @@ describe('fetchApiRecord', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true, data: { id: 1 } })));
 
     await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: { id: 1 }, missing: false });
+  });
+
+  it('sends the shared key, and only a constant one, so the fetch cache key stays per URL', async () => {
+    vi.stubEnv('QBAZAAR_WEB_PROXY_KEY', 'shared-key');
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json({ data: { id: 1 } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchApiRecord('/api/v1/ads/1', 'AD_001');
+    await fetchApiRecord('/api/v1/ads/1', 'AD_001');
+
+    const sent = fetchMock.mock.calls.map(([, init]) => init.headers);
+    expect(sent[0]).toEqual({ Accept: 'application/json', 'X-Web-Proxy-Key': 'shared-key' });
+    expect(sent[1]).toEqual(sent[0]);
+    expect(Object.keys(sent[0]).some((name) => /ip|forwarded/i.test(name))).toBe(false);
+  });
+
+  it('sends no key when none is configured, and other reads never send it', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json({ data: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchApiRecord('/api/v1/ads/1', 'AD_001');
+    vi.stubEnv('QBAZAAR_WEB_PROXY_KEY', 'shared-key');
+    await fetchApiData('/api/v1/categories/tree');
+
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Accept: 'application/json' });
+    expect(fetchMock.mock.calls[1][1].headers).toEqual({ Accept: 'application/json' });
   });
 });
 

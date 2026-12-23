@@ -40,6 +40,8 @@ interface ApiFetchOptions {
   language?: string;
   /** Overrides the default API_TIMEOUT_MS for a fetch that blocks a page render. */
   timeoutMs?: number;
+  /** Marks the call as this server's own record check (see `fetchApiRecord`). */
+  asWebServer?: boolean;
 }
 
 /**
@@ -66,7 +68,11 @@ const NO_ANSWER: ApiOutcome<never> = { json: null, status: null };
 function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: ApiFetchOptions): Promise<ApiOutcome<T>> {
   return withDeadline<ApiOutcome<T>>(options.timeoutMs ?? API_TIMEOUT_MS, async (signal) => {
     const res = await fetch(`${apiOrigin()}${path}`, {
-      headers: { Accept: 'application/json', ...(options.language ? { 'Accept-Language': options.language } : {}) },
+      headers: {
+        Accept: 'application/json',
+        ...(options.language ? { 'Accept-Language': options.language } : {}),
+        ...webServerHeaders(options),
+      },
       ...(cachePolicy === 'no-store' ? { cache: 'no-store' as const } : { next: { revalidate: cachePolicy } }),
       signal,
     });
@@ -75,6 +81,17 @@ function fetchApiOutcome<T>(path: string, cachePolicy: ApiCachePolicy, options: 
 
     return { json: (await res.json()) as T, status: res.status };
   }).catch(() => NO_ANSWER);
+}
+
+/**
+ * The key both apps share, never a visitor address: Next hashes every request header into
+ * the fetch cache key, so a per-visitor header would give each visitor their own cache entry
+ * and make an existing record miss the cache. A constant header keeps one entry per URL. The
+ * API counts these checks in their own bucket (TrustWebAppClientAddress).
+ */
+function webServerHeaders(options: ApiFetchOptions): Record<string, string> {
+  const key = process.env.QBAZAAR_WEB_PROXY_KEY;
+  return options.asWebServer && key ? { 'X-Web-Proxy-Key': key } : {};
 }
 
 export class DeadlineError extends Error {
@@ -135,10 +152,16 @@ export async function fetchApiRecord<T>(
   revalidateSeconds = 3600,
   options: ApiFetchOptions = {},
 ): Promise<ApiRecord<T>> {
-  const { json, status, errorCode } = await fetchApiOutcome<{ data?: T }>(path, revalidateSeconds, options);
+  const { json, status, errorCode } = await fetchApiOutcome<{ data?: T }>(path, revalidateSeconds, {
+    ...options,
+    asWebServer: true,
+  });
 
-  // A bare 404 (unknown route, a proxy during a deploy) says nothing about this record.
-  return { data: json?.data ?? null, missing: status === 404 && errorCode === notFoundCode };
+  // A bare 404 (unknown route, a proxy during a deploy) says nothing about this record. A 429
+  // means the API's bucket for these checks is full, i.e. a flood of made-up slugs: a slug that
+  // could not be checked is not served as a page. Other failures stay open so an outage is not a 404.
+  const missing = status === 429 || (status === 404 && errorCode === notFoundCode);
+  return { data: json?.data ?? null, missing };
 }
 
 /** `fetchApiJson` unwrapped from the `{ success, data }` envelope. */

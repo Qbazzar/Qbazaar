@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\TrustWebAppClientAddress;
 use App\Models\Ad;
 use App\Models\Category;
 use App\Models\Location;
@@ -178,7 +179,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('api', fn (Request $r) => $r->user() !== null
             ? Limit::perMinute((int) config('qbazaar.api.requests_per_minute'))->by('api-user:' . $r->user()->getAuthIdentifier())
-            : Limit::perMinute((int) config('qbazaar.api.guest_requests_per_minute'))->by('api-guest:' . $r->ip()));
+            : $this->guestApiLimit($r));
         // Each hit sends an email or SMS.
         RateLimiter::for('contact-change', fn (Request $r) => Limit::perHour((int) config('qbazaar.account.contact_change_attempts_per_hour'))
             ->by('contact-change:' . (optional($r->user())->id ?: $r->ip())));
@@ -202,6 +203,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Last: reading the settings opens the DB connection, which must already have the listener above.
         $this->app->make(IntegrationConfigApplier::class)->applySafely();
+    }
+
+    /** The web server's record checks get their own bucket, so made-up slugs cannot starve its other reads. */
+    private function guestApiLimit(Request $request): Limit
+    {
+        if ($request->attributes->get(TrustWebAppClientAddress::SERVER_ATTRIBUTE) === true) {
+            return Limit::perMinute((int) config('qbazaar.api.web_app_requests_per_minute'))->by('api-web-app');
+        }
+
+        return Limit::perMinute((int) config('qbazaar.api.guest_requests_per_minute'))->by('api-guest:' . $request->ip());
     }
 
     /**

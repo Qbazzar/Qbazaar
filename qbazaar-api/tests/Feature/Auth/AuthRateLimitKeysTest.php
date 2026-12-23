@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\PersonalAccessToken;
 
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\withServerVariables;
 
@@ -175,4 +176,43 @@ describe('refreshes made by the web app server', function (): void {
 
         expect($session->device_label)->toBe('web / Chrome');
     });
+});
+
+describe('record checks made by the web server', function (): void {
+    beforeEach(function (): void {
+        config([
+            'qbazaar.auth.web_proxy_key' => 'web-proxy-test-key',
+            'qbazaar.api.guest_requests_per_minute' => 1,
+            'qbazaar.api.web_app_requests_per_minute' => 2,
+        ]);
+    });
+
+    it('count in their own bucket, apart from the web server\'s other reads', function (): void {
+        $check = ['X-Web-Proxy-Key' => 'web-proxy-test-key'];
+
+        getJson('/api/v1/categories/no-such-slug', $check)->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', $check)->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', $check)->assertStatus(429);
+
+        getJson('/api/v1/categories/tree')->assertOk();
+    });
+
+    it('are keyed on the forwarded visitor address when one comes with the key', function (): void {
+        $from = fn (string $ip): array => ['X-Web-Proxy-Key' => 'web-proxy-test-key', 'X-Web-Client-IP' => $ip];
+
+        getJson('/api/v1/categories/no-such-slug', $from('203.0.113.7'))->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', $from('203.0.113.7'))->assertStatus(429);
+        getJson('/api/v1/categories/no-such-slug', $from('203.0.113.8'))->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', ['X-Web-Proxy-Key' => 'web-proxy-test-key'])->assertNotFound();
+    });
+
+    it('stay in the shared guest bucket without the right key', function (string $presented): void {
+        $headers = $presented === '' ? [] : ['X-Web-Proxy-Key' => $presented];
+
+        getJson('/api/v1/categories/no-such-slug', $headers)->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', $headers)->assertStatus(429);
+    })->with([
+        'wrong key' => ['guessed-key'],
+        'no key' => [''],
+    ]);
 });

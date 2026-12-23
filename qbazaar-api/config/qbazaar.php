@@ -115,6 +115,8 @@ return [
     'api' => [
         'requests_per_minute' => (int) env('API_REQUESTS_PER_MINUTE', 120),
         'guest_requests_per_minute' => (int) env('API_GUEST_REQUESTS_PER_MINUTE', 300),
+        // The web server's own record checks (missing-slug 404s), all from one source.
+        'web_app_requests_per_minute' => (int) env('API_WEB_APP_REQUESTS_PER_MINUTE', 1200),
         'search_requests_per_minute' => (int) env('SEARCH_REQUESTS_PER_MINUTE', 60),
     ],
 
