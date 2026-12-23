@@ -17,11 +17,11 @@ inputs:
 runs:
   using: composite
   steps:
-    # Same toolchain as web-ci.yml and the production server: Node 20 with npm 11 (npm 10 rejects the lockfile).
-    - name: Set up Node 20
+    # Same toolchain as web-ci.yml and the production server: Node 24 with npm 11 (npm 10 rejects the lockfile).
+    - name: Set up Node 24
       uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
-        node-version: '20'
+        node-version: '24'
         cache: npm
         cache-dependency-path: |
           qbazaar-web/package-lock.json

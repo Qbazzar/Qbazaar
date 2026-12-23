@@ -93,7 +93,7 @@ Related repos: [`Qbazzar/Qbazaar-mobile`](https://github.com/Qbazzar/Qbazaar-mob
 
 ## Quick start
 
-Needs PHP 8.4 (8.2+ works for development), Composer, Node 20+, MySQL 8, Redis, and Meilisearch for search.
+Needs PHP 8.4 (8.2+ works for development), Composer, Node 24+, MySQL 8, Redis, and Meilisearch for search.
 
 ```bash
 # API + admin
