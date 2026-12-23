@@ -9,9 +9,10 @@ it('lists the same icon names as the web registry', function (): void {
     expect($source)->not->toBeFalse();
 
     preg_match('/export const KNOWN_ICONS[^=]*=\s*\{(.*?)\n\};/s', (string) $source, $table);
-    expect($table)->not->toBeEmpty();
+    $body = $table[1] ?? '';
+    expect($body)->not->toBe('');
 
-    preg_match_all('/^\s{2}([A-Za-z0-9]+):/m', $table[1], $keys);
+    preg_match_all('/^\s{2}([A-Za-z0-9]+):/m', $body, $keys);
 
     $web = $keys[1];
     $api = (array) config('icons.names');
