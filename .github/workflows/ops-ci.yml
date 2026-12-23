@@ -8,19 +8,13 @@ on:
     paths:
       - 'deploy/**'
       - 'tools/load/**'
-      - '.github/workflows/ops-ci.yml'
-      - '.github/workflows/deploy-api.yml'
-      - '.github/workflows/deploy-web.yml'
-      - '.github/workflows/cloudflare-rules.yml'
+      - '.github/**'
   push:
     branches: [main, develop]
     paths:
       - 'deploy/**'
       - 'tools/load/**'
-      - '.github/workflows/ops-ci.yml'
-      - '.github/workflows/deploy-api.yml'
-      - '.github/workflows/deploy-web.yml'
-      - '.github/workflows/cloudflare-rules.yml'
+      - '.github/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -50,6 +44,18 @@ jobs:
             deploy/scripts/mysql-slow-digest.sh deploy/scripts/fpm-pool-size.sh deploy/scripts/install-ops.sh \
             deploy/scripts/batch-b.sh deploy/scripts/cloudflare-origin-lock.sh deploy/cloudflare/cache-hit-ratio.sh tools/load/refuse-production.sh \
             deploy/tests/tree-split.sh deploy/tests/meili-snapshot-path.sh
+
+      # A stray non-UTF-8 byte in a workflow broke a deploy once; the runner
+      # rejects such a file only when it is read.
+      - name: Tracked .github and deploy files are valid UTF-8
+        run: |
+          git ls-files -z -- .github deploy > "$RUNNER_TEMP/utf8-files"
+          [ "$(tr -cd '\0' < "$RUNNER_TEMP/utf8-files" | wc -c)" -gt 0 ] || { echo "git ls-files listed nothing"; exit 1; }
+          bad=0
+          while IFS= read -r -d '' f; do
+            iconv -f UTF-8 -t UTF-8 "$f" > /dev/null 2>&1 || { echo "Not valid UTF-8: $f"; bad=1; }
+          done < "$RUNNER_TEMP/utf8-files"
+          exit "$bad"
 
       - name: Bash syntax
         run: for f in deploy/scripts/*.sh deploy/tests/*.sh deploy/cloudflare/*.sh tools/load/*.sh; do bash -n "$f"; done

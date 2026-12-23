@@ -11,7 +11,7 @@
 | TCP 110, 143 | Cleartext POP3 / IMAP (dovecot) | Passwords travel in the clear. Mail clients use 993/995; cPanel webmail talks to dovecot over loopback, which is accepted first. |
 | TCP + UDP 111 | rpcbind | No NFS on the box, so nothing uses it; it is also disabled (see Install). |
 
-Left open on purpose: 22 (SSH, deploys), 80/443 (the site), 993/995 (IMAPS/POP3S), 25/465/587 (SMTP), and the cPanel/WHM ports 2082/2083/2086/2087, which the owner uses for the hosting panel.
+Left open on purpose: 22 (SSH, deploys), 80/443 (the site), 993/995 (IMAPS/POP3S), 25/465/587 (SMTP), and the cPanel/WHM ports 2082/2083/2086/2087, which the owner uses for the hosting panel, and the cPanel webmail ports 2095 (cleartext) and 2096 (TLS). Webmail on 2095 is plain HTTP; closing it needs the owner's approval like the mail ports above.
 
 ## Why a separate table
 

@@ -7,6 +7,7 @@ on:
       - 'qbazaar-api/**'
       - 'deploy/**'
       - '.github/workflows/deploy-api.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch: {}
 
 # One run per side at a time. The API and web runs may overlap; the lock on the
