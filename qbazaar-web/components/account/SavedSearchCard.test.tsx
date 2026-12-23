@@ -15,7 +15,7 @@ import { renderWithClient } from '@/components/orders/test-utils';
 import { SavedSearchCard } from './SavedSearchCard';
 import type { SlugLabels } from './useSlugLabels';
 
-const labels = {} as SlugLabels;
+const labels: SlugLabels = { category: (slug) => slug ?? '', location: (slug) => slug ?? '' };
 
 function search(alertsEnabled: boolean): SavedSearch {
   return {
