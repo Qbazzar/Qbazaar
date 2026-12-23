@@ -181,6 +181,7 @@ describe('refreshes made by the web app server', function (): void {
 describe('record checks made by the web server', function (): void {
     beforeEach(function (): void {
         config([
+            'qbazaar.auth.web_proxy_key' => 'web-proxy-test-key',
             'qbazaar.api.guest_requests_per_minute' => 1,
             'qbazaar.api.web_app_requests_per_minute' => 2,
         ]);
