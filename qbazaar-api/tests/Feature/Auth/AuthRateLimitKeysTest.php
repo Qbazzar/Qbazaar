@@ -197,6 +197,15 @@ describe('record checks made by the web server', function (): void {
         getJson('/api/v1/categories/tree')->assertOk();
     });
 
+    it('are keyed on the forwarded visitor address when one comes with the key', function (): void {
+        $from = fn (string $ip): array => ['X-Web-Proxy-Key' => 'web-proxy-test-key', 'X-Web-Client-IP' => $ip];
+
+        getJson('/api/v1/categories/no-such-slug', $from('203.0.113.7'))->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', $from('203.0.113.7'))->assertStatus(429);
+        getJson('/api/v1/categories/no-such-slug', $from('203.0.113.8'))->assertNotFound();
+        getJson('/api/v1/categories/no-such-slug', ['X-Web-Proxy-Key' => 'web-proxy-test-key'])->assertNotFound();
+    });
+
     it('stay in the shared guest bucket without the right key', function (string $presented): void {
         $headers = $presented === '' ? [] : ['X-Web-Proxy-Key' => $presented];
 

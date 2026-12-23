@@ -183,8 +183,17 @@ describe('fetchApiRecord', () => {
     }
   });
 
+  it('is missing when the API throttles the check, so a slug it could not verify is never rendered', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: false }, { status: 429 })));
+
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: true });
+  });
+
   it('is not missing when the API fails or does not answer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 500 })));
+    await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 503 })));
     await expect(fetchApiRecord('/api/v1/ads/1', 'AD_001')).resolves.toEqual({ data: null, missing: false });
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));

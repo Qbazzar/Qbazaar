@@ -157,8 +157,11 @@ export async function fetchApiRecord<T>(
     asWebServer: true,
   });
 
-  // A bare 404 (unknown route, a proxy during a deploy) says nothing about this record.
-  return { data: json?.data ?? null, missing: status === 404 && errorCode === notFoundCode };
+  // A bare 404 (unknown route, a proxy during a deploy) says nothing about this record. A 429
+  // means the API's bucket for these checks is full, i.e. a flood of made-up slugs: a slug that
+  // could not be checked is not served as a page. Other failures stay open so an outage is not a 404.
+  const missing = status === 429 || (status === 404 && errorCode === notFoundCode);
+  return { data: json?.data ?? null, missing };
 }
 
 /** `fetchApiJson` unwrapped from the `{ success, data }` envelope. */
