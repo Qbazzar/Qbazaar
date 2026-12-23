@@ -358,7 +358,7 @@ Route::prefix('uploads')
 //   All endpoints are cached at the controller level (see Reference\*).
 Route::prefix('categories')
     ->name('api.v1.categories.')
-    ->middleware('throttle:api')
+    ->middleware([TrustWebAppClientAddress::class, 'throttle:api'])
     ->group(function (): void {
         Route::get('tree', [CategoryController::class, 'tree'])->name('tree');
         Route::get('main', [CategoryController::class, 'main'])->name('main');
@@ -397,7 +397,7 @@ Route::prefix('locations')
 //     GET    /account/ads              — caller's own ads (optional ?status=)
 Route::prefix('ads')
     ->name('api.v1.ads.')
-    ->middleware('throttle:api')
+    ->middleware([TrustWebAppClientAddress::class, 'throttle:api'])
     ->group(function (): void {
         Route::get('/', [AdController::class, 'index'])->name('index');
 
@@ -708,7 +708,7 @@ Route::prefix('users')
     ->group(function (): void {
         // Public — no auth needed
         Route::get('/{user}/public-profile', PublicProfileController::class)
-            ->middleware('throttle:api')
+            ->middleware([TrustWebAppClientAddress::class, 'throttle:api'])
             ->name('public-profile');
 
         Route::get('/{user}/ads', UserAdsController::class)
@@ -749,7 +749,7 @@ Route::prefix('pages')->name('api.v1.pages.')->middleware('throttle:api')->group
 });
 
 // ── Sprint 12 — Help Center (public) ───────────────────────────────────────
-Route::prefix('help')->name('api.v1.help.')->middleware('throttle:api')->group(function (): void {
+Route::prefix('help')->name('api.v1.help.')->middleware([TrustWebAppClientAddress::class, 'throttle:api'])->group(function (): void {
     Route::get('/categories', [HelpController::class, 'categories'])->name('categories');
     Route::get('/categories/{slug}', [HelpController::class, 'categoryShow'])->name('categories.show');
     Route::get('/articles/{slug}', [HelpController::class, 'articleShow'])->name('articles.show');
