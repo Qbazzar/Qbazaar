@@ -8,9 +8,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
-    ignore:
-      - dependency-name: 'livewire/livewire'
-        update-types: ['version-update:semver-major']
     groups:
       php-dependencies:
         patterns: ['*']
@@ -25,10 +22,9 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
+      # Follows the production runtime (Node 24 LTS), not the newest Node release.
       - dependency-name: '@types/node'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@hookform/resolvers'
-        update-types: ['version-update:semver-major']
+        versions: ['>=25']
       - dependency-name: 'isomorphic-dompurify'
         update-types: ['version-update:semver-major']
       - dependency-name: 'firebase'
