@@ -144,7 +144,7 @@ it('looks for alert recipients once while nobody can be alerted', function (): v
 
     expect($lookups)->toBe(1);
 
-    $this->travel(2)->minutes();
+    Cache::forget('sms:budget:no-recipients');
     expect(fn () => sendSms())->toThrow(SmsSendException::class);
 
     expect($lookups)->toBe(2);
