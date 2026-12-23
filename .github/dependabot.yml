@@ -11,8 +11,6 @@ updates:
     ignore:
       - dependency-name: 'livewire/livewire'
         update-types: ['version-update:semver-major']
-      - dependency-name: 'spatie/laravel-permission'
-        update-types: ['version-update:semver-major']
     groups:
       php-dependencies:
         patterns: ['*']
@@ -32,8 +30,6 @@ updates:
       - dependency-name: '@hookform/resolvers'
         update-types: ['version-update:semver-major']
       - dependency-name: 'isomorphic-dompurify'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'react-easy-crop'
         update-types: ['version-update:semver-major']
       - dependency-name: 'firebase'
         update-types: ['version-update:semver-major']
