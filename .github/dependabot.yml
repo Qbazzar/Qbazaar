@@ -29,8 +29,6 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
-      - dependency-name: 'vitest'
-        update-types: ['version-update:semver-major']
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
       - dependency-name: '@hookform/resolvers'
@@ -38,10 +36,6 @@ updates:
       - dependency-name: 'isomorphic-dompurify'
         update-types: ['version-update:semver-major']
       - dependency-name: 'react-easy-crop'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@testing-library/jest-dom'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'happy-dom'
         update-types: ['version-update:semver-major']
       - dependency-name: 'firebase'
         update-types: ['version-update:semver-major']
@@ -51,6 +45,9 @@ updates:
       - dependency-name: 'react-dom'
         update-types: ['version-update:semver-minor']
     groups:
+      # Listed first so the test runner and DOM packages move together in their own PR.
+      web-test-stack:
+        patterns: ['vitest', '@vitest/*', 'happy-dom', '@testing-library/*']
       web-dependencies:
         patterns: ['*']
 
