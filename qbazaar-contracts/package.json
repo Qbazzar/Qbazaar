@@ -10,6 +10,6 @@
   },
   "devDependencies": {
     "@stoplight/prism-cli": "^5.16.0",
-    "@redocly/cli": "^2.97.0"
+    "@redocly/cli": "^2.98.0"
   }
 }
