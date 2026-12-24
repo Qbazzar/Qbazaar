@@ -42,7 +42,7 @@ it('sends a strict script policy with the login page', function (): void {
     expect($nonce)->not->toBe('')
         ->and($response->headers->get('Content-Security-Policy'))->toBe(
             "script-src 'self' 'nonce-{$nonce}' 'strict-dynamic'; object-src 'none'; base-uri 'self'; "
-            . "form-action 'self' https://web.example.test; frame-ancestors 'self'"
+            . "form-action 'self' https://web.example.test; frame-ancestors 'self'",
         );
 });
 
