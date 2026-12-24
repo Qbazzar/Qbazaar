@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Node resolves the sanitizer's jsdom build, the one server rendering of /p/[slug] and help articles uses.
+// Node resolves the sanitizer's jsdom build, the one server rendering of /p/[slug] uses; help articles sanitize in the browser.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -21,6 +21,7 @@ describe('MarkdownContent', () => {
     ['tables', '<table><thead><tr><th>Plan</th></tr></thead><tbody><tr><td colspan="2">Free</td></tr></tbody></table>'],
     ['images', '<p><img src="https://example.com/fees.png" alt="Fee table"></p>'],
     ['direction and non-breaking spaces', '<p dir="rtl">مرحبا&nbsp;بكم</p>'],
+    ['alignment, language and list start', '<p style="text-align: center" lang="ar">x</p><ol start="3"><li><a href="/p/terms" title="Terms" rel="noopener noreferrer nofollow">y</a></li></ol>'],
   ])('keeps %s unchanged', (_label, html) => {
     expect(sanitized(html)).toBe(html);
   });
@@ -51,6 +52,9 @@ describe('MarkdownContent', () => {
     ['embedded objects', '<p>Hi</p><object data="x.swf"></object><embed src="x.swf">', '<p>Hi</p>'],
     ['SVG, which the HTML profile excludes', '<p>Hi</p><svg><circle r="1"></circle></svg>', '<p>Hi</p>'],
     ['comments', '<p>Hi</p><!-- internal -->', '<p>Hi</p>'],
+    ['data: links', '<a href="data:text/html,x">x</a>', '<a>x</a>'],
+    ['vbscript: links', '<a href="vbscript:steal()">x</a>', '<a>x</a>'],
+    ['meta and base', '<p>Hi</p><base href="https://example.com/"><meta http-equiv="refresh" content="0">', '<p>Hi</p>'],
   ])('strips %s', (_label, html, expected) => {
     expect(sanitized(html)).toBe(expected);
   });
