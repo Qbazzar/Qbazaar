@@ -94,9 +94,9 @@ const CANARIES: Canary[] = [
     minSeverity: WARN,
     code: `
       import { useMemo } from 'react';
-      export function Canary({ first, second }: { first: number; second: number }) {
-        const pair = useMemo(() => [first, second], [first]);
-        return <p>{pair.join()}</p>;
+      export function Canary({ list, match }: { list: string[]; match: (item: string) => boolean }) {
+        const kept = useMemo(() => list.filter(match), [list]);
+        return <output data-items={kept} />;
       }
     `,
   },
