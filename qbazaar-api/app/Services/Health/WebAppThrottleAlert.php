@@ -9,6 +9,7 @@ use App\Jobs\Health\AlertWebAppThrottledJob;
 use App\Models\User;
 use App\Notifications\Admin\WebAppThrottledNotification;
 use App\Services\Admin\StaffDirectory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,6 +27,11 @@ class WebAppThrottleAlert
     public const string COUNTER_KEY = 'api:web-app-throttled';
 
     public const int WINDOW_SECONDS = 600;
+
+    private const string MAIL_COOLDOWN_KEY = 'api:web-app-throttled:mailed';
+
+    /** A flood must not eat the mail quota that sign-in codes and password resets share. */
+    private const int MAIL_COOLDOWN_SECONDS = 21600;
 
     /** Lets the count build up before anyone reads it. */
     private const int REPORT_DELAY_SECONDS = 60;
@@ -60,6 +66,8 @@ class WebAppThrottleAlert
             return;
         }
 
-        Notification::send($recipients, new WebAppThrottledNotification($rejected, $limit, $since));
+        $withMail = Cache::add(self::MAIL_COOLDOWN_KEY, true, now()->addSeconds(self::MAIL_COOLDOWN_SECONDS));
+
+        Notification::send($recipients, new WebAppThrottledNotification($rejected, $limit, $since, $withMail));
     }
 }

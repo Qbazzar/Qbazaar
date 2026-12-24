@@ -23,6 +23,7 @@ class WebAppThrottledNotification extends Notification implements ShouldQueue
         public readonly int $rejected,
         public readonly int $limit,
         public readonly string $since,
+        public readonly bool $withMail = true,
     ) {}
 
     /**
@@ -30,7 +31,7 @@ class WebAppThrottledNotification extends Notification implements ShouldQueue
      */
     public function via(mixed $notifiable): array
     {
-        return ['database', 'mail'];
+        return $this->withMail ? ['database', 'mail'] : ['database'];
     }
 
     public function toMail(mixed $notifiable): MailMessage
