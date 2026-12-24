@@ -1277,6 +1277,11 @@ return [
         'purpose' => ['otp' => 'Verification code', 'device_check' => 'New-device check', 'test' => 'Admin test'],
     ],
 
+    'web_app_throttle_alert' => [
+        'title' => 'The website is being throttled by the API',
+        'body' => 'The API rejected :count of the web server\'s own requests since :time (Qatar time), over the limit of :limit per minute. Visitors are seeing 404 on pages that exist. Check for a crawler, or raise API_WEB_APP_REQUESTS_PER_MINUTE.',
+    ],
+
     'sms_budget_alert' => [
         'title' => 'Daily SMS budget reached',
         'body' => 'The platform sent :budget text messages today and has stopped sending until tomorrow. Check the SMS log, then raise the budget in Settings if the volume is genuine.',

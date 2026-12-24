@@ -27,6 +27,7 @@ use App\Services\Ads\Views\DatabaseAdViewCounter;
 use App\Services\Ads\Views\RedisAdViewCounter;
 use App\Services\Auth\AuthRateLimiters;
 use App\Services\Deals\DealStageRecorder;
+use App\Services\Health\WebAppThrottleAlert;
 use App\Services\Mailbox\InboxProvider;
 use App\Services\Mailbox\ResendInboxProvider;
 use App\Services\Moderation\ModerationRulesService;
@@ -41,6 +42,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Database\SQLiteConnection;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Channels\DatabaseChannel;
 use Illuminate\Support\Facades\Event;
@@ -209,10 +211,24 @@ class AppServiceProvider extends ServiceProvider
     private function guestApiLimit(Request $request): Limit
     {
         if ($request->attributes->get(TrustWebAppClientAddress::SERVER_ATTRIBUTE) === true) {
-            return Limit::perMinute((int) config('qbazaar.api.web_app_requests_per_minute'))->by('api-web-app');
+            return $this->webAppLimit();
         }
 
         return Limit::perMinute((int) config('qbazaar.api.guest_requests_per_minute'))->by('api-guest:' . $request->ip());
+    }
+
+    /** Throws rather than returns a response, so the 429 stays the framework's own. */
+    private function webAppLimit(): Limit
+    {
+        $limit = (int) config('qbazaar.api.web_app_requests_per_minute');
+
+        return Limit::perMinute($limit)->by('api-web-app')->response(
+            function (Request $request, array $headers) use ($limit): never {
+                $this->app->make(WebAppThrottleAlert::class)->recordRejection($limit);
+
+                throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
+            },
+        );
     }
 
     /**
