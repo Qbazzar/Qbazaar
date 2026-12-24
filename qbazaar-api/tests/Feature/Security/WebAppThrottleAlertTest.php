@@ -15,8 +15,11 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\seed;
+use function Pest\Laravel\travel;
 
 uses(RefreshDatabase::class);
 
@@ -30,6 +33,10 @@ beforeEach(function (): void {
     ]);
 });
 
+/**
+ * @param  array<string, string>  $headers
+ * @return TestResponse<Response>
+ */
 function recordCheck(array $headers = ['X-Web-Proxy-Key' => 'web-proxy-test-key']): TestResponse
 {
     return getJson('/api/v1/categories/no-such-slug', $headers);
@@ -66,7 +73,7 @@ it('alerts again once the window has passed', function (): void {
     recordCheck();
     recordCheck()->assertStatus(429);
 
-    $this->travel(WebAppThrottleAlert::WINDOW_SECONDS + 1)->seconds();
+    travel(WebAppThrottleAlert::WINDOW_SECONDS + 1)->seconds();
 
     recordCheck()->assertNotFound();
     recordCheck()->assertStatus(429);
@@ -83,14 +90,16 @@ it('stays quiet when an ordinary guest is throttled', function (): void {
 
 it('tells the super admins how many requests were rejected', function (): void {
     Notification::fake();
-    $this->seed(RolesAndPermissionsSeeder::class);
+    seed(RolesAndPermissionsSeeder::class);
     $admin = User::factory()->create()->assignRole('super_admin');
     $customer = User::factory()->create();
 
     recordCheck();
     recordCheck();
     recordCheck();
-    app()->call([Queue::pushed(AlertWebAppThrottledJob::class)->sole(), 'handle']);
+    $job = Queue::pushed(AlertWebAppThrottledJob::class)->sole();
+    assert($job instanceof AlertWebAppThrottledJob);
+    $job->handle(app(WebAppThrottleAlert::class));
 
     Notification::assertSentTo(
         $admin,
