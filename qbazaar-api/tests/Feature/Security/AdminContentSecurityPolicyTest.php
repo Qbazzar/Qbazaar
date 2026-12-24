@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 
 use function Pest\Laravel\actingAs;
@@ -67,7 +68,7 @@ it('puts the header nonce on every script of the panel pages', function (string 
     expect($nonce)->not->toBe('')
         ->and($scripts[0])->not->toBeEmpty()
         ->and(preg_grep('/nonce="' . preg_quote($nonce, '/') . '"/', $scripts[0], PREG_GREP_INVERT))->toBe([])
-        ->and($html)->not->toMatch('/<[a-z][^<>]*\son[a-z]+\s*=/i')
+        ->and($html)->not->toMatch('/\son[a-z]+\s*=\s*["\']/i')
         ->and($html)->not->toContain('javascript:');
 })->with([
     'dashboard' => '/admin',
@@ -98,7 +99,7 @@ it('leaves no admin template with a script the policy would block', function ():
         $path = $file->getRelativePathname();
 
         expect(preg_match($unnonced, $source))->toBe(0, $path)
-            ->and(preg_match('/<[a-z][^<>]*\son[a-z]+\s*=/i', $source))->toBe(0, $path)
+            ->and(preg_match('/\son[a-z]+\s*=\s*["\']/i', $source))->toBe(0, $path)
             ->and(stripos($source, 'javascript:'))->toBeFalse($path);
     }
 });
@@ -146,14 +147,20 @@ it('puts the nonce on built tags and their module preloads', function (): void {
         ->and(tagsWithoutNonce($html, '/<link\b[^>]*rel="modulepreload"[^>]*>/i', $policy))->toBe([]);
 });
 
-it('enforces for any mode that is not a known way to relax it', function (string $mode): void {
+it('enforces for any mode that is not a known way to relax it', function (mixed $mode): void {
     config(['qbazaar.admin.csp_mode' => $mode]);
 
     $response = get('/admin/login')->assertOk();
 
     expect($response->headers->get('Content-Security-Policy'))->toContain("'strict-dynamic'")
         ->and($response->headers->get('Content-Security-Policy-Report-Only'))->toBeNull();
-})->with(['empty' => '', 'unknown' => 'enforced', 'misspelt' => 'report_only']);
+})->with([
+    'empty' => [''],
+    'unknown' => ['enforced'],
+    'misspelt' => ['report_only'],
+    'null' => [null],
+    'false' => [false],
+]);
 
 it('allows forms to end on the web app only when its origin is usable', function (string $webUrl, string $expected): void {
     config(['qbazaar.web_url' => $webUrl]);
@@ -165,19 +172,29 @@ it('allows forms to end on the web app only when its origin is usable', function
     'no scheme' => ['web.example.test', "form-action 'self';"],
 ]);
 
-it('only reports violations in report-only mode', function (): void {
-    config(['qbazaar.admin.csp_mode' => 'report-only']);
+it('only reports violations in report-only mode', function (string $mode): void {
+    config(['qbazaar.admin.csp_mode' => $mode]);
 
     $response = get('/admin/login')->assertOk();
 
     expect($response->headers->get('Content-Security-Policy'))->toBe("frame-ancestors 'self'")
         ->and($response->headers->get('Content-Security-Policy-Report-Only'))->toContain("'strict-dynamic'");
-});
+})->with(['report-only', 'Report-Only', ' Report-Only ']);
 
-it('can be switched off', function (): void {
-    config(['qbazaar.admin.csp_mode' => 'off']);
+it('can be switched off', function (string $mode): void {
+    config(['qbazaar.admin.csp_mode' => $mode]);
 
     $response = get('/admin/login')->assertOk();
+
+    expect($response->headers->get('Content-Security-Policy'))->toBe("frame-ancestors 'self'")
+        ->and($response->headers->get('Content-Security-Policy-Report-Only'))->toBeNull();
+})->with(['off', ' OFF ']);
+
+// Pulse, Horizon, Telescope and Swagger run inline scripts of their own.
+it('keeps the old policy on HTML outside the panel', function (): void {
+    Route::get('/csp-outside-panel', fn () => response('<p>outside</p>', 200, ['Content-Type' => 'text/html']));
+
+    $response = get('/csp-outside-panel')->assertOk();
 
     expect($response->headers->get('Content-Security-Policy'))->toBe("frame-ancestors 'self'")
         ->and($response->headers->get('Content-Security-Policy-Report-Only'))->toBeNull();

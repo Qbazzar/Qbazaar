@@ -27,7 +27,7 @@ scenario(
 
     await ctx.step('Sign in', () => signInAdmin(staff));
     await ctx.step('The policy is enforced and reported: an inline handler added to the page does not run', () => probePolicy(staff, ctx.cspViolations));
-    await ctx.step('Dashboard: chart tooltip, donut legend, bell, narrow-screen drawer', () => dashboard(staff));
+    await ctx.step('Dashboard: chart tooltip, donut legend, inbox link, narrow-screen drawer', () => dashboard(staff));
     await ctx.step('A new page: editor, date picker, save, toast and its close button', () => createPageThenDelete(staff));
     await ctx.step('A new help article: the editor works', () => typeInEditor(staff, '/admin/help-articles/create'));
     await ctx.step('A member: tabs, row menu, impersonation in a new tab', () => memberScreen(staff));
@@ -46,6 +46,7 @@ scenario(
 
 /** Proves the collector sees a violation, so an empty list at the end means something. */
 async function probePolicy(staff: Actor, violations: string[]): Promise<void> {
+  expect(violations, 'nothing was blocked before the probe').toEqual([]);
   await staff.page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<button id="csp-probe" onclick="window.cspProbe=1">probe</button>'));
   await staff.page.locator('#csp-probe').click({ force: true });
   await expect.poll(() => violations.filter((line) => line.includes('CSP-VIOLATION script-src')).length).toBeGreaterThan(0);
@@ -208,19 +209,19 @@ function mailStandIn(calls: string[]): http.Server {
 
 /** Turns the mailbox on only for this step, so no other screen of the run calls it. */
 function mailboxSetting(statement: string): void {
-  execFileSync('php', ['artisan', 'tinker', `--execute=${statement}`], { cwd: process.env.ACCEPTANCE_API_DIR, stdio: 'ignore' });
+  execFileSync('php', ['artisan', 'tinker', `--execute=${statement}`], { cwd: process.env.ACCEPTANCE_API_DIR, stdio: 'pipe' });
 }
 
 async function supportMail(staff: Actor): Promise<void> {
   const { page } = staff;
   const calls: string[] = [];
   const server = mailStandIn(calls);
-  await new Promise<void>((resolve) => server.listen(8025, '127.0.0.1', resolve));
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(8025, '127.0.0.1', resolve));
   const setting = 'App\\Enums\\IntegrationSetting::RESEND_INBOX_ID';
   const store = 'app(App\\Services\\Settings\\IntegrationSettings::class)';
-  mailboxSetting(`${store}->put(${setting}, 'acceptance-inbox', App\\Models\\User::findOrFail('${account('admin').id}'));`);
 
   try {
+    mailboxSetting(`${store}->put(${setting}, 'acceptance-inbox', App\\Models\\User::findOrFail('${account('admin').id}'));`);
     const marked = page.waitForResponse((response) => response.url().endsWith('/admin/mail/thread-1/read'));
     await staff.gotoApiPage('/admin/mail/thread-1');
     expect((await marked).status()).toBe(204);
@@ -229,7 +230,10 @@ async function supportMail(staff: Actor): Promise<void> {
     await expect(page.frameLocator('iframe[srcdoc]').getByText('Hello from the acceptance run')).toBeVisible();
     await staff.shot('support mail with its message');
   } finally {
-    mailboxSetting(`${store}->forget(${setting});`);
-    server.close();
+    try {
+      mailboxSetting(`${store}->forget(${setting});`);
+    } finally {
+      server.close();
+    }
   }
 }
