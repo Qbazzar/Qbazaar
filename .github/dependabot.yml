@@ -18,15 +18,12 @@ updates:
       interval: weekly
     open-pull-requests-limit: 3
     ignore:
+      # TS 7 waits for typescript-eslint, which rejects it and needs the classic compiler API.
       - dependency-name: 'typescript'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'eslint'
-        update-types: ['version-update:semver-major']
+        versions: ['>=7']
       # Follows the production runtime (Node 24 LTS), not the newest Node release.
       - dependency-name: '@types/node'
         versions: ['>=25']
-      - dependency-name: 'firebase'
-        update-types: ['version-update:semver-major']
     groups:
       # Listed first so the test runner and DOM packages move together in their own PR.
       web-test-stack:
@@ -37,7 +34,8 @@ updates:
       web-dependencies:
         patterns: ['*']
         # The HTML sanitizer is reviewed on its own, never inside a bulk bump.
-        exclude-patterns: ['isomorphic-dompurify']
+        # ESLint, firebase and TypeScript come one at a time: each major needs its own CI pass.
+        exclude-patterns: ['isomorphic-dompurify', 'eslint', 'firebase', 'typescript']
 
   - package-ecosystem: npm
     directory: /qbazaar-contracts
