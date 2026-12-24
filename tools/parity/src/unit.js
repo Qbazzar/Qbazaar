@@ -6,6 +6,7 @@ const { pairDescendants, isUserData } = require('./matching');
 const { compareIcon, pairIcons } = require('./icons');
 const { arabicFontRule, flagRule, flagFontRule, sameFaces, listPlaceRule } = require('./accepted');
 const { diffImages, cropOf, isRound, maskRoundPair, paintOffset, alignCrop } = require('./pixels');
+const { RATIO_THRESHOLD } = require('./ratios');
 const path = require('path');
 const fs = require('fs');
 
@@ -276,6 +277,11 @@ class UnitComparer {
       ref: `${state} changes ${refChange.join(', ')}`, target: `${state} changes nothing` });
   }
 
+  measure(component, { ratio, diffPixels, totalPixels }) {
+    const state = this.stateLabel || 'default';
+    this.findings.measure({ ...this.base, component, state, ratio, diffPixels, totalPixels, threshold: RATIO_THRESHOLD, pass: ratio < RATIO_THRESHOLD });
+  }
+
   async pixelDiff(unit, outDir) {
     let [a, b] = await Promise.all([cropOf(this.ref.page, unit.refSel, unit.mask), cropOf(this.target.page, unit.tgtSel, unit.mask)]);
     if (!a || !b) return;
@@ -290,7 +296,8 @@ class UnitComparer {
     fs.writeFileSync(path.join(dir, `${slug}-ref.png`), a);
     fs.writeFileSync(path.join(dir, `${slug}-target.png`), b);
     const result = await diffImages(a, b, path.join(dir, `${slug}-diff.png`));
-    if (result.ratio < 0.02) return;
+    this.measure(unit.name, result);
+    if (result.ratio < RATIO_THRESHOLD) return;
     if (unit.accepted && unit.accepted.properties.includes('pixel-mismatch')) {
       this.accept(unit.accepted.rule, unit.name, 'default', { property: 'pixel-mismatch', ref: result.size.ref.join('x'), target: result.size.target.join('x') });
       return;

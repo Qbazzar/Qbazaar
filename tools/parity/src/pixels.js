@@ -10,6 +10,8 @@ const PIXEL_THRESHOLD = 0.1;
 const PIXELMATCH_OPTIONS = { threshold: PIXEL_THRESHOLD, includeAA: false, alpha: 0.1, checkerboard: false };
 let pixelmatchLoad;
 const loadPixelmatch = () => (pixelmatchLoad ||= import('pixelmatch').then((m) => m.default));
+// Read from disk: the package's exports map hides its package.json from require.
+const pixelmatchVersion = () => JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve('pixelmatch')), 'package.json'), 'utf8')).version;
 const MASK_COLOUR = '#FF00FF';
 
 function padTo(png, width, height) {
@@ -33,7 +35,7 @@ async function diffImages(refBuffer, targetBuffer, diffPath) {
   const mismatched = pixelmatch(left.data, right.data, diff.data, width, height, PIXELMATCH_OPTIONS);
   fs.mkdirSync(path.dirname(diffPath), { recursive: true });
   fs.writeFileSync(diffPath, PNG.sync.write(diff));
-  return { ratio: mismatched / (width * height), sameSize: a.width === b.width && a.height === b.height, size: { ref: [a.width, a.height], target: [b.width, b.height] } };
+  return { ratio: mismatched / (width * height), diffPixels: mismatched, totalPixels: width * height, sameSize: a.width === b.width && a.height === b.height, size: { ref: [a.width, a.height], target: [b.width, b.height] } };
 }
 
 async function cropOf(page, selector, maskSelectors = []) {
@@ -124,4 +126,4 @@ function maskRoundPair(a, b, bothRound) {
   return [maskCorners(a), maskCorners(b)];
 }
 
-module.exports = { diffImages, cropOf, isRound, maskCorners, maskRoundPair, paintOffset, alignCrop };
+module.exports = { PIXEL_THRESHOLD, pixelmatchVersion, diffImages, cropOf, isRound, maskCorners, maskRoundPair, paintOffset, alignCrop };
