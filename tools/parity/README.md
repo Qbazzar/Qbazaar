@@ -119,6 +119,8 @@ npm run gate -- --target http://localhost:3000 --api http://localhost:8000 --pag
 ```jsonc
 { "meta": {...}, "totals": {...}, "skipped": [{ "what": "...", "reason": "..." }], "referenceOnly": [...],
   "accepted": [{ "rule": "focus-ring", "reason": "...", "count": 52, "pages": [...], "examples": [...] }],
+  "ratios": [{ "key": "en|index|1440|header|default", "ratio": 0.0031, "diffPixels": 357, "totalPixels": 115200,
+               "threshold": 0.02, "pass": true }],   // every pixel crop, passing or not
   "findings": [{
     "id": "a1b2c3d4e5f6",        // stable: page|viewport|locale|component|state|property
     "page": "index", "viewport": 1440, "locale": "en",
@@ -130,6 +132,9 @@ npm run gate -- --target http://localhost:3000 --api http://localhost:8000 --pag
     "diff": "diffs/index/header-1440-diff.png",     // pixel findings
     "note": "..." }] }
 ```
+
+The aggregate CI job writes every leg's `ratios` into one `ratios.json` (artifact `parity-local-ratios`). To compare two
+runs of the same commit (for example two pixelmatch versions): `node scripts/compare-ratios.js <a/ratios.json> <b/ratios.json>`.
 
 How a fix agent should use it:
 

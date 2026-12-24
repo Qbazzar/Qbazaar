@@ -11,6 +11,7 @@ const { selectPages, referenceOnly, writeSkipReason } = require('./pages');
 const { auditPage } = require('./audit');
 const { Findings } = require('./findings');
 const { writeReports } = require('./report');
+const { pixelmatchVersion, PIXEL_THRESHOLD } = require('./pixels');
 const { runScenario } = require('./scenarios');
 const { runFlows } = require('./flows');
 const { loadIconNamer } = require('./iconLibrary');
@@ -99,10 +100,10 @@ async function main() {
     await env.browser.close().catch(() => {});
   }
   skipped.push(...env.warnings.map((w) => ({ ...w, reason: `warning: ${w.reason}` })));
-  const meta = { target: config.target, reference: config.reference, locale: config.locale, viewports: config.viewports.map((v) => v.width), finishedAt: new Date().toISOString() };
+  const meta = { target: config.target, reference: config.reference, locale: config.locale, viewports: config.viewports.map((v) => v.width), finishedAt: new Date().toISOString(), pixelmatch: pixelmatchVersion(), colourThreshold: PIXEL_THRESHOLD };
   const totals = writeReports(config.out, {
     meta, findings: confirmation ? confirmation.findings : findings.list, accepted: findings.accepted, skipped, referenceOnly: referenceOnly(),
-    compared: summary.compared, coverage: coverage(require('../targets.json'), env.swept),
+    compared: summary.compared, coverage: coverage(require('../targets.json'), env.swept), ratios: findings.ratios,
     ...(confirmation ? { unconfirmed: confirmation.unconfirmed, confirmation: confirmation.summary } : {}),
   });
   fs.writeFileSync(path.join(config.out, 'network-failures.json'), `${JSON.stringify(failures(), null, 2)}\n`);

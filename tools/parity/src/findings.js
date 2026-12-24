@@ -1,5 +1,6 @@
 // Finding records: stable ids, severity and the category taxonomy of the report.
 const crypto = require('crypto');
+const { ratioKey } = require('./ratios');
 const { categoryOf, severityOf } = require('./props');
 
 const CATEGORIES = ['typography', 'colour', 'spacing', 'states', 'motion', 'behaviour', 'icons', 'flows', 'pixels', 'missing', 'rtl'];
@@ -26,7 +27,7 @@ function stableId(parts) {
 }
 
 class Findings {
-  constructor() { this.list = []; this.seen = new Set(); this.acceptedByRule = new Map(); }
+  constructor() { this.list = []; this.seen = new Set(); this.acceptedByRule = new Map(); this.ratios = []; this.measured = new Map(); }
 
   add(f) {
     const record = {
@@ -39,6 +40,14 @@ class Findings {
     this.seen.add(record.id);
     this.list.push(record);
     return record;
+  }
+
+  /** Keeps one pixel measurement, passing or not; a crop measured again gets "#2", so two runs pair row by row. */
+  measure(row) {
+    const key = ratioKey(row);
+    const times = (this.measured.get(key) || 0) + 1;
+    this.measured.set(key, times);
+    this.ratios.push({ key: times > 1 ? `${key}#${times}` : key, ...row });
   }
 
   /** Counts one occurrence of an accepted difference. */

@@ -8,6 +8,7 @@ const path = require('path');
 const { parseArgs } = require('../src/config');
 const { judgeGate } = require('../src/ci');
 const { mergeRuns } = require('./merge-reports');
+const { writeRatios } = require('../src/ratios');
 
 const [legsDir, outDir] = process.argv.slice(2);
 const args = parseArgs(process.argv.slice(2));
@@ -26,6 +27,9 @@ const baseline = args.baseline ? JSON.parse(fs.readFileSync(String(args.baseline
 const byLocale = new Map();
 for (const leg of legs.filter((l) => l.report)) byLocale.set(leg.report.meta.locale, [...(byLocale.get(leg.report.meta.locale) || []), legDir(leg.id)]);
 for (const [locale, dirs] of byLocale) mergeRuns(path.join(outDir, locale), dirs);
+
+// Every leg's pixel measurements in one table, so two runs can be compared (scripts/compare-ratios.js).
+writeRatios(path.join(outDir, 'ratios.json'), legs.map((leg) => leg.report).filter(Boolean));
 
 // --title / --baseline-name / --require-coverage: the local-stack job names itself and its own baseline, and fails when a
 // leg lost pages (demo login failed, a phase stopped, a capture broke); the production job passes none of them.
