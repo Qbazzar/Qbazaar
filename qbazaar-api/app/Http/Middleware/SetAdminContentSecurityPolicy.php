@@ -18,15 +18,16 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SetAdminContentSecurityPolicy
 {
-    public const ENFORCE = 'enforce';
+    public const OFF = 'off';
 
     public const REPORT_ONLY = 'report-only';
 
     public function handle(Request $request, Closure $next): Response
     {
-        $mode = (string) config('qbazaar.admin.csp_mode');
+        // Anything but the two named modes enforces, so a typo never drops the policy.
+        $mode = strtolower(trim((string) config('qbazaar.admin.csp_mode')));
 
-        if (! in_array($mode, [self::ENFORCE, self::REPORT_ONLY], true) || ! $request->is('admin', 'admin/*')) {
+        if ($mode === self::OFF || ! $request->is('admin', 'admin/*')) {
             return $next($request);
         }
 

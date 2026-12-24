@@ -170,6 +170,10 @@ export class Actor {
 export class ScenarioContext {
   readonly actors: Actor[] = [];
   readonly violations: string[] = [];
+  /** What the browser refused under a Content Security Policy, from every page and popup. */
+  readonly cspViolations: string[] = [];
+  /** Uncaught script errors; only the scenarios that ask for it fail on them. */
+  readonly pageErrors: string[] = [];
   readonly sessionLost: Array<{ actor: string; url: string; at: string; recent401s: unknown[]; recentFailedAnswers: unknown[] }> = [];
   private shots = 0;
 
@@ -213,10 +217,23 @@ export class ScenarioContext {
     });
     await context.addCookies([{ name: 'NEXT_LOCALE', value: locale, url: WEB_URL }]);
     await this.guardOrigins(context);
+    await this.watchScripts(name, context);
     const page = await context.newPage();
     const actor = new Actor(name, page, context, accountKey ? account(accountKey) : null, locale, this);
     this.actors.push(actor);
     return actor;
+  }
+
+  private async watchScripts(name: string, context: BrowserContext): Promise<void> {
+    await context.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        console.error(`CSP-VIOLATION ${event.violatedDirective} ${event.blockedURI}`);
+      });
+    });
+    context.on('console', (message) => {
+      if (message.type() === 'error' && /CSP-VIOLATION|Content Security Policy/.test(message.text())) this.cspViolations.push(`${name}: ${message.text()}`);
+    });
+    context.on('weberror', (failure) => this.pageErrors.push(`${name}: ${failure.error().message}`));
   }
 
   /** Only the local stack is reachable; a call to production is aborted and fails the scenario. */
@@ -334,6 +351,7 @@ export function scenario(meta: ScenarioMeta, body: (ctx: ScenarioContext) => Pro
         await body(ctx);
         expect(ctx.violations, 'the scenario must never reach production').toEqual([]);
         expect(ctx.serverErrors(), 'the API must never answer with a server error (5xx)').toEqual([]);
+        expect(ctx.cspViolations, 'no page may break its Content Security Policy').toEqual([]);
       } catch (error) {
         await ctx.captureFailure();
         throw error;

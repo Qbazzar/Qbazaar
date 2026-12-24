@@ -26,6 +26,11 @@ on:
       - 'qbazaar-web/components/**'
       - 'qbazaar-web/app/**'
       - 'qbazaar-web/i18n/**'
+      # The staff screens and the script policy they run under.
+      - 'qbazaar-api/resources/views/**'
+      - 'qbazaar-api/resources/js/**'
+      - 'qbazaar-api/app/Http/Middleware/**'
+      - 'qbazaar-api/bootstrap/app.php'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -81,6 +86,9 @@ jobs:
       SCOUT_DRIVER: collection
       BROADCAST_CONNECTION: 'null'
       MAIL_MAILER: log
+      # The support mailbox reads a stand-in the staff scenario serves on the runner; no real key exists.
+      RESEND_API_KEY: stand-in-only
+      RESEND_API_URL: http://127.0.0.1:8025
       AD_VIEWS_BUFFER: database
       PULSE_ENABLED: 'false'
       TELESCOPE_ENABLED: 'false'
@@ -108,7 +116,7 @@ jobs:
       # Fail closed before anything is built: every address this job uses must be the runner itself.
       - name: Check that every origin is the local stack
         run: |
-          for value in "$WEB" "$API" "$APP_URL" "$WEB_URL" "$DB_HOST"; do
+          for value in "$WEB" "$API" "$APP_URL" "$WEB_URL" "$DB_HOST" "$RESEND_API_URL"; do
             case "$value" in
               http://localhost:*|http://127.0.0.1:*|127.0.0.1) ;;
               *) echo "::error::$value is not the local stack"; exit 1 ;;
