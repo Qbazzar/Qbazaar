@@ -149,7 +149,7 @@ async function memberScreen(staff: Actor): Promise<void> {
   await expect(menu).not.toHaveAttribute('open', '');
 
   await page.locator('#impersonation-reason').fill('Acceptance check of the sign-in hand-off');
-  await page.locator('#side-actions form[target="_blank"] button').click();
+  await page.locator('form[target="_blank"]').filter({ has: page.locator('#impersonation-reason') }).locator('button[type="submit"]').click();
   const opened = staff.context.waitForEvent('page');
   await page.locator('#qb-confirm button[value="confirm"]:visible').click();
   const tab = await opened;
