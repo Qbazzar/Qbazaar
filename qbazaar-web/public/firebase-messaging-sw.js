@@ -2,8 +2,8 @@
  * Firebase Cloud Messaging service worker — background web push.
  *
  * Service workers can't consume ES modules from npm, so this uses the compat
- * importScripts builds, pinned to the same major.minor.patch as the
- * `firebase` package in package.json (keep them in lockstep when upgrading).
+ * importScripts builds. The pin below must equal the installed `firebase`
+ * version in package-lock.json, so the page and the worker run the same SDK.
  *
  * Service workers also can't read NEXT_PUBLIC_ env, so `lib/push/fcm.ts`
  * forwards the public Firebase config in the registration URL query string
@@ -12,10 +12,10 @@
  * malformed the worker installs as an inert no-op.
  */
 importScripts(
-  'https://www.gstatic.com/firebasejs/12.14.0/firebase-app-compat.js',
+  'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js',
 );
 importScripts(
-  'https://www.gstatic.com/firebasejs/12.14.0/firebase-messaging-compat.js',
+  'https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js',
 );
 
 function readConfigFromQueryString() {
