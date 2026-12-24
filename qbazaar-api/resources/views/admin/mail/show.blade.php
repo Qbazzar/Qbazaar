@@ -78,7 +78,7 @@
 
 @if (! empty($markReadUrl))
     @push('admin-scripts')
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             fetch(@json($markReadUrl, JSON_UNESCAPED_SLASHES), {
                 method: 'POST',
                 credentials: 'same-origin',

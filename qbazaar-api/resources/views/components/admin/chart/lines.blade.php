@@ -114,7 +114,7 @@
 </figure>
 
 @once
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             function el(tag, cls, text) {
                 var node = document.createElement(tag);

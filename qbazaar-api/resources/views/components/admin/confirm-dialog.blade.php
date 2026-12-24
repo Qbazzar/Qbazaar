@@ -12,7 +12,7 @@
     </form>
 </dialog>
 
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
     (function () {
         var dialog = document.getElementById('qb-confirm');
         var message = document.getElementById('qb-confirm-message');

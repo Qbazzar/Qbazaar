@@ -215,7 +215,7 @@
 @endsection
 
 @push('admin-scripts')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var root = document.querySelector('[data-tabs="user-tabs"]');
             if (!root) return;

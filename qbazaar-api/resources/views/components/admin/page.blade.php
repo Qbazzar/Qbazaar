@@ -112,7 +112,7 @@
 @endif
 
 @pushOnce('admin-scripts')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var page = document.querySelector('[data-qb-page]');
             if (!page) return;

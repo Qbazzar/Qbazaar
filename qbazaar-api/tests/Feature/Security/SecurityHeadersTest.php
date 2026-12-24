@@ -25,7 +25,7 @@ it('lets only the API host itself frame the admin pages', function (): void {
     $response = get('/admin/login')->assertOk();
 
     expect($response->headers->get('X-Frame-Options'))->toBe('SAMEORIGIN')
-        ->and($response->headers->get('Content-Security-Policy'))->toBe("frame-ancestors 'self'")
+        ->and($response->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'self'")
         ->and($response->headers->get('X-Content-Type-Options'))->toBe('nosniff')
         ->and($response->headers->get('Referrer-Policy'))->toBe('strict-origin-when-cross-origin');
 });

@@ -150,6 +150,10 @@ Clients authorise private channels at `POST /api/v1/broadcasting/auth` with a Be
 - Refresh tokens are now HMAC-SHA256 digests keyed by `APP_KEY`. Existing bcrypt rows still work and are replaced on their next refresh, so nothing has to be migrated. If `APP_KEY` is ever rotated, put the old key in `APP_PREVIOUS_KEYS` or every device is signed out.
 - Password-reset and verification mails go through the `notifications` queue, so Horizon must be running for them to arrive.
 
+## Admin script policy (CSP)
+
+HTML pages under `/admin` only run scripts that carry the request's nonce. If a panel screen stops working and the browser console names the Content Security Policy, roll back: set `ADMIN_CSP_MODE=report-only` (violations show only in the browser console, there is no server report endpoint) or `ADMIN_CSP_MODE=off` in the API `.env` and in `/root/qbazaar-secrets/api.overrides.env` (so the next `render-env.sh` keeps it), then `php artisan config:cache` and reload PHP-FPM (`systemctl reload ea-php84-php-fpm`): with `opcache.validate_timestamps=0` the old compiled config stays until the reload. Any other value enforces.
+
 ## Data retention (scheduled pruning)
 
 The scheduler keeps the fast-growing tables bounded. All jobs need the scheduler unit (or the cron entry) running; nothing extra goes on Horizon.

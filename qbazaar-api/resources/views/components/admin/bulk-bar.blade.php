@@ -33,7 +33,7 @@
 </form>
 
 @once
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var form = document.getElementById('qb-bulk-form');
             if (!form) return;

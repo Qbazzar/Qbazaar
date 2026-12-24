@@ -26,7 +26,7 @@
                     <x-admin.icon :name="$style['glyph']" class="size-5" />
                 </span>
                 <p class="flex-1 text-sm font-semibold leading-relaxed text-ink-900">{{ $toast['message'] }}</p>
-                <button type="button" class="shrink-0 rounded-lg text-ink-500 transition hover:text-ink-900" onclick="this.closest('[data-toast]').remove()" aria-label="إغلاق التنبيه">
+                <button type="button" class="shrink-0 rounded-lg text-ink-500 transition hover:text-ink-900" aria-label="إغلاق التنبيه">
                     <x-admin.icon name="x-circle" class="size-5" />
                 </button>
                 <span class="qb-toast__bar absolute bottom-0 start-0 h-0.5 {{ $style['bar'] }}"></span>
@@ -43,9 +43,10 @@
             .qb-toast, .qb-toast__bar { animation: none; }
         }
     </style>
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // Auto-dismiss each toast after its progress bar completes (5s). No deps.
         document.querySelectorAll('[data-toast]').forEach(function (el) {
+            el.querySelector('button').addEventListener('click', function () { el.remove(); });
             setTimeout(function () {
                 el.style.transition = 'opacity .3s, transform .3s';
                 el.style.opacity = '0';
