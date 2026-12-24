@@ -134,7 +134,9 @@ npm run gate -- --target http://localhost:3000 --api http://localhost:8000 --pag
 ```
 
 The aggregate CI job writes every leg's `ratios` into one `ratios.json` (artifact `parity-local-ratios`). To compare two
-runs of the same commit (for example two pixelmatch versions): `node scripts/compare-ratios.js <a/ratios.json> <b/ratios.json>`.
+runs (the same commit for the noise floor, or two commits that differ only in pixelmatch):
+`node scripts/compare-ratios.js <a/ratios.json> <b/ratios.json>`. A report only: exits 0 whatever the deltas or flips;
+non-zero only when the arguments or files are bad, or when no crop is in both tables.
 
 How a fix agent should use it:
 

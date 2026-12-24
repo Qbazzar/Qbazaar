@@ -36,6 +36,7 @@ function compareRatios(a, b) {
     return { key: row.key, page: row.page, a: row.ratio, b: next.ratio, delta: next.ratio - row.ratio, flipped: row.pass !== next.pass, resized: row.totalPixels !== next.totalPixels };
   }).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta));
   return {
+    runs: { a: a.runs || [], b: b.runs || [] },
     deltas,
     pages: pageMaxima(deltas),
     maxDelta: largest(deltas),
