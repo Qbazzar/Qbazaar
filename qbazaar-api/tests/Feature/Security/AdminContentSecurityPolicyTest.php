@@ -7,8 +7,6 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -29,17 +27,16 @@ function cspAdmin(): User
     return User::factory()->create(['status' => UserStatus::ACTIVE])->assignRole('super_admin');
 }
 
-/** @param  TestResponse<Response>  $response */
-function headerNonce(TestResponse $response): string
+function nonceIn(?string $policy): string
 {
-    preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $match);
+    preg_match("/'nonce-([^']+)'/", (string) $policy, $match);
 
     return $match[1] ?? '';
 }
 
 it('sends a strict script policy with the login page', function (): void {
     $response = get('/admin/login')->assertOk();
-    $nonce = headerNonce($response);
+    $nonce = nonceIn($response->headers->get('Content-Security-Policy'));
 
     expect($nonce)->not->toBe('')
         ->and($response->headers->get('Content-Security-Policy'))->toBe(
@@ -54,7 +51,7 @@ it('puts the header nonce on every script of the panel pages', function (string 
 
     $response = get(str_replace('{user}', (string) $admin->id, $path))->assertOk();
     $html = (string) $response->getContent();
-    $nonce = headerNonce($response);
+    $nonce = nonceIn($response->headers->get('Content-Security-Policy'));
     preg_match_all('/<script\b[^>]*>/i', $html, $scripts);
 
     expect($nonce)->not->toBe('')
@@ -70,11 +67,11 @@ it('puts the header nonce on every script of the panel pages', function (string 
 ]);
 
 it('uses a new nonce for each request', function (): void {
-    expect(headerNonce(get('/admin/login')))->not->toBe(headerNonce(get('/admin/login')));
+    expect(nonceIn(get('/admin/login')->headers->get('Content-Security-Policy')))->not->toBe(nonceIn(get('/admin/login')->headers->get('Content-Security-Policy')));
 });
 
 it('covers admin pages that match no route', function (): void {
-    expect(headerNonce(get('/admin/no-such-page')->assertNotFound()))->not->toBe('');
+    expect(nonceIn(get('/admin/no-such-page')->assertNotFound()->headers->get('Content-Security-Policy')))->not->toBe('');
 });
 
 it('leaves no admin template with a script the policy would block', function (): void {
