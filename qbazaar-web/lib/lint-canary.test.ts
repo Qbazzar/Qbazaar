@@ -64,9 +64,9 @@ const CANARIES: Canary[] = [
     rule: 'react-hooks/immutability',
     minSeverity: WARN,
     code: `
-      export function Canary({ items }: { items: string[] }) {
-        items.push('more');
-        return <p>{items.length}</p>;
+      export function Canary(props: { title: string }) {
+        props.title = 'other';
+        return <p>{props.title}</p>;
       }
     `,
   },
@@ -95,8 +95,8 @@ const CANARIES: Canary[] = [
     code: `
       import { useMemo } from 'react';
       export function Canary({ first, second }: { first: number; second: number }) {
-        const sum = useMemo(() => first + second, [first]);
-        return <p>{sum}</p>;
+        const pair = useMemo(() => [first, second], [first]);
+        return <p>{pair.join()}</p>;
       }
     `,
   },
