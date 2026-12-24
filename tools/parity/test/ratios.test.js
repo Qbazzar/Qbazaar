@@ -15,6 +15,7 @@ const OUT = path.join(__dirname, '..', 'out', 'test-ratios');
 const solid = (grey) => {
   const png = new PNG({ width: 10, height: 10 });
   png.data.fill(grey);
+  for (let i = 3; i < png.data.length; i += 4) png.data[i] = 255;
   return PNG.sync.write(png);
 };
 
