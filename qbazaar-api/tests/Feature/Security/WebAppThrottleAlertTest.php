@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\seed;
@@ -33,19 +31,17 @@ beforeEach(function (): void {
     ]);
 });
 
-/**
- * @param  array<string, string>  $headers
- * @return TestResponse<Response>
- */
-function recordCheck(array $headers = ['X-Web-Proxy-Key' => 'web-proxy-test-key']): TestResponse
+function recordCheck(int $status, bool $fromWebServer = true): void
 {
-    return getJson('/api/v1/categories/no-such-slug', $headers);
+    $headers = $fromWebServer ? ['X-Web-Proxy-Key' => 'web-proxy-test-key'] : [];
+
+    getJson('/api/v1/categories/no-such-slug', $headers)->assertStatus($status);
 }
 
 it('keeps the 429 as it was and queues one alert for the first rejection', function (): void {
-    recordCheck()->assertNotFound();
+    recordCheck(404);
 
-    recordCheck()
+    getJson('/api/v1/categories/no-such-slug', ['X-Web-Proxy-Key' => 'web-proxy-test-key'])
         ->assertStatus(429)
         ->assertJsonPath('success', false)
         ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
@@ -59,10 +55,10 @@ it('only counts further rejections in the same window', function (): void {
         $warnings += $log->message === 'api.web_app_throttled' ? 1 : 0;
     });
 
-    recordCheck();
-    recordCheck()->assertStatus(429);
-    recordCheck()->assertStatus(429);
-    recordCheck()->assertStatus(429);
+    recordCheck(404);
+    recordCheck(429);
+    recordCheck(429);
+    recordCheck(429);
 
     Queue::assertPushed(AlertWebAppThrottledJob::class, 1);
     expect((int) RateLimiter::attempts(WebAppThrottleAlert::COUNTER_KEY))->toBe(3)
@@ -70,20 +66,20 @@ it('only counts further rejections in the same window', function (): void {
 });
 
 it('alerts again once the window has passed', function (): void {
-    recordCheck();
-    recordCheck()->assertStatus(429);
+    recordCheck(404);
+    recordCheck(429);
 
     travel(WebAppThrottleAlert::WINDOW_SECONDS + 1)->seconds();
 
-    recordCheck()->assertNotFound();
-    recordCheck()->assertStatus(429);
+    recordCheck(404);
+    recordCheck(429);
 
     Queue::assertPushed(AlertWebAppThrottledJob::class, 2);
 });
 
 it('stays quiet when an ordinary guest is throttled', function (): void {
-    recordCheck([])->assertNotFound();
-    recordCheck([])->assertStatus(429);
+    recordCheck(404, false);
+    recordCheck(429, false);
 
     Queue::assertNotPushed(AlertWebAppThrottledJob::class);
 });
@@ -94,9 +90,9 @@ it('tells the super admins how many requests were rejected', function (): void {
     $admin = User::factory()->create()->assignRole('super_admin');
     $customer = User::factory()->create();
 
-    recordCheck();
-    recordCheck();
-    recordCheck();
+    recordCheck(404);
+    recordCheck(429);
+    recordCheck(429);
     $job = Queue::pushed(AlertWebAppThrottledJob::class)->sole();
     assert($job instanceof AlertWebAppThrottledJob);
     $job->handle(app(WebAppThrottleAlert::class));
