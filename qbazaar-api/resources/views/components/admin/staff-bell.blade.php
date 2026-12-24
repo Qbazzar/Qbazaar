@@ -21,7 +21,7 @@
 
 @once
     @push('admin-scripts')
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             (function () {
                 var bell = document.querySelector('[data-staff-bell]');
                 if (!bell || !window.fetch) return;

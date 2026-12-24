@@ -16,6 +16,7 @@ use App\Http\Middleware\HideStaffFromDemoAccounts;
 use App\Http\Middleware\Idempotent;
 use App\Http\Middleware\LocaleMiddleware;
 use App\Http\Middleware\ScopeImpersonationTokens;
+use App\Http\Middleware\SetAdminContentSecurityPolicy;
 use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\TrackClient;
 use App\Http\Middleware\TrustWebAppClientAddress;
@@ -289,6 +290,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
 
         $middleware->append(SetSecurityHeaders::class);
+        $middleware->append(SetAdminContentSecurityPolicy::class);
 
         // API group — every /api/v1/* request runs through these in order
         $middleware->api(prepend: [

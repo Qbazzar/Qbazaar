@@ -23,7 +23,7 @@
 </div>
 
 @once
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             function init(root) {
                 var list = root.querySelector('[role="tablist"]');

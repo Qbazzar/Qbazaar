@@ -70,7 +70,7 @@
 @endsection
 
 @push('admin-scripts')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var type = document.querySelector('[data-qb-field-type]');
             if (!type) return;

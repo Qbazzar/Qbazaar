@@ -290,7 +290,7 @@ it('starts every chart script after the document is parsed, so later charts are 
 
     expect(substr_count($html, "document.readyState === 'loading'"))->toBe(2)
         ->and(substr_count($html, 'DOMContentLoaded'))->toBe(2)
-        ->and(substr_count($html, '<script>'))->toBe(2)
+        ->and(substr_count($html, '<script nonce='))->toBe(2)
         ->and(substr_count($html, 'data-viz-lines='))->toBe(2)
         ->and(substr_count($html, 'data-viz-donut'))->toBeGreaterThanOrEqual(2);
 });

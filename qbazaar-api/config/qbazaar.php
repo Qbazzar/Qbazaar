@@ -566,6 +566,9 @@ return [
     | addresses or many emails.
     */
     'admin' => [
+        // Script policy of the panel: enforce, report-only or off.
+        'csp_mode' => env('ADMIN_CSP_MODE', 'enforce'),
+
         'login_max_attempts' => 5,
         'login_max_attempts_per_account' => 20,
         'login_max_attempts_per_ip' => 40,

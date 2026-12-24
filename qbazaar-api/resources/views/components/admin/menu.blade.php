@@ -13,7 +13,7 @@
 </details>
 
 @pushOnce('admin-scripts')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             function close(menu, restoreFocus) {
                 menu.removeAttribute('open');

@@ -60,7 +60,7 @@
 @endif
 
 @pushOnce('admin-scripts', 'integration-visibility')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var rows = document.querySelectorAll('[data-visible-when]');
             if (!rows.length) return;

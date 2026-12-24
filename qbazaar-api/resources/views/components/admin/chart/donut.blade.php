@@ -62,7 +62,7 @@
 </figure>
 
 @once
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             function init(root) {
                 var value = root.querySelector('[data-center-value]');

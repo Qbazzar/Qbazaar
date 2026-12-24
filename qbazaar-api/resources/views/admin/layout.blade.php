@@ -163,7 +163,7 @@
 
     @stack('admin-detached-forms')
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // One submission per form: a second click while the first request is in flight is dropped.
         // GET filters, dialogs and forms that open a new tab (impersonation) are left alone, and so are
         // forms marked data-download: their response never replaces the page, so there is nothing to wait for.
@@ -205,7 +205,7 @@
 
     @stack('admin-scripts')
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var drawer = document.getElementById('admin-nav');
             var backdrop = document.getElementById('admin-nav-backdrop');
