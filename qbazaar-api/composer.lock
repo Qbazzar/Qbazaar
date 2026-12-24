@@ -7182,16 +7182,16 @@
         },
         {
             "name": "resend/resend-php",
-            "version": "v1.21.0",
+            "version": "v1.22.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/resend/resend-php.git",
-                "reference": "8a1ad31fa3ee6b77be1e95c39668c81fa1118902"
+                "reference": "20442edc277ad640875cdc95abc070d34b4ec805"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/resend/resend-php/zipball/8a1ad31fa3ee6b77be1e95c39668c81fa1118902",
-                "reference": "8a1ad31fa3ee6b77be1e95c39668c81fa1118902",
+                "url": "https://api.github.com/repos/resend/resend-php/zipball/20442edc277ad640875cdc95abc070d34b4ec805",
+                "reference": "20442edc277ad640875cdc95abc070d34b4ec805",
                 "shasum": ""
             },
             "require": {
@@ -7235,9 +7235,9 @@
             ],
             "support": {
                 "issues": "https://github.com/resend/resend-php/issues",
-                "source": "https://github.com/resend/resend-php/tree/v1.21.0"
+                "source": "https://github.com/resend/resend-php/tree/v1.22.0"
             },
-            "time": "2026-12-12T19:09:43+00:00"
+            "time": "2026-12-21T19:47:20+00:00"
         },
         {
             "name": "rize/uri-template",
