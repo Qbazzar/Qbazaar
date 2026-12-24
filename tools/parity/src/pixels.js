@@ -3,14 +3,15 @@ const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
 
-const PIXEL_THRESHOLD = 0.1;
-// pixelmatch is ESM-only since v6, so it loads once through a dynamic import. The options are spelled out so they
-// restore the v5 defaults (v7 blends transparency over a checkerboard; we keep plain white). v7 keeps v5's YIQ colour
-// metric; v8 switched to OKLab HyAB, which no option can pin, so it is held (see dependabot.yml).
+// Per-pixel colour distance (OKLab HyAB since pixelmatch 8). 0.0935 judges the same crops as 0.1 did with the YIQ
+// metric of v7; at 0.1 a crop just over the 2% line would slip under it. Re-derive it on a major of pixelmatch.
+const PIXEL_THRESHOLD = 0.0935;
+// pixelmatch is ESM-only, so it loads once through a dynamic import. The options are spelled out so a new default does
+// not change what is measured (transparency blends over plain white, not the checkerboard).
 const PIXELMATCH_OPTIONS = { threshold: PIXEL_THRESHOLD, includeAA: false, alpha: 0.1, checkerboard: false };
 let pixelmatchLoad;
 const loadPixelmatch = () => (pixelmatchLoad ||= import('pixelmatch').then((m) => m.default));
-// Read from disk: the package's exports map hides its package.json from require.
+// Read from disk: not every release lets require reach its package.json.
 const pixelmatchVersion = () => JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve('pixelmatch')), 'package.json'), 'utf8')).version;
 const MASK_COLOUR = '#FF00FF';
 

@@ -107,7 +107,7 @@ npm run gate -- --target http://localhost:3000 --api http://localhost:8000 --pag
    Breadcrumbs are matched by their place in the trail (their labels are data). Drawer links run signed in with the target's menu opened
    first (the prototype's drawer is the demo user's menu); footer accordions are opened first. Log-out controls are checked for presence
    and never clicked (that would end the run's session); clicks that save data (Save Search) run only against a local target.
-8. **Pixels.** Component crops on both sides, images / video masked, compared with pixelmatch. Anything above 2% mismatch is reported with a diff PNG.
+8. **Pixels.** Component crops on both sides, images / video masked, compared with pixelmatch (a pixel differs beyond a colour distance of 0.0935, `PIXEL_THRESHOLD`). Anything from 2% mismatch is reported with a diff PNG.
 9. **Icons.** Each icon pair is rasterised and compared (shape score, rendered size, rendered stroke, ink colour). The reference icon is named from
    `reference-icons/` (e.g. `add-ads-pin`). `reference-icons/index.json` lists every glyph with its stroke width, size and the pages that use it.
 10. **RTL** (`--locale ar`). `dir="rtl"` must be set, and controls that share a row in English must swap places in Arabic (widths differ between languages, so
@@ -136,7 +136,8 @@ npm run gate -- --target http://localhost:3000 --api http://localhost:8000 --pag
 The aggregate CI job writes every leg's `ratios` into one `ratios.json` (artifact `parity-local-ratios`). To compare two
 runs (the same commit for the noise floor, or two commits that differ only in pixelmatch):
 `node scripts/compare-ratios.js <a/ratios.json> <b/ratios.json>`. A report only: exits 0 whatever the deltas or flips;
-non-zero only when the arguments or files are bad, or when no crop is in both tables.
+non-zero only when the arguments or files are bad, or when no crop is in both tables. The aggregate CI job runs it
+against the last green run of `main` and puts the result in the job summary (artifact `parity-local-ratios-comparison`).
 
 How a fix agent should use it:
 
