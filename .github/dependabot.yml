@@ -27,15 +27,13 @@ updates:
         versions: ['>=25']
       - dependency-name: 'firebase'
         update-types: ['version-update:semver-major']
-      # Pinned exactly; hold until confirmed against the Next.js version in use.
-      - dependency-name: 'react'
-        update-types: ['version-update:semver-minor']
-      - dependency-name: 'react-dom'
-        update-types: ['version-update:semver-minor']
     groups:
       # Listed first so the test runner and DOM packages move together in their own PR.
       web-test-stack:
         patterns: ['vitest', '@vitest/*', 'happy-dom', '@testing-library/*']
+      # Pinned exactly and must move together; reviewed on their own against the Next.js version in use.
+      react:
+        patterns: ['react', 'react-dom']
       web-dependencies:
         patterns: ['*']
         # The HTML sanitizer is reviewed on its own, never inside a bulk bump.
@@ -55,13 +53,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
-    ignore:
-      # pixelmatch 8 changes the colour metric (OKLab HyAB), so the diff threshold must be re-derived first (#448).
-      - dependency-name: 'pixelmatch'
-        update-types: ['version-update:semver-major']
     groups:
       parity-dependencies:
         patterns: ['*']
+        # pixelmatch moves on its own: a new major changes the colour metric, so its threshold is re-derived from the ratio comparison (#448).
+        exclude-patterns: ['pixelmatch']
 
   - package-ecosystem: npm
     directory: /tools/acceptance
