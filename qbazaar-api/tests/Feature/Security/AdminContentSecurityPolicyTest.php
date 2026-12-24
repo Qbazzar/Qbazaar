@@ -8,6 +8,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -28,6 +29,7 @@ function cspAdmin(): User
     return User::factory()->create(['status' => UserStatus::ACTIVE])->assignRole('super_admin');
 }
 
+/** @param  TestResponse<Response>  $response */
 function headerNonce(TestResponse $response): string
 {
     preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $match);
@@ -57,7 +59,7 @@ it('puts the header nonce on every script of the panel pages', function (string 
 
     expect($nonce)->not->toBe('')
         ->and($scripts[0])->not->toBeEmpty()
-        ->each->toContain('nonce="' . $nonce . '"')
+        ->and(preg_grep('/nonce="' . preg_quote($nonce, '/') . '"/', $scripts[0], PREG_GREP_INVERT))->toBe([])
         ->and($html)->not->toMatch('/<[a-z][^<>]*\son[a-z]+\s*=/i')
         ->and($html)->not->toContain('javascript:');
 })->with([
