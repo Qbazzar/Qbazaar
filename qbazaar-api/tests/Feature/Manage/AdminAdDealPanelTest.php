@@ -299,9 +299,11 @@ describe('permissions per section', function (): void {
 
         $response = $this->get(route('admin.ads.show', $ad))->assertOk();
 
-        foreach (['iban', 'gateway_ref', 'card_number', 'cvv', 'api_key', 'secret'] as $needle) {
-            $response->assertDontSee($needle, false);
-        }
+        // ULIDs and tokens can spell "cvv" by chance (ULIDs from one second open with 01mapcvv), so drop them first.
+        $markup = preg_replace('/[a-z0-9]{26,}/i', '', (string) $response->getContent());
+
+        expect($markup)->toContain('id="ad-payment-title"')
+            ->not->toMatch('/iban|gateway_ref|card_number|cvv|cvc|api_key|secret/i');
 
         foreach ([OrderDeal::class, PaymentSummary::class] as $class) {
             $properties = array_map(fn (ReflectionProperty $property): string => $property->getName(), (new ReflectionClass($class))->getProperties());
