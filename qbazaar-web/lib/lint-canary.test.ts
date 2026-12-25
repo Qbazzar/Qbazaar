@@ -206,8 +206,9 @@ const CLEAN_CODE = `
 const eslint = new ESLint({ cwd: fileURLToPath(new URL('../', import.meta.url)) });
 
 async function severityOf(rule: string, filePath: string): Promise<number> {
-  const config: Linter.Config = await eslint.calculateConfigForFile(filePath);
-  const entry = config.rules?.[rule] ?? 0;
+  const config = await eslint.calculateConfigForFile(filePath);
+  expect(config, `${filePath} is ignored by the config`).toBeDefined();
+  const entry = config?.rules?.[rule] ?? 0;
   const level = Array.isArray(entry) ? entry[0] : entry;
   return typeof level === 'number' ? level : ['off', 'warn', 'error'].indexOf(level);
 }
