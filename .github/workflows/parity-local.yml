@@ -194,10 +194,13 @@ jobs:
       - name: Compare the diff ratios with main
         if: always()
         continue-on-error: true
+        timeout-minutes: 3
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh run list -R "$GITHUB_REPOSITORY" -w parity-local.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          run=$(gh run list -R "$GITHUB_REPOSITORY" -w parity-local.yml -b main -e push -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$run" ] || { echo "No green main run to compare with." | tee ratios-comparison.md >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n parity-local-ratios -D "$RUNNER_TEMP/main-ratios"
           { echo "### Diff ratios: A = main run $run, B = this run"; node tools/parity/scripts/compare-ratios.js "$RUNNER_TEMP/main-ratios/ratios.json" parity-report/ratios.json; } | tee ratios-comparison.md >> "$GITHUB_STEP_SUMMARY"
 

@@ -4,7 +4,8 @@ const path = require('path');
 const { PNG } = require('pngjs');
 
 // Per-pixel colour distance (OKLab HyAB since pixelmatch 8). 0.0935 judges the same crops as 0.1 did with the YIQ
-// metric of v7; at 0.1 a crop just over the 2% line would slip under it. Re-derive it on a major of pixelmatch.
+// metric of v7. A trade-off, not strictly tighter: some saturated colour pairs v7 counted are now under it (CSS
+// colours are compared exactly elsewhere). Re-derive it on a major of pixelmatch.
 const PIXEL_THRESHOLD = 0.0935;
 // pixelmatch is ESM-only, so it loads once through a dynamic import. The options are spelled out so a new default does
 // not change what is measured (transparency blends over plain white, not the checkerboard).

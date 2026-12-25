@@ -6,7 +6,7 @@ const { execFileSync, spawnSync } = require('child_process');
 const { PNG } = require('pngjs');
 const { Findings } = require('../src/findings');
 const { UnitComparer } = require('../src/unit');
-const { pixelmatchVersion } = require('../src/pixels');
+const { pixelmatchVersion, diffImages } = require('../src/pixels');
 const { ratiosTable, writeRatios, compareRatios } = require('../src/ratios');
 const { formatComparison } = require('../scripts/compare-ratios');
 const { merge } = require('../scripts/merge-reports');
@@ -55,6 +55,12 @@ test('a crop at exactly the ratio threshold fails the gate', async (t) => {
   const [measured] = findings.ratios;
   assert.deepEqual([measured.diffPixels, measured.ratio, measured.pass], [2, 0.02, false]);
   assert.equal(findings.list.length, 1);
+});
+
+test('the colour threshold falls between white against grey 223 and against grey 224', async (t) => {
+  t.after(() => fs.rmSync(OUT, { recursive: true, force: true }));
+  const against = async (grey) => (await diffImages(solid(255), solid(grey), path.join(OUT, `grey-${grey}.png`))).ratio;
+  assert.deepEqual([await against(223), await against(224)], [1, 0]);
 });
 
 test('merged chunks keep every row, and a report without ratios adds none', () => {
