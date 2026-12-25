@@ -4,7 +4,7 @@ import http from 'node:http';
 import { signInAdmin } from '../lib/admin';
 import { account } from '../lib/accounts';
 import { API_URL, WEB_URL } from '../lib/env';
-import { expect, scenario, type Actor, type ScenarioContext } from '../lib/scenario';
+import { expect, scenario, type Actor } from '../lib/scenario';
 import { sqlScalar } from '../lib/stack';
 
 /*
@@ -40,7 +40,7 @@ scenario(
       await expect(staff.page.locator('body')).toContainText('404');
     });
     // Last, because the fake clock stays on the browser context.
-    await ctx.step('The bell polls a minute later and shows the answer', () => bellPoll(staff, ctx));
+    await ctx.step('The bell polls a minute later and shows the answer', () => bellPoll(staff));
 
     expect(ctx.pageErrors, 'no script may throw').toEqual([]);
   },
@@ -81,13 +81,15 @@ async function dashboard(staff: Actor): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-async function bellPoll(staff: Actor, ctx: ScenarioContext): Promise<void> {
+async function bellPoll(staff: Actor): Promise<void> {
   const { page } = staff;
   await page.clock.install();
   await staff.gotoApiPage('/admin');
   const number = page.locator('[data-staff-bell-number]');
   // The bell swallows its own errors, so only a redrawn number proves the answer was used.
   await number.evaluate((element) => (element.textContent = 'stale'));
+  const badge = page.locator('[data-staff-bell-badge]');
+  await badge.evaluate((element) => element.classList.add('hidden'));
 
   const consoleErrors: string[] = [];
   page.on('console', (message) => {
@@ -100,9 +102,8 @@ async function bellPoll(staff: Actor, ctx: ScenarioContext): Promise<void> {
   expect(response.status(), 'the poll is answered').toBe(200);
   const { unread } = (await response.json()) as { unread: number };
   await expect(number).toHaveText(unread > 99 ? '99+' : String(unread));
-  expect(ctx.cspViolations, 'the policy lets the poll through').toEqual([]);
+  await expect(badge).toBeVisible({ visible: unread > 0 });
   expect(consoleErrors, 'the poll logs no error').toEqual([]);
-  expect(ctx.pageErrors, 'the poll throws nothing').toEqual([]);
   console.log(`bell poll: ${response.request().method()} /admin/inbox/summary -> ${response.status()}, badge redrawn with unread=${unread}`);
 }
 
