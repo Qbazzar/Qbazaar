@@ -57,10 +57,10 @@ test('a crop at exactly the ratio threshold fails the gate', async (t) => {
   assert.equal(findings.list.length, 1);
 });
 
-test('the colour threshold falls between white against grey 223 and against grey 224', async (t) => {
+test('the colour threshold falls between white against grey 228 and against grey 229', async (t) => {
   t.after(() => fs.rmSync(OUT, { recursive: true, force: true }));
   const against = async (grey) => (await diffImages(solid(255), solid(grey), path.join(OUT, `grey-${grey}.png`))).ratio;
-  assert.deepEqual([await against(223), await against(224)], [1, 0]);
+  assert.deepEqual([await against(228), await against(229)], [1, 0]);
 });
 
 test('merged chunks keep every row, and a report without ratios adds none', () => {
