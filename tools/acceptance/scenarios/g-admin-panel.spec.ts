@@ -39,6 +39,8 @@ scenario(
       expect(response?.status()).toBe(404);
       await expect(staff.page.locator('body')).toContainText('404');
     });
+    // Last, because the fake clock stays on the browser context.
+    await ctx.step('The bell polls a minute later and shows the answer', () => bellPoll(staff));
 
     expect(ctx.pageErrors, 'no script may throw').toEqual([]);
   },
@@ -77,6 +79,32 @@ async function dashboard(staff: Actor): Promise<void> {
   await page.keyboard.press('Escape');
   await expect(page.locator('#admin-nav')).not.toHaveAttribute('data-open', '');
   await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+async function bellPoll(staff: Actor): Promise<void> {
+  const { page } = staff;
+  await page.clock.install();
+  await staff.gotoApiPage('/admin');
+  const number = page.locator('[data-staff-bell-number]');
+  // The bell swallows its own errors, so only a redrawn number proves the answer was used.
+  await number.evaluate((element) => (element.textContent = 'stale'));
+  const badge = page.locator('[data-staff-bell-badge]');
+  await badge.evaluate((element) => element.classList.add('hidden'));
+
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  const polled = page.waitForResponse((response) => new URL(response.url()).pathname === '/admin/inbox/summary', { timeout: 15_000 });
+  await page.clock.runFor(61_000);
+  const response = await polled;
+
+  expect(response.status(), 'the poll is answered').toBe(200);
+  const { unread } = (await response.json()) as { unread: number };
+  await expect(number).toHaveText(unread > 99 ? '99+' : String(unread));
+  await expect(badge).toBeVisible({ visible: unread > 0 });
+  expect(consoleErrors, 'the poll logs no error').toEqual([]);
+  console.log(`bell poll: ${response.request().method()} /admin/inbox/summary -> ${response.status()}, badge redrawn with unread=${unread}`);
 }
 
 async function typeInEditor(staff: Actor, pathName: string): Promise<void> {
