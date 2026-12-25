@@ -11,6 +11,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
+    // The seeder ships a super admin who would hold every permission.
+    User::query()->delete();
 
     $this->moderator = User::factory()->create()->assignRole('moderator');
     $this->direct = User::factory()->create()->givePermissionTo('ads.approve');
