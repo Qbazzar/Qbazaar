@@ -272,8 +272,6 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
       return !node.contains(img) && r.width > 0 && r.top < own.bottom && r.bottom > own.top;
     });
   };
-  const holdsField = (parent, node) => [...parent.querySelectorAll('input, textarea, select')]
-    .some((field) => !node.contains(field) && field.getBoundingClientRect().width > 1);
   const ownerBox = (el, stopAt) => {
     const text = shownText(el);
     if (!text) return el;
@@ -301,7 +299,7 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   const flowItemOf = (owner, text, stopAt) => {
     let node = owner;
     for (let parent = node.parentElement; parent && parent !== document.body && parent !== stopAt && shownText(parent) === text
-      && !marginsOutward(node) && !holdsField(parent, node) && !holdsPhotoBeside(parent, node)
+      && !marginsOutward(node) && !holdsPhotoBeside(parent, node)
       && !parent.matches(CONTROL) && !paintsBox(getComputedStyle(parent)) && padless(getComputedStyle(parent)); parent = parent.parentElement) node = parent;
     return node;
   };

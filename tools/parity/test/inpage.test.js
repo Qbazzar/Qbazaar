@@ -348,13 +348,3 @@ test('the box that owns a text: the climb stops before a link that also holds a 
   assert.equal(name.box.styles.gap, '6px 6px');
   assert.equal((await boxOf('#tile', 't:cars')).box.tag, 'a');
 });
-
-test('the box that owns a text: a field\'s wrapper does not lend its margin to the label inside it', async (t) => {
-  if (!needsChrome(t)) return;
-  await page.setContent(html(`
-    <form id="form" style="display:flex;flex-direction:column">
-      <div style="display:flex;flex-direction:column;gap:8px"><label for="email">New Email</label><input id="email"></div>
-    </form>`));
-  const label = await boxOf('#form', 't:new email');
-  assert.equal((label.box ? label.box.styles : label.styles)['margin-flow'], '0px 0px 8px 0px');
-});

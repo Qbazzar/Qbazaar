@@ -277,7 +277,7 @@ Sixth round (DES-04, pairing the right nodes):
 
 - **The box of a text** holds that text and nothing else a person sees. Glyphs drawn as characters (a row's ›) do not
   count, so a row with a caret is measured, not its label span; the climb stops before a parent that puts a photo beside
-  the text (a seller's link) and a margin is not read from a wrapper that also holds the form field (a dialog label).
+  the text (a seller's link).
 - **A heading pairs with a heading** when a text is shown twice (a breadcrumb and the page title).
 - `twins.json` names the Following / Followers tab bar (`users.tabs.states`), which is a container and not one control.
 
