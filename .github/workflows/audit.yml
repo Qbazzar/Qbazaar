@@ -3,9 +3,6 @@ name: Dependency audit
 # Kept out of ci.yml on purpose: a new advisory must never block an API or web
 # deploy. It runs on dependency changes and once a week, and fails only for
 # high and critical findings. Dev-only npm packages are left out.
-# The composer audit fails the run. The npm audit still reports without
-# failing it: qbazaar-web has high findings in the firebase tree that wait for
-# a breaking upgrade. Remove `continue-on-error` there once it is merged.
 on:
   pull_request:
     branches: [main, develop]
@@ -70,5 +67,4 @@ jobs:
 
       - name: npm audit (high and critical)
         working-directory: ${{ matrix.dir }}
-        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
