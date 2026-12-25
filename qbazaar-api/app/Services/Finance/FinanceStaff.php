@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Finance;
 
 use App\Enums\FinanceReview;
-use App\Enums\UserStatus;
-use App\Models\User;
 use App\Notifications\Finance\FinanceReviewRequestedNotification;
 use App\Services\Admin\StaffDirectory;
 use Illuminate\Support\Facades\Notification;
@@ -28,10 +26,7 @@ class FinanceStaff
      */
     public function requestReview(FinanceReview $review, string $amount): void
     {
-        $recipients = User::query()
-            ->whereIn('id', $this->staff->idsWithPermission(self::MANAGE_PERMISSION))
-            ->where('status', UserStatus::ACTIVE->value)
-            ->get();
+        $recipients = $this->staff->activeWithPermission(self::MANAGE_PERMISSION);
 
         Notification::send($recipients, new FinanceReviewRequestedNotification($review, $amount));
     }

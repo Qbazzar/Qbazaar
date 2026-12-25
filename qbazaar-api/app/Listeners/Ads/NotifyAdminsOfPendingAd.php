@@ -6,9 +6,7 @@ namespace App\Listeners\Ads;
 
 use App\Enums\AdStatus;
 use App\Enums\QueueName;
-use App\Enums\UserStatus;
 use App\Events\Ads\AdModerated;
-use App\Models\User;
 use App\Notifications\Ads\AdPendingReviewNotification;
 use App\Services\Admin\StaffDirectory;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -50,23 +48,18 @@ class NotifyAdminsOfPendingAd implements ShouldQueue
             return;
         }
 
-        $reviewerIds = $this->staff->idsWithPermission(self::REVIEW_PERMISSION);
-
-        if ($reviewerIds === []) {
-            return;
-        }
-
         $notification = new AdPendingReviewNotification(
             $event->ad,
             flagged: ! $event->result->clean,
             flags: $event->result->flags,
         );
 
-        User::query()
-            ->whereIn('id', $reviewerIds)
-            ->where('status', UserStatus::ACTIVE->value)
-            ->chunkById(self::CHUNK_SIZE, function (Collection $reviewers) use ($notification): void {
+        $this->staff->chunkActiveWithPermission(
+            self::REVIEW_PERMISSION,
+            self::CHUNK_SIZE,
+            function (Collection $reviewers) use ($notification): void {
                 Notification::send($reviewers, $notification);
-            });
+            },
+        );
     }
 }

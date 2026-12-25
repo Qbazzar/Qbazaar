@@ -398,6 +398,8 @@ it('accepts a correctly signed webhook, busts the cache and notifies staff once 
     fakeResend();
     Notification::fake();
     $support = User::factory()->create()->assignRole('support');
+    $suspendedSupport = User::factory()->suspended()->create()->assignRole('support');
+    $moderator = User::factory()->create()->assignRole('moderator');
 
     actingAs($this->admin)->get('/admin/mail')->assertOk();
     actingAs($this->admin)->get('/admin/mail')->assertOk();
@@ -413,6 +415,7 @@ it('accepts a correctly signed webhook, busts the cache and notifies staff once 
     Http::assertSentCount(5);
     Notification::assertSentToTimes($support, NewMailboxMessageNotification::class, 1);
     Notification::assertSentToTimes($this->admin, NewMailboxMessageNotification::class, 1);
+    Notification::assertNotSentTo([$suspendedSupport, $moderator], NewMailboxMessageNotification::class);
 });
 
 it('does not notify twice for a redelivered event', function (): void {

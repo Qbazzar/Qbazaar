@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Health;
 
-use App\Enums\UserStatus;
 use App\Jobs\Health\AlertWebAppThrottledJob;
-use App\Models\User;
 use App\Notifications\Admin\WebAppThrottledNotification;
 use App\Services\Admin\StaffDirectory;
 use Illuminate\Support\Facades\Cache;
@@ -55,10 +53,7 @@ class WebAppThrottleAlert
     {
         // A backed-up queue can outlive the counter; the alert still means at least one.
         $rejected = max(1, (int) RateLimiter::attempts(self::COUNTER_KEY));
-        $recipients = User::query()
-            ->whereIn('id', $this->staff->idsWithPermission(self::ALERT_PERMISSION))
-            ->where('status', UserStatus::ACTIVE->value)
-            ->get();
+        $recipients = $this->staff->activeWithPermission(self::ALERT_PERMISSION);
 
         if ($recipients->isEmpty()) {
             Log::warning('api.web_app_throttled_nobody_to_alert', ['rejected' => $rejected]);
