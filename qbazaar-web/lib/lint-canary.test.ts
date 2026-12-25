@@ -92,6 +92,8 @@ const CANARIES: Canary[] = [
   {
     rule: 'react-hooks/preserve-manual-memoization',
     minSeverity: WARN,
+    // The hook call between creating and filling the list stops the compiler from memoising it,
+    // so the useMemo built on that list cannot be preserved.
     code: `
       import { useMemo, useState } from 'react';
       export function Canary({ first }: { first: string }) {
@@ -100,6 +102,19 @@ const CANARIES: Canary[] = [
         list.push(first);
         const wrapped = useMemo(() => [list], [list]);
         return <output data-items={wrapped} />;
+      }
+    `,
+  },
+  {
+    rule: 'react-hooks/exhaustive-deps',
+    minSeverity: WARN,
+    code: `
+      import { useEffect } from 'react';
+      export function Canary({ title }: { title: string }) {
+        useEffect(() => {
+          document.title = title;
+        }, []);
+        return null;
       }
     `,
   },
@@ -165,10 +180,16 @@ const CANARIES: Canary[] = [
   },
 ];
 
-// Includes an underscore argument, which the project's unused-vars options must keep allowing.
+// Unused underscore names (argument, variable, caught error) must stay allowed by the project's options.
+// The argument comes last, because the rule never reports one that precedes a used argument.
 const CLEAN_CODE = `
-  export function pick(_skipped: string, kept: string) {
-    return kept;
+  export function pick(kept: string, _skipped: string) {
+    const _unused = kept;
+    try {
+      return kept;
+    } catch (_error) {
+      return '';
+    }
   }
 
   export function Canary({ items }: { items: string[] }) {
