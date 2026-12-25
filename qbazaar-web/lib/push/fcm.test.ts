@@ -49,6 +49,7 @@ function stubEnv(value: (name: string) => string): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sdk.apps.length = 0;
   window.localStorage.clear();
   register.mockResolvedValue(registration);
   vi.stubGlobal('Notification', { permission: 'granted', requestPermission: vi.fn().mockResolvedValue('granted') });
@@ -71,6 +72,12 @@ describe('push without FCM keys', () => {
 
     expect(register).not.toHaveBeenCalled();
     expect(sdk.loaded).toEqual([]);
+  });
+
+  it.each(ENV_NAMES)('stays unconfigured when only %s is missing', (missing) => {
+    stubEnv((name) => (name === missing ? '' : `dummy-${name}`));
+
+    expect(isPushConfigured()).toBe(false);
   });
 
   it('unregisters a stored token on disable without importing firebase', async () => {
