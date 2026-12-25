@@ -7,6 +7,7 @@ namespace App\Services\Mailbox;
 use App\Notifications\Admin\NewMailboxMessageNotification;
 use App\Services\Admin\StaffDirectory;
 use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
@@ -82,7 +83,13 @@ class MailboxWebhookHandler
 
     private function notifyStaff(): void
     {
-        $staff = $this->staff->withPermissionInAnyStatus('inbox.view');
+        $staff = $this->staff->activeWithPermission('inbox.view');
+
+        if ($staff->isEmpty()) {
+            Log::warning('mailbox.new_message_nobody_to_alert');
+
+            return;
+        }
 
         Notification::send($staff, new NewMailboxMessageNotification);
     }

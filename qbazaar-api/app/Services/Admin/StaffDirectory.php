@@ -42,18 +42,6 @@ class StaffDirectory
     }
 
     /**
-     * Includes staff who are not active, such as suspended accounts.
-     *
-     * @return Collection<int, User>
-     */
-    public function withPermissionInAnyStatus(string $permission): Collection
-    {
-        $ids = $this->idsWithPermission($permission);
-
-        return $ids === [] ? new Collection : User::query()->whereIn('id', $ids)->get();
-    }
-
-    /**
      * Users holding the permission through a role or directly.
      *
      * @return list<string>

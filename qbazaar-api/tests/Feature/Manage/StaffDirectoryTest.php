@@ -33,12 +33,6 @@ it('leaves out the excepted user', function (): void {
     expect($staff->modelKeys())->toBe([$this->direct->id]);
 });
 
-it('keeps suspended staff when any status is asked for', function (): void {
-    $staff = app(StaffDirectory::class)->withPermissionInAnyStatus('ads.approve');
-
-    expect($staff->modelKeys())->toEqualCanonicalizing([$this->moderator->id, $this->direct->id, $this->suspended->id]);
-});
-
 it('hands over the active holders in chunks', function (): void {
     $chunks = [];
 
@@ -54,6 +48,5 @@ it('finds nobody for an unknown permission', function (): void {
     $directory = app(StaffDirectory::class);
     $directory->chunkActiveWithPermission('nothing.here', 1, fn () => $this->fail('No chunk was expected.'));
 
-    expect($directory->activeWithPermission('nothing.here'))->toBeEmpty()
-        ->and($directory->withPermissionInAnyStatus('nothing.here'))->toBeEmpty();
+    expect($directory->activeWithPermission('nothing.here'))->toBeEmpty();
 });
