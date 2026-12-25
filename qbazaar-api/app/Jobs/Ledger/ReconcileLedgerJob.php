@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs\Ledger;
 
 use App\Enums\QueueName;
-use App\Enums\UserStatus;
-use App\Models\User;
 use App\Notifications\Ledger\LedgerReconciliationFailedNotification;
 use App\Services\Admin\StaffDirectory;
 use App\Services\Ledger\LedgerReconciler;
@@ -54,10 +52,7 @@ class ReconcileLedgerJob implements ShouldBeUnique, ShouldQueue
 
         Log::critical('Ledger reconciliation failed.', $report->toArray());
 
-        $recipients = User::query()
-            ->whereIn('id', $staff->idsWithPermission(self::ALERT_PERMISSION))
-            ->where('status', UserStatus::ACTIVE->value)
-            ->get();
+        $recipients = $staff->activeWithPermission(self::ALERT_PERMISSION);
 
         Notification::send($recipients, new LedgerReconciliationFailedNotification(
             accountMismatches: count($report->accountMismatches),

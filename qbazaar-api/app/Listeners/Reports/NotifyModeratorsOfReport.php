@@ -6,9 +6,7 @@ namespace App\Listeners\Reports;
 
 use App\Enums\QueueName;
 use App\Enums\ReportStatus;
-use App\Enums\UserStatus;
 use App\Events\Reports\ReportCreated;
-use App\Models\User;
 use App\Notifications\Reports\ReportFiledNotification;
 use App\Services\Admin\StaffDirectory;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -47,19 +45,14 @@ class NotifyModeratorsOfReport implements ShouldQueueAfterCommit
             return;
         }
 
-        $handlerIds = $this->staff->idsWithPermission(self::HANDLER_PERMISSION);
-
-        if ($handlerIds === []) {
-            return;
-        }
-
         $notification = new ReportFiledNotification($report);
 
-        User::query()
-            ->whereIn('id', $handlerIds)
-            ->where('status', UserStatus::ACTIVE->value)
-            ->chunkById(self::CHUNK_SIZE, function (Collection $handlers) use ($notification): void {
+        $this->staff->chunkActiveWithPermission(
+            self::HANDLER_PERMISSION,
+            self::CHUNK_SIZE,
+            function (Collection $handlers) use ($notification): void {
                 Notification::send($handlers, $notification);
-            });
+            },
+        );
     }
 }

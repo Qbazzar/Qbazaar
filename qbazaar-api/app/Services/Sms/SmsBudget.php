@@ -6,10 +6,8 @@ namespace App\Services\Sms;
 
 use App\Enums\PlatformSetting;
 use App\Enums\SmsPurpose;
-use App\Enums\UserStatus;
 use App\Exceptions\DomainException;
 use App\Exceptions\ErrorCode;
-use App\Models\User;
 use App\Notifications\Admin\SmsBudgetReachedNotification;
 use App\Services\Admin\StaffDirectory;
 use App\Services\Settings\SettingsService;
@@ -103,8 +101,7 @@ class SmsBudget
             return;
         }
 
-        $ids = $this->staff->idsWithPermission(self::ALERT_PERMISSION);
-        $recipients = $ids === [] ? collect() : User::query()->whereIn('id', $ids)->where('status', UserStatus::ACTIVE->value)->get();
+        $recipients = $this->staff->activeWithPermission(self::ALERT_PERMISSION);
 
         // Claimed only once someone can be told, so an empty staff list does not hide the next try.
         if ($recipients->isEmpty()) {

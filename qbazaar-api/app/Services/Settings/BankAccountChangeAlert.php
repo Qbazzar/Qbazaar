@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Settings;
 
-use App\Enums\UserStatus;
 use App\Models\User;
 use App\Notifications\Admin\PlatformBankAccountChangedNotification;
 use App\Services\Admin\StaffDirectory;
@@ -28,13 +27,7 @@ class BankAccountChangeAlert
      */
     public function send(User $actor, array $iban, array $beneficiary): void
     {
-        $ids = array_values(array_diff($this->staff->idsWithPermission(self::PERMISSION), [(string) $actor->id]));
-
-        if ($ids === []) {
-            return;
-        }
-
-        $recipients = User::query()->whereIn('id', $ids)->where('status', UserStatus::ACTIVE->value)->get();
+        $recipients = $this->staff->activeWithPermission(self::PERMISSION, exceptUserId: (string) $actor->id);
 
         Notification::send($recipients, new PlatformBankAccountChangedNotification(
             $actor->full_name,

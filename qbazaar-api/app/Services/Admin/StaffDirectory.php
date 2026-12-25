@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Admin;
 
+use App\Enums\UserStatus;
 use App\Models\User;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 
@@ -15,6 +19,40 @@ use Spatie\Permission\Models\Permission;
  */
 class StaffDirectory
 {
+    /**
+     * @return Collection<int, User>
+     */
+    public function activeWithPermission(string $permission, ?string $exceptUserId = null): Collection
+    {
+        $ids = array_values(array_diff($this->idsWithPermission($permission), [$exceptUserId]));
+
+        return $ids === [] ? new Collection : $this->activeAmong($ids)->get();
+    }
+
+    /**
+     * @param Closure(Collection<int, User>): void $callback
+     */
+    public function chunkActiveWithPermission(string $permission, int $chunkSize, Closure $callback): void
+    {
+        $ids = $this->idsWithPermission($permission);
+
+        if ($ids !== []) {
+            $this->activeAmong($ids)->chunkById($chunkSize, $callback);
+        }
+    }
+
+    /**
+     * Includes staff who are not active, such as suspended accounts.
+     *
+     * @return Collection<int, User>
+     */
+    public function withPermissionInAnyStatus(string $permission): Collection
+    {
+        $ids = $this->idsWithPermission($permission);
+
+        return $ids === [] ? new Collection : User::query()->whereIn('id', $ids)->get();
+    }
+
     /**
      * Users holding the permission through a role or directly.
      *
@@ -53,5 +91,15 @@ class StaffDirectory
             ->all();
 
         return array_values(array_unique(array_map('strval', [...$viaRoles, ...$direct])));
+    }
+
+    /**
+     * @param list<string> $ids
+     *
+     * @return Builder<User>
+     */
+    private function activeAmong(array $ids): Builder
+    {
+        return User::query()->whereIn('id', $ids)->where('status', UserStatus::ACTIVE->value);
     }
 }
