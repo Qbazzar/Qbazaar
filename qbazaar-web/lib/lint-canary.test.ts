@@ -93,11 +93,12 @@ const CANARIES: Canary[] = [
     rule: 'react-hooks/preserve-manual-memoization',
     minSeverity: WARN,
     code: `
-      import { useMemo } from 'react';
+      import { useMemo, useState } from 'react';
       export function Canary({ first }: { first: string }) {
-        const list = [first];
-        const wrapped = useMemo(() => ({ list }), [list]);
-        list.push('more');
+        const list: string[] = [];
+        useState(0);
+        list.push(first);
+        const wrapped = useMemo(() => [list], [list]);
         return <output data-items={wrapped} />;
       }
     `,
