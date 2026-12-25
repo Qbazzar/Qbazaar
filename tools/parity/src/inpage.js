@@ -259,14 +259,26 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   // A flag is a picture, not words: the prototype writes its language flags as emoji (regional indicator pairs) where
   // the target draws an SVG (the svg-flags difference), so a language row's name owns the row on both sides.
   const FLAG_EMOJI = /[\u{1F1E6}-\u{1F1FF}]/gu;
-  const shownText = (el) => norm((typeof el.innerText === 'string' ? el.innerText : el.textContent || '').replace(FLAG_EMOJI, ''));
+  // Nor are the glyphs a control draws as characters (the › of a city row that opens its districts): the icon checks
+  // compare those, so a row is still owned by its label.
+  const GLYPHS = /[✕✖×›‹»«→←✓✔▾▸]/g;
+  const shownText = (el) => norm((typeof el.innerText === 'string' ? el.innerText : el.textContent || '').replace(FLAG_EMOJI, '').replace(GLYPHS, ''));
+  // A photo beside the text (a seller's avatar, a picture on one side and initials on the other) is more than the
+  // text: the link around both is not the text's box. A photo above the text (a tile) is left to the climb.
+  const holdsPhotoBeside = (parent, node) => {
+    const own = node.getBoundingClientRect();
+    return [...parent.querySelectorAll('img')].some((img) => {
+      const r = img.getBoundingClientRect();
+      return !node.contains(img) && r.width > 0 && r.top < own.bottom && r.bottom > own.top;
+    });
+  };
   const ownerBox = (el, stopAt) => {
     const text = shownText(el);
     if (!text) return el;
     let node = el;
     while (carrier(node)) {
       const parent = node.parentElement;
-      if (!parent || parent === document.body || parent === stopAt || shownText(parent) !== text) break;
+      if (!parent || parent === document.body || parent === stopAt || shownText(parent) !== text || holdsPhotoBeside(parent, node)) break;
       node = parent;
     }
     return node;
@@ -287,7 +299,7 @@ function readUnit({ selector, descendants, hop, placeLists = [] }) {
   const flowItemOf = (owner, text, stopAt) => {
     let node = owner;
     for (let parent = node.parentElement; parent && parent !== document.body && parent !== stopAt && shownText(parent) === text
-      && !marginsOutward(node)
+      && !marginsOutward(node) && !holdsPhotoBeside(parent, node)
       && !parent.matches(CONTROL) && !paintsBox(getComputedStyle(parent)) && padless(getComputedStyle(parent)); parent = parent.parentElement) node = parent;
     return node;
   };

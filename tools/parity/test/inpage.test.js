@@ -326,3 +326,25 @@ test('sweep twins: size and spacing differences on a named twin still fail', asy
   assert.ok(diffs.includes('padding'), diffs.join());
   assert.ok(diffs.includes('font-size'), diffs.join());
 });
+
+// The box a text is measured on holds that text and nothing else a person sees.
+const boxOf = async (selector, key) => textOf(await page.evaluate(inpage.readUnit, { selector, descendants: true }), key);
+
+test('the box that owns a text: a row with a drawn caret is still its label\'s row', async (t) => {
+  if (!needsChrome(t)) return;
+  await page.setContent(html(`
+    <ul id="list"><li><div style="display:flex;justify-content:space-between;padding:11px 20px"><span>Doha</span><span aria-hidden="true">\u203a</span></div></li></ul>`));
+  assert.equal((await boxOf('#list', 't:doha')).box.styles.padding, '11px 20px 11px 20px');
+});
+
+test('the box that owns a text: the climb stops before a link that also holds a photo beside the name, not above it', async (t) => {
+  if (!needsChrome(t)) return;
+  const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+  await page.setContent(html(`
+    <section id="seller"><a href="#" style="display:flex;gap:12px"><img src="${pixel}" width="44" height="44" alt=""><span style="display:flex;gap:6px"><span>Mark Toro</span></span></a></section>
+    <section id="tile"><a href="#" style="display:block;padding:10px"><img src="${pixel}" width="44" height="44" alt="" style="display:block"><span>Cars</span></a></section>`));
+  const name = await boxOf('#seller', 't:mark toro');
+  assert.equal(name.box.tag, 'span');
+  assert.equal(name.box.styles.gap, '6px 6px');
+  assert.equal((await boxOf('#tile', 't:cars')).box.tag, 'a');
+});
