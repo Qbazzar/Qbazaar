@@ -7,7 +7,8 @@
     "enterCode.resend.link": "[data-testid=\"resend-code\"]",
     "ss.notif.track": "article button[role=\"switch\"] > span[aria-hidden=\"true\"]",
     "ss.notif.knob": "article button[role=\"switch\"] > span[aria-hidden=\"true\"] > span",
-    "addads.input.description": "main textarea"
+    "addads.input.description": "main textarea",
+    "users.tabs.states": "main nav:has(> a[href=\"/account/followers\"])"
   },
   "texts": {
     "enter-code": { "resend": "resend code" }

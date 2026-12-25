@@ -6,6 +6,7 @@ const { PNG } = require('pngjs');
 const { launch, CHROME_ARGS } = require('../src/browser');
 const { sweepElement, findTwin, describeElement } = require('../src/sweep');
 const { liveDataRule } = require('../src/pages');
+const { pairTexts } = require('../src/matching');
 
 let browser = null;
 let page = null;
@@ -360,4 +361,10 @@ test('a box\'s paint offset is where Chrome paints it inside a crop that starts 
   assert.deepEqual(await paintOffset(page, '#low'), [0, 1]);
   assert.deepEqual(await paintOffset(page, '#high'), [0, 0]);
   assert.deepEqual(await paintOffset(page, '#missing'), [0, 0]);
+});
+
+test('a title shown twice pairs heading with heading, even when a longer page puts it nearer the breadcrumb', () => {
+  const row = (tag, relTop) => ({ key: 'notification', tag, relTop, relLeft: 0 });
+  const { pairs } = pairTexts([row('span', 0.15), row('h1', 0.18)], [row('span', 0.1), row('h1', 0.12)]);
+  assert.deepEqual(pairs.map((p) => `${p.ref.tag}>${p.target.tag}`), ['span>span', 'h1>h1']);
 });

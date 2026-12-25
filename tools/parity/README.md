@@ -273,6 +273,14 @@ Fifth round, from the review of Track G (every rule narrower, nothing dropped wi
 - **Language list rows.** The row count of a language list is accepted under `svg-flags` only while the target lists no
   more rows than the reference; the heading is still compared.
 
+Sixth round (DES-04, pairing the right nodes):
+
+- **The box of a text** holds that text and nothing else a person sees. Glyphs drawn as characters (a row's ›) do not
+  count, so a row with a caret is measured, not its label span; the climb stops before a parent that puts a photo beside
+  the text (a seller's link) and a margin is not read from a wrapper that also holds the form field (a dialog label).
+- **A heading pairs with a heading** when a text is shown twice (a breadcrumb and the page title).
+- `twins.json` names the Following / Followers tab bar (`users.tabs.states`), which is a container and not one control.
+
 ## Accessibility and Lighthouse audit
 
 Two more commands share the gate's browser set-up (locale cookie, the localhost CORS harness, the demo login):

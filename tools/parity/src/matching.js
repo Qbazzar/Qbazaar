@@ -5,11 +5,13 @@ const referenceText = require('../reference-text.json');
 const MAX_RELATIVE_DISTANCE = 0.3;
 
 const distanceOf = (ref, t) => Math.hypot(t.relTop - ref.relTop, (t.relLeft - ref.relLeft) * 0.5);
+const isHeading = (row) => /^h[1-6]$/.test(row.tag);
 
 /**
  * Pairs text rows with the same key, the closest pair on the page first: a text that appears twice on one side (a
- * city pill and an ad's location) pairs by where it sits, not by which comes first in the document. Pairs keep
- * the reference's document order.
+ * city pill and an ad's location) pairs by where it sits, not by which comes first in the document. A heading pairs
+ * with a heading first: positions are relative to the page height, so a longer target page can put its title nearer
+ * the reference's breadcrumb than its own. Pairs keep the reference's document order.
  */
 function pairTexts(refRows, targetRows, aliases = {}) {
   const byKey = new Map();
@@ -18,10 +20,10 @@ function pairTexts(refRows, targetRows, aliases = {}) {
   refRows.forEach((ref, refIndex) => {
     for (const t of byKey.get(aliases[ref.key] || ref.key) || []) {
       const distance = distanceOf(ref, t);
-      if (distance <= MAX_RELATIVE_DISTANCE) candidates.push({ refIndex, t, distance });
+      if (distance <= MAX_RELATIVE_DISTANCE) candidates.push({ refIndex, t, distance, crossed: Number(isHeading(ref) !== isHeading(t)) });
     }
   });
-  candidates.sort((a, b) => a.distance - b.distance || a.refIndex - b.refIndex);
+  candidates.sort((a, b) => a.crossed - b.crossed || a.distance - b.distance || a.refIndex - b.refIndex);
   const targetOf = new Map();
   const taken = new Set();
   for (const c of candidates) {
